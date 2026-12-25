@@ -1,0 +1,14 @@
+# Local runtime and dependencies
+/runtime/
+node_modules/
+
+# Pi state and private configuration
+/agent/
+/config.json
+.env
+.env.*
+!.env.example
+
+# Application data and temporary files
+/data/
+/temp/
