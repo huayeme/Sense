@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+unset CDPATH
+cd -P -- "$(/usr/bin/dirname -- "$0")"
+root=$PWD
+bin=$root/runtime/bin
+
+case "${1:-}" in
+  node) shift ;;
+  npm)  shift; set -- "$root/runtime/lib/node_modules/npm/bin/npm-cli.js" "$@" ;;
+  *) echo 'Usage: ./sense node|npm [args...]' >&2; exit 2 ;;
+esac
+
+# Keep the caller's Node, npm and Pi settings out of this process tree.
+umask 077
+/bin/mkdir -p agent/home agent/sessions temp/npm
+exec /usr/bin/env -i \
+  PATH="$bin" HOME="$root/agent/home" \
+  TMPDIR="$root/temp" TMP="$root/temp" TEMP="$root/temp" \
+  npm_config_cache="$root/temp/npm" npm_config_update_notifier=false \
+  PI_CODING_AGENT_DIR="$root/agent" \
+  PI_CODING_AGENT_SESSION_DIR="$root/agent/sessions" \
+  PI_PACKAGE_DIR="$root/node_modules/@earendil-works/pi-coding-agent" \
+  "$bin/node" --no-global-search-paths "$@"
