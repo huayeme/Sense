@@ -180,6 +180,69 @@ test('a failed switch restores the previous state without reloading the catalog'
   assert.equal(target.ariaBusy, 'false');
 });
 
+test('going back restores a form draft; cancel discards it and returns to the directory scroll position', async t => {
+  const main = new Control(), form = new Control(), pane = new Control(), settings = new Control();
+  const status = new Control();
+  const input = Object.assign(new HTMLInputElement(), { value: '' });
+  form.querySelectorAll = selector => selector.startsWith('input') ? [input] : [];
+  const nodes = { '#provider-content': main, '#provider-form': form, '#prefs': pane, '#settings': settings, '#save-state': status };
+  t.mock.method(document, 'querySelector', selector => nodes[selector] ?? new Control());
+  const oldElement = globalThis.Element;
+  globalThis.Element = Control;
+  t.after(() => { globalThis.Element = oldElement; });
+  const { createView } = await import('/ui.js');
+  const view = createView(async () => {});
+  pane.scrollTop = 360;
+  view.dialog('custom', null, '');
+  input.value = 'Unfinished';
+  form.listeners.input();
+  assert.equal(status.textContent, '未保存');
+  let prevented = false;
+  settings.listeners.cancel({ preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  assert.equal(pane.scrollTop, 360);
+  input.value = '';
+  view.dialog('custom', null, '');
+  assert.equal(input.value, 'Unfinished');
+  const cancel = Object.assign(new HTMLButtonElement(), { dataset: { action: 'cancel' }, closest() { return this; } });
+  document.listeners.click({ target: cancel });
+  input.value = '';
+  view.dialog('custom', null, '');
+  assert.equal(input.value, '');
+});
+
+test('refresh after saving keeps the provider and model filters independent', async t => {
+  const main = new Control(), settings = new Control(), pane = new Control(), form = new Control();
+  const nodes = { '#provider-content': main, '#provider-form': form, '#prefs': pane, '#settings': settings };
+  main.querySelector = selector => ['.models', '.tabs', '.add-model', '.directory'].includes(selector) ? new Control() : null;
+  t.mock.method(document, 'querySelector', selector => nodes[selector] ?? new Control());
+  const oldElement = globalThis.Element;
+  globalThis.Element = Control;
+  t.after(() => { globalThis.Element = oldElement; });
+  const model = { id: 'demo', name: 'Demo', type: 'chat', input: ['text'], thinking: [], enabled: false };
+  t.mock.method(globalThis, 'fetch', async (path, options) => options.method
+    ? Response.json({ id: 'test' })
+    : Response.json([{ id: 'test', name: 'Test', connection: 'key', models: [model] }]));
+  await import('../source/frontend/app.js?restore');
+  await setImmediate();
+  const filter = value => document.listeners.input({ target: Object.assign(new HTMLInputElement(), { dataset: { search: 'filter' }, value }) });
+  const click = (action, value = '') => document.listeners.click({
+    target: Object.assign(new HTMLButtonElement(), { dataset: { action, value }, closest() { return this; } }),
+  });
+  filter('Test');
+  click('provider', 'test');
+  filter('Demo');
+  pane.scrollTop = 250;
+  click('addModel');
+  form.listeners.submit({ preventDefault() {}, target: new HTMLFormElement('addModels') });
+  await setImmediate();
+  assert.match(main.innerHTML, /data-search="filter" value="Demo"/);
+  assert.match(main.innerHTML, /data-action="useModel" data-value="demo"/);
+  assert.equal(pane.scrollTop, 250);
+  click('overview');
+  assert.match(main.innerHTML, /data-search="filter" value="Test"/);
+});
+
 test('only the frontend maps form intents to requests; raw paths cannot be submitted', async t => {
   const writes = [];
   t.mock.method(globalThis, 'fetch', async (path, options) => {

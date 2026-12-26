@@ -44,3 +44,12 @@ export function $(selector) {
   if (!el) throw new Error('Missing control: ' + selector);
   return el;
 }
+
+// Only successful saves fade. A draft or a failed save needs a persistent cue.
+let saveTimer;
+export function saveState(message = '', transient = false) {
+  clearTimeout(saveTimer);
+  const status = $('#save-state');
+  status.textContent = message;
+  if (transient) saveTimer = setTimeout(() => { status.textContent = ''; }, 2200);
+}

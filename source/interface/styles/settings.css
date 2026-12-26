@@ -62,6 +62,10 @@
   font-weight: 600;
   letter-spacing: -0.3px;
 }
+#save-state {
+  font-size: 12px;
+  color: var(--muted);
+}
 #language {
   gap: 6px;
   color: var(--muted);
@@ -381,11 +385,20 @@
   align-items: center;
   gap: 8px 12px;
 }
-#connection .crumb {
+#prefs .crumb {
   margin-left: -8px;
   width: var(--control);
   padding: 0;
   color: #545450;
+}
+#provider-form h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#provider-form .crumb {
+  min-height: 24px;
+  flex: none;
 }
 #connection .logo {
   width: 30px;
@@ -528,8 +541,17 @@ html[lang='en'] #prefs .facts .thinking {
   gap: 12px;
   grid-column: 1 / -1;
 }
-#prefs .model-item .toggle {
+#prefs .model-item :is(.toggle, .use-model) {
   grid-area: 1 / -2;
+}
+#settings:not([data-pick]) .use-model,
+#settings[data-pick] .toggle:has(+ .use-model) {
+  display: none;
+}
+#prefs .model-item .use-model {
+  min-height: 30px;
+  font-size: 12px;
+  padding-inline: 10px;
 }
 #prefs .linkbtn {
   padding: 0;

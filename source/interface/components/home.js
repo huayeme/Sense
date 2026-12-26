@@ -1,4 +1,4 @@
-import { $, esc, icon } from './common.js';
+import { $, esc, icon, saveState } from './common.js';
 import { logo } from './providers.js';
 import { activityPanel, toggleActivity } from './activities.js';
 import { setupMarkdown, renderMarkdown, enhanceMarkdown, markdownAction, copyFeedback } from './markdown.js';
@@ -311,7 +311,7 @@ export function mountHome(dispatch) {
   }
   function choose(isModel) {
     const btn = $(isModel ? '#model' : '#level');
-    if (isModel && !models.length) return openSettings(1);
+    if (isModel && !models.length) return openSettings(1, '', 'current');
     menu.className = isModel ? 'models' : '';
     menu.innerHTML =
       (isModel
@@ -390,8 +390,16 @@ export function mountHome(dispatch) {
         ? `<h2>${t('defaultWorkspace')}</h2><p class="note">${t('workspaceNote')}</p><div class="space">${icon('folder')}<code>${esc(workspacePath || t('loading'))}</code></div>`
         : `<h2>${t('newChat')}</h2>${row('model')}${row('level')}<h2>${t('process')}</h2>${row('thinking')}${row('tools')}<h2>${t('returnKey')}</h2>${row('pc')}${row('touch')}`;
   }
-  function openSettings(index = 0, focus = '') {
+  const positions = [0, 0, 0];
+  function openSettings(index = 0, focus = '', pick = '') {
     hideMenu();
+    if (settings.open) positions[page] = $('#prefs').scrollTop;
+    else {
+      positions.fill(0);
+      saveState();
+    }
+    if (pick) settings.dataset.pick = pick;
+    else if (index !== 1 || !settings.open) delete settings.dataset.pick;
     if (page === 1 && index !== 1) settings.dispatchEvent(new Event('leave-providers'));
     page = index;
     $('#settings-section').textContent = t(tabs[page]);
@@ -404,8 +412,12 @@ export function mountHome(dispatch) {
     primary.hidden = page === 1;
     providerPage.hidden = page !== 1;
     general();
-    if (!settings.open) settings.showModal();
-    $('#prefs').scrollTop = 0;
+    if (!settings.open) {
+      settings.showModal();
+      trackSettings();
+    }
+    $('#prefs').scrollTop = positions[page];
+    if (page === 1) settings.dispatchEvent(new Event('show-providers'));
     if (page === 2 && !workspacePath) dispatch('workspace');
     if (focus) {
       const el = document.getElementById('opt-' + focus);
@@ -417,27 +429,35 @@ export function mountHome(dispatch) {
     const tab = e.target.closest('[data-tab]');
     if (tab && Number(tab.dataset.tab) !== page) openSettings(+tab.dataset.tab);
   };
+  settings.addEventListener('return-to-default', () => openSettings(0, 'model'));
   $('#prefsBtn').onclick = () => openSettings();
   $('#close').onclick = () => settings.close();
   primary.onclick = (e) => {
-    if (e.target.closest('[data-open-models]')) openSettings(1);
+    if (e.target.closest('[data-open-models]')) openSettings(1, '', 'default');
   };
-  primary.onchange = (e) => {
-    const key = e.target.dataset.pref;
-    if (!options.includes(key)) return;
-    prefs[key] = e.target.value;
-    if (key === 'model') {
-      prefs.level = levelFor(prefs.model, prefs.level);
+  function savePreference(key, value) {
+    const next = { ...prefs, [key]: value };
+    if (key === 'model') next.level = levelFor(next.model, next.level);
+    try {
+      localStorage.setItem('sense.preferences', JSON.stringify(next));
+    } catch {
       general();
+      saveState(t('saveFailed'));
+      return false;
     }
+    Object.assign(prefs, next);
+    saveState(t('autoSaved'), true);
+    if (key === 'model') general();
     if (!active.lines.length && !active.text && !active.files.length && (key === 'model' || key === 'level')) {
       active.model = prefs.model;
       active.level = prefs.level;
       renderModel();
     }
-    try {
-      localStorage.setItem('sense.preferences', JSON.stringify(prefs));
-    } catch {}
+    return true;
+  }
+  primary.onchange = (e) => {
+    const key = e.target.dataset.pref;
+    if (!options.includes(key) || !savePreference(key, e.target.value)) return;
     if (active.lines.length && (key === 'tools' || key === 'thinking')) {
       for (const msg of stream.querySelectorAll('[data-line]')) {
         msg.querySelector('.activity')?.remove();
@@ -517,6 +537,19 @@ export function mountHome(dispatch) {
   }
   labels();
   syncInput();
+  // Keep one guard entry for the dialog, never form content or credentials.
+  function trackSettings() {
+    if (!history.state?.senseSettings) history.pushState({ senseSettings: true }, '');
+  }
+  window.addEventListener('popstate', () => {
+    if (!settings.open || history.state?.senseSettings) return;
+    settings.requestClose();
+    if (settings.open) trackSettings();
+  });
+  settings.addEventListener('close', () => {
+    if (history.state?.senseSettings) history.back();
+    delete settings.dataset.pick;
+  });
   function followLink() {
     const tab = ['#settings', '#providers', '#workspace'].indexOf(location.hash);
     if (tab >= 0) openSettings(tab);
@@ -529,6 +562,23 @@ export function mountHome(dispatch) {
       language = language === 'en' ? 'zh-CN' : 'en';
       labels();
       openSettings(page);
+    },
+    offerFirstModel() {
+      if (!models.length && page === 1) settings.dataset.pick ??= 'current';
+    },
+    useModel(provider, id) {
+      const key = JSON.stringify([provider, id]);
+      if (!findModel(key)) return;
+      if (settings.dataset.pick === 'default') {
+        if (savePreference('model', key)) {
+          openSettings(0, 'model');
+          saveState(t('autoSaved'), true);
+        }
+      } else {
+        active.model = key;
+        renderModel();
+        settings.close();
+      }
     },
     workspace(path) {
       workspacePath = path || t('offline');

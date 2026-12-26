@@ -31,10 +31,10 @@ export type SubmitIntent =
   | 'saveKey' | 'disconnect' | 'answerAuthorization';
 export type Field = string | number | boolean | undefined;
 export type FormFields = Record<string, Field | Record<string, Field>[]>;
-export type ButtonAction = Dialog | 'provider' | 'group' | 'reload' | 'overview' | 'manage' | 'language' | 'oauth' | 'cancel';
+export type ButtonAction = Dialog | 'provider' | 'group' | 'reload' | 'overview' | 'manage' | 'useModel' | 'language' | 'oauth' | 'cancel';
 export type ViewEvent =
-  | [Exclude<ButtonAction, 'provider' | 'group'>, string?]
-  | ['provider' | 'group' | 'filter', string]
+  | [Exclude<ButtonAction, 'provider' | 'group' | 'useModel'>, string?]
+  | ['provider' | 'group' | 'filter' | 'useModel', string]
   | ['toggleModel', { modelId: string; enabled: boolean }]
   | ['pagehide' | 'workspace']
   | ['submit', { intent: SubmitIntent; fields: FormFields }];
@@ -45,6 +45,8 @@ export function createView(dispatch: Dispatch): {
   authorize(step: AuthorizationStep): void;
   error(code: string): void;
   busy(active: boolean): void;
+  saved(automatic?: boolean): void;
+  useModel(provider: string, model: string): void;
   close(): void;
   language(): void;
   workspace(path: string): void;

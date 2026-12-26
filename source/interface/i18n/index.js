@@ -1,4 +1,7 @@
 const labels = {
+  saving: ['保存中…', 'Saving…'], unsaved: ['未保存', 'Unsaved'], autoSaved: ['已自动保存', 'Auto-saved'],
+  saveFailed: ['保存失败', 'Save failed'], back: ['返回', 'Back'], useModel: ['选用', 'Use'],
+  enableAndUse: ['启用并选用', 'Enable and use'],
   conversation: ['对话','Chat'],workspace:['工作区','Workspace'],newChat:['新建对话','New chat'],
   process:['过程显示','Activity display'],model:['默认模型','Default model'],level:['默认思考等级','Default thinking level'],
   thinkingDisplay:['思考过程','Thinking'],tools:['工具调用','Tool calls'],pc:['电脑端','Desktop'],touch:['移动端','Mobile'],

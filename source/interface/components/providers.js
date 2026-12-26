@@ -1,5 +1,5 @@
 import { translate } from '/i18n.js';
-import { esc } from './common.js';
+import { esc, saveState } from './common.js';
 
 /** @import { AuthorizationStep, ButtonAction, Dispatch, SubmitIntent, FormFields, Field } from '../index.js' */
 
@@ -49,6 +49,11 @@ export function createView(dispatch) {
   const notice = required(document.querySelector('#provider-page [role=status]'));
   const settings = required(document.querySelector('#settings'));
   let authStep;
+  // Form drafts are page-local. Never put inputs, keys or authorization steps in history or storage.
+  const drafts = new Map();
+  /** @type {{ action: string, value: string, key: string } | undefined} */
+  let editing, resume;
+  let dirty = false;
   let current,
     directoryTop = 0,
     detailTop = 0,
@@ -91,7 +96,7 @@ export function createView(dispatch) {
         .join('') || empty()
     );
   }
-  function rows({ models, group }) {
+  function rows({ models, group, current: provider }) {
     if (!models.length) return empty();
     return models
       .map((m) => {
@@ -111,6 +116,7 @@ export function createView(dispatch) {
         return `<div class="model-item">
           <div class="model-name"><b>${esc(m.name)}</b>${m.id !== m.name ? `<code>${esc(m.id)}</code>` : ''}</div>
           <input class="toggle" type="checkbox" role="switch" aria-label="${t('enabled')} ${esc(m.id)}" data-model-id="${esc(m.id)}" ${m.enabled ? 'checked' : ''}>
+          ${group === 'chat' && provider?.connection ? button('useModel', t(m.enabled ? 'useModel' : 'enableAndUse'), 'btn use-model', m.id) : ''}
           <dl class="facts">${specs.join('')}</dl>${actions ? `<div class="model-actions">${actions}</div>` : ''}
         </div>`;
       })
@@ -185,6 +191,11 @@ export function createView(dispatch) {
       ? `<div class="catalog">${catalog(state)}</div>`
       : `<div class="bar sticky">${search(state.filter, 'searchProviders')}${button('custom', icon('plus') + t('custom'), 'btn')}</div><div class="directory">${directory(state)}</div>`;
     if (!main.closest('[hidden]')) pane.scrollTop = p ? detailTop : directoryTop;
+    if (resume) {
+      const { action, value } = resume;
+      resume = undefined;
+      dialog(action, p, value);
+    }
   }
   const field = (name, label, type = 'text', optional = false, placeholder = '') =>
     `<label class="field">${t(label)}${optional ? `<small>${t('optional')}</small>` : ''}<input name="${name}" type="${type}" placeholder="${placeholder}" autocomplete="${type === 'password' ? 'new-password' : 'off'}" ${type === 'number' ? 'min="1" step="1"' : ''} ${optional ? '' : 'required'}></label>`;
@@ -207,7 +218,7 @@ export function createView(dispatch) {
   function modelForm(intent, heading = '') {
     const list = `<div class="model-list">${modelFields(true)}</div>`;
     const more = `<button type="button" data-row="add">${icon('plus')}${t('anotherModel')}</button>`;
-    return form(intent, heading + list, 'add', more);
+    return form(intent, heading + list, 'save', more);
   }
 
   function providerFields() {
@@ -227,25 +238,47 @@ export function createView(dispatch) {
   function open(title, content, values = {}, inPlace = false) {
     const slot = main.querySelector('.inline-slot');
     const inline = Boolean(slot && (authStep || inPlace));
-    if (!modal.innerHTML) detailTop = pane.scrollTop;
+    if (!modal.innerHTML) {
+      if (current) detailTop = pane.scrollTop;
+      else directoryTop = pane.scrollTop;
+    }
     if (inline) {
       slot?.append(modal);
       main.classList.add('editing');
       for (const el of main.querySelectorAll('.bar,.models,.tabs')) el.setAttribute('inert', '');
     } else main.setAttribute('hidden', '');
     modal.removeAttribute('hidden');
-    modal.innerHTML = `<div class="${inline ? 'inline' : 'form-fields'}">${title ? `<h2>${title}</h2>` : ''}${content}</div>`;
+    const back = inline ? '' : `<button type="button" class="crumb" data-action="overview" aria-label="${t('back')}" title="${t('back')}">${icon('back')}</button>`;
+    modal.innerHTML = `<div class="${inline ? 'inline' : 'form-fields'}">${title ? `<h2>${back}${title}</h2>` : ''}${content}</div>`;
     for (const [key, value] of Object.entries(values)) {
       const el = required(modal.querySelector('form')).elements.namedItem(key);
       if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value;
       else if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) el.value = value ?? '';
     }
-    pane.scrollTop = 0;
+    const draft = editing && drafts.get(editing.key);
+    dirty = Boolean(draft);
+    if (draft) {
+      const list = modal.querySelector('.model-list');
+      if (list) list.innerHTML = modelFields(true).repeat(draft.count);
+      draftControls().forEach((control, i) => {
+        if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = draft.values[i];
+        else control.value = draft.values[i];
+      });
+    }
+    saveState(dirty ? t('unsaved') : '');
+    pane.scrollTop = draft?.top ?? 0;
     const first = modal.querySelector('input:not([type=hidden]),select');
-    if (first instanceof HTMLElement) first.focus();
+    if (first instanceof HTMLElement && !draft) first.focus();
   }
 
+  function draftControls() {
+    return Array.from(modal.querySelectorAll('input:not([type=hidden]),select'))
+      .filter((el) => el instanceof HTMLInputElement || el instanceof HTMLSelectElement);
+  }
   function dialog(action, p, value) {
+    if (['custom', 'editProvider', 'addModel', 'editModel', 'key'].includes(action)) {
+      editing = { action, value, key: JSON.stringify([p?.id, p?.url, action, value]) };
+    }
     const name = esc(p?.name ?? '');
     const credential = () => field('key', keyLabel(p), 'password') + p.fields.map((k) => field(k, k)).join('');
     switch (action) {
@@ -352,7 +385,19 @@ export function createView(dispatch) {
     );
   }
 
-  function close() {
+  function close(keep = false) {
+    if (editing) {
+      if (keep && dirty) {
+        drafts.set(editing.key, {
+          top: pane.scrollTop,
+          count: modal.querySelectorAll('fieldset').length,
+          values: draftControls().map((el) => el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : el.value),
+        });
+      } else drafts.delete(editing.key);
+    }
+    editing = undefined;
+    dirty = false;
+    saveState();
     authStep = undefined;
     if (modal.parentElement !== main.parentElement) main.after(modal);
     modal.setAttribute('hidden', '');
@@ -360,47 +405,68 @@ export function createView(dispatch) {
     main.removeAttribute('hidden');
     main.classList.remove('editing');
     for (const node of main.querySelectorAll('[inert]')) node.removeAttribute('inert');
-    pane.scrollTop = detailTop;
+    pane.scrollTop = current ? detailTop : directoryTop;
   }
   function error(code) {
+    saveState(dirty ? t('unsaved') : '');
     const box = modal.innerHTML ? required(modal.querySelector('[role=alert]')) : notice;
     box.innerHTML = t(code) + (modal.innerHTML ? '' : button('reload', t('retry')));
     box.removeAttribute('hidden');
   }
   function busy(active) {
     saving = active;
-    for (const el of settings.querySelectorAll('button')) el.disabled = active;
+    if (active) saveState(t('saving'));
+    else if (dirty) saveState(t('unsaved'));
+    for (const el of settings.querySelectorAll('button, .toggle, #provider-form input, #provider-form select')) {
+      el.toggleAttribute('disabled', active);
+    }
+  }
+  function saved(automatic = false) {
+    saveState(t(automatic ? 'autoSaved' : 'saved'), true);
+  }
+  function leaveForm(keep) {
+    close(keep);
+    dispatch('cancel');
+  }
+  function back() {
+    if (modal.innerHTML) leaveForm(true);
+    else if (main.querySelector('.manage-actions')) dispatch('connect');
+    else if (current) dispatch('overview');
+    else if (settings.getAttribute('data-pick') === 'default') settings.dispatchEvent(new Event('return-to-default'));
+    else return false;
+    return true;
   }
   window.addEventListener('pagehide', () => dispatch('pagehide'));
-  function reset() {
-    if (modal.innerHTML) {
-      close();
-      dispatch('cancel');
-    }
+  settings.addEventListener('close', () => {
+    if (modal.innerHTML) leaveForm(true);
     if (current) dispatch('overview');
-  }
-  settings.addEventListener('close', reset);
-  settings.addEventListener('leave-providers', reset);
+  });
+  settings.addEventListener('leave-providers', () => {
+    if (authStep) leaveForm(false);
+    saveState();
+  });
+  settings.addEventListener('show-providers', () => {
+    if (dirty) saveState(t('unsaved'));
+  });
   settings.addEventListener('cancel', (e) => {
-    if (saving || modal.innerHTML) e.preventDefault();
-    if (!saving && modal.innerHTML) {
-      close();
-      dispatch('cancel');
-    }
+    if (saving || (!modal.closest('article[hidden]') && back())) e.preventDefault();
   });
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest('[data-action]');
-    if (!(target instanceof HTMLButtonElement)) return;
+    if (!(target instanceof HTMLButtonElement) || saving) return;
     const action = /** @type {ButtonAction} */ (target.dataset.action);
-    if (saving) return;
+    if (action === 'overview') return back();
     if (action === 'provider') directoryTop = pane.scrollTop;
     if (action === 'group') pane.scrollTop = 0;
-    if (['overview', 'language', 'reload'].includes(action) && modal.innerHTML) {
-      close();
-      dispatch('cancel');
+    if (action === 'language') {
+      if (modal.innerHTML) {
+        resume = editing;
+        leaveForm(true);
+      } else if (current) detailTop = pane.scrollTop;
+      else directoryTop = pane.scrollTop;
     }
-    if (action === 'cancel') close();
+    if (action === 'cancel') return leaveForm(false);
     dispatch(action, target.dataset.value ?? '');
   });
   main.addEventListener('change', async (event) => {
@@ -422,10 +488,17 @@ export function createView(dispatch) {
     if (event.target instanceof HTMLInputElement && event.target.dataset.search === 'filter')
       dispatch('filter', event.target.value);
   });
+  function markDirty() {
+    if (!editing) return;
+    dirty = true;
+    saveState(t('unsaved'));
+  }
+  modal.addEventListener('input', markDirty);
   modal.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     const control = event.target.closest('[data-row]');
     if (!(control instanceof HTMLButtonElement)) return;
+    markDirty();
     const list = required(modal.querySelector('.model-list'));
     if (control.dataset.row === 'add') {
       list.insertAdjacentHTML('beforeend', modelFields(true));
@@ -472,6 +545,7 @@ export function createView(dispatch) {
     close,
     error,
     busy,
+    saved,
     language() {
       language = language === 'en' ? 'zh-CN' : 'en';
     },

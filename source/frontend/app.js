@@ -1,6 +1,6 @@
 import { createView } from '/ui.js';
 
-/** @import { AuthorizationStep, Dispatch, FormFields, Group, SubmitIntent, ViewState } from '/ui.js' */
+/** @import { AuthorizationStep, Dispatch, Field, FormFields, Group, SubmitIntent, ViewState } from '/ui.js' */
 
 /** @satisfies {Record<SubmitIntent, string>} */
 const routes = {
@@ -45,25 +45,33 @@ let login;
 let saving = false;
 let directoryQuery = '';
 
-function select(id) {
+function select(id, inheritQuery = true) {
   state.current = state.providers.find((p) => p.id === id) ?? null;
   state.filter =
-    state.current &&
-    [state.current.name, state.current.id].some((v) =>
+    state.current && (!inheritQuery || [state.current.name, state.current.id].some((v) =>
       v.toLowerCase().includes(directoryQuery.trim().toLowerCase())
-    )
+    ))
       ? ''
       : directoryQuery;
   state.group = 'chat';
   render();
 }
 
-async function load(id) {
+/** @param {Record<string, Field>[]} [added] */
+async function load(id, added = []) {
   state.providers = await api('catalog');
   for (const p of state.providers) p.models.sort((a, b) => Number(b.enabled) - Number(a.enabled));
   state.providers.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-  directoryQuery = '';
-  select(id);
+  const provider = state.providers.find((p) => p.id === id);
+  if (provider && added.length) {
+    const ids = new Set(added.map((m) => m.modelId));
+    provider.models.sort((a, b) => Number(ids.has(b.id)) - Number(ids.has(a.id)));
+  }
+  // Refreshing a detail is not a new navigation: keep its filter and model group.
+  if (provider && state.current?.id === id) {
+    state.current = provider;
+    render();
+  } else select(id, false);
 }
 
 function render(part) {
@@ -102,7 +110,7 @@ async function signIn() {
       if (step.status === 'done') {
         login = undefined;
         view.close();
-        return load(session.id).catch((error) => view.error(error.message));
+        return load(session.id).then(() => view.saved()).catch((error) => view.error(error.message));
       }
       if (step.status !== 'waiting') throw new Error(step.status === 'expired' ? 'expired' : 'authFailed');
       view.authorize({ url: step.url, code: step.code, prompt: step.prompt });
@@ -141,27 +149,38 @@ async function save(intent, values) {
     const provider = state.current?.id;
     const result = await api(action, { ...values, provider });
     view.close();
-    await load(intent === 'removeProvider' ? null : result.id);
+    await load(intent === 'removeProvider' ? null : result.id, Array.isArray(values.models) ? values.models : []);
+    view.saved();
   } finally {
     saving = false;
     view.busy(false);
   }
 }
 
-async function toggleModel({ modelId, enabled }) {
+async function toggleModel({ modelId, enabled }, use = false) {
   const { current, group } = state;
   const model = current?.models.find((m) => m.type === group && m.id === modelId);
   if (!current || !model) throw new Error('unknown');
   const previous = model.enabled;
-  model.enabled = enabled;
+  if (saving) return;
+  if (use && (group !== 'chat' || !current.connection)) throw new Error('invalid');
+  saving = true;
+  view.busy(true);
   try {
-    await api('models/enable', { provider: current.id, type: group, modelId, enabled });
-    render('enabled');
+    if (previous !== enabled) await api('models/enable', { provider: current.id, type: group, modelId, enabled });
+    model.enabled = enabled;
   } catch (error) {
-    model.enabled = previous;
-    render('enabled');
     if (state.current === current && state.group === group) render('catalog');
     throw error;
+  } finally {
+    saving = false;
+    view.busy(false);
+  }
+  render('enabled');
+  view.saved(true);
+  if (use) {
+    render('catalog');
+    view.useModel(current.id, modelId);
   }
 }
 
@@ -187,6 +206,8 @@ async function dispatch(...[action, value]) {
       case 'group':
         if (value === 'chat' || value === 'image' || value === 'classifier') state.group = value;
         return render('catalog');
+      case 'useModel':
+        return await toggleModel({ modelId: value, enabled: true }, true);
       case 'toggleModel':
         return await toggleModel(value);
       case 'language':
