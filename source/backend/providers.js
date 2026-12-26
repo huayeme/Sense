@@ -32,9 +32,7 @@ function model(input) {
 function custom(input) {
   const url = URL.parse(text(input.url, 2048));
   requireValue(url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash, 'invalidUrl');
-  const protocol = text(input.protocol);
-  return { name: text(input.name, 80), url: url.href.replace(/\/$/, ''), protocol,
-    key: input.key ? key(input.key) : undefined, model: model(input) };
+  return { name: text(input.name, 80), url: url.href.replace(/\/$/, ''), protocol: text(input.protocol) };
 }
 
 // One local user, one interactive login. Keep callbacks, tokens and prompts off URLs.
@@ -112,9 +110,13 @@ export function providerService(adapter) {
           break;
         }
         case 'logout': await adapter.logout(id); break;
-        case 'providers/add': return { id: await adapter.addProvider(custom(input)) };
+        case 'providers/add': return { id: await adapter.addProvider({
+          ...custom(input), key: input.key ? key(input.key) : undefined, model: model(input),
+        }) };
+        case 'providers/edit': await adapter.editProvider(id, custom(input)); break;
         case 'providers/remove': await adapter.removeProvider(id); break;
         case 'models/add': await adapter.addModel(id, model(input)); break;
+        case 'models/edit': await adapter.editModel(id, text(input.originalId), model(input)); break;
         case 'models/remove': await adapter.removeModel(id, text(input.modelId)); break;
         default: throw new ProviderError('unknown');
       }

@@ -1,6 +1,6 @@
 const labels = {
   settings: ['设置', 'Settings'], title: ['服务商与模型', 'Providers & models'],
-  searchProviders: ['搜索服务商或模型', 'Find a provider or model'], searchModels: ['搜索模型', 'Search models'],
+  searchProviders: ['搜索服务商或模型', 'Find a provider or model'],
   configured: ['已配置', 'Configured'], others: ['其他服务商', 'Other providers'], all: ['服务商', 'Providers'],
   custom: ['自定义服务商', 'Custom provider'], manageProviders: ['管理服务商', 'Manage providers'],
   first: ['选择服务商，连接账号或配置密钥。', 'Choose a provider to sign in or configure a key.'],
@@ -18,6 +18,8 @@ const labels = {
   dropProviderHint: ['同时删除此自定义服务商的模型配置和 Sense 保存的凭据。', 'Also delete this provider’s models and credentials stored by Sense.'],
   account: ['账号 ID', 'Account ID'], gateway: ['网关 ID', 'Gateway ID'], resource: ['Azure 资源名称', 'Azure resource name'],
   chat: ['对话模型', 'Chat'], image: ['图像生成', 'Images'], classifier: ['决策模型', 'Decision'],
+  editModel: ['编辑模型', 'Edit model'], editProvider: ['编辑服务商', 'Edit provider'], save: ['保存', 'Save'],
+  changeUrlHint: ['更改接口地址会移除原密钥。请为新地址重新配置密钥。', 'Changing the base URL removes the saved key. Set a new key for the new address.'],
   addModel: ['添加模型', 'Add model'], dropModel: ['删除模型', 'Remove model'], name: ['名称', 'Name'],
   modelName: ['模型名称', 'Model'], modelId: ['模型 ID', 'Model ID'], displayName: ['显示名称', 'Display name'],
   context: ['上下文', 'Context'], maxOutput: ['最大输出', 'Max output'], capability: ['能力', 'Capabilities'],
@@ -39,7 +41,7 @@ const labels = {
   storage: ['无法读取或写入本地配置。', 'Unable to access local configuration.'],
   offline: ['无法连接到 Sense。', 'Unable to reach Sense.'],
   unknown: ['配置已变化，请刷新页面。', 'The configuration changed. Reload the page.'],
-  readonly: ['内置项目不能删除。', 'Built-in items cannot be removed.'],
+  readonly: ['内置项目不能修改或删除。', 'Built-in items cannot be edited or removed.'],
   forbidden: ['请使用运行 Sense 的设备 IP 地址访问。', 'Open Sense using its server IP address.'],
 };
 

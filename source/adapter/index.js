@@ -28,10 +28,15 @@ function save(path, value) {
   }
 }
 
-function describeModel(m, manual) {
+function describeModel(m, definition) {
   return {
     id: m.id, name: m.name, type: m.type ?? 'chat', input: m.input, output: m.output,
-    context: m.contextWindow, maxOutput: m.maxTokens, manual,
+    context: m.contextWindow, maxOutput: m.maxTokens, manual: Boolean(definition),
+    // Keep optional fields empty when the SDK supplied a default.
+    ...(definition && { settings: {
+      displayName: definition.name, contextWindow: definition.contextWindow, maxTokens: definition.maxTokens,
+      images: definition.input?.includes('image') ?? false, reasoning: definition.reasoning ?? false,
+    } }),
     thinking: (m.type ?? 'chat') === 'chat' ? getSupportedThinkingLevels(m) : [],
   };
 }
@@ -60,14 +65,15 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     return Promise.all(runtime.getProviders().map(async p => {
       const entry = config.providers[p.id];
       const custom = p.id.startsWith('sense-') && Boolean(entry);
-      const manual = new Set(entry?.models?.map(m => `${m.type ?? 'chat'}:${m.id}`));
+      const manual = new Map(entry?.models?.map(m => [`${m.type ?? 'chat'}:${m.id}`, m]));
       const auth = credentials.get(p.id);
       // Respect account-specific visibility (e.g. Copilot plans and ChatGPT sign-in).
       const available = auth && (p.filterAllModels || p.filterModels)
         ? await runtime.getAllAvailable(p.id) : runtime.getAllModels(p.id);
-      const models = available.map(m => describeModel(m, manual.has(`${m.type ?? 'chat'}:${m.id}`)));
+      const models = available.map(m => describeModel(m, manual.get(`${m.type ?? 'chat'}:${m.id}`)));
       return {
         id: p.id, name: p.name, custom, models,
+        ...(custom && { url: entry.baseUrl, protocol: Object.keys(protocols).find(k => protocols[k] === entry.api) }),
         oauth: Boolean(p.auth.oauth?.login), key: Boolean(p.auth.apiKey?.login),
         connection: auth === 'oauth' ? 'oauth' : auth ? 'key' : custom && entry.apiKey === 'local' ? 'local' : null,
         fields: { azure: ['resource'], 'cloudflare-workers-ai': ['account'], 'cloudflare-ai-gateway': ['account', 'gateway'] }[p.id] ?? [],
@@ -151,16 +157,40 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     await refresh(id);
   }
 
-  async function addProvider({ name, protocol, url, key, model }) {
+  function customProvider(id) {
+    if (!id.startsWith('sense-') || !config.providers[id]) throw new ProviderError('readonly');
+    return config.providers[id];
+  }
+
+  function providerFields({ name, protocol, url }, id) {
     if (!Object.hasOwn(protocols, protocol)) throw new ProviderError('invalid');
-    if (runtime.getProviders().some(p => p.name.toLowerCase() === name.toLowerCase())) throw new ProviderError('duplicate');
+    if (runtime.getProviders().some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
+      throw new ProviderError('duplicate');
+    }
+    return { name, api: protocols[protocol], baseUrl: url };
+  }
+
+  async function addProvider({ key, model, ...input }) {
+    const fields = providerFields(input);
     const id = `sense-${randomUUID()}`;
     await update(entries => {
-      entries[id] = { name, api: protocols[protocol], baseUrl: url, models: [model] };
+      entries[id] = { ...fields, models: [model] };
       // Pi requires an auth value even on compatible local servers that ignore it.
       if (!key) entries[id].apiKey = 'local';
     }, key ? () => storeKey(id, { key }) : undefined);
     return id;
+  }
+
+  async function editProvider(id, input) {
+    const previous = customProvider(id);
+    const fields = providerFields(input, id);
+    // Disconnect before publishing a different endpoint, even if the process exits mid-edit.
+    const moved = previous.baseUrl !== fields.baseUrl;
+    if (moved) await runtime.logout(id);
+    await update(entries => {
+      Object.assign(entries[id], fields);
+      if (moved && entries[id].apiKey !== 'local') delete entries[id].apiKey;
+    });
   }
 
   async function addModel(id, model) {
@@ -172,12 +202,27 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     });
   }
 
-  async function removeModel(id, modelId) {
+  function manualIndex(id, modelId) {
     provider(id);
+    const index = config.providers[id]?.models?.findIndex(m => m.id === modelId && (m.type ?? 'chat') === 'chat');
+    if (!(index >= 0)) throw new ProviderError('readonly');
+    return index;
+  }
+
+  async function editModel(id, originalId, model) {
+    const index = manualIndex(id, originalId);
+    if (model.id !== originalId && runtime.getModel(id, model.id)) throw new ProviderError('duplicate');
+    await update(entries => {
+      const previous = entries[id].models[index];
+      for (const field of ['name', 'contextWindow', 'maxTokens']) delete previous[field];
+      Object.assign(previous, model);
+    });
+  }
+
+  async function removeModel(id, modelId) {
+    const index = manualIndex(id, modelId);
     await update(entries => {
       const entry = entries[id];
-      const index = entry?.models?.findIndex(m => m.id === modelId && (m.type ?? 'chat') === 'chat');
-      if (!(index >= 0)) throw new ProviderError('readonly');
       entry.models.splice(index, 1);
       if (!entry.models.length) {
         delete entry.models;
@@ -187,7 +232,7 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
   }
 
   async function removeProvider(id) {
-    if (!id.startsWith('sense-') || !config.providers[id]) throw new ProviderError('readonly');
+    customProvider(id);
     await update(entries => { delete entries[id]; }, () => runtime.logout(id));
   }
 
@@ -196,5 +241,5 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     await runtime.logout(id);
   }
 
-  return { catalog, oauth, setKey, logout, addProvider, removeProvider, addModel, removeModel, close: () => runtime.dispose() };
+  return { catalog, oauth, setKey, logout, addProvider, editProvider, removeProvider, addModel, editModel, removeModel, close: () => runtime.dispose() };
 }

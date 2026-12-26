@@ -176,3 +176,63 @@ test('all compatible API formats support local definitions without storing a rea
   }
   await service.close();
 });
+
+test('first and subsequent models share settings; manual edits preserve identity and optional defaults across restarts', async t => {
+  const { open } = fixture(t);
+  const service = providerService(await open());
+  const req = service.request;
+  const settings = { displayName: 'Test model', images: true, reasoning: true, contextWindow: 32768, maxTokens: 4096 };
+  const { id: provider } = await req('providers/add', { ...sample, ...settings });
+  await req('models/add', { provider, modelId: 'second', ...settings });
+  const custom = (await req('catalog', {})).find(p => p.id === provider);
+  assert.deepEqual(custom.models.map(m => m.settings), [settings, settings]);
+  const edit = { provider, originalId: sample.modelId, modelId: 'renamed', images: false, reasoning: true };
+  await assert.rejects(req('models/edit', { ...edit, modelId: 'second' }), /duplicate/);
+  await assert.rejects(req('models/edit', { ...edit, contextWindow: 0 }), /invalid/);
+  await assert.rejects(req('models/edit', { ...edit, provider: 'deepseek', originalId: 'deepseek-flash' }), /readonly/);
+  await req('models/edit', edit);
+  await req('models/add', { provider: 'deepseek', modelId: 'extra' });
+  const extra = { provider: 'deepseek', originalId: 'extra', modelId: 'extra', ...settings };
+  await assert.rejects(req('models/edit', { ...extra, modelId: 'deepseek-flash' }), /duplicate/);
+  await req('models/edit', extra);
+  await service.close();
+  const restored = await open();
+  t.after(() => restored.close());
+  const catalog = await restored.catalog();
+  const models = catalog.find(p => p.id === provider).models;
+  assert.deepEqual(models.map(m => m.id), ['renamed', 'second']);
+  assert.equal(models[0].settings.contextWindow, undefined);
+  assert.equal(models[0].settings.maxTokens, undefined);
+  assert.equal(models[0].settings.displayName, undefined);
+  assert.deepEqual(models[0].input, ['text']);
+  assert.ok(models[0].thinking.length > 1);
+  assert.deepEqual(catalog.find(p => p.id === 'deepseek').models.find(m => m.id === 'extra').settings, settings);
+});
+
+test('only custom providers are editable; changing endpoints disconnects a stored key and preserves models', async t => {
+  const { open, dir } = fixture(t);
+  const service = providerService(await open());
+  const req = service.request;
+  const { id: provider } = await req('providers/add', { ...sample, key: 'dummy-secret' });
+  const get = async () => (await req('catalog', {})).find(p => p.id === provider);
+  const edit = { provider, name: 'Renamed', protocol: 'messages', url: sample.url + '/' };
+  await assert.rejects(req('providers/edit', { ...edit, provider: 'deepseek' }), /readonly/);
+  await assert.rejects(req('providers/edit', { ...edit, name: 'DeepSeek', url: 'https://example.com' }), /duplicate/);
+  await assert.rejects(req('providers/edit', { ...edit, url: 'file:///example' }), /invalidUrl/);
+  await req('providers/edit', edit);
+  assert.equal((await get()).connection, 'key');
+  assert.doesNotMatch(JSON.stringify(await get()), /dummy-secret/);
+  const url = 'https://new.example.com/v1';
+  await req('providers/edit', { ...edit, url });
+  assert.equal((await get()).connection, null);
+  assert.doesNotMatch(readFileSync(join(dir, 'auth.json'), 'utf8'), /dummy-secret/);
+  await service.close();
+  const restored = await open();
+  t.after(() => restored.close());
+  const p = (await restored.catalog()).find(p => p.id === provider);
+  assert.equal(p.name, edit.name);
+  assert.equal(p.protocol, edit.protocol);
+  assert.equal(p.url, url);
+  assert.equal(p.connection, null);
+  assert.deepEqual(p.models.map(m => m.id), [sample.modelId]);
+});

@@ -12,15 +12,14 @@ async function api(action, input) {
 
 const order = ['anthropic', 'openai', 'deepseek', 'google', 'openai-codex', 'github-copilot', 'openrouter'];
 const rank = p => (p.connection || p.custom ? 0 : 100) + (order.includes(p.id) ? order.indexOf(p.id) : order.length);
-const matches = (item, query) => `${item.name} ${item.id}`.toLowerCase().includes(query.trim().toLowerCase());
-const state = { providers: [], current: null, group: 'chat', filter: '', query: '' };
+const state = { providers: [], current: null, group: 'chat', filter: '' };
 const view = createView(dispatch);
 let login, saving = false;
 
 function select(id) {
   state.current = state.providers.find(p => p.id === id) ?? null;
-  state.group = state.current?.models[0]?.type ?? 'chat';
-  state.query = '';
+  if (!id) state.filter = '';
+  state.group = 'chat';
   render();
 }
 
@@ -32,11 +31,20 @@ async function load(id, initial = false) {
 }
 
 function render(part) {
-  const { current, group, filter, query, providers } = state;
-  const visible = providers.filter(p => matches(p, filter) || p.models.some(m => matches(m, filter)));
-  const groups = ['chat', 'image', 'classifier'].map(type => ({ type, count: current?.models.filter(m => m.type === type).length ?? 0 }))
-    .filter(g => g.count || (g.type === 'chat' && current?.custom));
-  const models = current?.models.filter(m => m.type === group && matches(m, query)) ?? [];
+  const query = state.filter.trim().toLowerCase();
+  const matches = item => item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query);
+  const visible = state.providers.filter(p => matches(p) || p.models.some(matches));
+  if (part === 'filter') {
+    const exact = query && visible.find(p => p.name.toLowerCase() === query || p.id.toLowerCase() === query);
+    state.current = exact || (visible.includes(state.current) ? state.current : visible.find(matches) ?? visible[0] ?? null);
+  }
+  const { current } = state;
+  // A provider match shows its full catalog; a model match narrows both tabs and rows.
+  const list = !current ? [] : matches(current) ? current.models : current.models.filter(matches);
+  const groups = ['chat', 'image', 'classifier'].map(type => ({ type, count: list.filter(m => m.type === type).length }))
+    .filter(g => g.count || (g.type === 'chat' && current?.custom && !current.models.length));
+  if (!groups.some(g => g.type === state.group)) state.group = groups[0]?.type ?? 'chat';
+  const models = list.filter(m => m.type === state.group);
   view.render({ ...state, visible, groups, models }, part);
 }
 
@@ -100,9 +108,8 @@ async function dispatch(action, value) {
       case 'provider': return select(value);
       case 'overview': return select(null);
       case 'manage': return select(state.providers[0]?.id);
-      case 'filter': state.filter = value; return render('providers');
-      case 'query': state.query = value; return render('models');
-      case 'group': state.group = value; state.query = ''; return render('catalog');
+      case 'filter': state.filter = value; return render('filter');
+      case 'group': state.group = value; return render('catalog');
       case 'language': view.language(); return render();
       case 'oauth': return await signIn();
       case 'cancel': return await cancelLogin();

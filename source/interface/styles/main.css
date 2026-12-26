@@ -49,7 +49,6 @@ aside>.search{margin:2px 17px 0}
 .tools{margin:50px 0 19px;display:flex;align-items:center;gap:12px}
 .tools h2{font-size:18px;display:flex;gap:9px;align-items:center;font-weight:600;margin-right:auto;letter-spacing:.1px}
 .count{display:inline-flex;align-items:center;background:#f3f3f5;color:#707178;font-size:12px;line-height:21px;padding:0 7px;border-radius:6px;font-weight:500}
-.tools .search{width:clamp(160px,17vw,220px)}
 .table{border:1px solid #e6e7e9;border-radius:13px;overflow:hidden}
 .grid{display:grid;grid-template-columns:minmax(230px,1fr) 18% 18% 15% 17px;align-items:center;gap:8px;padding:0 21px}
 .head{height:42px;font-size:12px;color:#757780;background:#f9f9fa}
@@ -83,7 +82,12 @@ dialog p{color:#72747b;line-height:1.7;font-size:13px;margin:12px 0}
 dialog footer{display:flex;gap:10px;justify-content:flex-end;margin-top:25px}
 dialog footer button{min-width:70px}
 dialog .pair{display:flex;gap:14px}
-dialog .pair>*{flex:1;margin-top:0}
+dialog .pair>*{flex:1;min-width:0;margin:0 0 16px}
+dialog .pair>.field:has(select){flex:0 0 224px}
+dialog .pair+.field{margin-top:0}
+dialog h3{font-size:15px;margin:22px 0 15px;padding-top:18px;border-top:1px solid var(--line)}
+.provider-config span{overflow-wrap:anywhere;min-width:0}
+.model-actions{display:flex;gap:10px;grid-column:2}
 dialog .choice{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:13px 14px;margin-top:10px}
 .choice button{font-size:13px}
 .choice b{font-weight:500}
@@ -124,7 +128,6 @@ dialog .choice{display:flex;align-items:center;justify-content:space-between;bor
 .tools h2 button.active{color:#17181b;font-weight:600}
 .tools h2 button:only-child{font-size:18px}
 .tools h2 button:hover{color:#17181b;background:none}
-.tools .search{flex-shrink:1;min-width:100px}
 .more{grid-template-columns:120px 1fr;overflow-wrap:anywhere}
 .more button{justify-self:start}
 .model summary span{white-space:nowrap}
@@ -141,4 +144,4 @@ dialog h2,dialog p{overflow-wrap:anywhere}
 [role=status] button{margin-left:14px;color:#222}
 .device{display:block;letter-spacing:3px;font-size:20px;margin-bottom:16px;user-select:all}
 .auth-link{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:9px;background:var(--dark);color:white;text-decoration:none}
-@media(max-width:1180px){.wrap{width:92%}.tools .search{width:155px}.tools{gap:10px}.identity h1{font-size:23px}}
+@media(max-width:1180px){.wrap{width:92%}.tools{gap:10px}.identity h1{font-size:23px}}

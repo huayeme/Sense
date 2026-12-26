@@ -1,3 +1,7 @@
+export interface ProviderFields {
+  name: string; url: string; protocol: 'chat' | 'responses' | 'messages' | 'gemini';
+}
+
 export interface Model {
   id: string;
   name: string;
@@ -7,6 +11,7 @@ export interface Model {
   context?: number;
   maxOutput?: number;
   manual: boolean;
+  settings?: { displayName?: string; contextWindow?: number; maxTokens?: number; images: boolean; reasoning: boolean };
   thinking: ('off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max')[];
 }
 
@@ -14,6 +19,8 @@ export interface Provider {
   id: string;
   name: string;
   custom: boolean;
+  url?: string;
+  protocol?: ProviderFields['protocol'];
   models: Model[];
   oauth: boolean;
   key: boolean;
@@ -39,12 +46,11 @@ export interface Providers {
     prompt(signal: AbortSignal): Promise<string>;
   }): Promise<void>;
   logout(id: string): Promise<void>;
-  addProvider(input: {
-    name: string; url: string; key?: string; model: ModelInput;
-    protocol: 'chat' | 'responses' | 'messages' | 'gemini';
-  }): Promise<string>;
+  addProvider(input: ProviderFields & { key?: string; model: ModelInput }): Promise<string>;
+  editProvider(id: string, input: ProviderFields): Promise<void>;
   removeProvider(id: string): Promise<void>;
   addModel(id: string, model: ModelInput): Promise<void>;
+  editModel(id: string, originalId: string, model: ModelInput): Promise<void>;
   removeModel(id: string, modelId: string): Promise<void>;
   close(): Promise<void>;
 }

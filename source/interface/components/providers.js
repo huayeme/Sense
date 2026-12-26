@@ -35,7 +35,7 @@ export function createView(dispatch) {
   const modal = document.querySelector('dialog');
   const notice = document.querySelector('[role=status]');
   let authStep;
-  const search = (action, key, value) => `<label class="search">${icon('search')}<input type="search" autocomplete="off" aria-label="${t(key)}" placeholder="${t(key)}" data-search="${action}" value="${esc(value)}"></label>`;
+  const search = value => `<label class="search">${icon('search')}<input type="search" autocomplete="off" aria-label="${t('searchProviders')}" placeholder="${t('searchProviders')}" data-search="filter" value="${esc(value)}"></label>`;
   const media = input => input?.map(v => t(v === 'image' ? 'picture' : 'text')).join(' / ') ?? '—';
   const keyLabel = p => ['amazon-bedrock', 'github-copilot'].includes(p.id) ? 'token' : 'key';
   const empty = () => `<div class="empty">${t('empty')}</div>`;
@@ -64,15 +64,15 @@ export function createView(dispatch) {
         <div class="more"><span>${t('modelId')}</span><code>${esc(m.id)}</code>
           ${chat ? `<span>${t('input')}</span><div>${media(m.input)}</div>` : ''}
           ${think ? `<span>${t('thinking')}</span><div>${m.thinking.map(t).join(' / ')}</div>` : ''}
-          ${m.manual && chat ? button('dropModel', t('dropModel'), 'danger', m.id) : ''}
+          ${m.manual && chat ? `<div class="model-actions">${button('editModel', t('editModel'), '', m.id)}${button('dropModel', t('dropModel'), 'danger', m.id)}</div>` : ''}
         </div></details>`;
     }).join('');
   }
 
   function catalog(state) {
-    const { groups, group, query } = state;
+    const { groups, group } = state;
     const tabs = groups.map(g => button('group', t(g.type) + count(g.count), g.type === group ? 'active' : '', g.type)).join('');
-    return `<div class="tools"><h2>${tabs}</h2>${search('query', 'searchModels', query)}
+    return `<div class="tools"><h2>${tabs}</h2>
       ${group === 'chat' ? button('addModel', icon('plus') + t('addModel'), 'dark') : ''}</div>
       <div class="table">${rows(state)}</div>`;
   }
@@ -94,24 +94,27 @@ export function createView(dispatch) {
   }
 
   function render(state, part) {
-    if (part === 'providers') { aside.querySelector('.providers').innerHTML = sidebar(state); return; }
-    if (part === 'models') { main.querySelector('.table').innerHTML = rows(state); return; }
     if (part === 'catalog') { main.querySelector('.catalog').innerHTML = catalog(state); return; }
     document.documentElement.lang = language;
     document.title = `${t('title')} · Sense`;
     notice.hidden = true;
-    const previous = aside.querySelector('.providers')?.scrollTop ?? 0;
     const p = state.current;
-    aside.innerHTML = brand + (p ? `${search('filter', 'searchProviders', state.filter)}<div class="providers">${sidebar(state)}</div>
-      <div class="pinned">${button('custom', icon('plus') + t('custom'))}</div>` :
-      `<div class="folder"><div class="group">${t('settings')}</div>${button('manage', t('title') + icon('arrow'), 'provider selected')}</div>`);
-    if (p) {
-      aside.querySelector('.providers').scrollTop = previous;
-      aside.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+    const browsing = p || state.filter;
+    if (part === 'filter') {
+      // Preserve the search input, caret and IME composition while updating both panels.
+      aside.querySelector('.providers').innerHTML = sidebar(state);
+    } else {
+      const previous = aside.querySelector('.providers')?.scrollTop ?? 0;
+      aside.innerHTML = brand + (browsing ? `${search(state.filter)}<div class="providers">${sidebar(state)}</div>
+        <div class="pinned">${button('custom', icon('plus') + t('custom'))}</div>` :
+        `<div class="folder"><div class="group">${t('settings')}</div>${button('manage', t('title') + icon('arrow'), 'provider selected')}</div>`);
+      if (browsing) aside.querySelector('.providers').scrollTop = previous;
     }
-    main.innerHTML = `<div class="crumb">${p ? button('overview', icon('back') + t('settings'), 'return') + icon('arrow') + `<span>${t('title')}</span>` : t('settings')}
+    aside.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+    const content = p ? identity(p) + `<div class="catalog">${catalog(state)}</div>` : browsing ? empty() : overview(state.providers);
+    main.innerHTML = `<div class="crumb">${browsing ? button('overview', icon('back') + t('settings'), 'return') + icon('arrow') + `<span>${t('title')}</span>` : t('settings')}
       ${button('language', language === 'en' ? '中文' : 'English', 'language')}</div>
-      <div class="scroll"><div class="wrap">${p ? identity(p) + `<div class="catalog">${catalog(state)}</div>` : overview(state.providers)}</div></div>`;
+      <div class="scroll"><div class="wrap">${content}</div></div>`;
   }
 
   const field = (name, label, type = 'text', optional = false, placeholder = '') =>
@@ -119,10 +122,32 @@ export function createView(dispatch) {
   const footer = label => `<footer>${button('cancel', t('cancel'))}<button type="submit" class="dark">${t(label)}</button></footer>`;
   const form = (action, content, label) => `<form data-submit="${action}" autocomplete="off">${content}${footer(label)}</form>`;
 
-  function open(title, content) {
+  function modelFields() {
+    return `<div class="model-fields">
+      <div class="pair">${field('modelId', 'modelId')}${field('displayName', 'displayName', 'text', true)}</div>
+      <div class="pair">${field('contextWindow', 'context', 'number', true, '128000')}${field('maxTokens', 'maxOutput', 'number', true, '16384')}</div>
+      <div class="options"><label class="option"><input name="images" type="checkbox">${t('vision')}</label>
+      <label class="option"><input name="reasoning" type="checkbox">${t('reasoning')}</label></div></div>`;
+  }
+
+  function providerFields() {
+    return `<div class="pair">${field('name', 'name')}
+      <label class="field">${t('protocol')}<select name="protocol">
+        <option value="chat">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option>
+        <option value="messages">Anthropic Messages</option><option value="gemini">Google Generative AI</option></select></label></div>` +
+      field('url', 'url', 'url', false, 'https://example.com/v1');
+  }
+
+  function open(title, content, values = {}) {
     modal.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${button('cancel', icon('close', t('close')), 'plain')}</header>
       ${content}<div role="alert" hidden></div>`;
+    for (const [key, value] of Object.entries(values)) {
+      const el = modal.querySelector('form').elements.namedItem(key);
+      if (el.type === 'checkbox') el.checked = value;
+      else el.value = value ?? '';
+    }
     if (!modal.open) modal.showModal();
+    modal.scrollTop = 0;
     modal.querySelector('input:not([type=hidden]),select')?.focus();
   }
 
@@ -131,16 +156,19 @@ export function createView(dispatch) {
     const credential = () => field('key', keyLabel(p), 'password') + p.fields.map(k => field(k, k)).join('');
     switch (action) {
       case 'custom':
-        return open(t('custom'), form('providers/add', field('name', 'name') +
-          `<label class="field">${t('protocol')}<select name="protocol">
-            <option value="chat">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option>
-            <option value="messages">Anthropic Messages</option><option value="gemini">Google Generative AI</option></select></label>` +
-          field('url', 'url', 'url', false, 'https://example.com/v1') + field('key', 'key', 'password', true) + field('modelId', 'modelId'), 'add'));
+        return open(t('custom'), form('providers/add', providerFields() + field('key', 'key', 'password', true) +
+          `<h3>${t('addModel')}</h3>` + modelFields(), 'add'));
+      case 'editProvider':
+        return open(t(action), form('providers/edit', providerFields() +
+          (p.connection === 'key' ? `<p>${t('changeUrlHint')}</p>` : ''), 'save'),
+        { name: p.name, url: p.url, protocol: p.protocol });
       case 'addModel':
-        return open(`${t('addModel')} · ${name}`, form('models/add', field('modelId', 'modelId') + field('displayName', 'displayName', 'text', true) +
-          `<div class="pair">${field('contextWindow', 'context', 'number', true, '128000')}${field('maxTokens', 'maxOutput', 'number', true, '16384')}</div>
-          <div class="options"><label class="option"><input name="images" type="checkbox">${t('vision')}</label>
-          <label class="option"><input name="reasoning" type="checkbox">${t('reasoning')}</label></div>`, 'add'));
+        return open(`${t(action)} · ${name}`, form('models/add', modelFields(), 'add'));
+      case 'editModel': {
+        const model = p.models.find(m => m.type === 'chat' && m.id === value);
+        return open(`${t(action)} · ${name}`, form('models/edit', `<input type="hidden" name="originalId">` + modelFields(), 'save'),
+          { originalId: model.id, modelId: model.id, ...model.settings });
+      }
       case 'dropModel':
         return open(t(action), form('models/remove', `<p><code>${esc(value)}</code></p><input type="hidden" name="modelId" value="${esc(value)}">`, 'confirm'));
       case 'connect':
@@ -149,7 +177,8 @@ export function createView(dispatch) {
           ${p.oauth && p.key ? `<div class="or">${t('or')}</div>` : ''}
           ${p.key ? form('key', credential() + `<p>${t('keyHint')}</p>`, 'saveKey') : ''}</div>`);
       case 'manageConnection':
-        return open(`${t('manage')} · ${name}`, (p.oauth ? `<div class="choice">${t('oauth')}${button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'))}</div>` : '') +
+        return open(`${t('manage')} · ${name}`, (p.custom ? `<div class="choice provider-config"><span>${esc(p.url)}</span>${button('editProvider', t('editProvider'))}</div>` : '') +
+          (p.oauth ? `<div class="choice">${t('oauth')}${button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'))}</div>` : '') +
           (p.key ? `<div class="choice">${t(keyLabel(p))}${button('key', t(p.connection === 'key' ? 'changeKey' : 'useKey'))}</div>` : '') +
           `<footer>${p.custom ? button('dropProvider', t('dropProvider'), 'danger') : ''}${p.connection && p.connection !== 'local' ? button('logout', t('logout'), 'danger') : ''}</footer>`);
       case 'key': return open(name, form('key', credential() + `<p>${t('keyHint')} ${p.connection ? t('replace') : ''}</p>`, 'saveKey'));
