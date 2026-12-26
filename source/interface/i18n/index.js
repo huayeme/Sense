@@ -11,11 +11,11 @@ const labels = {
   token: ['访问令牌', 'Access token'],
   googleTerms: ['Google AI Ultra 适用免费服务条款，Google 可能记录和审核提示词与回复。', 'Google AI Ultra uses Google’s Unpaid Services terms. Google may log and review prompts and responses.'],
   again: ['重新授权', 'Sign in again'], changeKey: ['更换密钥', 'Replace key'], useKey: ['使用密钥', 'Use API key'],
-  saveKey: ['保存密钥', 'Save key'], keyHint: ['仅保存在本机。保存不会发送测试消息。', 'Stored locally. Saving does not send a test message.'],
+  saveKey: ['保存密钥', 'Save key'], keyHint: ['仅保存在运行 Sense 的设备上。保存不会发送测试消息。', 'Stored on the device running Sense. Saving does not send a test message.'],
   replace: ['成功后将替换当前凭据。', 'Replaces the current credential on success.'],
   or: ['或', 'or'], logout: ['移除连接', 'Disconnect'], dropProvider: ['删除服务商', 'Delete provider'],
-  logoutHint: ['仅移除本机凭据，保留模型配置，不会撤销服务商端的授权。', 'Remove local credentials only. Models and provider-side authorization are retained.'],
-  dropProviderHint: ['同时删除此自定义服务商的模型配置和本机凭据。', 'Also delete this provider’s model definitions and local credentials.'],
+  logoutHint: ['仅移除 Sense 保存的凭据，保留模型配置，不会撤销服务商端的授权。', 'Remove credentials stored by Sense only. Models and provider-side authorization are retained.'],
+  dropProviderHint: ['同时删除此自定义服务商的模型配置和 Sense 保存的凭据。', 'Also delete this provider’s models and credentials stored by Sense.'],
   account: ['账号 ID', 'Account ID'], gateway: ['网关 ID', 'Gateway ID'], resource: ['Azure 资源名称', 'Azure resource name'],
   chat: ['对话模型', 'Chat'], image: ['图像生成', 'Images'], classifier: ['决策模型', 'Decision'],
   addModel: ['添加模型', 'Add model'], dropModel: ['删除模型', 'Remove model'], name: ['名称', 'Name'],
@@ -40,7 +40,7 @@ const labels = {
   offline: ['无法连接到 Sense。', 'Unable to reach Sense.'],
   unknown: ['配置已变化，请刷新页面。', 'The configuration changed. Reload the page.'],
   readonly: ['内置项目不能删除。', 'Built-in items cannot be removed.'],
-  forbidden: ['请从本机打开 Sense。', 'Open Sense on this computer.'],
+  forbidden: ['请使用运行 Sense 的设备 IP 地址访问。', 'Open Sense using its server IP address.'],
 };
 
 export function translate(language, key) {

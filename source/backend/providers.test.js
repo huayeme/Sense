@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { get } from 'node:http';
 import { openProviders } from '../adapter/index.js';
 import { providerService } from './providers.js';
 import { createSite } from './server.js';
@@ -105,6 +106,22 @@ test('HTTP serves only application assets, rejects cross-origin writes and unsaf
   const catalog = await (await fetch(`${base}/api/catalog`)).json();
   assert.doesNotMatch(JSON.stringify(catalog), /not-a-real-credential/);
   assert.equal(catalog.find(p => p.id === provider).connection, 'key');
+});
+
+test('accept the actual destination IP but not a forged Host on another interface', async t => {
+  const site = createSite({ catalog: async () => [], close() {} });
+  // Exercise the destination-IP check without exposing the test server to the LAN.
+  site.server.listen(0, '127.0.0.2');
+  await once(site.server, 'listening');
+  t.after(() => site.close());
+  const port = site.server.address().port;
+  const url = `http://127.0.0.2:${port}`;
+  assert.equal((await fetch(`${url}/api/catalog`, { headers: { origin: url } })).status, 200);
+  for (const host of ['localhost', '127.0.0.1', 'example.org']) {
+    const [res] = await once(get(url, { headers: { host: `${host}:${port}` } }), 'response');
+    res.resume();
+    assert.equal(res.statusCode, 403);
+  }
 });
 
 test('OAuth bridge handles manual callback, device code, cancellation and exclusive tickets', async () => {

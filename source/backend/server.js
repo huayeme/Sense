@@ -40,9 +40,12 @@ export function createSite(adapter) {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     const { host, origin } = req.headers;
-    const port = req.socket.localPort;
-    const allowed = ['127.0.0.1', '[::1]', 'localhost'].map(name => `${name}:${port}`);
-    if (!allowed.includes(host) || (origin && origin !== `http://${host}`)) return send(res, 403, { error: 'forbidden' });
+    // A wildcard listener accepts the IP the client actually connected to, not arbitrary hosts.
+    const { localAddress, localPort } = req.socket;
+    const address = localAddress === '::1' ? '[::1]' : localAddress;
+    const loopback = address === '127.0.0.1' || address === '[::1]';
+    const validHost = host === `${address}:${localPort}` || (loopback && host === `localhost:${localPort}`);
+    if (!validHost || (origin && origin !== `http://${host}`)) return send(res, 403, { error: 'forbidden' });
     try {
       const path = req.url;
       if (path.startsWith('/api/')) {
@@ -78,7 +81,7 @@ if (import.meta.main) {
     throw new Error('Use ./sense start');
   }
   const { host, port } = loadConfig();
-  if (!['127.0.0.1', '::1'].includes(host)) throw new Error('Credential management requires a loopback address.');
+  if (!['127.0.0.1', '::1', '0.0.0.0'].includes(host)) throw new Error('Unsupported listen address.');
   const site = createSite(await openProviders());
   site.server.listen(port, host, () => console.log(`Sense http://${host === '::1' ? '[::1]' : host}:${port}/`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => site.close());
