@@ -14,15 +14,17 @@ button:focus-visible,label:focus-visible{outline:2px solid #9aa1ad}
 svg{vertical-align:middle;flex:none}
 .i{width:17px;height:17px;display:inline-block;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 body{display:flex;min-width:1024px;height:100vh;height:100dvh;overflow:hidden}
-aside{width:320px;background:var(--bg);border-right:1px solid #e8e8e9;display:flex;flex-direction:column;flex-shrink:0}
+aside{--inset:17px;container-type:inline-size;width:320px;background:var(--bg);border-right:1px solid #e8e8e9;display:flex;flex-direction:column;flex-shrink:0}
 .splitter{position:relative;z-index:1;flex:0 0 10px;margin-inline:-5px;cursor:col-resize;touch-action:none;user-select:none}
 .splitter:is(:hover,:focus-visible,:active)::before{content:'';position:absolute;inset:0 auto 0 4px;width:1px;background:#797b82}
 .brand{height:76px;display:flex;align-items:center;gap:10px;font-size:23px;font-weight:630;letter-spacing:-1px;color:#141517;margin:0 25px;flex-shrink:0}
 .brand img{width:29px;height:29px}
 .search{height:36px;border-radius:9px;border:1px solid #e2e3e5;display:flex;gap:8px;align-items:center;padding:0 11px;background:white;color:#898b91;font-size:13px;flex-shrink:0}
 .search .i{width:16px;height:16px}
-aside>.search{margin:2px 17px 0}
-.providers{padding:0 13px 16px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#dfdfe1 transparent;flex:auto}
+aside>.search{margin:2px var(--inset) 0}
+.providers{padding:0 0 16px var(--inset);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#dfdfe1 transparent;flex:auto}
+/* Size against the sidebar so a non-overlay scrollbar uses the right inset. */
+.providers>:is(.provider,.empty){width:calc(100cqi - 2 * var(--inset))}
 .group{margin:24px 12px 9px;font-size:12px;color:var(--muted);font-weight:500}
 .provider{height:42px;display:flex;align-items:center;padding:0 11px;border-radius:9px;gap:12px;border:1px solid transparent;white-space:nowrap;margin:3px 0;color:#414248;transition:background .13s}
 .provider:hover{background:#efeff1}
@@ -30,7 +32,7 @@ aside>.search{margin:2px 17px 0}
 .logo{width:21px;height:21px;display:grid;place-items:center;flex:none;font-size:21px;color:var(--ink,#18191a);line-height:1}
 .logo svg{width:100%;height:100%}
 .provider .live{height:6px;width:6px;border-radius:50%;background:#38a17a;margin-left:auto;flex:none}
-.pinned{flex:none;background:#f8f8f9;padding:14px 17px 17px;border-top:1px solid #e8e8ea}
+.pinned{flex:none;background:#f8f8f9;padding:14px var(--inset) 17px;border-top:1px solid #e8e8ea}
 .pinned button{width:100%;height:38px}
 .pinned .i{width:16px}
 .page{display:flex;min-width:0;flex:1;flex-direction:column}
