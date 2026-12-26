@@ -6,6 +6,14 @@
 
 界面只发送事件和表单数据，例如 `submit` 携带 `{ intent: 'addModels', fields: { models: [...] } }`。前端在 `source/frontend/app.js` 将意图映射为请求，补充服务商 ID 或授权票据；不接受任意路径。新增表单意图时同步更新 `SubmitIntent`、前端映射及测试。
 
+## 首页与设置
+
+`/` 打开首页，`/#settings`、`/#providers`、`/#workspace` 分别打开对话、服务商与模型、工作区。对话偏好只保存在本浏览器；模型启用状态仍由服务端保存。模型选择使用服务商 ID 与模型 ID 的组合，仅列出已启用的对话模型。
+
+输入文字后可点眼睛按钮预览 Markdown。草稿和附件仅在当前页面内保留，刷新即清空；未接入对话发送和工具执行。公式、代码和图表在本地排版，外部图片需手动加载。
+
+`GET /api/workspace` → `{ "path": "./data/workspace" }`。只读，返回默认工作区目录；项目外的目录显示绝对路径，不提供配置文件或目录内容。
+
 ## 目录
 
 `GET /api/catalog` → 服务商数组。`id` 标识接入项，`name` 为显示名，`custom` 表示自定义。`oauth`、`key` 是支持的认证方式，`fields` 是密钥额外所需字段。`connection` 表示本机配置：`null`、`oauth`、`key` 或免密接口 `local`，不是连通性或计费验证结果。

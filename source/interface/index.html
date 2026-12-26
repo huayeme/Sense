@@ -1,20 +1,114 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=1280">
-  <title>Sense</title>
-  <link rel="icon" href="/icons/sense.svg">
-  <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/dropdown.js"></script>
-  <script type="module" src="/app.js"></script>
-</head>
-<body>
-  <aside id="sidebar"></aside>
-  <div class="splitter" role="separator" aria-controls="sidebar" aria-orientation="vertical" tabindex="0"></div>
-  <main class="page"></main>
-  <dialog aria-labelledby="dialog-title"></dialog>
-  <div role="status" hidden></div>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
+    <title>Sense</title>
+    <link rel="icon" href="/icons/sense.svg" />
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/settings.css" />
+    <link rel="stylesheet" href="/activity.css" />
+    <link rel="stylesheet" href="/katex/katex.min.css" />
+    <link rel="stylesheet" href="/markdown.css" />
+    <script defer src="/marked.js"></script>
+    <script defer src="/marked-cjk.js"></script>
+    <script defer src="/highlight.js"></script>
+    <script defer src="/powershell.js"></script>
+    <script defer src="/katex/katex.min.js"></script>
+    <script defer src="/marked-footnote.js"></script>
+    <script type="module" src="/dropdown.js"></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div id="app" class="blank">
+      <aside>
+        <div class="brand row">
+          <img src="/icons/sense.svg" alt="" />Sense<button
+            class="icon"
+            id="collapse"
+            title="收起侧栏"
+            data-icon="panel"
+          ></button>
+        </div>
+        <button id="new" data-icon="plus">新建对话</button>
+        <div id="chats"></div>
+        <footer><button id="prefsBtn" data-icon="settings">系统设置</button></footer>
+      </aside>
+      <div id="split"></div>
+      <div id="veil"></div>
+      <main>
+        <header class="row">
+          <button class="icon" id="expand" title="展开侧栏" data-icon="panel"></button>
+          <div class="grow clip" id="title">新对话</div>
+          <button class="icon" title="全局搜索" id="search" data-icon="search"></button>
+        </header>
+        <div id="timeline"><div id="stream"></div></div>
+        <div id="dock">
+          <h1 id="greeting"></h1>
+          <div id="composer">
+            <div id="attachments"></div>
+            <textarea rows="1" id="prompt" placeholder="输入消息…" aria-label="输入消息"></textarea>
+            <div id="bar" class="row">
+              <input id="files" type="file" multiple hidden /><button
+                class="icon"
+                id="add"
+                title="添加附件"
+                data-icon="plus"
+              ></button
+              ><span class="divider"></span><button id="model"></button
+              ><button id="level" title="思考等级"></button
+              ><button
+                class="icon"
+                id="preview"
+                title="预览 Markdown"
+                aria-pressed="false"
+                hidden
+                data-icon="eye"
+              ></button
+              ><button class="icon" id="send" title="尚未接入对话，草稿不会发送" disabled data-icon="up"></button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <dialog id="settings" aria-labelledby="settings-title" closedby="any">
+      <header class="row">
+        <span tabindex="-1" autofocus id="settings-title" class="grow">系统设置</span
+        ><button id="language" data-action="language">English</button
+        ><button class="icon" id="close" title="关闭设置" data-icon="x"></button>
+      </header>
+      <div class="options">
+        <nav aria-label="设置分类"></nav>
+        <div id="prefs">
+          <article id="general"></article>
+          <article id="provider-page" hidden>
+            <div role="status" hidden></div>
+            <div id="provider-content"></div>
+            <div id="provider-form" hidden></div>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="global">
+      <div class="row">
+        <span data-icon="search"></span
+        ><input class="grow" id="query" placeholder="搜索会话、消息和设置" aria-label="全局搜索" /><button
+          class="icon"
+          title="关闭搜索"
+          id="cancel"
+          data-icon="x"
+        ></button>
+      </div>
+      <div id="results"></div>
+    </dialog>
+    <div id="menu" hidden></div>
+    <dialog id="image-view" aria-label="图片预览">
+      <div class="row">
+        <button type="button" id="zoom" aria-pressed="false"></button
+        ><button type="button" class="icon" aria-label="关闭图片" autofocus></button>
+      </div>
+      <div class="image-stage"></div>
+    </dialog>
+  </body>
 </html>

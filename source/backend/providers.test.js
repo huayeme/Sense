@@ -440,3 +440,25 @@ test('manual model edits preserve selections, removal clears them, switching nev
   try { assert.equal(db.prepare('SELECT COUNT(*) AS n FROM enabled_models').get().n, 0); }
   finally { db.close(); }
 });
+
+test('the home page serves local assets, exposes only the workspace path, and isolates diagram rendering', async t => {
+  const {open}=fixture(t);
+  const site=createSite(await open(),undefined,'./data/workspace');
+  site.server.listen(0,'127.0.0.1');
+  await once(site.server,'listening');
+  t.after(()=>site.close());
+  const base=`http://127.0.0.1:${site.server.address().port}`;
+  const home=await fetch(base);
+  const page=await home.text();
+  assert.match(page,/id="composer"/);
+  assert.match(page,/<dialog id="settings"/);
+  assert.doesNotMatch(page,/示例项目|阅读周报|模拟授权|<script>/);
+  assert.match(home.headers.get('content-security-policy'),/script-src 'self';/);
+  for(const path of [...Array.from(page.matchAll(/(?:src|href)="(\/[^" ]+)"/g),m=>m[1]),'/providers.js','/common.js','/home.js','/activities.js','/markdown.js','/diagram.js','/mermaid.min.js','/katex/fonts/KaTeX_Main-Regular.woff2']){
+    const res=await fetch(base+path);assert.equal(res.status,200,path);await res.arrayBuffer();
+  }
+  const diagram=await fetch(base+'/diagram.html');
+  assert.match(diagram.headers.get('content-security-policy'),/sandbox allow-scripts$/);
+  assert.deepEqual(await (await fetch(base+'/api/workspace')).json(),{path:'./data/workspace'});
+  for(const path of ['/vendor/mermaid/LICENSE','/node_modules/marked/package.json','/temp/sense-preview.html','/katex/fonts/LICENSE'])assert.equal((await fetch(base+path)).status,404);
+});

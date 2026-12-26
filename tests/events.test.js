@@ -19,6 +19,7 @@ const hooks = registerHooks({
 // Emulate only the controls used by the event contracts.
 class Control {
   listeners = {};
+  classList = { add() {}, remove() {} };
   addEventListener(name, fn) { this.listeners[name] = fn; }
   querySelector() { return null; }
   querySelectorAll() { return []; }
@@ -26,7 +27,8 @@ class Control {
   removeAttribute() {}
   close() {}
   showModal() {}
-  replaceChildren() {}
+  replaceChildren() { this.innerHTML = ''; }
+  closest() { return null; }
 }
 globalThis.HTMLElement = Control;
 globalThis.HTMLInputElement = class extends Control {};
@@ -43,7 +45,7 @@ globalThis.window = new EventTarget();
 const modal = new Control();
 modal.querySelector = selector => selector === 'form' ? { elements: { namedItem: () => new HTMLInputElement() } } : null;
 globalThis.document = Object.assign(new Control(), {
-  documentElement: {}, querySelector: selector => selector === 'dialog' ? modal : new Control(),
+  documentElement: {}, querySelector: selector => selector === '#provider-form' ? modal : new Control(),
 });
 const submit = intent => modal.listeners.submit({ preventDefault() {}, target: new HTMLFormElement(intent) });
 
@@ -64,18 +66,23 @@ test('the interface emits semantic intents, never API routes', async () => {
   }
 });
 
-test('credential labels and authorization notices follow capabilities, not brand IDs', async () => {
+test('credential labels and authorization notices follow capabilities, not brand IDs', async t => {
+  const area = new Control();
+  const content = new Control();
+  content.querySelector = () => area;
+  t.mock.method(document, 'querySelector', selector => selector === '#provider-content' ? content : modal);
   const { createView } = await import('/ui.js');
   const view = createView(async () => {});
   const fields = { id: 'example', name: 'Example', key: true, oauth: true, fields: [], credentialType: 'token', notice: 'googleTerms' };
+
   for (const action of ['connect', 'manageConnection']) {
     view.dialog(action, fields);
-    assert.match(modal.innerHTML, /访问令牌|Access token/);
-    assert.match(modal.innerHTML, /Google AI Ultra/);
+    assert.match(area.innerHTML, /访问令牌|Access token/);
+    assert.match(area.innerHTML, /Google AI Ultra/);
     view.dialog(action, { ...fields, id: 'google-ai-ultra', notice: undefined });
-    assert.doesNotMatch(modal.innerHTML, /Google AI Ultra/);
+    assert.doesNotMatch(area.innerHTML, /Google AI Ultra/);
     view.dialog(action, { ...fields, id: 'github-copilot', credentialType: 'key' });
-    assert.match(modal.innerHTML, /API key/i);
+    assert.match(area.innerHTML, /API key/i);
   }
 });
 
@@ -110,10 +117,10 @@ test('the add button follows the provider capability and the active model group'
   const catalog = new Control();
   const main = new Control();
   main.querySelector = () => catalog;
-  t.mock.method(document, 'querySelector', selector => selector === 'main' ? main : new Control());
+  t.mock.method(document, 'querySelector', selector => selector === '#provider-content' ? main : new Control());
   const view = createView(async () => {});
   for (const [group, canAddModel, visible] of [['chat', false, false], ['chat', true, true], ['image', true, false]]) {
-    view.render({ current: { canAddModel }, group, groups: [], models: [] }, 'catalog');
+    view.render({ current: { id: 'example', name: 'Example', canAddModel }, group, groups: [], models: [] }, 'catalog');
     assert.equal(catalog.innerHTML.includes('data-action="addModel"'), visible);
   }
 });
@@ -123,11 +130,11 @@ test('model information and switches are visible without expanding a row', async
   const catalog = new Control();
   const main = new Control();
   main.querySelector = () => catalog;
-  t.mock.method(document, 'querySelector', selector => selector === 'main' ? main : new Control());
+  t.mock.method(document, 'querySelector', selector => selector === '#provider-content' ? main : new Control());
   const events = [];
   const view = createView(async (...event) => { events.push(event); });
   const model = { name: 'Example', id: 'test/id', input: ['text', 'image'], thinking: ['low', 'high'], enabled: true, manual: true };
-  view.render({ group: 'chat', groups: [], models: [model] }, 'catalog');
+  view.render({ current: { id: 'example', name: 'Example' }, group: 'chat', groups: [], models: [model] }, 'catalog');
   assert.doesNotMatch(catalog.innerHTML, /<details|<summary/);
   assert.match(catalog.innerHTML, /<code>test\/id<\/code>/);
   assert.match(catalog.innerHTML, /Text \/ Image|文字 \/ 图片/);
@@ -145,7 +152,7 @@ test('a failed switch restores the previous state without reloading the catalog'
   const main = new Control();
   main.querySelector = () => catalog;
   const notice = new Control();
-  t.mock.method(document, 'querySelector', selector => selector === 'main' ? main : notice);
+  t.mock.method(document, 'querySelector', selector => selector === '#provider-content' ? main : notice);
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (path, options) => {
     requests.push([path, options.body && JSON.parse(options.body)]);
@@ -155,6 +162,14 @@ test('a failed switch restores the previous state without reloading the catalog'
   });
   await import('../source/frontend/app.js?switch');
   await setImmediate();
+  // The popup starts at the provider directory; open a detail before toggling.
+  const oldElement = globalThis.Element;
+  globalThis.Element = Control;
+  t.after(() => { globalThis.Element = oldElement; });
+  const provider = Object.assign(new HTMLButtonElement(), {
+    dataset: { action: 'provider', value: 'test' }, closest() { return this; },
+  });
+  document.listeners.click({ target: provider });
   const target = Object.assign(new HTMLInputElement(), { dataset: { modelId: 'demo' }, checked: false });
   await main.listeners.change({ target });
   assert.deepEqual(requests, [

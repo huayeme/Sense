@@ -36,16 +36,17 @@ export type ViewEvent =
   | [Exclude<ButtonAction, 'provider' | 'group'>, string?]
   | ['provider' | 'group' | 'filter', string]
   | ['toggleModel', { modelId: string; enabled: boolean }]
-  | ['pagehide']
+  | ['pagehide' | 'workspace']
   | ['submit', { intent: SubmitIntent; fields: FormFields }];
 export type Dispatch = (...event: ViewEvent) => Promise<void>;
 export function createView(dispatch: Dispatch): {
-  render(state: ViewState, part?: 'filter' | 'catalog'): void;
+  render(state: ViewState, part?: 'filter' | 'catalog' | 'enabled'): void;
   dialog(action: Dialog, provider: ProviderView | null, value?: string): void;
   authorize(step: AuthorizationStep): void;
   error(code: string): void;
   busy(active: boolean): void;
   close(): void;
   language(): void;
+  workspace(path: string): void;
   loading(): void;
 };

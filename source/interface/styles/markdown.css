@@ -1,0 +1,417 @@
+/* 回复排版仅作用于正文，工具输出和用户消息保留原样。 */
+.markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.markdown :where(p, h1, h2, h3, h4, h5, h6, ol, ul, blockquote, pre, hr) {
+  margin: 0;
+}
+.markdown :where(p, h1, h2, h3, h4, h5, h6, ol, ul, blockquote, .code-frame, hr, .table-wrap) + * {
+  margin-top: 10px;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.markdown h1 {
+  font-size: 18px;
+}
+.markdown h2 {
+  font-size: 16px;
+}
+.markdown * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 20px;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 7px;
+}
+.markdown strong,
+.markdown th {
+  font-weight: 600;
+}
+.markdown a {
+  color: #2e6058;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: #a6c1bb;
+}
+.markdown a:hover {
+  text-decoration-color: currentColor;
+}
+.markdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.markdown li {
+  padding-left: 2px;
+}
+.markdown li + li,
+.markdown li > :is(ul, ol) {
+  margin-top: 4px;
+}
+.markdown li::marker {
+  color: #747470;
+}
+.markdown li:has(> input[type='checkbox']:first-child) {
+  list-style: none;
+}
+.markdown input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin: 0 7px 0 -21px;
+  accent-color: #565653;
+}
+.markdown blockquote {
+  padding: 1px 0 1px 14px;
+  border-left: 3px solid #d9d9d5;
+  color: #60605b;
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin-block: 18px;
+}
+.markdown code,
+.markdown pre {
+  font: 14px/1.65 var(--font-mono);
+  tab-size: 2;
+}
+.markdown :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f3f3f1;
+  white-space: break-spaces;
+}
+.markdown .code-frame {
+  background: #f7f7f5;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.markdown .code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 0 15px;
+  gap: 10px;
+  color: #696965;
+  font-size: 13px;
+  font-weight: 500;
+}
+.markdown .code-bar .icon {
+  min-height: 32px;
+  width: 32px;
+}
+.markdown .code-bar svg {
+  width: 16px;
+  height: 16px;
+}
+.markdown .code-bar [data-copied] {
+  color: #27734d;
+}
+.markdown pre {
+  padding: 4px 15px 13px;
+  color: #343431;
+  white-space: pre;
+  line-height: 1.65;
+}
+.markdown .hljs-comment,
+.markdown .hljs-quote {
+  color: #71716b;
+}
+.markdown :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag) {
+  color: #864589;
+}
+.markdown :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-tag) {
+  color: #237154;
+}
+.markdown :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-deletion) {
+  color: #a14b27;
+}
+.markdown :is(.hljs-title, .hljs-built_in, .hljs-name, .hljs-type, .hljs-selector-class) {
+  color: #325d9a;
+}
+.markdown :is(.hljs-attr, .hljs-variable, .hljs-attribute, .hljs-selector-id) {
+  color: #116971;
+}
+.markdown pre,
+.markdown .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d8d8d4 transparent;
+}
+.markdown table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.markdown :is(th, td) {
+  border-bottom: 1px solid var(--border);
+  padding: 7px 12px;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.markdown :is(th, td):not([align]) {
+  text-align: left;
+}
+.markdown thead th {
+  color: #454542;
+  background: #f7f7f5;
+  border-bottom: 0;
+}
+.markdown th:first-child {
+  border-top-left-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+.markdown th:last-child {
+  border-top-right-radius: 9px;
+  border-bottom-right-radius: 9px;
+}
+.markdown img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+}
+/* Markdown */
+.markdown .katex {
+  font-size: 1.08em;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.markdown .katex .cjk_fallback {
+  font-family: var(--font-sans);
+}
+.markdown :not(.katex-display) > .katex {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.markdown .katex-display {
+  overflow: auto hidden;
+  padding: 4px 0;
+  margin: 12px 0;
+  scrollbar-width: thin;
+}
+.markdown .katex svg {
+  stroke: none;
+  fill: currentColor;
+  vertical-align: initial;
+}
+.markdown sup a,
+.markdown .footnotes a[href^='#'] {
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0 2px;
+}
+.markdown .footnotes {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 15px;
+  color: #656560;
+  font-size: 13px;
+}
+.markdown .footnotes h2 {
+  font-size: 13px;
+  font-weight: 500;
+}
+.markdown .footnotes ol {
+  padding-left: 20px;
+}
+.markdown .footnotes li::marker {
+  color: inherit;
+}
+.markdown .table-wrap th:last-child {
+  position: relative;
+}
+.markdown .table-wrap :is(th, td):last-child {
+  padding-right: 43px;
+}
+.markdown .copy-table {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 4px;
+  width: 32px;
+  min-height: 32px;
+}
+.markdown .copy-table svg {
+  width: 16px;
+  height: 16px;
+}
+.markdown .copy-table[data-copied] {
+  color: #27734d;
+}
+.markdown .code-bar .clip {
+  margin-right: auto;
+}
+.markdown .code-bar {
+  gap: 1px;
+}
+.markdown .code-frame:not(.nowrap) pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.markdown .nowrap [data-act='wrap'] {
+  color: #969692;
+}
+/* 代码本身始终按实际宽度排版，只裁切外层视口。 */
+.markdown pre > code {
+  display: block;
+}
+.markdown .folded pre {
+  max-height: calc(12lh + 4px);
+  overflow-y: clip;
+  padding-bottom: 0;
+}
+.markdown :is(pre, code),
+.activity :is(pre, .change, .hint, .raw-command) {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+.markdown .fold-toggle {
+  width: 100%;
+  font-size: 13px;
+  gap: 5px;
+  color: #575753;
+  min-height: 36px;
+  border-radius: 0 0 10px 10px;
+}
+.markdown .fold-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+.markdown .code-frame:not(.folded) .fold-toggle svg {
+  transform: rotate(180deg);
+}
+.markdown .code-frame.diagram {
+  background: white;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.markdown .diagram-scroll {
+  margin: 4px 2px 14px;
+  max-height: min(65dvh, 520px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d8d8d4 transparent;
+}
+.markdown .diagram-image {
+  margin: auto;
+  cursor: zoom-in;
+  max-width: none;
+}
+.markdown .diagram-note {
+  display: block;
+  font-size: 13px;
+  padding: 4px 15px;
+  color: #8c5135;
+}
+.markdown .image-link {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: var(--soft);
+  color: #51514c;
+  gap: 7px;
+  line-height: 1.5;
+}
+.markdown .image-link svg {
+  width: 16px;
+  height: 16px;
+}
+.markdown .image-link small {
+  font-size: 12px;
+  color: var(--gray);
+  overflow-wrap: anywhere;
+}
+.markdown .zoomable {
+  max-height: 420px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+#image-view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: white;
+  margin: 0;
+}
+#image-view[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 0 16px;
+}
+#image-view::backdrop {
+  background: #191a19;
+}
+#image-view .row {
+  justify-content: space-between;
+  margin: 0 16px 12px;
+}
+#image-view button {
+  color: white;
+  background: #ffffff18;
+  border-radius: 20px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#image-view .diagram-sheet {
+  background: white;
+  border-radius: 8px;
+}
+#image-view button:focus-visible {
+  outline-color: white;
+}
+#image-view .image-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#image-view img {
+  display: block;
+  flex: none;
+  margin: auto;
+  height: auto;
+  cursor: zoom-in;
+}
+#image-view.full img {
+  cursor: zoom-out;
+}
+.msg.streaming .actions {
+  visibility: hidden;
+}
+.msg.streaming .markdown:empty::after {
+  content: '…';
+  color: var(--gray);
+}
+@media (max-width: 520px) {
+  .markdown :is(th, td) {
+    padding-inline: 7px;
+  }
+  .markdown .table-wrap :is(th, td):last-child {
+    padding-right: 36px;
+  }
+  .markdown .copy-table {
+    right: 1px;
+  }
+}
