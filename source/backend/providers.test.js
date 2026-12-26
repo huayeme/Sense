@@ -26,6 +26,9 @@ test('the installed SDK supplies the catalog and all key login forms work offlin
   assert.equal(catalog.filter(p => p.oauth).length, 10);
   const keys = catalog.filter(p => p.key);
   assert.equal(keys.length, 42);
+  assert.ok(keys.every(p => p.credentialType === 'key' || p.credentialType === 'token'));
+  assert.deepEqual(keys.filter(p => p.credentialType === 'token').map(p => p.id).sort(), ['amazon-bedrock', 'github-copilot']);
+  assert.deepEqual(catalog.filter(p => p.notice).map(p => [p.id, p.notice]), [['google-ai-ultra', 'googleTerms']]);
   for (const p of keys) {
     await adapter.setKey(p.id, { key: 'test-secret-one', account: 'account', gateway: 'gateway', resource: 'test' });
   }
@@ -154,17 +157,17 @@ test('OAuth bridge handles manual callback, device code, cancellation and exclus
   const service = providerService({
     async oauth(id, { signal, notify, prompt }) {
       notify({ url: 'https://example.org/auth', code: 'DEMO' });
-      assert.equal(await prompt(signal), 'callback');
+      assert.equal(await prompt({ kind: 'manual' }, signal), 'callback');
     },
     async close() {},
   });
   const start = () => service.request('oauth/start', { provider: 'demo' });
   const first = await start();
   assert.equal(first.code, 'DEMO');
-  assert.equal(first.manual, true);
+  assert.equal(first.prompt.kind, 'manual');
   await assert.rejects(start(), /busy/);
   await assert.rejects(service.request('oauth/status', { ticket: 'wrong' }), /expired/);
-  await service.request('oauth/answer', { ticket: first.ticket, value: 'callback' });
+  await service.request('oauth/answer', { ticket: first.ticket, kind: 'manual', value: 'callback' });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(first.status, 'done');
   assert.equal(first.url, undefined);
@@ -172,6 +175,78 @@ test('OAuth bridge handles manual callback, device code, cancellation and exclus
   await service.request('oauth/cancel', { ticket: second.ticket });
   assert.equal(second.status, 'expired');
   await service.close();
+});
+
+test('SDK login asks before choosing a method or enterprise host, without sending a real request', async t => {
+  const adapter = await fixture(t).open();
+  t.after(() => adapter.close());
+  const destinations = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    destinations.push(new URL(url));
+    throw new Error('offline');
+  });
+  for (const [id, choice, target] of [
+    ['openai-codex', 'deviceCode', '/api/accounts/deviceauth/usercode'],
+    ['radius', 'deviceCode', '/v1/oauth/device'],
+    ['github-copilot', 'company.ghe.com', 'company.ghe.com'],
+    ['github-copilot', '', 'github.com'],
+    ['anthropic', 'copyCode', null],
+  ]) {
+    const questions = [];
+    const controller = new AbortController();
+    await assert.rejects(adapter.oauth(id, {
+      signal: controller.signal, notify() {},
+      async prompt(question) {
+        questions.push(question);
+        if (question.kind === 'copyCode') { controller.abort(); throw controller.signal.reason; }
+        return choice;
+      },
+    }));
+    const domain = id === 'github-copilot';
+    assert.deepEqual(questions[0], domain ? { kind: 'enterpriseDomain', defaultDomain: 'github.com' }
+      : { kind: 'method', methods: ['browser', choice] });
+    if (target) {
+      const url = destinations.shift();
+      assert.equal(domain ? url.hostname : url.pathname, target);
+    } else assert.deepEqual(questions[1], { kind: 'copyCode' });
+    assert.equal(destinations.length, 0);
+  }
+});
+
+test('OAuth keeps invalid answers pending, rejects stale steps and accepts an explicit blank domain', async t => {
+  const received = [];
+  const service = providerService({
+    async oauth(id, { signal, prompt }) {
+      if (id === 'enterprise') {
+        received.push(await prompt({ kind: 'enterpriseDomain', defaultDomain: 'company.test' }, signal));
+      } else {
+        received.push(await prompt({ kind: 'method', methods: ['browser', 'copyCode'] }, signal));
+        received.push(await prompt({ kind: 'copyCode' }, signal));
+      }
+    },
+    async close() {},
+  });
+  t.after(() => service.close());
+  const start = provider => service.request('oauth/start', { provider });
+  const answer = ({ ticket }, kind, value) => service.request('oauth/answer', { ticket, kind, value });
+  const login = await start('methods');
+  await assert.rejects(answer(login, 'method', 'deviceCode'), /invalid/);
+  assert.equal(login.prompt.kind, 'method');
+  await answer(login, 'method', 'copyCode');
+  await assert.rejects(answer(login, 'method', 'browser'), /expired/);
+  assert.equal(login.prompt.kind, 'copyCode');
+  await answer(login, 'copyCode', 'demo-secret');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(login.status, 'done');
+  assert.doesNotMatch(JSON.stringify(login), /demo-secret/);
+  const enterprise = await start('enterprise');
+  for (const invalid of ['http://example.org', 'bad domain', 'a@b.org', 'https://a.org/path']) {
+    await assert.rejects(answer(enterprise, 'enterpriseDomain', invalid), /invalidDomain/);
+  }
+  await answer(enterprise, 'enterpriseDomain', 'https://Example.org/');
+  await new Promise(resolve => setImmediate(resolve));
+  await answer(await start('enterprise'), 'enterpriseDomain', '');
+  assert.deepEqual(received, ['copyCode', 'demo-secret', 'example.org', '']);
 });
 
 test('OAuth catalogs use the account-specific SDK filters without exposing credentials', async t => {

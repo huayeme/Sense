@@ -76,6 +76,7 @@ aside>.search{margin:2px 17px 0}
   .model-switch:before{transition:transform .16s}
 }
 code{font:13px/1.6 ui-monospace,Consolas,monospace}
+.methods{display:grid;gap:10px}
 .signin{text-align:center}
 .signin p{color:#74767c;line-height:1.7;font-size:13px;margin:14px 0}
 .signin .or{color:#939399;margin:21px 0;font-size:12px;display:flex;align-items:center;gap:16px}

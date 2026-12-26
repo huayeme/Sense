@@ -1,3 +1,8 @@
+export type AuthorizationPrompt =
+  | { kind: 'method'; methods: ('browser' | 'deviceCode' | 'copyCode')[] }
+  | { kind: 'enterpriseDomain'; defaultDomain: string }
+  | { kind: 'manual' | 'copyCode' };
+
 export interface ProviderFields {
   name: string; url: string; protocol: 'chat' | 'responses' | 'messages' | 'gemini';
 }
@@ -19,6 +24,8 @@ export interface Provider {
   id: string;
   name: string;
   custom: boolean;
+  credentialType?: 'key' | 'token';
+  notice?: 'googleTerms';
   canAddModel: boolean;
   url?: string;
   protocol?: ProviderFields['protocol'];
@@ -44,7 +51,7 @@ export interface Providers {
   oauth(id: string, interaction: {
     signal: AbortSignal;
     notify(event: { url: string; code?: string }): void;
-    prompt(signal: AbortSignal): Promise<string>;
+    prompt(question: AuthorizationPrompt, signal: AbortSignal): Promise<string>;
   }): Promise<void>;
   logout(id: string): Promise<void>;
   addProvider(input: ProviderFields & { key?: string; models: ModelInput[] }): Promise<string>;

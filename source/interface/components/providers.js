@@ -1,6 +1,6 @@
 import { translate } from '/i18n.js';
 
-/** @import { ButtonAction, Dispatch, SubmitIntent, FormFields, Field } from '../index.js' */
+/** @import { AuthorizationStep, ButtonAction, Dispatch, SubmitIntent, FormFields, Field } from '../index.js' */
 
 const paths = {
   search: '<circle cx="10.6" cy="10.6" r="7.1"/><path d="m16 16 5 5"/>',
@@ -46,7 +46,8 @@ export function createView(dispatch) {
   let authStep;
   const search = value => `<label class="search">${icon('search')}<input type="search" autocomplete="off" aria-label="${t('searchProviders')}" placeholder="${t('searchProviders')}" data-search="filter" value="${esc(value)}"></label>`;
   const media = input => input?.map(v => t(v === 'image' ? 'picture' : 'text')).join(' / ') ?? '—';
-  const keyLabel = p => ['amazon-bedrock', 'github-copilot'].includes(p.id) ? 'token' : 'key';
+  const keyLabel = p => p.credentialType ?? 'key';
+  const authNotice = p => p.notice ? `<p>${t(p.notice)}</p>` : '';
   const empty = () => `<div class="empty">${t('empty')}</div>`;
 
   function sidebar({ visible, current }) {
@@ -102,7 +103,7 @@ export function createView(dispatch) {
     const saved = providers.filter(p => p.connection || p.custom);
     return `<h1>${t('title')}</h1><div class="tools"><h2>${t('configured')}${count(saved.length)}</h2>
       ${button('manage', t('manageProviders') + icon('arrow'), 'dark')}</div><div class="table shortlist">` +
-      (saved.length ? saved.map(p => button('provider', `${logo(p)}<div><strong>${esc(p.name)}</strong><small>${t(p.connection || 'custom')}</small></div>${icon('arrow')}`, '', p.id)).join('') : `<p class="empty">${t('first')}</p>`) + '</div>';
+      (saved.length ? saved.map(p => button('provider', `${logo(p)}<div><strong>${esc(p.name)}</strong><small>${t(p.connection === 'key' ? keyLabel(p) : p.connection || 'custom')}</small></div>${icon('arrow')}`, '', p.id)).join('') : `<p class="empty">${t('first')}</p>`) + '</div>';
   }
 
   function render(state, part) {
@@ -198,28 +199,43 @@ export function createView(dispatch) {
         return open(t(action), form('removeModel', `<p><code>${esc(value)}</code></p><input type="hidden" name="modelId" value="${esc(value)}">`, 'confirm'));
       case 'connect':
         return open(`${t('connect')} · ${name}`, `<div class="signin">${p.oauth ? button('oauth', t('signIn') + icon('external'), 'primary dark') : ''}
-          ${p.id === 'google-ai-ultra' ? `<p>${t('googleTerms')}</p>` : ''}
+          ${authNotice(p)}
           ${p.oauth && p.key ? `<div class="or">${t('or')}</div>` : ''}
-          ${p.key ? form('saveKey', credential() + `<p>${t('keyHint')}</p>`, 'saveKey') : ''}</div>`);
+          ${p.key ? form('saveKey', credential() + `<p>${t('keyHint')}</p>`, 'save') : ''}</div>`);
       case 'manageConnection':
         return open(`${t('manage')} · ${name}`, (p.custom ? `<div class="choice provider-config"><span>${esc(p.url)}</span>${button('editProvider', t('editProvider'))}</div>` : '') +
-          (p.oauth ? `<div class="choice">${t('oauth')}${button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'))}</div>` : '') +
-          (p.key ? `<div class="choice">${t(keyLabel(p))}${button('key', t(p.connection === 'key' ? 'changeKey' : 'useKey'))}</div>` : '') +
+          (p.oauth ? `${authNotice(p)}<div class="choice">${t('oauth')}${button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'))}</div>` : '') +
+          (p.key ? `<div class="choice">${t(keyLabel(p))}${button('key', t(p.connection === 'key' ? 'replaceCredential' : 'useCredential'))}</div>` : '') +
           `<footer>${p.custom ? button('dropProvider', t('dropProvider'), 'danger') : ''}${p.connection && p.connection !== 'local' ? button('logout', t('logout'), 'danger') : ''}</footer>`);
-      case 'key': return open(name, form('saveKey', credential() + `<p>${t('keyHint')} ${p.connection ? t('replace') : ''}</p>`, 'saveKey'));
+      case 'key': return open(name, form('saveKey', credential() + `<p>${t('keyHint')} ${p.connection ? t('replace') : ''}</p>`, 'save'));
       case 'logout': case 'dropProvider':
         return open(`${t(action)} · ${name}`, form(action === 'logout' ? 'disconnect' : 'removeProvider', `<p>${t(action + 'Hint')}</p>`, 'confirm'));
     }
   }
 
-  function authorize({ url, code, manual }) {
-    const signature = JSON.stringify([url, code, manual]);
+  /** @param {AuthorizationStep} step */
+  function authorize({ url, code, prompt }) {
+    const signature = JSON.stringify([url, code, prompt]);
     if (authStep === signature) return;
     authStep = signature;
-    open(t('oauth'), `<div class="center"><p>${t(code ? 'device' : 'wait')}</p>
+    const kind = prompt ? `<input type="hidden" name="kind" value="${esc(prompt.kind)}">` : '';
+    const cancel = `<footer>${button('cancel', t('cancel'))}</footer>`;
+    if (prompt?.kind === 'method') {
+      const choices = prompt.methods.map(method =>
+        `<button type="submit" value="${esc(method)}">${t(method)}</button>`).join('');
+      return open(t('chooseMethod'), `<form data-submit="answerAuthorization">${kind}<div class="methods">${choices}</div>${cancel}</form>`);
+    }
+    if (prompt?.kind === 'enterpriseDomain') {
+      return open(t('oauth'), form('answerAuthorization', kind +
+        field('value', 'enterpriseDomain', 'text', true, esc(prompt.defaultDomain)) +
+        `<p>${t('domainHint').replace('{domain}', esc(prompt.defaultDomain))}</p>`, 'next'));
+    }
+    const copy = prompt?.kind === 'copyCode';
+    const message = code ? 'device' : copy ? 'copyHint' : 'wait';
+    open(t('oauth'), `<div class="center"><p>${t(message)}</p>
       ${code ? `<code class="device">${esc(code)}</code>` : ''}
       ${url ? `<a class="auth-link" href="${esc(url)}" rel="noopener noreferrer" target="_blank">${t('open')}${icon('external')}</a>` : ''}</div>
-      ${manual ? form('answerAuthorization', field('value', 'paste', 'password', false, t('manual')), 'next') : `<footer>${button('cancel', t('cancel'))}</footer>`}`);
+      ${prompt ? form('answerAuthorization', kind + field('value', copy ? 'authorizationCode' : 'paste', 'password', false, copy ? '' : t('manual')), 'next') : cancel}`);
   }
 
   function close() {
@@ -301,6 +317,9 @@ export function createView(dispatch) {
     const fields = readFields([...form.elements].filter(el => !list?.contains(el)));
     if (list) fields.models = Array.from(list.querySelectorAll('fieldset'), row => readFields(row.elements));
     const intent = /** @type {SubmitIntent} */ (form.dataset.submit);
+    if (intent === 'answerAuthorization' && fields.kind === 'method' && event.submitter instanceof HTMLButtonElement) {
+      fields.value = event.submitter.value;
+    }
     dispatch('submit', { intent, fields });
   });
   return { render, dialog, authorize, close, error, busy,

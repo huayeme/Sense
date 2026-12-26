@@ -1,6 +1,6 @@
 import { createView } from '/ui.js';
 
-/** @import { Dispatch, FormFields, Group, SubmitIntent, ViewState } from '/ui.js' */
+/** @import { AuthorizationStep, Dispatch, FormFields, Group, SubmitIntent, ViewState } from '/ui.js' */
 
 /** @satisfies {Record<SubmitIntent, string>} */
 const routes = {
@@ -24,7 +24,10 @@ const rank = p => (p.connection || p.custom ? 0 : 100) + (order.includes(p.id) ?
 /** @type {Pick<ViewState, 'providers' | 'current' | 'group' | 'filter'>} */
 const state = { providers: [], current: null, group: 'chat', filter: '' };
 const view = createView(dispatch);
-let login, saving = false;
+/** @typedef {AuthorizationStep & { ticket: string; status: 'waiting' | 'done' | 'expired' | 'failed' }} LoginStep */
+/** @type {{id: string; step: LoginStep} | undefined} */
+let login;
+let saving = false;
 
 function select(id) {
   state.current = state.providers.find(p => p.id === id) ?? null;
@@ -63,29 +66,32 @@ function render(part) {
 async function cancelLogin() {
   const previous = login;
   login = undefined;
-  if (previous?.ticket) await api('oauth/cancel', { ticket: previous.ticket }).catch(() => {});
+  if (previous?.step.ticket) await api('oauth/cancel', { ticket: previous.step.ticket }).catch(() => {});
 }
 
 async function signIn() {
   if (!state.current) throw new Error('unknown');
-  const session = { id: state.current.id };
-  login = session;
+  login = { id: state.current.id, step: { ticket: '', status: 'waiting' } };
+  const session = login;
   view.authorize({});
   try {
-    let step = await api('oauth/start', { provider: session.id });
-    session.ticket = step.ticket;
-    if (login !== session) return api('oauth/cancel', { ticket: session.ticket });
+    session.step = await api('oauth/start', { provider: session.id });
+    if (login !== session) return api('oauth/cancel', { ticket: session.step.ticket });
     while (login === session) {
+      const step = session.step;
       if (step.status === 'done') {
         login = undefined;
         view.close();
         return await load(session.id);
       }
       if (step.status !== 'waiting') throw new Error(step.status === 'expired' ? 'expired' : 'authFailed');
-      view.authorize(step);
+      view.authorize({ url: step.url, code: step.code, prompt: step.prompt });
       await new Promise(resolve => setTimeout(resolve, 900));
       if (login !== session) return;
-      step = await api('oauth/status', { ticket: session.ticket });
+      const beforePoll = session.step;
+      const next = await api('oauth/status', { ticket: beforePoll.ticket });
+      // A successful answer supersedes an older poll still in flight.
+      if (session.step === beforePoll) session.step = next;
     }
   } catch (error) {
     if (login !== session && login !== undefined) return;
@@ -104,7 +110,12 @@ async function save(intent, values) {
   try {
     if (intent === 'answerAuthorization') {
       if (!login) throw new Error('expired');
-      await api(action, { ticket: login.ticket, value: values.value });
+      const session = login;
+      session.step = await api(action, { ticket: session.step.ticket, kind: values.kind, value: values.value });
+      if (login === session) {
+        const { url, code, prompt } = session.step;
+        view.authorize({ url, code, prompt });
+      }
       return;
     }
     const provider = state.current?.id;
@@ -156,9 +167,9 @@ async function dispatch(...[action, value]) {
 }
 
 function leave() {
-  if (login?.ticket) fetch('/api/oauth/cancel', {
+  if (login?.step.ticket) fetch('/api/oauth/cancel', {
     method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Sense': '1' },
-    body: JSON.stringify({ ticket: login.ticket }),
+    body: JSON.stringify({ ticket: login.step.ticket }),
   }).catch(() => {});
 }
 view.loading();

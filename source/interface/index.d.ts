@@ -1,3 +1,10 @@
+export type AuthorizationPrompt =
+  | { kind: 'method'; methods: ('browser' | 'deviceCode' | 'copyCode')[] }
+  | { kind: 'enterpriseDomain'; defaultDomain: string }
+  | { kind: 'manual' | 'copyCode' };
+
+export interface AuthorizationStep { url?: string; code?: string; prompt?: AuthorizationPrompt }
+
 export type Group = 'chat' | 'image' | 'classifier';
 interface ModelView {
   id: string; name: string; type: Group; input: string[]; output?: string[];
@@ -6,6 +13,8 @@ interface ModelView {
 }
 interface ProviderView {
   id: string; name: string; custom: boolean; oauth: boolean; key: boolean;
+  credentialType?: 'key' | 'token';
+  notice?: 'googleTerms';
   canAddModel: boolean;
   models: ModelView[]; url?: string; protocol?: 'chat' | 'responses' | 'messages' | 'gemini';
   connection: 'oauth' | 'key' | 'local' | null; fields: string[];
@@ -33,7 +42,7 @@ export type Dispatch = (...event: ViewEvent) => Promise<void>;
 export function createView(dispatch: Dispatch): {
   render(state: ViewState, part?: 'filter' | 'catalog'): void;
   dialog(action: Dialog, provider: ProviderView | null, value?: string): void;
-  authorize(step: { url?: string; code?: string; manual?: boolean }): void;
+  authorize(step: AuthorizationStep): void;
   error(code: string): void;
   busy(active: boolean): void;
   close(): void;

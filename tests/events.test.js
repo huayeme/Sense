@@ -30,6 +30,7 @@ class Control {
 }
 globalThis.HTMLElement = Control;
 globalThis.HTMLInputElement = class extends Control {};
+globalThis.HTMLButtonElement = class extends Control {};
 globalThis.HTMLSelectElement = class extends Control {};
 globalThis.HTMLFormElement = class extends Control {
   constructor(intent) {
@@ -56,11 +57,52 @@ test('the interface emits semantic intents, never API routes', async () => {
     addModel: 'addModels', editModel: 'updateModel', dropModel: 'removeModel',
     key: 'saveKey', logout: 'disconnect', authorize: 'answerAuthorization',
   })) {
-    if (dialog === 'authorize') view.authorize({ manual: true });
+    if (dialog === 'authorize') view.authorize({ prompt: { kind: 'manual' } });
     else view.dialog(dialog, provider, 'demo');
     submit(modal.innerHTML.match(/data-submit="([^"]+)"/)[1]);
     assert.deepEqual(events.pop(), ['submit', { intent, fields: { modelId: 'demo' } }]);
   }
+});
+
+test('credential labels and authorization notices follow capabilities, not brand IDs', async () => {
+  const { createView } = await import('/ui.js');
+  const view = createView(async () => {});
+  const fields = { id: 'example', name: 'Example', key: true, oauth: true, fields: [], credentialType: 'token', notice: 'googleTerms' };
+  for (const action of ['connect', 'manageConnection']) {
+    view.dialog(action, fields);
+    assert.match(modal.innerHTML, /访问令牌|Access token/);
+    assert.match(modal.innerHTML, /Google AI Ultra/);
+    view.dialog(action, { ...fields, id: 'google-ai-ultra', notice: undefined });
+    assert.doesNotMatch(modal.innerHTML, /Google AI Ultra/);
+    view.dialog(action, { ...fields, id: 'github-copilot', credentialType: 'key' });
+    assert.match(modal.innerHTML, /API key/i);
+  }
+});
+
+test('authorization displays only the offered methods, uses the clicked one and distinguishes code entry from a domain', async () => {
+  const { createView } = await import('/ui.js');
+  const events = [];
+  const view = createView((...event) => events.push(event));
+  view.authorize({ prompt: { kind: 'method', methods: ['browser', 'deviceCode'] } });
+  assert.match(modal.innerHTML, /value="browser"/);
+  assert.match(modal.innerHTML, /value="deviceCode"/);
+  assert.doesNotMatch(modal.innerHTML, /value="copyCode"/);
+  assert.deepEqual(events, []);
+  const form = new HTMLFormElement('answerAuthorization');
+  form.elements = [{ name: 'kind', value: 'method' }];
+  const submitter = Object.assign(new HTMLButtonElement(), { value: 'deviceCode' });
+  modal.listeners.submit({ preventDefault() {}, target: form, submitter });
+  assert.deepEqual(events, [['submit', { intent: 'answerAuthorization', fields: { kind: 'method', value: 'deviceCode' } }]]);
+  const question = { prompt: { kind: 'enterpriseDomain', defaultDomain: 'default.test' } };
+  view.authorize(question);
+  assert.match(modal.innerHTML, /default\.test/);
+  assert.doesNotMatch(modal.innerHTML, / required/);
+  modal.innerHTML = 'editing';
+  view.authorize(question);
+  assert.equal(modal.innerHTML, 'editing');
+  view.authorize({ prompt: { kind: 'copyCode' }, url: 'https://example.org/' });
+  assert.match(modal.innerHTML, /type="password"/);
+  assert.match(modal.innerHTML, /授权码|Authorization code/);
 });
 
 test('the add button follows the provider capability and the active model group', async t => {

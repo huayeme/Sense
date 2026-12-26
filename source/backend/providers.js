@@ -52,7 +52,25 @@ function custom(input) {
   return { name: text(input.name, 80), url: url.href.replace(/\/$/, ''), protocol };
 }
 
+/** @param {import('../adapter/index.js').AuthorizationPrompt} question */
+function loginAnswer(question, value) {
+  if (question.kind === 'method') {
+    requireValue(question.methods.includes(value));
+    return value;
+  }
+  if (question.kind === 'enterpriseDomain') {
+    requireValue(typeof value === 'string');
+    const domain = value.trim().replace(/^https:\/\//i, '').replace(/\/$/, '');
+    if (!value.trim()) return '';
+    requireValue(domain.length <= 253 && /^[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}$/i.test(domain)
+      && domain.split('.').every(label => label.length <= 63 && !label.startsWith('-') && !label.endsWith('-')), 'invalidDomain');
+    return domain.toLowerCase();
+  }
+  return text(value, 8192);
+}
+
 // One local user, one interactive login. Keep callbacks, tokens and prompts off URLs.
+/** @param {import('../adapter/index.js').Providers} adapter */
 function beginLogin(adapter, id) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -67,18 +85,20 @@ function beginLogin(adapter, id) {
       state.url = target.href;
       state.code = code;
     },
-    prompt(stepSignal) {
+    prompt(question, stepSignal) {
       const pending = AbortSignal.any([stepSignal, signal]);
       pending.throwIfAborted();
-      state.manual = true;
+      state.prompt = question;
       return new Promise((resolve, reject) => {
-        const cancel = () => { answer = undefined; state.manual = false; reject(pending.reason); };
+        const clear = () => { answer = undefined; delete state.prompt; };
+        const cancel = () => { clear(); reject(pending.reason); };
         pending.addEventListener('abort', cancel, { once: true });
-        answer = value => {
+        answer = (kind, value) => {
+          requireValue(kind === question.kind, 'expired');
+          const result = loginAnswer(question, value);
           pending.removeEventListener('abort', cancel);
-          answer = undefined;
-          state.manual = false;
-          resolve(value);
+          clear();
+          resolve(result);
         };
       });
     },
@@ -87,12 +107,12 @@ function beginLogin(adapter, id) {
       clearTimeout(timeout);
       delete state.url;
       delete state.code;
-      delete state.manual;
+      delete state.prompt;
       answer = undefined;
     });
   return {
     state,
-    respond(value) { requireValue(answer, 'expired'); answer(text(value, 8192)); },
+    respond(kind, value) { requireValue(answer, 'expired'); answer(kind, value); },
     async cancel() { controller.abort(); await done; },
   };
 }
@@ -121,7 +141,7 @@ export function providerService(adapter, dataDir) {
     if (action === 'catalog') return catalog();
     if (['oauth/status', 'oauth/answer', 'oauth/cancel'].includes(action)) {
       requireValue(login && input.ticket === login.state.ticket, 'expired');
-      if (action === 'oauth/answer') login.respond(input.value);
+      if (action === 'oauth/answer') login.respond(input.kind, input.value);
       if (action === 'oauth/cancel') await login.cancel();
       return login.state;
     }

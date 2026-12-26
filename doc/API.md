@@ -10,6 +10,8 @@
 
 `GET /api/catalog` → 服务商数组。`id` 标识接入项，`name` 为显示名，`custom` 表示自定义。`oauth`、`key` 是支持的认证方式，`fields` 是密钥额外所需字段。`connection` 表示本机配置：`null`、`oauth`、`key` 或免密接口 `local`，不是连通性或计费验证结果。
 
+支持密钥时，`credentialType` 为 `key`（API Key）或 `token`（访问令牌）。`notice` 为授权前须展示的提示码（如 `googleTerms`）。适配层识别服务商规则；界面层依据字段翻译，不用服务商 ID 判断登录方式或条款。
+
 `canAddModel` 表示能否手动添加对话模型。适配层根据配置和内置模型能否提供协议与接口地址判断，与登录状态无关。仅在对话模型页且该值为 `true` 时显示添加按钮。
 
 自定义服务商还返回 `url` 和 `protocol`，不返回密钥。手动模型的 `settings` 返回用户填写的可选字段，未填写的数值不回填 SDK 默认值。
@@ -40,9 +42,17 @@
 
 ## 账号授权
 
-1. `oauth/start` 发送 `{ provider }`，返回 `{ ticket, status, url?, code?, manual? }`。同一时刻只允许一个登录流程。
-2. `oauth/status` 发送 `{ ticket }`。`waiting` 时显示授权链接；若有 `code`，提示用户在服务商官网输入设备码。`manual` 为真时可调用 `oauth/answer`，发送 `{ ticket, value }` 回填地址或验证码。
-3. `done` 后重新读取目录。`failed` 表示失败；`expired` 表示取消或超时（10 分钟）。主动取消调用 `oauth/cancel`，发送 `{ ticket }`。
+1. `oauth/start` 发送 `{ provider }`，返回 `{ ticket, status, url?, code?, prompt? }`。同一时刻只允许一个登录流程。
+2. `oauth/status` 发送 `{ ticket }`。`waiting` 时按 `prompt` 展示当前问题；有 `url` 时显示授权链接，有 `code` 时提示在服务商官网输入设备码。轮询不重置正在输入的内容。
+3. `oauth/answer` 发送 `{ ticket, kind, value }`，`kind` 必须匹配当前问题。返回更新后的状态；不回传用户答案。错误输入可在原步骤重试。
+4. `done` 后重新读取目录。`failed` 表示失败；`expired` 表示取消或超时（10 分钟）。主动取消调用 `oauth/cancel`，发送 `{ ticket }`。
+
+| `prompt.kind` | 交互与答案 |
+| --- | --- |
+| `method` | 从 `methods` 中明确选择 `browser`（浏览器）、`deviceCode`（设备码）或 `copyCode`（复制授权码）。不代选。 |
+| `enterpriseDomain` | 输入企业域名或 HTTPS 站点地址，留空并确认使用 `defaultDomain`。 |
+| `manual` | 回调未自动完成时可回填重定向地址或授权码。 |
+| `copyCode` | 在服务商授权页复制授权码，粘贴到 Sense。 |
 
 错误返回 `{ "error": "错误码" }`。常用错误：`invalid`、`invalidKey`、`invalidUrl`、`unknown`、`duplicate`、`readonly`、`busy`、`expired`、`storage`、`forbidden`、`failed`。
 

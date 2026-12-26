@@ -14,6 +14,16 @@ const protocols = {
 
 export class ProviderError extends Error {}
 
+// The SDK uses different spellings for the same method across providers.
+function loginMethod(id) {
+  switch (id) {
+    case 'browser': return 'browser';
+    case 'device-code': case 'device_code': return 'deviceCode';
+    case 'copy_code': return 'copyCode';
+    default: throw new ProviderError('invalid');
+  }
+}
+
 function localFile(path) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new ProviderError('storage');
@@ -90,6 +100,9 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
         id: p.id, name: p.name, custom, models, canAddModel: canAddModel(p.id),
         ...(custom && { url: entry.baseUrl, protocol: protocolNames.find(k => protocols[k] === entry.api) }),
         oauth: Boolean(p.auth.oauth?.login), key: Boolean(p.auth.apiKey?.login),
+        credentialType: !p.auth.apiKey?.login ? undefined
+          : ['amazon-bedrock', 'github-copilot'].includes(p.id) ? 'token' : 'key',
+        notice: p.id === 'google-ai-ultra' ? 'googleTerms' : undefined,
         connection: auth === 'oauth' ? 'oauth' : auth ? 'key' : custom && entry.apiKey === 'local' ? 'local' : null,
         fields: { azure: ['resource'], 'cloudflare-workers-ai': ['account'], 'cloudflare-ai-gateway': ['account', 'gateway'] }[p.id] ?? [],
       };
@@ -156,19 +169,32 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     await refresh(id);
   }
 
+  /** @type {Providers['oauth']} */
   async function oauth(id, { signal, notify, prompt }) {
     if (!provider(id).auth.oauth?.login) throw new ProviderError('invalid');
     const settings = SettingsManager.create(root, dir, { projectTrusted: false });
+    let copyCode = false;
     await runtime.login(id, 'oauth', {
       signal,
       notify(event) {
         if (event.type === 'auth_url') notify({ url: event.url });
         if (event.type === 'device_code') notify({ url: event.verificationUriComplete || event.verificationUri, code: event.userCode });
       },
-      prompt(step) {
-        if (step.type === 'select') return Promise.resolve(step.default ?? step.options[0].id);
-        if (step.type === 'text' && id === 'github-copilot') return Promise.resolve('');
-        return prompt(step.signal ?? signal);
+      async prompt(step) {
+        const pending = step.signal ?? signal;
+        if (step.type === 'select') {
+          const methods = step.options.map(option => loginMethod(option.id));
+          const choice = await prompt({ kind: 'method', methods }, pending);
+          const selected = step.options[methods.findIndex(method => method === choice)];
+          if (!selected) throw new ProviderError('invalid');
+          copyCode = choice === 'copyCode';
+          return selected.id;
+        }
+        if (step.type === 'text' && id === 'github-copilot') {
+          return prompt({ kind: 'enterpriseDomain', defaultDomain: 'github.com' }, pending);
+        }
+        if (step.type === 'manual_code') return prompt({ kind: copyCode ? 'copyCode' : 'manual' }, pending);
+        throw new ProviderError('invalid');
       },
     }, { agentName: 'Sense', getDeviceId: () => settings.getOrCreateDeviceId() })
       .finally(() => settings.flush());
