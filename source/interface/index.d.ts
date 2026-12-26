@@ -1,7 +1,7 @@
 export type Group = 'chat' | 'image' | 'classifier';
 interface ModelView {
   id: string; name: string; type: Group; input: string[]; output?: string[];
-  context?: number; maxOutput?: number; thinking: string[]; manual: boolean;
+  context?: number; maxOutput?: number; thinking: string[]; manual: boolean; enabled: boolean;
   settings?: { displayName?: string; contextWindow?: number; maxTokens?: number; images: boolean; reasoning: boolean };
 }
 interface ProviderView {
@@ -26,6 +26,7 @@ export type ButtonAction = Dialog | 'provider' | 'group' | 'reload' | 'overview'
 export type ViewEvent =
   | [Exclude<ButtonAction, 'provider' | 'group'>, string?]
   | ['provider' | 'group' | 'filter', string]
+  | ['toggleModel', { modelId: string; enabled: boolean }]
   | ['pagehide']
   | ['submit', { intent: SubmitIntent; fields: FormFields }];
 export type Dispatch = (...event: ViewEvent) => Promise<void>;

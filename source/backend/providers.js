@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ProviderError } from '../adapter/index.js';
+import { openDatabase } from './database.js';
 
 /** @param {unknown} ok @returns {asserts ok} */
 function requireValue(ok, code = 'invalid') {
@@ -97,13 +98,27 @@ function beginLogin(adapter, id) {
 }
 
 /** @param {import('../adapter/index.js').Providers} adapter */
-export function providerService(adapter) {
+export function providerService(adapter, dataDir) {
+  const db = openDatabase(dataDir);
+  const list = db.prepare('SELECT provider, type, model_id FROM enabled_models');
+  const enable = db.prepare('INSERT OR IGNORE INTO enabled_models (provider, type, model_id) VALUES (?, ?, ?)');
+  const disable = db.prepare('DELETE FROM enabled_models WHERE provider = ? AND type = ? AND model_id = ?');
+  const modelKey = (provider, type, modelId) => JSON.stringify([provider, type, modelId]);
+
+  async function catalog() {
+    const providers = await adapter.catalog();
+    const enabled = new Set(list.all().map(row => modelKey(row.provider, row.type, row.model_id)));
+    return providers.map(p => ({ ...p, models: p.models.map(m => ({
+      ...m, enabled: enabled.has(modelKey(p.id, m.type, m.id)),
+    })) }));
+  }
+
   let login;
   let writing = false;
 
   async function request(action, input) {
     requireValue(input && typeof input === 'object' && !Array.isArray(input));
-    if (action === 'catalog') return adapter.catalog();
+    if (action === 'catalog') return catalog();
     if (['oauth/status', 'oauth/answer', 'oauth/cancel'].includes(action)) {
       requireValue(login && input.ticket === login.state.ticket, 'expired');
       if (action === 'oauth/answer') login.respond(input.value);
@@ -133,10 +148,36 @@ export function providerService(adapter) {
         }
         case 'logout': await adapter.logout(id); break;
         case 'providers/edit': await adapter.editProvider(id, custom(input)); break;
-        case 'providers/remove': await adapter.removeProvider(id); break;
+        case 'providers/remove':
+          await adapter.removeProvider(id);
+          db.prepare('DELETE FROM enabled_models WHERE provider = ?').run(id);
+          break;
+        case 'models/enable': {
+          const { type, enabled } = input;
+          const modelId = text(input.modelId);
+          requireValue(typeof enabled === 'boolean' && ['chat', 'image', 'classifier'].includes(type));
+          const provider = (await adapter.catalog()).find(p => p.id === id);
+          requireValue(provider?.models.some(m => m.type === type && m.id === modelId), 'unknown');
+          (enabled ? enable : disable).run(id, type, modelId);
+          break;
+        }
         case 'models/add': await adapter.addModels(id, models(input)); break;
-        case 'models/edit': await adapter.editModel(id, text(input.originalId), model(input)); break;
-        case 'models/remove': await adapter.removeModel(id, text(input.modelId)); break;
+        case 'models/edit': {
+          const previous = text(input.originalId);
+          const next = model(input);
+          await adapter.editModel(id, previous, next);
+          if (previous !== next.id) {
+            db.prepare("UPDATE enabled_models SET model_id = ? WHERE provider = ? AND type = 'chat' AND model_id = ?")
+              .run(next.id, id, previous);
+          }
+          break;
+        }
+        case 'models/remove': {
+          const modelId = text(input.modelId);
+          await adapter.removeModel(id, modelId);
+          disable.run(id, 'chat', modelId);
+          break;
+        }
         default: throw new ProviderError('unknown');
       }
       return { id };
@@ -144,5 +185,8 @@ export function providerService(adapter) {
       writing = false;
     }
   }
-  return { request, async close() { await login?.cancel(); await adapter.close(); } };
+  return { request, async close() {
+    try { await login?.cancel(); await adapter.close(); }
+    finally { db.close(); }
+  } };
 }

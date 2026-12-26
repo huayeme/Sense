@@ -3,14 +3,14 @@ html{font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,'PingFang S
 body,h1,h2,h3,p{margin:0}
 button,input,select{font:inherit;color:inherit}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;background:white;border:1px solid #dedee0;height:36px;padding:0 13px;font-size:13px;white-space:nowrap;box-shadow:0 1px 2px #00000008;font-weight:500}
-button:not(:disabled),label[for],summary{cursor:pointer}
+button:not(:disabled),label[for]{cursor:pointer}
 button:not(:disabled):hover{background:#f6f6f7}
 button.dark{background:var(--dark);color:white;border-color:var(--dark)}
 button.dark:not(:disabled):hover{background:#36373b}
 button[disabled]{opacity:.35}
 button.plain{border:0;box-shadow:none;padding:0;height:30px;width:30px;flex-shrink:0;background:transparent;color:#71747a}
 button.primary{width:100%;height:42px;font-size:14px}
-button:focus-visible,summary:focus-visible,label:focus-visible{outline:2px solid #9aa1ad}
+button:focus-visible,label:focus-visible{outline:2px solid #9aa1ad}
 svg{vertical-align:middle;flex:none}
 .i{width:17px;height:17px;display:inline-block;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 body{display:flex;min-width:1024px;height:100vh;height:100dvh;overflow:hidden}
@@ -50,19 +50,31 @@ aside>.search{margin:2px 17px 0}
 .tools h2{font-size:18px;display:flex;gap:9px;align-items:center;font-weight:600;margin-right:auto;letter-spacing:.1px}
 .count{display:inline-flex;align-items:center;background:#f3f3f5;color:#707178;font-size:12px;line-height:21px;padding:0 7px;border-radius:6px;font-weight:500}
 .table{border:1px solid #e6e7e9;border-radius:13px;overflow:hidden}
-.grid{display:grid;grid-template-columns:minmax(230px,1fr) 18% 18% 15% 17px;align-items:center;gap:8px;padding:0 21px}
-.head{height:42px;font-size:12px;color:#757780;background:#f9f9fa}
-.model{border-top:1px solid #ededee}
-summary{list-style:none;outline-offset:-2px}
-summary::-webkit-details-marker{display:none}
-.model summary{height:62px;font-variant-numeric:tabular-nums;color:#555960;font-size:14px}
-.model summary:hover,.model[open] summary{background:#fbfbfc}
-.model summary strong{font-weight:500;color:#202126;font-size:15px;letter-spacing:-.18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.model summary .caps{display:flex;align-items:center;gap:13px;color:#666973}
-.model summary .arrow{color:#92959a;width:16px;transition:transform .16s}
-.model[open] .arrow{transform:rotate(90deg)}
-.more{display:grid;gap:12px;grid-template-columns:85px 1fr;background:#fbfbfc;padding:0 21px 20px;font-size:13px;line-height:22px;align-items:center}
-.more span{color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 21% 21% 50px;align-items:center;gap:14px;padding:0 20px}
+.grid.chat{grid-template-columns:minmax(0,1.12fr) 11% 11% 12% minmax(0,1fr) 50px}
+.head{min-height:42px;font-size:12px;color:#757780;background:#f9f9fa}
+.head span:last-child{text-align:center}
+.model{border-top:1px solid #ededee;min-height:70px;padding-block:13px;font-variant-numeric:tabular-nums;color:#555960;font-size:13px}
+.model:hover,.model:focus-within{background:#fbfbfc}
+.model-name{overflow-wrap:anywhere}
+.model-name strong{display:block;font-weight:500;color:#202126;font-size:15px;letter-spacing:-.18px}
+.model-name code{display:block;margin-top:3px;color:#72747b;font-size:12px}
+.model-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+.model-actions button{height:25px;border:0;box-shadow:none;padding:0;font-size:12px;background:transparent}
+.model-actions button:hover{text-decoration:underline}
+.levels{display:flex;flex-wrap:wrap;column-gap:14px;line-height:1.7;overflow:hidden}
+.levels span{position:relative;white-space:nowrap}
+.levels span:before{content:'';position:absolute;left:-8px;top:50%;height:2px;width:2px;background:currentColor;border-radius:50%}
+.model-switch{appearance:none;margin:0;justify-self:center;width:36px;height:21px;border-radius:16px;background:#c8cacf;padding:3px;cursor:pointer}
+.model-switch:before{content:'';display:block;width:15px;height:15px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002}
+.model-switch:checked{background:#23825f}
+.model-switch:checked:before{transform:translateX(15px)}
+.model-switch:focus-visible{outline:2px solid #597f74;outline-offset:3px}
+.model-switch[aria-busy=true]{cursor:wait}
+@media(prefers-reduced-motion:no-preference){
+  .model-switch{transition:background-color .16s}
+  .model-switch:before{transition:transform .16s}
+}
 code{font:13px/1.6 ui-monospace,Consolas,monospace}
 .signin{text-align:center}
 .signin p{color:#74767c;line-height:1.7;font-size:13px;margin:14px 0}
@@ -101,7 +113,6 @@ dialog .pair>sense-dropdown.field{flex:0 0 224px}
 dialog .pair+.field{margin-top:0}
 dialog h3{font-size:15px;margin:22px 0 15px;padding-top:18px;border-top:1px solid var(--line)}
 .provider-config span{overflow-wrap:anywhere;min-width:0}
-.model-actions{display:flex;gap:10px;grid-column:2}
 dialog .choice{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:13px 14px;margin-top:10px}
 .choice button{font-size:13px}
 .choice b{font-weight:500}
@@ -119,7 +130,6 @@ button[data-row]{box-shadow:none;background:none;border:0;margin-right:auto;padd
 button[data-row=remove]{height:24px;margin:0 0 0 auto;color:#b83232}
 @media(max-height:760px){.wrap{padding-top:32px}
 .tools{margin-top:36px}
-.model summary{height:57px}
 .brand{height:66px}
 .provider{height:39px}
 }
@@ -147,9 +157,6 @@ button[data-row=remove]{height:24px;margin:0 0 0 auto;color:#b83232}
 .tools h2 button.active{color:#17181b;font-weight:600}
 .tools h2 button:only-child{font-size:18px}
 .tools h2 button:hover{color:#17181b;background:none}
-.more{grid-template-columns:120px 1fr;overflow-wrap:anywhere}
-.more button{justify-self:start}
-.model summary span{white-space:nowrap}
 .empty{padding:32px 12px;text-align:center;color:var(--muted);font-size:14px}
 .shortlist button{width:100%;text-align:left;display:flex;justify-content:flex-start;gap:15px;padding:20px;height:auto}
 .shortlist button+button{border-top:1px solid var(--line);border-radius:0}

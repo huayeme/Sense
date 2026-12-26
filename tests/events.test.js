@@ -16,7 +16,7 @@ const hooks = registerHooks({
   },
 });
 
-// This test file runs in its own Node process. Only emulate the controls needed for submit.
+// Emulate only the controls used by the event contracts.
 class Control {
   listeners = {};
   addEventListener(name, fn) { this.listeners[name] = fn; }
@@ -74,6 +74,53 @@ test('the add button follows the provider capability and the active model group'
     view.render({ current: { canAddModel }, group, groups: [], models: [] }, 'catalog');
     assert.equal(catalog.innerHTML.includes('data-action="addModel"'), visible);
   }
+});
+
+test('model information and switches are visible without expanding a row', async t => {
+  const { createView } = await import('/ui.js');
+  const catalog = new Control();
+  const main = new Control();
+  main.querySelector = () => catalog;
+  t.mock.method(document, 'querySelector', selector => selector === 'main' ? main : new Control());
+  const events = [];
+  const view = createView(async (...event) => { events.push(event); });
+  const model = { name: 'Example', id: 'test/id', input: ['text', 'image'], thinking: ['low', 'high'], enabled: true, manual: true };
+  view.render({ group: 'chat', groups: [], models: [model] }, 'catalog');
+  assert.doesNotMatch(catalog.innerHTML, /<details|<summary/);
+  assert.match(catalog.innerHTML, /<code>test\/id<\/code>/);
+  assert.match(catalog.innerHTML, /Text \/ Image|文字 \/ 图片/);
+  assert.match(catalog.innerHTML, />High<|>高</);
+  assert.match(catalog.innerHTML, /role="switch"[^>]*checked/);
+  assert.match(catalog.innerHTML, /data-action="editModel"/);
+  assert.match(catalog.innerHTML, /data-action="dropModel"/);
+  const target = Object.assign(new HTMLInputElement(), { dataset: { modelId: model.id }, checked: false });
+  await main.listeners.change({ target });
+  assert.deepEqual(events, [['toggleModel', { modelId: 'test/id', enabled: false }]]);
+});
+
+test('a failed switch restores the previous state without reloading the catalog', async t => {
+  const catalog = new Control();
+  const main = new Control();
+  main.querySelector = () => catalog;
+  const notice = new Control();
+  t.mock.method(document, 'querySelector', selector => selector === 'main' ? main : notice);
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    requests.push([path, options.body && JSON.parse(options.body)]);
+    if (options.method) return Response.json({ error: 'storage' }, { status: 400 });
+    const model = { id: 'demo', name: 'Demo', type: 'chat', input: ['text'], thinking: [], enabled: true };
+    return Response.json([{ id: 'test', name: 'Test', models: [model] }]);
+  });
+  await import('../source/frontend/app.js?switch');
+  await setImmediate();
+  const target = Object.assign(new HTMLInputElement(), { dataset: { modelId: 'demo' }, checked: false });
+  await main.listeners.change({ target });
+  assert.deepEqual(requests, [
+    ['/api/catalog', undefined],
+    ['/api/models/enable', { provider: 'test', type: 'chat', modelId: 'demo', enabled: false }],
+  ]);
+  assert.match(catalog.innerHTML, /role="switch"[^>]*checked/);
+  assert.equal(target.ariaBusy, 'false');
 });
 
 test('only the frontend maps form intents to requests; raw paths cannot be submitted', async t => {

@@ -117,6 +117,21 @@ async function save(intent, values) {
   }
 }
 
+async function toggleModel({ modelId, enabled }) {
+  const { current, group } = state;
+  const model = current?.models.find(m => m.type === group && m.id === modelId);
+  if (!current || !model) throw new Error('unknown');
+  const previous = model.enabled;
+  model.enabled = enabled;
+  try {
+    await api('models/enable', { provider: current.id, type: group, modelId, enabled });
+  } catch (error) {
+    model.enabled = previous;
+    if (state.current === current && state.group === group) render('catalog');
+    throw error;
+  }
+}
+
 /** @type {Dispatch} */
 async function dispatch(...[action, value]) {
   try {
@@ -129,6 +144,7 @@ async function dispatch(...[action, value]) {
       case 'group':
         if (value === 'chat' || value === 'image' || value === 'classifier') state.group = value;
         return render('catalog');
+      case 'toggleModel': return await toggleModel(value);
       case 'language': view.language(); return render();
       case 'oauth': return await signIn();
       case 'cancel': return await cancelLogin();

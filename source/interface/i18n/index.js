@@ -23,7 +23,7 @@ const labels = {
   anotherModel: ['添加另一个模型', 'Add another model'], removeRow: ['移除', 'Remove'],
   addModel: ['添加模型', 'Add model'], dropModel: ['删除模型', 'Remove model'], name: ['名称', 'Name'],
   modelName: ['模型名称', 'Model'], modelId: ['模型 ID', 'Model ID'], displayName: ['显示名称', 'Display name'],
-  context: ['上下文', 'Context'], maxOutput: ['最大输出', 'Max output'], capability: ['能力', 'Capabilities'],
+  context: ['上下文', 'Context'], maxOutput: ['最大输出', 'Max output'], enabled: ['启用', 'Enabled'],
   text: ['文字', 'Text'], picture: ['图片', 'Image'], input: ['输入', 'Input'], output: ['输出', 'Output'],
   vision: ['支持图片输入', 'Image input'], reasoning: ['支持思考', 'Reasoning'], thinking: ['思考档位', 'Reasoning levels'],
   off: ['关闭', 'Off'], minimal: ['最低', 'Minimal'], low: ['低', 'Low'], medium: ['中', 'Medium'], high: ['高', 'High'], xhigh: ['极高', 'Very high'], max: ['最大', 'Maximum'],

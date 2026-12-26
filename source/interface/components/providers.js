@@ -7,8 +7,6 @@ const paths = {
   plus: '<path d="M12 4v16M4 12h16"/>', close: '<path d="M5 5l14 14M5 19 19 5"/>',
   arrow: '<path d="m9 5 7 7-7 7"/>', back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
-  picture: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 14-4-4a2 2 0 0 0-3 0l-10 10"/>',
-  thinking: '<path d="M12 6a3 3 0 0 0-6-.5A4 4 0 0 0 3.4 11a4 4 0 0 0 .9 6.5A4 4 0 0 0 12 18ZM12 6a3 3 0 0 1 6-.5 4 4 0 0 1 2.6 5.5 4 4 0 0 1-.9 6.5A4 4 0 0 1 12 18M12 9a4 4 0 0 1-4 4m4-4a4 4 0 0 0 4 4M6 5.5v2m12-2v2M4.3 17.5 6 17m13.7.5L18 17"/>',
   server: '<path d="M4 5h16v6H4zm0 8h16v6H4zm3-5h1m-1 8h1"/>',
   external: '<path d="M13 4h7v7m0-7L10 14m-1-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 };
@@ -63,20 +61,23 @@ export function createView(dispatch) {
   function rows({ models, group }) {
     if (!models.length) return empty();
     const chat = group === 'chat', image = group === 'image';
-    const head = ['modelName', image ? 'input' : 'context', chat ? 'maxOutput' : image ? 'output' : 'input'];
-    if (chat) head.push('capability');
-    return `<div class="grid head">${head.map(k => `<span>${t(k)}</span>`).join('')}</div>` + models.map(m => {
-      const think = m.thinking.some(level => level !== 'off');
-      const pictures = m.input.includes('image');
-      const caps = (pictures ? icon('picture', t('vision')) : '') + (think ? icon('thinking', t('reasoning')) : '');
-      return `<details class="model"><summary class="grid"><strong title="${esc(m.name)}">${esc(m.name)}</strong>
-        <span>${image ? media(m.input) : fmt(m.context)}</span><span>${chat ? fmt(m.maxOutput) : media(image ? m.output : m.input)}</span>
-        <span class="caps">${chat ? caps || '—' : ''}</span>${icon('arrow')}</summary>
-        <div class="more"><span>${t('modelId')}</span><code>${esc(m.id)}</code>
-          ${chat ? `<span>${t('input')}</span><div>${media(m.input)}</div>` : ''}
-          ${think ? `<span>${t('thinking')}</span><div>${m.thinking.map(t).join(' / ')}</div>` : ''}
-          ${m.manual && chat ? `<div class="model-actions">${button('editModel', t('editModel'), '', m.id)}${button('dropModel', t('dropModel'), 'danger', m.id)}</div>` : ''}
-        </div></details>`;
+    const head = chat ? ['modelName', 'context', 'maxOutput', 'input', 'thinking']
+      : image ? ['modelName', 'input', 'output'] : ['modelName', 'context', 'input'];
+    const grid = `grid ${group}`;
+    return `<div class="${grid} head">${[...head, 'enabled'].map(k => `<span>${t(k)}</span>`).join('')}</div>` + models.map(m => {
+      const levels = m.thinking.some(level => level !== 'off')
+        ? m.thinking.map(level => `<span>${t(level)}</span>`).join(' ') : '—';
+      const actions = m.manual && chat ? `<div class="model-actions">${button('editModel', t('editModel'), '', m.id)}${button('dropModel', t('dropModel'), 'danger', m.id)}</div>` : '';
+      return `<div class="${grid} model">
+        <div class="model-name"><strong>${esc(m.name)}</strong>${m.id !== m.name ? `<code>${esc(m.id)}</code>` : ''}${actions}</div>
+        ${image ? '' : `<span>${fmt(m.context)}</span>`}
+        ${chat ? `<span>${fmt(m.maxOutput)}</span>` : ''}
+        <span>${media(m.input)}</span>
+        ${image ? `<span>${media(m.output)}</span>` : ''}
+        ${chat ? `<span class="levels">${levels}</span>` : ''}
+        <input class="model-switch" type="checkbox" role="switch" aria-label="${t('enabled')} ${esc(m.id)}"
+          data-model-id="${esc(m.id)}" ${m.enabled ? 'checked' : ''}>
+      </div>`;
     }).join('');
   }
 
@@ -242,6 +243,18 @@ export function createView(dispatch) {
     const action = /** @type {ButtonAction} */ (target.dataset.action);
     if (action === 'cancel') close();
     dispatch(action, target.dataset.value ?? '');
+  });
+  main.addEventListener('change', async event => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.dataset.modelId) return;
+    notice.setAttribute('hidden', '');
+    if (input.ariaBusy === 'true') {
+      input.checked = !input.checked;
+      return;
+    }
+    input.ariaBusy = 'true';
+    try { await dispatch('toggleModel', { modelId: input.dataset.modelId, enabled: input.checked }); }
+    finally { input.ariaBusy = 'false'; }
   });
   document.addEventListener('input', event => {
     if (event.target instanceof HTMLInputElement && event.target.dataset.search === 'filter') dispatch('filter', event.target.value);

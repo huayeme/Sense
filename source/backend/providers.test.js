@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { get } from 'node:http';
 import { openProviders } from '../adapter/index.js';
 import { providerService } from './providers.js';
+import { openDatabase } from './database.js';
 import { createSite } from './server.js';
 
 function fixture(t) {
@@ -303,4 +304,55 @@ test('invalid and duplicate batch entries never partially save providers, creden
   await assert.rejects(request('models/add', { provider, models: [first, { modelId: ' ' }] }), /invalid/);
   assert.equal(readFileSync(path, 'utf8'), initial);
   assert.doesNotMatch(readFileSync(join(dir, 'auth.json'), 'utf8'), /dummy-key/);
+});
+
+test('model switches default off, persist in Sense and distinguish provider and model type', async t => {
+  const { dir } = fixture(t);
+  const models = ['chat', 'image', 'classifier'].map(type => ({ id: 'shared', type }));
+  const adapter = { catalog: async () => ['a', 'b'].map(id => ({ id, models })), async close() {} };
+  let service = providerService(adapter, dir);
+  const enabled = async () => (await service.request('catalog', {})).flatMap(p =>
+    p.models.filter(m => m.enabled).map(m => `${p.id}:${m.type}`));
+  const select = { provider: 'a', type: 'image', modelId: 'shared', enabled: true };
+  const set = values => service.request('models/enable', { ...select, ...values });
+  assert.deepEqual(await enabled(), []);
+  await assert.rejects(set({ enabled: 'true' }), /invalid/);
+  await assert.rejects(set({ type: 'unknown' }), /invalid/);
+  await assert.rejects(set({ modelId: 'missing' }), /unknown/);
+  await assert.rejects(set({ provider: 'missing' }), /unknown/);
+  await set({});
+  await set({});
+  await set({ provider: 'b', type: 'classifier' });
+  await service.close();
+  service = providerService(adapter, dir);
+  t.after(() => service.close());
+  assert.deepEqual(await enabled(), ['a:image', 'b:classifier']);
+  await set({ enabled: false });
+  assert.deepEqual(await enabled(), ['b:classifier']);
+  assert.equal(existsSync(join(dir, 'database', 'sense.db')), true);
+  assert.equal(existsSync(join(dir, 'models.json')), false);
+});
+
+test('manual model edits preserve selections, removal clears them, switching never writes Pi config', async t => {
+  const { dir, open } = fixture(t);
+  const service = providerService(await open(), dir);
+  t.after(() => service.close());
+  const req = service.request;
+  const { id: provider } = await req('providers/add', sample);
+  const selected = async () => (await req('catalog', {})).find(p => p.id === provider).models.filter(m => m.enabled);
+  const path = join(dir, 'models.json');
+  const before = readFileSync(path, 'utf8');
+  await req('models/enable', { provider, modelId: sample.modelId, type: 'chat', enabled: true });
+  assert.equal(readFileSync(path, 'utf8'), before);
+  const modelId = 'renamed';
+  await req('models/edit', { provider, originalId: sample.modelId, modelId });
+  assert.deepEqual((await selected()).map(m => m.id), [modelId]);
+  await req('models/remove', { provider, modelId });
+  await req('models/add', { provider, modelId });
+  assert.deepEqual(await selected(), []);
+  await req('models/enable', { provider, modelId, type: 'chat', enabled: true });
+  await req('providers/remove', { provider });
+  const db = openDatabase(dir);
+  try { assert.equal(db.prepare('SELECT COUNT(*) AS n FROM enabled_models').get().n, 0); }
+  finally { db.close(); }
 });

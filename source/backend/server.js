@@ -33,8 +33,8 @@ async function body(req) {
   catch { throw new ProviderError('invalid'); }
 }
 
-export function createSite(adapter) {
-  const service = providerService(adapter);
+export function createSite(adapter, dataDir) {
+  const service = providerService(adapter, dataDir);
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -81,9 +81,9 @@ if (import.meta.main) {
   if (process.env.PI_CODING_AGENT_DIR !== resolve(source, '../agent') || process.execPath !== resolve(source, '../runtime/bin/node')) {
     throw new Error('Use ./sense start');
   }
-  const { host, port } = loadConfig();
+  const { host, port, dataDir } = loadConfig();
   if (!['127.0.0.1', '::1', '0.0.0.0'].includes(host)) throw new Error('Unsupported listen address.');
-  const site = createSite(await openProviders());
+  const site = createSite(await openProviders(), dataDir);
   site.server.listen(port, host, () => console.log(`Sense http://${host === '::1' ? '[::1]' : host}:${port}/`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => site.close());
 }
