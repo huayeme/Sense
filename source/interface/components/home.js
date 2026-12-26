@@ -574,10 +574,7 @@ export function mountHome(dispatch) {
       const key = JSON.stringify([provider, id]);
       if (!findModel(key)) return;
       if (settings.dataset.pick === 'default') {
-        if (savePreference('model', key)) {
-          openSettings(0, 'model');
-          saveState(t('autoSaved'), true);
-        }
+        if (savePreference('model', key)) openSettings(0, 'model');
       } else {
         active.model = key;
         renderModel();

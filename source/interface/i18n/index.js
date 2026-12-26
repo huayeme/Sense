@@ -2,6 +2,7 @@ const labels = {
   unsaved: ['未保存', 'Unsaved'],
   saveFailed: ['保存失败', 'Save failed'], back: ['返回', 'Back'],
   providers: ['服务商', 'Provider'], connected: ['已连接', 'Connected'], connectNow: ['连接', 'Connect'], manageModels: ['管理模型', 'Models'],
+  connectAndEnable: ['连接并启用', 'Connect and enable'],
   switchLogin: ['改用账号登录', 'Sign in instead'], copy: ['复制', 'Copy'], copied: ['已复制', 'Copied'], login: ['登录', 'Sign in'],
   conversation: ['对话','Chat'],workspace:['工作区','Workspace'],newChat:['新建对话','New chat'],
   process:['过程显示','Activity display'],model:['默认模型','Default model'],level:['默认思考等级','Default thinking level'],

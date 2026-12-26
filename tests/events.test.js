@@ -130,6 +130,9 @@ test('model information and switches are visible without expanding a row', async
   const events = [];
   const view = createView(async (...event) => { events.push(event); });
   const model = { name: 'Example', id: 'test/id', input: ['text', 'image'], thinking: ['low', 'high'], enabled: true, manual: true };
+  view.render({ current: { id: 'example', name: 'Example', connection: null, key: true }, group: 'chat', groups: [], models: [model] }, 'catalog');
+  assert.doesNotMatch(catalog.innerHTML, /role="switch"/);
+  assert.match(catalog.innerHTML, /aria-label="连接并启用 Example"/);
   view.render({ current: { id: 'example', name: 'Example', connection: 'key' }, group: 'chat', groups: [], models: [model] }, 'catalog');
   assert.doesNotMatch(catalog.innerHTML, /<details|<summary/);
   assert.match(catalog.innerHTML, /<code>test\/id<\/code>/);
