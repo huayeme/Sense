@@ -85,7 +85,7 @@ export function createView(dispatch) {
       groups
         .map((group, i) =>
           group.length
-            ? `<div class="sub">${t(i ? (groups[0].length ? 'others' : 'all') : 'configured')} <span>${group.length}</span></div>${group.join('')}`
+            ? `<h2 class="sub">${t(i ? (groups[0].length ? 'others' : 'all') : 'configured')} <span>${group.length}</span></h2>${group.join('')}`
             : ''
         )
         .join('') || empty()
@@ -96,19 +96,23 @@ export function createView(dispatch) {
     return models
       .map((m) => {
         const facts = [];
-        if (group !== 'image') facts.push(`${t('context')} ${fmt(m.context)}`);
-        if (group === 'chat') facts.push(`${t('maxOutput')} ${fmt(m.maxOutput)}`);
-        facts.push(`${t('input')} ${media(m.input)}`);
-        if (group === 'image') facts.push(`${t('output')} ${media(m.output)}`);
+        if (group !== 'image') facts.push(['context', fmt(m.context)]);
+        if (group === 'chat') facts.push(['maxOutput', fmt(m.maxOutput)]);
+        facts.push(['input', media(m.input)]);
+        if (group === 'image') facts.push(['output', media(m.output)]);
         if (group === 'chat' && m.thinking.some((level) => level !== 'off'))
-          facts.push(`${t('thinking')} ${m.thinking.map((level) => `<i>${t(level)}</i>`).join(' / ')}`);
+          facts.push(['thinking', m.thinking.map((level) => `<span>${t(level)}</span>`).join(' / ')]);
+        const specs = facts.map(([key, value]) => `<div class="${key}"><dt>${t(key)}</dt><dd>${value}</dd></div>`);
         const actions =
           m.manual && group === 'chat'
             ? button('editModel', t('editModel'), 'linkbtn', m.id) +
               button('dropModel', t('dropModel'), 'linkbtn danger', m.id)
             : '';
-        return `<div class="line model-item"><div class="grow"><b>${esc(m.name)}</b>${m.id !== m.name ? `<span class="model-id"><code>${esc(m.id)}</code></span>` : ''}<div class="facts">${facts.map((f) => `<span>${f}</span>`).join('')}</div>${actions}</div>
-      <input class="toggle" type="checkbox" role="switch" aria-label="${t('enabled')} ${esc(m.id)}" data-model-id="${esc(m.id)}" ${m.enabled ? 'checked' : ''}></div>`;
+        return `<div class="model-item">
+          <div class="model-name"><b>${esc(m.name)}</b>${m.id !== m.name ? `<code>${esc(m.id)}</code>` : ''}</div>
+          <input class="toggle" type="checkbox" role="switch" aria-label="${t('enabled')} ${esc(m.id)}" data-model-id="${esc(m.id)}" ${m.enabled ? 'checked' : ''}>
+          <dl class="facts">${specs.join('')}</dl>${actions ? `<div class="model-actions">${actions}</div>` : ''}
+        </div>`;
       })
       .join('');
   }
@@ -125,7 +129,7 @@ export function createView(dispatch) {
       : '';
   }
   function catalog(state) {
-    return `<div class="sticky">${button('overview', icon('back') + t('title'), 'crumb')}<div id="connection">${identity(state.current)}</div><div class="inline-slot"></div>
+    return `<div class="sticky"><button type="button" data-action="overview" class="crumb" aria-label="${t('title')}" title="${t('title')}">${icon('back')}</button><div id="connection">${identity(state.current)}</div><div class="inline-slot"></div>
       <div class="bar">${search(state.filter, 'searchModels')}<span class="add-model">${addModelButton(state)}</span></div><div class="tabs">${groupTabs(state)}</div></div><div class="models">${rows(state)}</div>`;
   }
   function identity(p, managing = false) {

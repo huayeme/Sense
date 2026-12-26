@@ -436,142 +436,6 @@ select + svg {
   width: 15px;
   height: 15px;
 }
-#settings {
-  height: 100%;
-  width: 100%;
-  max-height: none;
-  max-width: none;
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  color: inherit;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  background: white;
-}
-#settings header {
-  border-bottom-color: var(--border);
-  height: 59px;
-  font-size: 17px;
-  font-weight: 600;
-  padding: 0 20px 0 26px;
-}
-.options {
-  --start: 24px;
-  --first-row: 40px;
-  display: flex;
-  height: calc(100% - 59px);
-}
-nav {
-  border-right: 1px solid var(--border);
-  width: 240px;
-  padding: var(--start) 13px;
-  flex: none;
-}
-nav button {
-  justify-content: flex-start;
-  width: 100%;
-  gap: 12px;
-  margin-bottom: 3px;
-  min-height: var(--first-row);
-  padding: 0 13px;
-}
-nav button.picked {
-  background: #efefed;
-  font-weight: 500;
-}
-#prefs {
-  overflow: auto;
-  flex: 1;
-}
-#prefs article {
-  max-width: 840px;
-  margin: 0 auto;
-  padding: var(--start) 44px 80px;
-}
-#prefs h2:first-child {
-  min-height: var(--first-row);
-  display: flex;
-  align-items: center;
-}
-#prefs h2 {
-  font-size: 18px;
-  letter-spacing: -0.2px;
-  font-weight: 600;
-  margin: 0 0 12px;
-}
-#prefs h2:not(:first-child) {
-  margin-top: 42px;
-}
-.setting {
-  padding: 19px 0;
-  gap: 16px;
-  min-height: 73px;
-  font-size: 15px;
-}
-.setting + .setting {
-  border-top: 1px solid var(--border);
-}
-.setting p {
-  color: var(--gray);
-  font-size: 13px;
-  margin-top: 4px;
-}
-.setting button,
-.setting select {
-  background: var(--soft);
-  border-radius: 8px;
-  padding: 7px 12px;
-  cursor: pointer;
-  font-size: 14px;
-}
-.setting select {
-  appearance: none;
-  padding-right: 32px;
-  max-width: 100%;
-}
-.control {
-  position: relative;
-  max-width: 59%;
-  flex-shrink: 0;
-}
-.control svg {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
-}
-.setting img {
-  width: 25px;
-  height: 25px;
-}
-.toggle {
-  margin: 0;
-  width: 36px;
-  height: 21px;
-  appearance: none;
-  border-radius: 20px;
-  cursor: pointer;
-  background: #d1d1cf;
-  border: 0;
-  padding: 3px;
-}
-.toggle:before {
-  content: '';
-  display: block;
-  background: #fff;
-  border-radius: 50%;
-  width: 15px;
-  height: 15px;
-  box-shadow: 0 1px 3px #0002;
-  transition: transform 0.16s;
-}
-.toggle:checked {
-  background: #252524;
-}
-.toggle:checked:before {
-  transform: translateX(15px);
-}
 #menu,
 #global {
   background: #fff;
@@ -748,40 +612,8 @@ dialog::backdrop {
   .msg {
     font-size: 15px;
   }
-  .options {
-    flex-direction: column;
-  }
-  nav {
-    width: 100%;
-    display: flex;
-    overflow: auto;
-    padding: 8px 12px;
-    border: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  nav button {
-    width: auto;
-    padding: 0 13px;
-    gap: 5px;
-    margin: 0;
-  }
-  nav svg {
-    display: none;
-  }
-  #prefs article {
-    padding: 23px 18px;
-  }
-  #settings header {
-    padding: 0 13px;
-  }
   #model {
     max-width: 47%;
-  }
-  .setting {
-    font-size: 14px;
-  }
-  .setting select {
-    font-size: 13px;
   }
   .entry .icon {
     display: flex;
@@ -793,83 +625,6 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
-  }
-}
-
-@media (min-width: 761px) {
-  #settings {
-    width: min(924px, 100vw - 80px);
-    height: min(620px, 100dvh - 96px);
-    border-radius: 18px;
-    box-shadow:
-      0 18px 60px #14140e1f,
-      0 3px 12px #14140e0a;
-  }
-  #settings::backdrop {
-    background: rgb(22 22 20 / 26%);
-  }
-  #settings header {
-    padding: 0 14px 0 24px;
-    font-size: 16px;
-  }
-  #settings #close svg {
-    width: 19px;
-    height: 19px;
-  }
-  #settings .options {
-    --start: 19px;
-    --first-row: 38px;
-  }
-  #settings nav {
-    width: 22%;
-    min-width: 170px;
-    padding-inline: 12px;
-    overflow: auto;
-  }
-  #settings nav button {
-    gap: 11px;
-    padding: 0 12px;
-    margin-bottom: 4px;
-  }
-  #settings nav svg {
-    width: 18px;
-    height: 18px;
-  }
-  #settings nav button.picked {
-    background: #efefed;
-  }
-  #prefs {
-    min-width: 0;
-    scrollbar-width: thin;
-    scrollbar-color: #d9d9d6 transparent;
-    overscroll-behavior: contain;
-  }
-  #prefs article {
-    padding: var(--start) clamp(24px, 3vw, 36px) 32px;
-  }
-  #prefs h2 {
-    display: flex;
-    align-items: center;
-    min-height: var(--first-row);
-    margin-bottom: 5px;
-    font-size: 16px;
-  }
-  #prefs h2:not(:first-child) {
-    margin-top: 28px;
-  }
-  #prefs .setting {
-    padding: 15px 0;
-    min-height: 66px;
-    font-size: 14px;
-  }
-  #prefs select {
-    font-size: 14px;
-    min-width: 88px;
-    height: 34px;
-    padding: 0 31px 0 12px;
-  }
-  #prefs select:hover {
-    background: #efefec;
   }
 }
 
@@ -919,45 +674,13 @@ dialog::backdrop {
 #stream .markdown {
   white-space: normal;
 }
-#settings #language {
-  font-size: 13px;
-  color: #676762;
-  margin-right: 6px;
-}
-#settings nav button {
-  white-space: normal;
-  text-align: left;
-}
-#settings .control select {
-  min-width: 0;
-}
-#settings .control {
-  min-width: 0;
-}
-html[lang='en'] #settings .segment span {
-  white-space: normal;
-}
-#settings .options {
-  min-width: 0;
-}
 @media (max-width: 760px) {
-  #settings nav {
-    scrollbar-width: none;
-  }
-  #settings nav button {
-    flex: none;
-    white-space: nowrap;
-  }
   #bar #model {
     max-width: 45%;
   }
   #dock #bar {
     gap: 0;
   }
-}
-
-#settings-title:focus {
-  outline: none;
 }
 
 #app .logo {
@@ -980,16 +703,7 @@ html[lang='en'] #settings .segment span {
 #attachments button {
   min-width: 0;
 }
-#settings nav button {
-  overflow-wrap: anywhere;
-}
-#settings [data-tab] {
-  flex-shrink: 0;
-}
 @media (max-width: 360px) {
-  html[lang='en'] #settings nav button {
-    padding-inline: 8px;
-  }
   #bar .divider {
     display: none;
   }

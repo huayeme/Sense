@@ -1,564 +1,902 @@
-/* 设置：在同一层完成浏览、配置和返回。 */
+/* Settings owns its layout, from the dialog down to individual controls. */
 #settings {
-  --muted: #6c6c68;
-  --edge: #e6e6e3;
-  --rule: #efefed;
+  --rail: clamp(180px, 21vw, 208px);
+  --gutter: clamp(24px, 2.5vw, 32px);
+  --inset: 20px;
+  --control: 36px;
+  --radius: 8px;
+  --edge: #dededb;
+  --rule: #ececea;
+  --muted: #6b6b67;
+  --sidebar: #f7f7f6;
+  --danger: #aa352d;
+  width: min(960px, 100vw - 64px);
+  height: min(656px, 100dvh - 64px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  color: inherit;
+  background: white;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 18px 60px #14140e24, 0 3px 12px #14140e0a;
+  overflow: hidden;
 }
-#settings #prefs {
-  min-width: 0;
-  overscroll-behavior: contain;
+#settings[open] {
+  display: flex;
+  flex-direction: column;
 }
-#settings #prefs article {
-  padding-block: 22px 26px;
-  min-width: 0;
+#settings::backdrop {
+  background: rgb(22 22 20 / 26%);
 }
-#settings #prefs h2 {
+#settings:focus,
+#settings-title:focus {
+  outline: none;
+}
+#settings header {
+  height: 64px;
+  padding: 0 16px 0 0;
+  gap: 8px;
+  border: none;
+  box-shadow: inset 0 -1px var(--rule);
+}
+#settings-title,
+#settings nav {
+  flex: 0 0 var(--rail);
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+#settings-title {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin: 0 0 4px;
-  min-height: 32px;
-  font-size: 15px;
+  height: 100%;
+  padding-left: 24px;
+  font-size: 16px;
   font-weight: 600;
 }
-#settings #prefs h2:not(:first-child) {
-  margin-top: 23px;
+#settings-section {
+  margin-left: calc(var(--gutter) - 8px);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
 }
-#settings #prefs .setting {
-  min-height: 55px;
-  padding: 10px 0;
-  gap: 10px;
-  border-color: var(--rule);
-  font-size: 14px;
-}
-#settings #prefs select {
+#language {
+  gap: 6px;
+  color: var(--muted);
   font-size: 13px;
-  height: 34px;
-  min-width: 96px;
-  text-overflow: ellipsis;
-  border-radius: 8px;
 }
-#settings .segment {
-  background: #f4f4f2;
+#settings :is(#language, .finder, .btn, .control, [data-row]) svg {
+  width: 16px;
+  height: 16px;
+}
+#settings .options {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+#settings nav {
+  padding: 12px;
+  overflow: auto;
+}
+#settings nav button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 40px;
+  margin-bottom: 4px;
+  color: #575754;
+  white-space: normal;
+  text-align: left;
+}
+#settings nav svg {
+  width: 18px;
+  height: 18px;
+}
+#settings nav .picked {
+  color: #20201f;
+  font-weight: 500;
+  background: white;
+  box-shadow: 0 1px 3px #1616160c, 0 0 0 1px #1616160d;
+}
+#prefs {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d9d9d6 transparent;
+  scroll-padding-block: 12px 80px;
+}
+#prefs article {
+  padding: var(--inset) var(--gutter);
+  min-height: 100%;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+#prefs :is(h2, h3) {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  margin: 0 0 12px;
+}
+#prefs small,
+#prefs .note,
+#provider-form p,
+#connection p {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+}
+#prefs :is(.btn, .control button, .control select, .finder, .field input, .field select, [role='combobox'], footer button, .methods button) {
+  font-size: 13px;
+  border-radius: var(--radius);
+}
+#prefs :is(.btn, .control button, footer button, .methods button) {
+  min-height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  gap: 6px;
+  font-weight: 500;
+}
+#prefs button.dark {
+  background: #272725;
+  color: white;
+  border-color: transparent;
+}
+#prefs button.dark:enabled:hover {
+  background: #41413e;
+}
+#prefs button:disabled {
+  opacity: 0.55;
+}
+#prefs :is(.danger, [role='alert'], [role='status']) {
+  color: var(--danger);
+}
+#prefs .toggle:focus-visible,
+#prefs .segment input:focus-visible + span {
+  outline: 2px solid #888;
+  outline-offset: 2px;
+}
+
+/* Conversation and workspace preferences */
+#general h2:not(:first-child) {
+  margin-top: 24px;
+}
+#general h2 {
+  margin-bottom: 4px;
+}
+#general .setting {
+  min-height: 58px;
+  gap: 12px;
+  padding: 10px 0;
+}
+#general .setting + .setting,
+#prefs .line + .line,
+#prefs .model-item + .model-item {
+  border-top: 1px solid var(--rule);
+}
+#general :is(.control, .segment) {
+  position: relative;
+  width: min(220px, 61%);
+  flex: none;
+}
+#general .control :is(button, select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--control);
+  cursor: pointer;
+}
+#general .control select {
+  appearance: none;
+  padding: 0 32px 0 12px;
+  background: var(--soft);
+  text-overflow: ellipsis;
+}
+#general select:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+#general .control svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--muted);
+}
+#general .segment {
+  background: #f2f2f0;
   padding: 3px;
   display: flex;
-  position: relative;
-  border-radius: 9px;
+  border-radius: var(--radius);
   font-size: 13px;
-  color: #666662;
+  color: #63635f;
 }
-#settings .segment label {
+#general .segment label {
+  flex: 1;
   cursor: pointer;
   position: relative;
-  min-width: 57px;
   text-align: center;
 }
-#settings .segment input {
+#general .segment input {
   position: absolute;
   opacity: 0;
   width: 1px;
   height: 1px;
 }
-#settings .segment span {
-  display: block;
-  padding: 4px 11px;
-  line-height: 20px;
+#general .segment span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: calc(var(--control) - 6px);
   border-radius: 6px;
 }
-#settings .segment input:checked + span {
+#general .segment input:checked + span {
   color: #242423;
-  background: #fff;
-  box-shadow:
-    0 1px 3px #1313101c,
-    0 0 0 1px #00000004;
+  background: white;
+  box-shadow: 0 1px 3px #1313101c, 0 0 0 1px #00000006;
 }
-#settings .segment input:focus-visible + span,
-#settings #prefs .toggle:focus-visible {
-  outline: 2px solid #888;
-  outline-offset: 1px;
+#general .space {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--soft);
+  border-radius: var(--radius);
 }
-#settings #prefs .toggle {
-  cursor: pointer;
-  flex: none;
-}
-#settings #prefs :is(.note, small) {
+#general .space svg {
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
 }
-#settings #prefs .note {
-  line-height: 1.65;
-  margin: 5px 0 16px;
+#general .space code {
+  font: 13px/1.6 var(--font-mono);
 }
-#settings #prefs .line {
+
+/* Shared directory and model toolbars */
+#provider-content .sticky {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+  padding-top: var(--inset);
+  margin-top: calc(-1 * var(--inset));
+  box-shadow: 10px 0 white, -10px 0 white;
+}
+#provider-content .bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#provider-content .bar.sticky {
+  padding-bottom: 12px;
+}
+#prefs .finder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--soft);
+  height: var(--control);
+  color: var(--muted);
+}
+#prefs .finder:focus-within {
+  box-shadow: inset 0 0 0 1px #aaa;
+}
+#prefs .finder input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: #242423;
+}
+#prefs .sub,
+#prefs .tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  min-height: 40px;
+  border-bottom: 1px solid var(--rule);
+}
+#prefs .sub:not(:first-child) {
+  margin-top: 20px;
+}
+#prefs .sub span,
+#prefs .tabs small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#prefs .line {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 57px;
+  min-height: 54px;
   width: 100%;
   padding: 8px 0;
   text-align: left;
   border-radius: 0;
   white-space: normal;
-  overflow-wrap: anywhere;
-}
-#settings #prefs .line + .line {
-  border-top: 1px solid var(--rule);
-}
-#settings #prefs button.line {
-  cursor: pointer;
+  background: transparent;
   position: relative;
-  background: none;
 }
-#settings #prefs button.line:hover:before {
+#prefs .line:hover::before {
   content: '';
   position: absolute;
   inset: 1px -10px;
   background: #16161509;
-  border-radius: 8px;
+  border-radius: var(--radius);
   pointer-events: none;
 }
-#settings #prefs .line > svg:last-child {
-  width: 15px;
-  height: 15px;
-  color: #888884;
+#prefs .line small {
+  flex: none;
+  min-width: 86px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
-#settings #prefs .line > img,
-#settings #prefs .line > svg:first-child {
+#prefs .line .arrow {
+  width: 15px;
+  color: #92928d;
+}
+#provider-content .logo {
+  display: inline-flex;
   width: 21px;
   height: 21px;
+  flex: none;
+}
+#provider-content .logo :is(img, svg) {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
-#settings #prefs .line.space {
-  padding: 16px 0;
-  gap: 15px;
-}
-#settings #prefs .space > svg:first-child {
-  color: #6c6c69;
-}
-#settings #prefs .space code {
-  display: block;
-  color: var(--muted);
-  font: 12px/1.6 var(--font-mono);
-  margin-top: 3px;
-  overflow-wrap: anywhere;
-}
-#settings #prefs .bar {
-  gap: 10px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-#settings #prefs .finder {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  flex: 1;
-  gap: 8px;
-  padding: 0 11px;
-  border-radius: 9px;
-  background: var(--soft);
-  height: 36px;
-}
-#settings #prefs .finder svg {
-  width: 16px;
-  color: #777;
-}
-#settings #prefs .finder input {
-  flex: 1;
-  width: 0;
-  min-width: 0;
-  padding: 0;
-  font-size: 13px;
-}
-#settings #prefs .finder:focus-within {
-  box-shadow: 0 0 0 1px #aaa;
-}
-#settings #prefs .btn {
-  border: 1px solid var(--edge);
-  gap: 5px;
-  font-size: 13px;
-  min-height: 35px;
-  padding: 0 12px;
-}
-#settings #prefs .btn svg {
-  width: 16px;
-  height: 16px;
-}
-#settings #prefs .dark {
-  color: white;
-  background: #282826;
-  border-color: #282826;
-}
-#settings #prefs .dark:hover {
-  background: #40403c;
-}
-#settings #prefs .danger {
-  color: #ac3a30;
-}
-#settings #prefs .crumb {
-  margin: 0 0 13px -8px;
-  font-size: 13px;
-  gap: 4px;
-  color: var(--muted);
-  padding: 0 8px;
-  min-height: 28px;
-}
-#settings #prefs .crumb svg {
-  width: 16px;
-  transform: rotate(180deg);
-}
-#settings #prefs .sub {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  margin: 23px 0 3px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#settings #prefs .sub span {
-  font-size: 12px;
-  color: #898985;
-}
-#settings #prefs .connected {
+#prefs .connected {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  color: var(--muted);
   font-size: 12px;
-  color: #62625e;
 }
-#settings #prefs .connected:before {
+#prefs .connected::before {
   content: '';
   width: 6px;
   height: 6px;
   background: #40855d;
   border-radius: 50%;
 }
-#settings #prefs .who {
+
+/* Provider identity, authentication and catalog */
+#prefs .crumb {
+  position: absolute;
+  top: calc(var(--inset) + 4px);
+  left: -8px;
+  width: var(--control);
+  padding: 0;
+  color: #545450;
+}
+#connection {
+  margin-bottom: 16px;
+}
+#connection .who {
   display: flex;
-  gap: 12px;
+  min-height: 42px;
   align-items: center;
-  overflow-wrap: anywhere;
-  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-left: 38px;
 }
-#settings #prefs .who img,
-#settings #prefs .who > svg {
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
+#connection .who .logo {
+  width: 30px;
+  height: 30px;
 }
-#settings #prefs .who strong {
+#connection .who .grow {
+  flex-basis: 110px;
+}
+#connection strong {
   display: block;
+  font-size: 16px;
   font-weight: 600;
-  font-size: 17px;
-  margin-bottom: 1px;
 }
-#settings #prefs .tabs {
+#connection small {
+  display: block;
+  line-height: 18px;
+}
+#connection p {
+  margin-top: 10px;
+}
+#connection .manage-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+#prefs .methods {
   display: flex;
-  gap: 16px;
-  border-bottom: 1px solid var(--edge);
+  gap: 8px;
+  max-width: 100%;
+}
+#prefs .methods button {
+  white-space: normal;
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+#prefs .manage-actions .methods {
+  margin-right: auto;
+}
+#prefs [aria-expanded='true'] .icon-down {
+  transform: rotate(180deg);
+}
+#provider-content.editing #connection :is(button, .manage-actions, .methods),
+#provider-content .add-model:empty {
+  display: none;
+}
+#provider-content.editing .sticky,
+#provider-content .sticky:has(.manage-actions) {
+  position: relative;
+}
+#provider-content [inert] {
+  opacity: 0.55;
+}
+#prefs .tabs {
   overflow-x: auto;
   scrollbar-width: none;
-  margin-top: 11px;
+  gap: 20px;
+  margin-top: 12px;
 }
-#settings #prefs .tabs button {
+#prefs .tabs button {
+  min-height: 40px;
+  background: transparent;
   border-radius: 0;
   padding: 0;
-  gap: 5px;
-  font-size: 13px;
-  min-height: 39px;
-  color: var(--muted);
   border-bottom: 2px solid transparent;
-  background: none;
+  color: var(--muted);
 }
-#settings #prefs .tabs button:is(:hover, .active) {
-  color: #222;
+#prefs .tabs button:is(:hover, .active) {
+  color: #242423;
+  font-weight: 600;
 }
-#settings #prefs .tabs button.active {
-  border-color: #333;
-  font-weight: 500;
+#prefs .tabs .active:not(:only-child) {
+  border-color: currentColor;
 }
-#settings #prefs .tabs small {
-  font-size: 12px;
+#prefs .tabs button:only-child {
+  font-size: 15px;
 }
-#settings #prefs .model-item {
-  padding: 13px 0;
-  gap: 14px;
+#prefs .model-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 16px 0;
+  align-items: center;
 }
-#settings #prefs .model-item b {
-  font-weight: 500;
-}
-#settings #prefs .facts {
-  font-size: 12px;
-  line-height: 1.7;
+#prefs .model-name {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 2px 16px;
-  margin-top: 5px;
+  gap: 2px 12px;
+}
+#prefs .model-name b {
+  font-weight: 600;
+}
+#prefs .model-name code {
+  font: 12px/1.5 var(--font-mono);
   color: var(--muted);
 }
-#settings #prefs .facts > span {
-  display: inline-block;
-}
-#settings #prefs .linkbtn {
-  border: none;
-  background: none;
-  color: var(--muted);
+#prefs .facts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(116px, max-content) minmax(124px, max-content) 112px 1fr;
+  gap: 4px 12px;
+  color: #454542;
   font-size: 12px;
-  min-height: 26px;
-  padding: 0;
-  margin: 4px 14px 0 0;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
 }
-#settings #prefs .linkbtn:hover {
+#prefs .facts div {
+  display: flex;
+  gap: 6px;
+}
+#prefs .facts dt {
+  color: var(--muted);
+  flex: none;
+}
+#prefs .facts dd {
+  margin: 0;
+}
+#prefs .facts :is(.context, .maxOutput) dd,
+#prefs .facts .thinking span {
+  white-space: nowrap;
+}
+html[lang='en'] #prefs .facts .thinking {
+  grid-column: 1 / -1;
+}
+#prefs .model-actions {
+  display: flex;
+  gap: 16px;
+}
+#prefs .linkbtn {
+  padding: 0;
+  min-height: 26px;
+  font-size: 12px;
+  background: transparent;
+}
+#prefs .linkbtn:hover {
   text-decoration: underline;
 }
-#settings #prefs .pair {
+#prefs .toggle {
+  margin: 0;
+  width: 34px;
+  height: 20px;
+  appearance: none;
+  border-radius: 20px;
+  cursor: pointer;
+  background: #d1d1cf;
+  padding: 3px;
+}
+#prefs .toggle::before {
+  content: '';
+  display: block;
+  background: white;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 1px 3px #0002;
+  transition: transform 0.16s;
+}
+#prefs .toggle:checked {
+  background: #252524;
+}
+#prefs .toggle:checked::before {
+  transform: translateX(14px);
+}
+
+/* Forms share one field grid and one action row. */
+#provider-page:has(> #provider-form:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+#provider-page > #provider-form,
+#provider-form .form-fields,
+#provider-form .form-fields > form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+#provider-form :is(form, .provider-fields, .model-fields) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+#provider-form .pair {
   display: grid;
   align-items: end;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
-#settings #prefs .field {
+#provider-form .field {
+  display: block;
   min-width: 0;
-  display: block;
-  margin: 12px 0 3px;
   font-size: 13px;
+  font-weight: 500;
 }
-#settings #prefs .field :is(input, select) {
+#provider-form .field small {
+  margin-left: 6px;
+  font-size: 12px;
+}
+#provider-form .field :is(input, select, [role='combobox']) {
+  display: block;
   width: 100%;
-  display: block;
-  height: 37px;
-  font-size: 13px;
-  padding: 0 10px;
+  min-width: 0;
+  height: var(--control);
+  padding: 0 11px;
   border: 1px solid var(--edge);
-  border-radius: 8px;
-  margin: 6px 0 0;
-  background: #fff;
+  margin-top: 4px;
+  background: white;
+  font-weight: 400;
 }
-#settings #prefs .field :is(input, select):focus {
-  border-color: #999;
+#provider-form .field [role='combobox'] {
+  display: flex;
+  overflow: hidden;
+  white-space: normal;
+  height: auto;
+  min-height: var(--control);
 }
-#settings #prefs fieldset {
+#provider-form .field :is(input, select):focus,
+#provider-form .field [aria-expanded='true'] {
+  border-color: #8d8d89;
+}
+#provider-form h3 {
+  padding-top: 12px;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+#provider-form fieldset {
   padding: 0;
   border: none;
-  min-width: 0;
-  margin: 10px 0 0;
+  margin: 0;
 }
-#settings #prefs fieldset + fieldset {
-  border-top: 1px solid var(--edge);
-  padding-top: 6px;
+#provider-form fieldset + fieldset {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
 }
-#settings #prefs .checks {
+#provider-form .checks,
+#provider-form .option {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 20px;
   flex-wrap: wrap;
   font-size: 13px;
-  margin-top: 12px;
 }
-#settings #prefs .checks label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+#provider-form .option {
+  gap: 7px;
   cursor: pointer;
+  min-height: 26px;
 }
-#settings #prefs .checks input {
+#provider-form .checks input {
   appearance: auto;
   accent-color: #222;
   margin: 0;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
-#settings #prefs .checks button {
-  margin: 0 0 0 auto;
-}
-#settings #prefs fieldset:only-child .checks button {
+#provider-form .model-fields:only-child [data-row='remove'] {
   display: none;
 }
-#settings #prefs [role='alert']:not(:empty) {
-  margin-top: 12px;
-  color: #ac3a30;
-  font-size: 13px;
+#provider-form footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-@media (max-width: 760px) {
-  #settings #prefs article {
-    padding: 17px 19px 26px;
+#provider-form .form-fields footer {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+#provider-form footer button {
+  min-width: 72px;
+}
+#provider-form button[data-row] {
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0;
+  gap: 5px;
+  background: none;
+}
+#provider-form button[data-row]:hover {
+  color: #242423;
+}
+#provider-form [data-row='add'] {
+  margin-right: auto;
+}
+#provider-form [data-row='remove'] {
+  min-height: 26px;
+  margin-left: auto;
+}
+#provider-form .inline {
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+#provider-form .inline :is(.methods, .center) {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+#provider-form .inline button:not(.dark, :hover) {
+  background: white;
+}
+#provider-form .device {
+  display: block;
+  font: 18px var(--font-mono);
+  letter-spacing: 3px;
+  margin-block: 10px;
+}
+#provider-form .auth-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+}
+#provider-form [role='alert'],
+#provider-page [role='status'] {
+  padding: 12px 0;
+  background: white;
+  font-size: 13px;
+  position: sticky;
+  z-index: 2;
+}
+#provider-form [role='alert'] {
+  bottom: 0;
+}
+#provider-form .form-fields:has([role='alert']:not([hidden])) footer {
+  position: static;
+}
+#provider-page [role='status'] {
+  top: 0;
+}
+
+/* Reflow according to the content pane, including narrow desktop dialogs. */
+@container (min-width: 521px) {
+  #connection .btn,
+  #prefs .add-model .btn {
+    min-width: 108px;
   }
-  #settings #prefs .setting {
-    min-height: 58px;
+}
+@container (max-width: 640px) {
+  #prefs .facts {
+    grid-template-columns: 116px 124px 1fr;
   }
-  #settings #prefs .segment span {
-    padding: 5px 8px;
+  #prefs .facts .thinking {
+    grid-column: 1 / -1;
   }
-  #settings #prefs .segment label {
-    min-width: 49px;
+}
+@container (max-width: 520px) {
+  #connection .who {
+    gap: 10px;
+    padding-left: 0;
   }
-  #settings #prefs .line {
-    gap: 9px;
-  }
-  #settings #prefs .btn {
-    padding: 0 9px;
-  }
-  #settings #prefs .bar {
-    gap: 7px;
-  }
-  #settings #prefs .line small {
-    font-size: 12px;
-  }
-  #settings #prefs .tabs {
-    gap: 13px;
-  }
-  #settings #prefs .who {
-    gap: 9px;
-  }
-  #settings #prefs .who img {
+  #connection .who .logo {
+    margin-left: 34px;
     width: 26px;
     height: 26px;
   }
-  #settings #prefs .facts {
-    gap: 1px 10px;
-  }
-  #settings #prefs .finder input,
-  #settings #prefs .field input {
-    font-size: 16px;
-  }
-  #settings #prefs .finder input::placeholder,
-  #settings #prefs .field input::placeholder {
-    font-size: 13px;
-  }
-  #settings #prefs .provider-fields .pair {
-    display: block;
-  }
-}
-@media (max-width: 410px) {
-  #settings #prefs .line .connected {
-    display: none;
-  }
-  #settings #prefs .tabs {
-    gap: 10px;
-  }
-  #settings #prefs .tabs button {
-    gap: 3px;
-    font-size: 12px;
-  }
-}
-#settings:focus {
-  outline: none;
-}
-#settings #prefs .setting :is(.control, .segment) {
-  width: 180px;
-  max-width: 61%;
-}
-#settings #prefs .control select {
-  width: 100%;
-}
-#settings #prefs .segment label {
-  flex: 1;
-  min-width: 0;
-}
-#settings #prefs .segment span {
-  padding-inline: 4px;
-  white-space: nowrap;
-}
-#settings #prefs .crumb + h2:not(:first-child) {
-  margin-top: 2px;
-}
-#settings #prefs .line small {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-#settings #prefs .line .connected {
-  flex: none;
-}
-#settings #prefs .line small {
-  text-align: right;
-  min-width: 87px;
-}
-#settings #prefs .line .grow {
-  overflow-wrap: anywhere;
-}
-#settings #prefs .sticky {
-  background: white;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 12px 0 10px;
-  margin-top: -12px;
-  margin-bottom: -10px;
-}
-#settings #prefs .sticky .crumb {
-  margin-bottom: 10px;
-  display: flex;
-}
-#settings #prefs .who {
-  margin: 0;
-  flex-wrap: wrap;
-  row-gap: 12px;
-}
-#settings #prefs .who .grow {
-  flex-basis: 115px;
-}
-#settings #prefs .who strong {
-  overflow-wrap: anywhere;
-}
-#settings #prefs #connection {
-  margin-bottom: 18px;
-}
-#settings #prefs .methods {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 8px;
-}
-#settings #prefs :is(.methods, .manage-actions) .btn {
-  min-width: 106px;
-  padding-inline: 10px;
-}
-#settings #prefs .manage-actions {
-  margin-top: 13px;
-  gap: 8px;
-}
-#settings #prefs .manage-actions .methods {
-  margin-right: auto;
-}
-#settings #prefs .btn[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-#settings #prefs .sticky:has(.manage-actions) {
-  position: static;
-}
-@media (max-width: 460px) {
-  #settings #prefs .methods:has(button + button) {
+  #connection .methods:has(button + button) {
     width: 100%;
   }
-  #settings #prefs :is(.methods, .manage-actions) .btn {
-    min-width: 0;
+  #prefs .methods button {
+    flex: 1 1 0;
+    padding-inline: 6px;
   }
-  #settings #prefs .manage-actions > .btn {
+  #prefs .manage-actions > button {
+    flex: auto;
+  }
+  #prefs .line {
+    gap: 8px;
+  }
+  #prefs .line small {
+    min-width: 0;
+    font-size: 12px;
+  }
+  #prefs .model-name {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #prefs .model-item {
+    align-items: start;
+  }
+  #prefs .tabs {
+    gap: 14px;
+  }
+  #prefs .tabs button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  #provider-form .provider-fields .pair {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #provider-form .pair {
+    gap: 12px;
+  }
+  #provider-form .checks {
+    gap: 6px 12px;
+  }
+  #provider-form .form-fields footer {
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  }
+  #provider-form footer button {
+    min-width: 60px;
+  }
+}
+@container (max-width: 390px) {
+  #prefs .facts {
+    grid-template-columns: 104px 108px 1fr;
+    column-gap: 10px;
+  }
+  html[lang='en'] #prefs .facts {
+    grid-template-columns: 116px 1fr;
+  }
+}
+@container (max-width: 330px) {
+  #prefs .facts {
+    grid-template-columns: 104px 1fr;
+  }
+}
+@container (max-width: 360px) {
+  #prefs .line .connected {
+    display: none;
+  }
+  #prefs .bar {
+    gap: 6px;
+  }
+  #prefs .btn {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  #prefs .finder {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  html[lang='en'] #provider-form [data-row='add'] {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 760px) {
+  #settings {
+    --inset: 16px;
+    --gutter: 18px;
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  #settings header {
+    height: 52px;
+    padding-right: 8px;
+    box-shadow: none;
+  }
+  #settings-title {
+    padding-left: var(--gutter);
     flex: 1;
+    background: none;
+    border: none;
+  }
+  #settings-section,
+  #settings nav svg {
+    display: none;
+  }
+  #settings .options {
+    flex-direction: column;
+  }
+  #settings nav {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    background: white;
+    padding: 2px 10px 12px;
+    border: none;
+    border-bottom: 1px solid var(--rule);
+    scrollbar-width: none;
+  }
+  #settings nav button {
+    flex: 1 0 auto;
+    width: auto;
+    white-space: nowrap;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 13px;
+    margin: 0;
+  }
+  #settings nav .picked {
+    background: #efefed;
+    box-shadow: none;
+  }
+  #prefs .finder input,
+  #provider-form .field input {
+    font-size: 16px;
+  }
+  #prefs .finder input::placeholder,
+  #provider-form .field input::placeholder {
+    font-size: 13px;
   }
 }
-
-@media (max-height: 520px) {
-  #settings #prefs .sticky {
-    position: static;
-  }
-}
-@media (max-width: 420px) {
-  #settings #prefs .setting :is(.control, .segment) {
-    width: 162px;
-  }
-  #settings #prefs .line small {
-    min-width: 0;
+@media (max-height: 600px) {
+  #provider-content .sticky,
+  #provider-form .form-fields footer {
+    position: relative;
   }
 }
 
 sense-dropdown.field [role='combobox'] {
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: none;
   text-align: left;
 }
 sense-dropdown [role='combobox']::after {
@@ -569,9 +907,6 @@ sense-dropdown [role='combobox']::after {
   border: solid #71747a;
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
-}
-sense-dropdown.field [aria-expanded='true'] {
-  border-color: #9ca3af;
 }
 sense-dropdown [aria-expanded='true']::after {
   transform: translateY(2px) rotate(225deg);
@@ -632,289 +967,5 @@ sense-dropdown [aria-selected='true']::after {
       opacity: 0;
       transform: translateY(-4px);
     }
-  }
-}
-
-#provider-content .logo,
-.choice-logo {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-}
-#provider-content .logo img,
-#provider-content .logo svg {
-  height: 100%;
-  width: 100%;
-  object-fit: contain;
-}
-#provider-content .who .logo {
-  width: 32px;
-  height: 32px;
-}
-#settings #prefs .line > .arrow {
-  margin-left: 2px;
-}
-#settings #prefs .line .model-id {
-  display: block;
-  color: var(--muted);
-  font: 12px/1.6 var(--font-mono);
-  margin-top: 3px;
-}
-#settings #prefs .line .model-id code {
-  font: inherit;
-}
-#settings .facts i {
-  font-style: normal;
-}
-#settings .tabs button.active {
-  border-color: #333;
-  font-weight: 500;
-  color: #222;
-}
-#settings #prefs .crumb .icon-back {
-  transform: none;
-}
-#settings #prefs .who button,
-#settings #prefs .methods button,
-#provider-form button,
-#settings #prefs .manage-actions button {
-  border: 1px solid var(--edge);
-  font-size: 13px;
-  min-height: 35px;
-  padding: 0 12px;
-}
-#settings #prefs .methods button {
-  min-width: 104px;
-}
-#settings #prefs button.danger {
-  color: #ac3a30;
-}
-#provider-form :is(.pair, .field) {
-  min-width: 0;
-}
-#provider-form p,
-#settings #connection p {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 10px 0;
-  overflow-wrap: anywhere;
-}
-#provider-form .field small {
-  margin-left: 5px;
-  font-size: 12px;
-}
-#provider-form footer {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 18px;
-  flex-wrap: wrap;
-}
-#provider-form .model-fields:only-child [data-row='remove'] {
-  display: none;
-}
-#settings #provider-form button[data-row] {
-  border: 0;
-  padding: 0 2px;
-  color: var(--muted);
-}
-#provider-form [data-row='add'] {
-  margin-right: auto;
-}
-#provider-form [data-row='remove'] {
-  margin-left: auto;
-}
-#provider-form .option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#provider-form .checks {
-  margin-bottom: 12px;
-}
-#provider-form h3 {
-  margin-top: 20px;
-  font-size: 15px;
-}
-#provider-form h2 {
-  overflow-wrap: anywhere;
-}
-#provider-form .device {
-  display: block;
-  font: 18px var(--font-mono);
-  letter-spacing: 3px;
-  margin-bottom: 10px;
-}
-#provider-form .auth-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-}
-#settings #prefs #provider-form .methods {
-  display: flex;
-  flex-wrap: wrap;
-}
-#provider-form .methods button {
-  flex: 1 1 125px;
-}
-#provider-form [role='alert'],
-#provider-page [role='status'] {
-  color: #a12c25;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-#provider-page [role='status'] {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: #fff;
-  padding-bottom: 8px;
-}
-#provider-page button:disabled {
-  opacity: 0.55;
-}
-#provider-page .form-fields {
-  margin: 10px 0 18px;
-}
-#settings #provider-form .inline-title {
-  font-size: 14px;
-  margin: 0;
-}
-#settings #provider-content:has(#provider-form:not([hidden])) .sticky {
-  position: static;
-}
-#settings #provider-form .inline {
-  margin-bottom: 18px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: var(--soft);
-}
-#provider-form .inline button:not(.dark) {
-  background: #fff;
-}
-#settings #prefs .setting .control select {
-  min-width: 0;
-}
-@media (max-width: 500px) {
-  #provider-form .provider-fields .pair {
-    display: block;
-  }
-  #settings #prefs .methods button {
-    min-width: 0;
-    padding: 0 6px;
-  }
-  #settings #prefs .who .logo {
-    width: 26px;
-    height: 26px;
-  }
-}
-
-#provider-content.editing #connection :is(button, .manage-actions, .methods) {
-  display: none;
-}
-#provider-content .add-model:empty {
-  display: none;
-}
-#settings #prefs .catalog .sticky {
-  padding-bottom: 0;
-  margin-bottom: 0;
-}
-#settings #prefs .catalog [inert] {
-  opacity: 0.55;
-}
-#settings #prefs [data-open-models],
-#provider-form .field [role='combobox'] {
-  width: 100%;
-  height: 36px;
-  font-size: 13px;
-}
-#provider-form .field [role='combobox'] {
-  margin-top: 6px;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-#provider-form .inline form:first-child .field:first-child {
-  margin-top: 0;
-}
-#settings #prefs .btn.dark,
-#settings #provider-form .dark {
-  background: #282826;
-  color: #fff;
-  border-color: #282826;
-}
-#settings #prefs .methods button {
-  white-space: normal;
-}
-#settings #prefs .catalog .who .btn {
-  white-space: normal;
-}
-#settings #prefs .catalog .model-item {
-  gap: 12px;
-}
-#settings #prefs .catalog .tabs small {
-  white-space: nowrap;
-}
-#settings #prefs .catalog .methods button {
-  min-width: 0;
-}
-#settings #prefs .catalog .methods {
-  grid-auto-columns: minmax(108px, 1fr);
-}
-#settings #prefs .catalog .methods:has(button:only-child) {
-  grid-auto-columns: auto;
-}
-#settings #prefs .field :is(input, select) {
-  min-width: 0;
-}
-@media (max-width: 460px) {
-  #settings #prefs .catalog .methods {
-    grid-auto-columns: 1fr;
-  }
-}
-@media (max-height: 600px) {
-  #settings #prefs .catalog .sticky {
-    position: static;
-  }
-}
-#settings #prefs [data-row='remove'] {
-  margin-left: auto;
-}
-#settings #prefs .provider-fields sense-dropdown label {
-  display: block;
-}
-#settings #prefs .inline .field {
-  margin-block: 8px;
-}
-#settings #prefs .inline footer {
-  margin-top: 10px;
-}
-#settings #prefs .setting .control button {
-  font-size: 13px;
-}
-#settings #prefs [role='listbox'] {
-  z-index: 2;
-}
-#settings #prefs .line .grow {
-  min-width: 0;
-}
-#settings #prefs .catalog .methods:has(button + button) {
-  max-width: 100%;
-}
-@media (max-width: 380px) {
-  html[lang='en'] #provider-form [data-row='add'] {
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
-  #settings #prefs .bar.sticky .btn {
-    font-size: 12px;
-    padding-inline: 6px;
-  }
-  #settings #prefs .bar.sticky .finder {
-    padding-inline: 8px;
-    gap: 5px;
   }
 }

@@ -387,13 +387,14 @@ export function mountHome(dispatch) {
     if (page === 1) return;
     primary.innerHTML =
       page === 2
-        ? `<h2>${t('workspace')}</h2><p class="note">${t('workspaceNote')}</p><div class="line space">${icon('folder')}<span class="grow">${t('defaultWorkspace')}<code>${esc(workspacePath || t('loading'))}</code></span></div>`
+        ? `<h2>${t('defaultWorkspace')}</h2><p class="note">${t('workspaceNote')}</p><div class="space">${icon('folder')}<code>${esc(workspacePath || t('loading'))}</code></div>`
         : `<h2>${t('newChat')}</h2>${row('model')}${row('level')}<h2>${t('process')}</h2>${row('thinking')}${row('tools')}<h2>${t('returnKey')}</h2>${row('pc')}${row('touch')}`;
   }
   function openSettings(index = 0, focus = '') {
     hideMenu();
     if (page === 1 && index !== 1) settings.dispatchEvent(new Event('leave-providers'));
     page = index;
+    $('#settings-section').textContent = t(tabs[page]);
     $('#settings nav').innerHTML = tabs
       .map(
         (key, i) =>
@@ -505,7 +506,8 @@ export function mountHome(dispatch) {
         : t('newChat');
     $('#greeting').textContent = greeting();
     $('#settings-title').textContent = t('settings');
-    $('#language').textContent = language === 'en' ? '中文' : 'English';
+    $('#language').innerHTML = icon('globe') + (language === 'en' ? '中文' : 'English');
+    $('#close').title = t('close');
     $('#query').placeholder = t('searchAll');
     box.placeholder = t('writeMessage');
     send.title = t('noChat');
