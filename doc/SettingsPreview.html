@@ -453,7 +453,7 @@
       }
       .grid {
         display: grid;
-        grid-template-columns: minmax(0, 2.8fr) 0.95fr 1fr 1.1fr 1.55fr 34px;
+        grid-template-columns: minmax(0, 1fr) 68px 76px 84px 115px 34px;
         align-items: center;
         gap: 8px;
         text-align: left;
@@ -486,21 +486,21 @@
         overflow-wrap: anywhere;
       }
       .model-title {
-        font-size: 14px;
-        min-width: 0;
-      }
-      .model-id {
         display: flex;
-        align-items: center;
-        gap: 7px;
-        margin-top: 2px;
+        align-items: baseline;
+        min-width: 0;
+        gap: 10px;
+        font-size: 14px;
+        white-space: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
       }
-      .model-id code {
+      .model-title > * {
+        flex: none;
+      }
+      .model-title code {
         font-size: 12px;
         user-select: all;
-      }
-      .model-id button {
-        flex: none;
       }
       .model .spec {
         color: #50544f;
@@ -508,7 +508,7 @@
       .spec small {
         display: none;
       }
-      @container (max-width: 679px) {
+      @container (max-width: 731px) {
         .grid {
           grid-template-columns: minmax(0, 1fr) 34px;
         }
@@ -522,8 +522,9 @@
         }
         .model-title {
           grid-column: 1 / -1;
-          padding-right: 46px;
+          margin-right: 42px;
           grid-row: 1;
+          gap: 7px;
         }
         .model > button {
           grid-area: 1 / 4;
@@ -1065,16 +1066,13 @@
       .lock svg {
         width: 15px;
       }
-      .model .copy-id {
-        min-width: 0;
-        height: 26px;
-        width: 26px;
-        padding: 0;
-        vertical-align: middle;
-        border-radius: 6px;
-      }
-      .model .copy-id svg {
-        width: 14px;
+      @container (max-width: 370px) {
+        .model-title {
+          font-size: 13px;
+        }
+        .model-title code {
+          font-size: 11px;
+        }
       }
       #feedback {
         overflow-wrap: anywhere;
@@ -1775,7 +1773,7 @@
                 ? `<button class="switch" role="switch" aria-checked="${m.on}" aria-label="启用 ${name}" data-act="toggle:${i}"></button>`
                 : btn('forModel:' + i, icon('lock'), 'lock', '连接并启用 ' + name);
               return `<div class="grid model">
-                <div class="model-title"><strong>${name}</strong><div class="model-id"><code>${esc(m.id)}</code>${btn('copyId:' + i, icon('copy'), 'btn copy-id', '复制模型 ID')}</div></div>
+                <div class="model-title"><strong>${name}</strong>${m.id !== m.name ? `<code>${esc(m.id)}</code>` : ''}</div>
                 ${values}${toggle}
               </div>`;
             })
@@ -2168,9 +2166,6 @@
             break;
           case 'forModel':
             connect(current, i);
-            break;
-          case 'copyId':
-            copy(s().models[i].id, button);
             break;
           case 'toggle': {
             const item = s().models[i];

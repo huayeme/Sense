@@ -497,8 +497,13 @@
   display: flex;
   align-items: baseline;
   min-width: 0;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 10px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#prefs .model-name :is(b, code) {
+  flex: none;
 }
 #prefs .model-name b {
   font-weight: 600;
@@ -506,6 +511,7 @@
 #prefs .model-name code {
   font: 12px/1.5 var(--font-mono);
   color: var(--muted);
+  user-select: all;
 }
 #prefs .facts {
   grid-column: 1 / -1;
@@ -867,11 +873,14 @@ html[lang='en'] #prefs .facts .thinking {
     grid-column: 4;
   }
   #prefs .model-name {
-    flex-direction: column;
-    align-items: stretch;
+    gap: 7px;
+    font-size: 13px;
+  }
+  #prefs .model-name code {
+    font-size: 11px;
   }
   #prefs .model-item {
-    align-items: start;
+    column-gap: 8px;
   }
   #prefs .tabs {
     gap: 14px;
