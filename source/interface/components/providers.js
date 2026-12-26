@@ -22,6 +22,7 @@ function logo(p) {
   if (name.startsWith('qwen-')) name = 'qwen-token-plan';
   if (name.startsWith('xiaomi-')) name = 'xiaomi';
   if (name === 'opencode-go') name = 'opencode';
+  if (name === 'zai-coding') name = 'zai';
   if (name === 'cloudflare-ai-gateway') name = 'cloudflare-workers-ai';
   if (p.custom || name === 'radius' || !/^[a-z0-9-]+$/.test(name)) return `<span class="logo">${icon('server')}</span>`;
   return `<span class="logo ${name}"><img src="/icons/${name}.svg" alt=""></span>`;
