@@ -727,23 +727,6 @@
       .more {
         margin-top: 16px;
       }
-      .note {
-        max-width: calc(100vw - 30px);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        position: fixed;
-        bottom: 26px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: var(--ink);
-        color: white;
-        box-shadow: 0 3px 12px #0002;
-        padding: 10px 16px;
-        border-radius: 10px;
-        font-size: 13px;
-        z-index: 5;
-        white-space: nowrap;
-      }
       @media (max-width: 940px) {
         :root {
           --pad: 24px;
@@ -845,9 +828,6 @@
         footer {
           height: auto;
           padding-block: 14px max(14px, env(safe-area-inset-bottom));
-        }
-        .note {
-          bottom: 80px;
         }
         .setting .select,
         .setting .segment {
@@ -1281,9 +1261,6 @@
         color: var(--secondary);
         line-height: 1.7;
       }
-      .auth p + p {
-        margin-top: 10px;
-      }
       .auth .segment {
         width: 100%;
         margin-bottom: 20px;
@@ -1310,11 +1287,6 @@
         font-weight: 550;
       }
 
-      .method small {
-        display: block;
-        line-height: 1.55;
-        margin-top: 3px;
-      }
       .method svg {
         height: 19px;
         width: 19px;
@@ -1331,13 +1303,7 @@
         flex-wrap: wrap;
       }
       .auth .field + .field,
-      .auth .field + p,
-      .auth p + .field,
-      .auth .methods + p,
-      .auth p + .methods,
-      .auth p + .credential,
-      .auth [role='alert']:not(:empty),
-      .auth .credential + p {
+      .auth [role='alert']:not(:empty) {
         margin-top: 14px;
       }
 
@@ -1614,7 +1580,6 @@
       <main></main>
     </div>
     <button id="reopen" class="btn" hidden>打开系统设置</button>
-    <div hidden role="status" class="note"></div>
     <dialog aria-labelledby="auth-title"></dialog>
     <script>
       const assets = {
@@ -1661,13 +1626,6 @@
         `<div class="segment">${items.map((text, i) => `<button data-act="choice:${key}:${i}" aria-pressed="${idx === i}">${text}</button>`).join('')}</div>`;
       const select = (options, key = '', idx = 0) =>
         `<div class="select"><select aria-label="${key === 'model' ? '默认模型' : key === 'level' ? '默认思考等级' : '接口协议'}" data-choice="${key}">${options.map((v, i) => `<option ${i === idx ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>${icon('down')}</div>`;
-      function toast(text) {
-        const n = $('.note');
-        n.textContent = text;
-        n.hidden = false;
-        clearTimeout(timer);
-        timer = setTimeout(() => (n.hidden = true), 1900);
-      }
       function nav() {
         const p = views[page] ? page : 'providers';
         $('aside').innerHTML =
@@ -1675,7 +1633,7 @@
             views,
           )
             .map(([k, [i, t]]) => btn(k, icon(i) + t, 'nav' + (p === k ? ' active' : '')))
-            .join('')}</nav>${btn('language', icon('globe') + '简体中文' + icon('down'), 'language row')}`;
+            .join('')}</nav><button class="language row" disabled>${icon('globe')}简体中文${icon('down')}</button>`;
       }
       const s = () => services[current];
       function shell(title, content, parent = '', withLogo = false) {
@@ -1769,7 +1727,6 @@
         model = -1,
         search = '',
         dirSearch = '',
-        timer,
         dirTop = 0,
         listTop = 0,
         selected = null;
@@ -1961,26 +1918,19 @@
           models();
           if (target >= 0) $('.details')?.scrollIntoView({ block: 'nearest' });
         }
-        if (!status) toast('已断开连接，模型设置已保留');
-        else if (target >= 0) toast('已启用 ' + p.models[target].name);
       }
       function demoKey(label, optional = false) {
-        return `<div class="field credential"><label for="${optional ? 'custom-key' : 'demo-key'}">${label}${optional ? '<small>选填</small>' : ''}</label><input id="${optional ? 'custom-key' : 'demo-key'}" readonly autocomplete="off" placeholder="仅使用示例${label === 'API Key' ? '密钥' : '令牌'}">${btn(optional ? 'exampleCustom' : 'example', '填入示例', 'btn compact')}</div>`;
+        return `<div class="field credential"><label for="${optional ? 'custom-key' : 'demo-key'}">${label}${optional ? '<small>选填</small>' : ''}</label><input id="${optional ? 'custom-key' : 'demo-key'}" readonly autocomplete="off">${btn(optional ? 'exampleCustom' : 'example', '填入示例', 'btn compact')}</div>`;
       }
       function demoField(label, value) {
         return `<label class="field">${label}<input readonly value="${value}"></label>`;
       }
-      const method = (action, symbol, title, hint) =>
-        btn(
-          action,
-          `${icon(symbol)}<span class="grow">${title}<small>${hint}</small></span>${icon('right')}`,
-          'method',
-        );
+      const method = (action, symbol, title) =>
+        btn(action, `${icon(symbol)}<span class="grow">${title}</span>${icon('right')}`, 'method');
       const methods = {
-        browser: ['browser', '浏览器登录', '在服务商网站授权后自动返回'],
-        device: ['phone', '使用设备码', '在另一台设备上完成授权'],
-        copyCode: ['copy', '使用授权码', '从授权页复制授权码，回到这里填写'],
-        enterprise: ['phone', '使用 GitHub 登录', '支持个人账号和企业账号'],
+        browser: ['browser', '浏览器登录'],
+        device: ['phone', '使用设备码'],
+        copyCode: ['copy', '使用授权码'],
       };
       const actions = (primary, label, cancel = 'dismiss', text = '取消') =>
         `<div class="actions">${btn(cancel, text, 'btn')}${btn(primary, label, 'btn primary')}</div>`;
@@ -2004,16 +1954,9 @@
           case 'manage':
             title = name;
             body = '<div class="methods">';
-            if (p.status === 'account') body += method('account', 'user', '重新登录', '更换账号或更新授权');
-            if (p.key)
-              body += method(
-                'key',
-                'key',
-                (p.status === 'key' ? '更换 ' : '使用 ') + p.key,
-                '验证通过后再替换当前连接',
-              );
-            if (account && p.status !== 'account')
-              body += method('account', 'user', '改用账号登录', '授权成功后替换当前密钥');
+            if (p.status === 'account') body += method('account', 'user', '重新登录');
+            if (p.key) body += method('key', 'key', (p.status === 'key' ? '更换 ' : '使用 ') + p.key);
+            if (account && p.status !== 'account') body += method('account', 'user', '改用账号登录');
             body +=
               '</div>' +
               (p.status !== 'local'
@@ -2023,35 +1966,31 @@
           case 'disconnect':
             title = `断开与 ${name} 的连接？`;
             back = 'manage';
-            body = `<p>此服务商的模型将暂停使用，重新连接后可恢复启用设置。</p><p>${p.status === 'account' ? '只移除 Sense 保存的授权，不会撤销服务商端的授权。' : '同时移除 Sense 保存的' + p.key + '。'}</p>${actions('removeConnection', '断开连接', 'manage', '取消')}`;
+            body = `<p>移除本机保存的${p.status === 'account' ? '授权' : p.key}，保留模型设置。</p>${actions('removeConnection', '断开连接', 'manage', '取消')}`;
             break;
           case 'choose': {
             back = a.managed ? 'manage' : '';
             if (replace) title = keyMode ? name : '登录 ' + name;
             if (p.status === 'expired') title = (keyMode ? '连接 ' : '重新登录 ') + name;
-            if (p.status === 'expired' && !keyMode)
-              body += '<p class="policy">上次授权已过期，重新登录后会恢复原有模型设置。</p>';
-            if (a.target >= 0) body += `<p class="policy">连接后将启用 ${esc(p.models[a.target].name)}。</p>`;
             if (both && !a.managed)
               body += segment('mode', [icon('user') + '账号登录', icon('key') + p.key], a.mode);
             if (keyMode) {
               body +=
                 p.fields.map((field, i) => demoField(field, ['demo-resource', 'demo-gateway'][i])).join('') +
                 demoKey(p.key) +
-                `<p>${replace ? '验证通过后才会替换原有连接。' : '仅验证凭据，不发送对话消息。'}</p><div class="error" role="alert"></div><div class="actions"><button class="btn simulate" data-act="invalid" disabled>模拟失败</button>${btn('dismiss', '取消')}${btn('verify', '验证并保存', 'btn primary')}</div>`;
+                `<div class="error" role="alert"></div><div class="actions"><button class="btn simulate" data-act="invalid" disabled>模拟失败</button>${btn('dismiss', '取消')}${btn('verify', '验证并保存', 'btn primary')}</div>`;
             } else {
               if (p.methods.length === 1) {
                 a.method = p.methods[0];
                 if (a.method === 'enterprise') {
-                  body += `<label class="field">GitHub 域名<input placeholder="github.com" autocomplete="off" maxlength="100"></label><p>个人账号留空，企业账号填写企业域名。</p>${actions('device', '继续')}`;
+                  body += `<label class="field"><span>企业域名<small>选填</small></span><input placeholder="github.com" autocomplete="off" maxlength="100"></label>${actions('device', '继续')}`;
                 } else {
-                  body += policy + `<p>在 ${name} 网站授权后，将自动返回。</p>${actions('grant', '打开授权页')}`;
+                  body += policy + actions('grant', '打开授权页');
                 }
               } else
                 body +=
                   policy +
                   `<div class="methods">${p.methods.map((m) => method('method:' + m, ...methods[m])).join('')}</div>`;
-              if (replace) body += '<p>授权成功后才会替换原有连接。</p>';
             }
             break;
           }
@@ -2059,12 +1998,12 @@
           case 'device':
             title = '使用设备码登录';
             back = 'choose';
-            body = `<p>在 ${name} 授权页输入以下设备码，完成后将自动返回。</p><div class="sample"><code class="grow">SENS-4827</code>${btn('copyDevice', icon('copy') + '复制', 'btn compact')}</div>${actions('grant', '打开授权页')}`;
+            body = `<div class="sample"><code class="grow">SENS-4827</code>${btn('copyDevice', icon('copy') + '复制', 'btn compact')}</div>${actions('grant', '打开授权页')}`;
             break;
           case 'browser':
             title = `登录 ${name}`;
             back = 'choose';
-            body = `<p>打开 ${name} 授权页，确认允许 Sense 使用你的账号。授权完成后将自动返回。</p><div class="actions">${btn('manual', '手动填写', 'btn manual')}${btn('dismiss', '取消')}${btn('grant', '打开授权页', 'btn primary')}</div>`;
+            body = `<div class="actions">${btn('manual', '手动填写', 'btn manual')}${btn('dismiss', '取消')}${btn('grant', '打开授权页', 'btn primary')}</div>`;
             break;
           case 'copyCode':
           case 'manual': {
@@ -2072,21 +2011,19 @@
             title = copy ? '使用授权码登录' : '手动完成登录';
             back = copy ? 'choose' : 'browser';
             body =
-              (copy
-                ? `<p>在 ${name} 授权后，将授权码粘贴到这里。</p>${btn('grant', '打开授权页' + icon('right'), 'btn grant')}`
-                : '') +
-              `<div class="field credential"><label for="code">${copy ? '授权码' : '回调地址或授权码'}</label><input id="code" readonly placeholder="仅使用示例授权码">${btn('pasteCode', '粘贴示例', 'btn compact')}</div><div role="alert" class="error"></div>${actions('confirmCode', '完成登录')}`;
+              (copy ? btn('grant', '打开授权页' + icon('right'), 'btn grant') : '') +
+              `<div class="field credential"><label for="code">${copy ? '授权码' : '回调地址或授权码'}</label><input id="code" readonly>${btn('pasteCode', '粘贴示例', 'btn compact')}</div>${actions('confirmCode', '完成登录')}`;
             break;
           }
           case 'grant':
             title = '模拟授权';
             back = a.method === 'enterprise' ? 'device' : p.methods.length === 1 ? 'choose' : a.method;
-            body = `<p class="accent">允许 Sense 使用你的 ${name} 账号？</p><p>仅演示授权结果，不会访问你的账号。</p>${actions('allow', '允许', 'deny', '拒绝')}`;
+            body = `<p class="accent">允许 Sense 使用你的 ${name} 账号？</p>${actions('allow', '允许', 'deny', '拒绝')}`;
             break;
           case 'denied':
             title = '未获得授权';
             back = 'choose';
-            body = `<p>${replace ? '原有连接未更改。' : '登录未完成，尚未连接 ' + name + '。'}</p>${actions('choose', '重新登录')}`;
+            body = actions('choose', '重新登录');
             break;
           case 'codeResult':
             title = '已生成示例授权码';
@@ -2097,7 +2034,10 @@
         a.back = back;
         dialog.innerHTML = `<div class="auth"><div class="auth-title">${back ? btn('sheetBack', icon('back'), 'icon back', '返回') : logo(p.id)}<h2 id="auth-title">${title}</h2>${btn('dismiss', icon('x'), 'icon', '关闭')}</div>${body}</div>`;
         if ($('#demo-key')) showKey();
-        if ($('#code') && a.code) $('#code').value = a.code;
+        if ($('#code')) {
+          $('#code').value = a.code;
+          $('[data-act=confirmCode]').disabled = !a.code;
+        }
         if (!dialog.open) dialog.showModal();
         dialog.scrollTop = 0;
         const first = dialog.querySelector('.segment [aria-pressed=true],.method,.credential button,.primary');
@@ -2106,7 +2046,7 @@
       function showKey() {
         const input = $('#demo-key');
         input.value = attempt.key ? '••••••••••••4827' : '';
-        $('.simulate').disabled = !attempt.key;
+        $('.simulate').disabled = $('[data-act=verify]').disabled = !attempt.key;
         input.nextElementSibling.textContent = attempt.key ? '清空' : '填入示例';
       }
       async function copy(text, button) {
@@ -2134,8 +2074,7 @@
         controls.forEach((b) => (b.disabled = false));
         verify.removeAttribute('aria-busy');
         verify.textContent = '重新验证';
-        box.textContent =
-          services[a.index].key + ' 无效，请更换后重试。' + (ready(services[a.index]) ? '原有连接未更改。' : '');
+        box.textContent = services[a.index].key + ' 无效';
       }
       function authAction(action, arg) {
         const a = attempt;
@@ -2158,11 +2097,6 @@
             break;
           case 'invalid':
           case 'verify':
-            if (!a.key) {
-              $('.auth [role=alert]').textContent =
-                '请先填入示例' + (services[a.index].key === 'API Key' ? '密钥' : '令牌') + '。';
-              return;
-            }
             verifyExample(a, action === 'invalid');
             break;
           case 'removeConnection':
@@ -2179,13 +2113,9 @@
           case 'pasteCode':
             a.code = 'DEMO-7248';
             $('#code').value = a.code;
-            $('.auth [role=alert]').textContent = '';
+            $('[data-act=confirmCode]').disabled = false;
             break;
           case 'confirmCode':
-            if (!a.code) {
-              $('.auth [role=alert]').textContent = '请先粘贴示例授权码。';
-              return;
-            }
             return finish('account');
           default:
             sheet(action);
@@ -2274,7 +2204,6 @@
         search = '';
         listTop = 0;
         view('models');
-        toast('已添加，刷新后重置');
       }
       function view(v) {
         $('#panel').classList.remove('menu');
@@ -2367,7 +2296,6 @@
             selected = s().models[i];
             selected.on = true;
             rows();
-            toast('已选用：' + selected.name);
             break;
           case 'choice':
             if (arg === 'mode') {
@@ -2408,9 +2336,6 @@
           }
           case 'save':
             saveEditor();
-            break;
-          case 'language':
-            toast('暂不支持切换语言');
             break;
           default:
             view(action);
