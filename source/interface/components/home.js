@@ -221,6 +221,34 @@ export function mountHome(dispatch) {
       previewTimer = setTimeout(refresh, 140);
     }
   };
+  const send = $('#send'), toast = $('#toast');
+  const touch = matchMedia('(pointer: coarse)');
+  let toastTimer, nativeEnter = false;
+  function handleEnter(event) {
+    if (event.isComposing || !event.cancelable) return;
+    const mode = navigator.maxTouchPoints > 0 && touch.matches ? prefs.touch : prefs.pc;
+    if (mode !== 'sendMessage' && !event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (!send.disabled) return send.click();
+    // Sending is not connected yet. Preserve the draft and explain why Enter did not send it.
+    toast.textContent = send.title;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 2200);
+  }
+  box.onkeydown = (event) => {
+    if (event.key !== 'Enter') return;
+    nativeEnter = event.shiftKey || event.isComposing || event.keyCode === 229;
+    if (!nativeEnter) handleEnter(event);
+  };
+  // Some software keyboards emit only beforeinput. Leave Shift+Enter and IME confirmation native.
+  box.onbeforeinput = (event) => {
+    if (event.inputType !== 'insertLineBreak' && event.inputType !== 'insertParagraph') return;
+    if (!nativeEnter) handleEnter(event);
+    nativeEnter = false;
+  };
+  box.onkeyup = box.onblur = () => { nativeEnter = false; };
   $('#preview').onclick = () => {
     active.preview = !active.preview;
     refresh();
@@ -480,7 +508,7 @@ export function mountHome(dispatch) {
     $('#language').textContent = language === 'en' ? '中文' : 'English';
     $('#query').placeholder = t('searchAll');
     box.placeholder = t('writeMessage');
-    $('#send').title = t('noChat');
+    send.title = t('noChat');
     $('#preview').title = t('mdPreview');
     sidebar();
     renderModel();

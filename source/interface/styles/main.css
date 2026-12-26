@@ -680,8 +680,11 @@ dialog::backdrop {
   padding: 28px 8px;
 }
 #toast {
-  position: fixed;
-  bottom: 24px;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 100%;
+  pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
   color: white;

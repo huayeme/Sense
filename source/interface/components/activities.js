@@ -33,11 +33,37 @@ function editDiff(edits = []) {
     )
     .join('');
 }
+const grepHit = /^(.+?):(\d+):\s?(.*)$/;
 function matchedSnippet(line) {
-  const match = line.match(/^(.+?):(\d+):\s?(.*)$/);
+  const match = line.match(grepHit);
   if (!match) return codeBlock(line);
   const [, file, number, text] = match;
   return `<div class="snippet"><div class="location">${esc(file)} · 第 ${number} 行</div>${codeBlock(text)}</div>`;
+}
+const emptyListings = {
+  ls: ['(empty directory)', '目录为空'],
+  find: ['No files found matching pattern', '未找到匹配文件'],
+  grep: ['No matches found', '未找到匹配内容'],
+};
+function listingView(name, args, path, output, details, status) {
+  const brief = name === 'ls' ? path : args.pattern;
+  const [marker, empty] = emptyListings[name];
+  const text = output.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+  // Pi returns a standalone message for an empty result, and appends limit notices after a blank line.
+  const notice = text.match(/(?:^|\n\n)(\[[^\n]*(?:limit reached|Some lines truncated)[^\n]*\])$/);
+  const partial = notice || details?.truncation?.truncated || details?.linesTruncated ||
+    details?.matchLimitReached || details?.resultLimitReached || details?.entryLimitReached;
+  const complete = status === 'done' && !partial;
+  if (complete && (!text || text === marker)) return { brief, body: empty };
+  const lines = (notice ? text.slice(0, notice.index) : text).split('\n').filter(Boolean);
+  const note = notice ? codeBlock(notice[1]) : '';
+  if (!lines.length) return { brief, body: note };
+  if (name === 'ls') return { brief, body: fileList(lines) + note };
+  // grep context rows and unrecognized output are useful to read, but aren't reliable match counts.
+  const count = complete && (name === 'find' || lines.every((line) => grepHit.test(line)));
+  const scope = [path, args.glob, count && `${lines.length} 处匹配`].filter(Boolean).map(esc).join(' · ');
+  const matches = name === 'find' ? fileList(lines) : lines.map(matchedSnippet).join('');
+  return { brief, body: (scope ? `<div class="scope">${scope}</div>` : '') + matches + note };
 }
 function toolView({ source, name, args, result, status }) {
   args ??= {};
@@ -89,13 +115,8 @@ function toolView({ source, name, args, result, status }) {
       return { brief: path, body: editDiff(args.edits) };
     case 'ls':
     case 'find':
-    case 'grep': {
-      const lines = output.split(/\r?\n/).filter(Boolean);
-      if (name === 'ls') return { brief: path, body: lines.length ? fileList(lines) : '目录为空' };
-      const scope = [path, args.glob, `${lines.length} 处匹配`].filter(Boolean).map(esc).join(' · ');
-      const matches = name === 'find' ? fileList(lines) : lines.map(matchedSnippet).join('');
-      return { brief: args.pattern, body: `<div class="scope">${scope}</div>${matches}` };
-    }
+    case 'grep':
+      return listingView(name, args, path, output, result?.details, status);
     default:
       return { brief: path, body: esc(output) };
   }

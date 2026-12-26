@@ -43,6 +43,43 @@ test('tool and extension output is text, never untrusted markup', () => {
   assert.equal(activityPanel(parts, { ...modes, tools: 'hidden' }), '');
 });
 
+function listing(name, text, details, status = 'done') {
+  const result = { content: [{ type: 'text', text }], details };
+  return activityPanel([{ type: 'tool', name, args: { path: '.', pattern: 'foo' }, result, status }], modes);
+}
+
+test('Pi empty results are successful, not matches or filenames', () => {
+  for (const [name, message, label] of [
+    ['grep', 'No matches found', '未找到匹配内容'],
+    ['find', 'No files found matching pattern', '未找到匹配文件'],
+    ['ls', '(empty directory)', '目录为空'],
+  ]) {
+    for (const text of [message, '', message + '\r\n']) {
+      const html = listing(name, text);
+      assert.match(html, /activity-row done/);
+      assert.ok(html.includes(label));
+      assert.doesNotMatch(html, /处匹配|<li>|No matches|No files|empty directory/);
+    }
+    assert.ok(listing(name, message, undefined, 'failed').includes(message));
+    for (const state of ['running', 'stopped']) assert.ok(!listing(name, '', undefined, state).includes(label));
+  }
+});
+
+test('only complete, unambiguous results have a count; notices never become files', () => {
+  assert.match(listing('find', 'foo.js\r\nfoo.txt'), /2 处匹配/);
+  assert.match(listing('grep', 'a:1: No matches found\nb:4: foo'), /2 处匹配/);
+  assert.match(listing('ls', '(empty directory)\nfoo'), /<span>\(empty directory\)<\/span>/);
+  assert.doesNotMatch(listing('grep', 'a-1- context\na:2: foo\na-3- context'), /处匹配/);
+  assert.doesNotMatch(listing('grep', 'a:2: foo', { matchLimitReached: 1 }), /处匹配/);
+  assert.doesNotMatch(listing('grep', 'a:2: foo', undefined, 'running'), /处匹配/);
+  for (const name of ['ls', 'find', 'grep']) {
+    const line = name === 'grep' ? 'a:2: foo' : 'foo.txt';
+    const html = listing(name, line + '\n\n[50KB limit reached]', { truncation: { truncated: true } });
+    assert.match(html, /50KB limit reached/);
+    assert.doesNotMatch(html, /处匹配|<li>[^]*limit reached[^]*<\/li>/);
+  }
+});
+
 test('tool cards render text content without protocol fields', () => {
   const result = { content: [{ type: 'text', text: 'All checks passed.' }], details: { internal: true } };
   const html = activityPanel([{ type: 'tool', name: 'bash', args: { command: 'test' }, result }], modes);
