@@ -75,7 +75,7 @@ export function createView(dispatch) {
       groups[p.connection || p.custom ? 0 : 1].push(
         button(
           'provider',
-          `${logo(p)}<span class="grow">${esc(p.name)}</span>${state}<small>${count}</small>${icon('arrow')}`,
+          `${logo(p)}<span class="provider-name">${esc(p.name)}</span>${state}<small>${count}</small>${icon('arrow')}`,
           'line',
           p.id
         )
@@ -129,17 +129,33 @@ export function createView(dispatch) {
       : '';
   }
   function catalog(state) {
-    return `<div class="sticky"><button type="button" data-action="overview" class="crumb" aria-label="${t('title')}" title="${t('title')}">${icon('back')}</button><div id="connection">${identity(state.current)}</div><div class="inline-slot"></div>
-      <div class="bar">${search(state.filter, 'searchModels')}<span class="add-model">${addModelButton(state)}</span></div><div class="tabs">${groupTabs(state)}</div></div><div class="models">${rows(state)}</div>`;
+    return `<div class="sticky">
+      <div id="connection">${identity(state.current)}</div>
+      <div class="inline-slot"></div>
+      <div class="bar">${search(state.filter, 'searchModels')}<span class="add-model">${addModelButton(state)}</span></div>
+      <div class="tabs">${groupTabs(state)}</div>
+    </div><div class="models">${rows(state)}</div>`;
   }
   function identity(p, managing = false) {
-    const description = p.custom ? `${esc(p.url)} · ${status(p)}` : status(p);
-    const methods = `<div class="methods">${p.oauth ? button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'), 'btn') : ''}${p.key ? button('key', t(p.connection === 'key' ? 'replaceCredential' : 'useCredential') + ' ' + t(keyLabel(p)), 'btn') : ''}</div>`;
-    const manage = `<button type="button" data-action="manageConnection" class="btn" aria-expanded="${managing}">${t('manage')}${icon('down')}</button>`;
-    const actions = managing
-      ? `<div class="bar manage-actions">${methods}${p.custom ? button('editProvider', t('editProvider'), 'btn') : ''}${p.connection && p.connection !== 'local' ? button('logout', t('logout'), 'btn danger') : ''}${p.custom ? button('dropProvider', t('dropProvider'), 'btn danger') : ''}</div>`
-      : '';
-    return `<div class="who">${logo(p)}<div class="grow"><strong>${esc(p.name)}</strong><small>${description}</small></div>${p.connection || p.custom ? manage : methods}</div>${actions}${!p.connection || managing ? authNotice(p) : ''}`;
+    const methods = [
+      p.oauth && button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'), 'btn'),
+      p.key && button('key', t(p.connection === 'key' ? 'replaceCredential' : 'useCredential') + ' ' + t(keyLabel(p)), 'btn'),
+    ].filter(Boolean).join('');
+    const controls = p.connection || p.custom
+      ? `<button type="button" data-action="manageConnection" class="btn" aria-expanded="${managing}">${t('manage')}${icon('down')}</button>`
+      : `<div class="methods">${methods}</div>`;
+    const actions = managing ? [
+      methods,
+      p.custom && button('editProvider', t('editProvider'), 'btn'),
+      p.connection && p.connection !== 'local' && button('logout', t('logout'), 'btn danger'),
+      p.custom && button('dropProvider', t('dropProvider'), 'btn danger'),
+    ].filter(Boolean).join('') : '';
+    return `<div class="who">
+      <button type="button" data-action="overview" class="crumb" aria-label="${t('title')}" title="${t('title')}">${icon('back')}</button>
+      ${logo(p)}<div class="grow"><strong>${esc(p.name)}</strong><small class="${p.connection ? 'connected' : ''}">${status(p)}</small></div>
+      ${controls}
+      ${p.custom ? `<code class="endpoint">${esc(p.url)}</code>` : ''}
+    </div>${actions ? `<div class="manage-actions">${actions}</div>` : ''}${!p.connection || managing ? authNotice(p) : ''}`;
   }
   function render(state, part) {
     if (part === 'enabled') return;
@@ -172,8 +188,8 @@ export function createView(dispatch) {
   }
   const field = (name, label, type = 'text', optional = false, placeholder = '') =>
     `<label class="field">${t(label)}${optional ? `<small>${t('optional')}</small>` : ''}<input name="${name}" type="${type}" placeholder="${placeholder}" autocomplete="${type === 'password' ? 'new-password' : 'off'}" ${type === 'number' ? 'min="1" step="1"' : ''} ${optional ? '' : 'required'}></label>`;
-  const footer = (label, extra = '') =>
-    `<footer>${extra}${button('cancel', t('cancel'))}<button type="submit" class="dark">${t(label)}</button></footer>`;
+  const footer = (label = '', extra = '') =>
+    `<footer><div role="alert" hidden></div>${extra}${button('cancel', t('cancel'))}${label ? `<button type="submit" class="dark">${t(label)}</button>` : ''}</footer>`;
   /** @param {SubmitIntent} intent */
   const form = (intent, content, label, extra = '') =>
     `<form data-submit="${intent}" autocomplete="off">${content}${footer(label, extra)}</form>`;
@@ -218,7 +234,7 @@ export function createView(dispatch) {
       for (const el of main.querySelectorAll('.bar,.models,.tabs')) el.setAttribute('inert', '');
     } else main.setAttribute('hidden', '');
     modal.removeAttribute('hidden');
-    modal.innerHTML = `<div class="${inline ? 'inline' : 'form-fields'}">${title ? `<h2 class="${inline ? 'inline-title' : ''}">${title}</h2>` : ''}${content}<div role="alert" hidden></div></div>`;
+    modal.innerHTML = `<div class="${inline ? 'inline' : 'form-fields'}">${title ? `<h2>${title}</h2>` : ''}${content}</div>`;
     for (const [key, value] of Object.entries(values)) {
       const el = required(modal.querySelector('form')).elements.namedItem(key);
       if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value;
@@ -303,7 +319,7 @@ export function createView(dispatch) {
     if (authStep === signature) return;
     authStep = signature;
     const kind = prompt ? `<input type="hidden" name="kind" value="${esc(prompt.kind)}">` : '';
-    const cancel = `<footer>${button('cancel', t('cancel'))}</footer>`;
+    const cancel = footer();
     if (prompt?.kind === 'method') {
       const choices = prompt.methods
         .map((method) => `<button type="submit" value="${esc(method)}">${t(method)}</button>`)
