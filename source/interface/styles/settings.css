@@ -200,15 +200,22 @@
   :is(.btn, .icon, .crumb, .language, .lock, .method):active:not(:disabled) {
     box-shadow: inset 0 1px 3px #21232012;
   }
+  .toolbar .primary {
+    --primary-bg: #e9ebe7;
+    --primary-edge: #e4e6e1;
+    --primary-ink: #333730;
+    --primary-hover: #dfe2dc;
+    box-shadow: none;
+  }
   .btn.primary {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: white;
+    background: var(--primary-bg, var(--ink));
+    border-color: var(--primary-edge, var(--ink));
+    color: var(--primary-ink, white);
   }
   .btn.primary:hover:not(:disabled) {
-    background: #373936;
-    border-color: #373936;
-    color: white;
+    background: var(--primary-hover, #373936);
+    border-color: var(--primary-hover, #373936);
+    color: var(--primary-ink, white);
   }
   .btn.red {
     color: #ab332d;
