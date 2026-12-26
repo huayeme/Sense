@@ -1,0 +1,200 @@
+import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { ModelRuntime, SettingsManager } from '@earendil-works/pi-coding-agent';
+import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
+
+const root = resolve(import.meta.dirname, '../..');
+const protocols = {
+  chat: 'openai-completions', responses: 'openai-responses',
+  messages: 'anthropic-messages', gemini: 'google-generative-ai',
+};
+
+export class ProviderError extends Error {}
+
+function localFile(path) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new ProviderError('storage');
+  return Boolean(stat);
+}
+
+function save(path, value) {
+  const temp = `${path}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temp, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    renameSync(temp, path);
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+
+function describeModel(m, manual) {
+  return {
+    id: m.id, name: m.name, type: m.type ?? 'chat', input: m.input, output: m.output,
+    context: m.contextWindow, maxOutput: m.maxTokens, manual,
+    thinking: (m.type ?? 'chat') === 'chat' ? getSupportedThinkingLevels(m) : [],
+  };
+}
+
+export async function openProviders(dir = join(root, 'agent'), { network = true } = {}) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!lstatSync(dir).isDirectory()) throw new ProviderError('storage');
+  const authPath = join(dir, 'auth.json');
+  const modelsPath = join(dir, 'models.json');
+  localFile(authPath);
+  localFile(join(dir, 'settings.json'));
+  localFile(join(dir, 'models-store.json'));
+  let config = localFile(modelsPath) ? JSON.parse(readFileSync(modelsPath, 'utf8')) : { providers: {} };
+  config.providers ??= {};
+  const runtime = await ModelRuntime.create({ authPath, modelsPath, allowModelNetwork: false });
+  if (runtime.getError()) throw new ProviderError('storage');
+
+  function provider(id) {
+    const p = runtime.getProvider(id);
+    if (!p) throw new ProviderError('unknown');
+    return p;
+  }
+
+  async function catalog() {
+    const credentials = new Map((await runtime.listCredentials()).map(c => [c.providerId, c.type]));
+    return Promise.all(runtime.getProviders().map(async p => {
+      const entry = config.providers[p.id];
+      const custom = p.id.startsWith('sense-') && Boolean(entry);
+      const manual = new Set(entry?.models?.map(m => `${m.type ?? 'chat'}:${m.id}`));
+      const auth = credentials.get(p.id);
+      // Respect account-specific visibility (e.g. Copilot plans and ChatGPT sign-in).
+      const available = auth && (p.filterAllModels || p.filterModels)
+        ? await runtime.getAllAvailable(p.id) : runtime.getAllModels(p.id);
+      const models = available.map(m => describeModel(m, manual.has(`${m.type ?? 'chat'}:${m.id}`)));
+      return {
+        id: p.id, name: p.name, custom, models,
+        oauth: Boolean(p.auth.oauth?.login), key: Boolean(p.auth.apiKey?.login),
+        connection: auth === 'oauth' ? 'oauth' : auth ? 'key' : custom && entry.apiKey === 'local' ? 'local' : null,
+        fields: { azure: ['resource'], 'cloudflare-workers-ai': ['account'], 'cloudflare-ai-gateway': ['account', 'gateway'] }[p.id] ?? [],
+      };
+    }));
+  }
+
+  // Apply the whole definition or restore the previous file and runtime together.
+  async function update(change, after) {
+    const next = structuredClone(config);
+    change(next.providers);
+    const existed = localFile(modelsPath);
+    save(modelsPath, next);
+    try {
+      await runtime.refresh({ allowNetwork: false });
+      if (runtime.getError()) throw new ProviderError('invalid');
+      await after?.();
+      config = next;
+    } catch (error) {
+      if (existed) save(modelsPath, config);
+      else rmSync(modelsPath, { force: true });
+      await runtime.refresh({ allowNetwork: false });
+      throw error;
+    }
+  }
+
+  async function refresh(id) {
+    if (!network || id.startsWith('sense-')) return;
+    // A catalog outage must not turn a successfully stored credential into a failed login.
+    try {
+      await runtime.refresh({ providers: [id], allowNetwork: true, force: true, signal: AbortSignal.timeout(5000) });
+    } catch { /* Keep the last known catalog. */ }
+  }
+
+  async function storeKey(id, { key, account, gateway }) {
+    if (!provider(id).auth.apiKey?.login || !key || /^[!$]/.test(key)) throw new ProviderError('invalidKey');
+    const answers = [account, gateway];
+    await runtime.login(id, 'api_key', {
+      notify() {},
+      async prompt(prompt) {
+        if (prompt.type === 'secret') return key;
+        if (prompt.type === 'select') {
+          const method = prompt.options.find(o => ['api-key', 'bearer-token'].includes(o.id));
+          if (method) return method.id;
+        }
+        if (prompt.type === 'text' && answers[0]) return answers.shift();
+        throw new ProviderError('invalid');
+      },
+    });
+  }
+
+  async function setKey(id, values) {
+    provider(id);
+    if (id === 'azure') {
+      if (!/^[a-z\d-]{1,63}$/i.test(values.resource ?? '')) throw new ProviderError('invalid');
+      await update(entries => {
+        (entries[id] ??= {}).baseUrl = `https://${values.resource}.openai.azure.com/openai/v1`;
+      }, () => storeKey(id, values));
+    } else if (id.startsWith('sense-') && config.providers[id]?.apiKey === 'local') {
+      await update(entries => { delete entries[id].apiKey; }, () => storeKey(id, values));
+    } else await storeKey(id, values);
+    await refresh(id);
+  }
+
+  async function oauth(id, { signal, notify, prompt }) {
+    if (!provider(id).auth.oauth?.login) throw new ProviderError('invalid');
+    const settings = SettingsManager.create(root, dir, { projectTrusted: false });
+    await runtime.login(id, 'oauth', {
+      signal,
+      notify(event) {
+        if (event.type === 'auth_url') notify({ url: event.url });
+        if (event.type === 'device_code') notify({ url: event.verificationUriComplete || event.verificationUri, code: event.userCode });
+      },
+      prompt(step) {
+        if (step.type === 'select') return Promise.resolve(step.default ?? step.options[0].id);
+        if (step.type === 'text' && id === 'github-copilot') return Promise.resolve('');
+        return prompt(step.signal ?? signal);
+      },
+    }, { agentName: 'Sense', getDeviceId: () => settings.getOrCreateDeviceId() })
+      .finally(() => settings.flush());
+    await refresh(id);
+  }
+
+  async function addProvider({ name, protocol, url, key, model }) {
+    if (!Object.hasOwn(protocols, protocol)) throw new ProviderError('invalid');
+    if (runtime.getProviders().some(p => p.name.toLowerCase() === name.toLowerCase())) throw new ProviderError('duplicate');
+    const id = `sense-${randomUUID()}`;
+    await update(entries => {
+      entries[id] = { name, api: protocols[protocol], baseUrl: url, models: [model] };
+      // Pi requires an auth value even on compatible local servers that ignore it.
+      if (!key) entries[id].apiKey = 'local';
+    }, key ? () => storeKey(id, { key }) : undefined);
+    return id;
+  }
+
+  async function addModel(id, model) {
+    provider(id);
+    if (runtime.getModel(id, model.id)) throw new ProviderError('duplicate');
+    await update(entries => {
+      const entry = entries[id] ??= {};
+      (entry.models ??= []).push(model);
+    });
+  }
+
+  async function removeModel(id, modelId) {
+    provider(id);
+    await update(entries => {
+      const entry = entries[id];
+      const index = entry?.models?.findIndex(m => m.id === modelId && (m.type ?? 'chat') === 'chat');
+      if (!(index >= 0)) throw new ProviderError('readonly');
+      entry.models.splice(index, 1);
+      if (!entry.models.length) {
+        delete entry.models;
+        if (!Object.keys(entry).length) delete entries[id];
+      }
+    });
+  }
+
+  async function removeProvider(id) {
+    if (!id.startsWith('sense-') || !config.providers[id]) throw new ProviderError('readonly');
+    await update(entries => { delete entries[id]; }, () => runtime.logout(id));
+  }
+
+  async function logout(id) {
+    provider(id);
+    await runtime.logout(id);
+  }
+
+  return { catalog, oauth, setKey, logout, addProvider, removeProvider, addModel, removeModel, close: () => runtime.dispose() };
+}

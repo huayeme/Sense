@@ -1,0 +1,53 @@
+export interface Model {
+  id: string;
+  name: string;
+  type: 'chat' | 'image' | 'classifier';
+  input: ('text' | 'image')[];
+  output?: ('text' | 'image')[];
+  context?: number;
+  maxOutput?: number;
+  manual: boolean;
+  thinking: ('off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max')[];
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  custom: boolean;
+  models: Model[];
+  oauth: boolean;
+  key: boolean;
+  connection: 'oauth' | 'key' | 'local' | null;
+  fields: ('resource' | 'account' | 'gateway')[];
+}
+
+export interface ModelInput {
+  id: string;
+  name?: string;
+  input: ('text' | 'image')[];
+  reasoning: boolean;
+  contextWindow?: number;
+  maxTokens?: number;
+}
+
+export interface Providers {
+  catalog(): Promise<Provider[]>;
+  setKey(id: string, values: { key: string; account?: string; gateway?: string; resource?: string }): Promise<void>;
+  oauth(id: string, interaction: {
+    signal: AbortSignal;
+    notify(event: { url: string; code?: string }): void;
+    prompt(signal: AbortSignal): Promise<string>;
+  }): Promise<void>;
+  logout(id: string): Promise<void>;
+  addProvider(input: {
+    name: string; url: string; key?: string; model: ModelInput;
+    protocol: 'chat' | 'responses' | 'messages' | 'gemini';
+  }): Promise<string>;
+  removeProvider(id: string): Promise<void>;
+  addModel(id: string, model: ModelInput): Promise<void>;
+  removeModel(id: string, modelId: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+export class ProviderError extends Error {}
+export function openProviders(dir?: string, options?: { network?: boolean }): Promise<Providers>;

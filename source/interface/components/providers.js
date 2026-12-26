@@ -1,0 +1,212 @@
+import { translate } from './i18n.js';
+
+const paths = {
+  search: '<circle cx="10.6" cy="10.6" r="7.1"/><path d="m16 16 5 5"/>',
+  plus: '<path d="M12 4v16M4 12h16"/>', close: '<path d="M5 5l14 14M5 19 19 5"/>',
+  arrow: '<path d="m9 5 7 7-7 7"/>', back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  picture: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 14-4-4a2 2 0 0 0-3 0l-10 10"/>',
+  thinking: '<path d="M12 6a3 3 0 0 0-6-.5A4 4 0 0 0 3.4 11a4 4 0 0 0 .9 6.5A4 4 0 0 0 12 18ZM12 6a3 3 0 0 1 6-.5 4 4 0 0 1 2.6 5.5 4 4 0 0 1-.9 6.5A4 4 0 0 1 12 18M12 9a4 4 0 0 1-4 4m4-4a4 4 0 0 0 4 4M6 5.5v2m12-2v2M4.3 17.5 6 17m13.7.5L18 17"/>',
+  server: '<path d="M4 5h16v6H4zm0 8h16v6H4zm3-5h1m-1 8h1"/>',
+  external: '<path d="M13 4h7v7m0-7L10 14m-1-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+};
+const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const icon = (id, title = '') => `<svg class="i ${id === 'arrow' ? 'arrow' : 'icon-' + id}" viewBox="0 0 24 24"><title>${title}</title>${paths[id]}</svg>`;
+const button = (action, content, cls = '', value = '') => `<button type="button" data-action="${action}" data-value="${esc(value)}" class="${cls}">${content}</button>`;
+const brand = '<div class="brand"><img src="/icons/sense.svg" alt="">Sense</div>';
+const count = n => `<span class="count">${n}</span>`;
+const fmt = n => !n ? '—' : n % 1000000 === 0 ? `${n/1000000}M` : n % 1000 === 0 ? `${n/1000}K` : n.toLocaleString('en-US');
+
+function logo(p) {
+  let name = p.id.replace(/-cn$/, '');
+  if (name.startsWith('qwen-')) name = 'qwen-token-plan';
+  if (name.startsWith('xiaomi-')) name = 'xiaomi';
+  if (name === 'opencode-go') name = 'opencode';
+  if (name === 'cloudflare-ai-gateway') name = 'cloudflare-workers-ai';
+  if (p.custom || name === 'radius' || !/^[a-z0-9-]+$/.test(name)) return `<span class="logo">${icon('server')}</span>`;
+  return `<span class="logo ${name}"><img src="/icons/${name}.svg" alt=""></span>`;
+}
+
+export function createView(dispatch) {
+  let language = navigator.language.startsWith('en') ? 'en' : 'zh-CN';
+  const t = key => translate(language, key);
+  const aside = document.querySelector('aside');
+  const main = document.querySelector('main');
+  const modal = document.querySelector('dialog');
+  const notice = document.querySelector('[role=status]');
+  let authStep;
+  const search = (action, key, value) => `<label class="search">${icon('search')}<input type="search" autocomplete="off" aria-label="${t(key)}" placeholder="${t(key)}" data-search="${action}" value="${esc(value)}"></label>`;
+  const media = input => input?.map(v => t(v === 'image' ? 'picture' : 'text')).join(' / ') ?? '—';
+  const keyLabel = p => ['amazon-bedrock', 'github-copilot'].includes(p.id) ? 'token' : 'key';
+  const empty = () => `<div class="empty">${t('empty')}</div>`;
+
+  function sidebar({ visible, current }) {
+    const configured = visible.filter(p => p.connection || p.custom);
+    const others = visible.filter(p => !p.connection && !p.custom);
+    const group = (name, items) => items.length ? `<div class="group">${t(name)}</div>` + items.map(p =>
+      button('provider', `${logo(p)}<span class="text">${esc(p.name)}</span>${p.connection ? '<span class="live"></span>' : ''}`,
+        `provider${p.id === current.id ? ' selected' : ''}`, p.id)).join('') : '';
+    return group('configured', configured) + group(configured.length ? 'others' : 'all', others) || empty();
+  }
+
+  function rows({ models, group }) {
+    if (!models.length) return empty();
+    const chat = group === 'chat', image = group === 'image';
+    const head = ['modelName', image ? 'input' : 'context', chat ? 'maxOutput' : image ? 'output' : 'input'];
+    if (chat) head.push('capability');
+    return `<div class="grid head">${head.map(k => `<span>${t(k)}</span>`).join('')}</div>` + models.map(m => {
+      const think = m.thinking.some(level => level !== 'off');
+      const pictures = m.input.includes('image');
+      const caps = (pictures ? icon('picture', t('vision')) : '') + (think ? icon('thinking', t('reasoning')) : '');
+      return `<details class="model"><summary class="grid"><strong title="${esc(m.name)}">${esc(m.name)}</strong>
+        <span>${image ? media(m.input) : fmt(m.context)}</span><span>${chat ? fmt(m.maxOutput) : media(image ? m.output : m.input)}</span>
+        <span class="caps">${chat ? caps || '—' : ''}</span>${icon('arrow')}</summary>
+        <div class="more"><span>${t('modelId')}</span><code>${esc(m.id)}</code>
+          ${chat ? `<span>${t('input')}</span><div>${media(m.input)}</div>` : ''}
+          ${think ? `<span>${t('thinking')}</span><div>${m.thinking.map(t).join(' / ')}</div>` : ''}
+          ${m.manual && chat ? button('dropModel', t('dropModel'), 'danger', m.id) : ''}
+        </div></details>`;
+    }).join('');
+  }
+
+  function catalog(state) {
+    const { groups, group, query } = state;
+    const tabs = groups.map(g => button('group', t(g.type) + count(g.count), g.type === group ? 'active' : '', g.type)).join('');
+    return `<div class="tools"><h2>${tabs}</h2>${search('query', 'searchModels', query)}
+      ${group === 'chat' ? button('addModel', icon('plus') + t('addModel'), 'dark') : ''}</div>
+      <div class="table">${rows(state)}</div>`;
+  }
+
+  function identity(p) {
+    const status = p.connection === 'oauth' ? 'authorized' : p.connection === 'local' ? 'local' : 'saved';
+    const badge = p.connection ? `<span class="state">${t(status)}</span>` : '';
+    const description = p.connection ? t(p.connection === 'key' ? keyLabel(p) : p.connection)
+      : [p.oauth && t('oauth'), p.key && t(keyLabel(p))].filter(Boolean).join(' / ');
+    return `<div class="identity">${logo(p)}<div><h1>${esc(p.name)}${badge}</h1>${p.connection === 'local' ? '' : `<p>${description}</p>`}</div>
+      ${p.connection || p.custom ? button('manageConnection', t('manage') + icon('down')) : button('connect', t('connect'), 'dark')}</div>`;
+  }
+
+  function overview(providers) {
+    const saved = providers.filter(p => p.connection || p.custom);
+    return `<h1>${t('title')}</h1><div class="tools"><h2>${t('configured')}${count(saved.length)}</h2>
+      ${button('manage', t('manageProviders') + icon('arrow'), 'dark')}</div><div class="table shortlist">` +
+      (saved.length ? saved.map(p => button('provider', `${logo(p)}<div><strong>${esc(p.name)}</strong><small>${t(p.connection || 'custom')}</small></div>${icon('arrow')}`, '', p.id)).join('') : `<p class="empty">${t('first')}</p>`) + '</div>';
+  }
+
+  function render(state, part) {
+    if (part === 'providers') { aside.querySelector('.providers').innerHTML = sidebar(state); return; }
+    if (part === 'models') { main.querySelector('.table').innerHTML = rows(state); return; }
+    if (part === 'catalog') { main.querySelector('.catalog').innerHTML = catalog(state); return; }
+    document.documentElement.lang = language;
+    document.title = `${t('title')} · Sense`;
+    notice.hidden = true;
+    const previous = aside.querySelector('.providers')?.scrollTop ?? 0;
+    const p = state.current;
+    aside.innerHTML = brand + (p ? `${search('filter', 'searchProviders', state.filter)}<div class="providers">${sidebar(state)}</div>
+      <div class="pinned">${button('custom', icon('plus') + t('custom'))}</div>` :
+      `<div class="folder"><div class="group">${t('settings')}</div>${button('manage', t('title') + icon('arrow'), 'provider selected')}</div>`);
+    if (p) {
+      aside.querySelector('.providers').scrollTop = previous;
+      aside.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+    }
+    main.innerHTML = `<div class="crumb">${p ? button('overview', icon('back') + t('settings'), 'return') + icon('arrow') + `<span>${t('title')}</span>` : t('settings')}
+      ${button('language', language === 'en' ? '中文' : 'English', 'language')}</div>
+      <div class="scroll"><div class="wrap">${p ? identity(p) + `<div class="catalog">${catalog(state)}</div>` : overview(state.providers)}</div></div>`;
+  }
+
+  const field = (name, label, type = 'text', optional = false, placeholder = '') =>
+    `<label class="field">${t(label)}${optional ? `<small>${t('optional')}</small>` : ''}<input name="${name}" type="${type}" placeholder="${placeholder}" autocomplete="${type === 'password' ? 'new-password' : 'off'}" ${type === 'number' ? 'min="1" step="1"' : ''} ${optional ? '' : 'required'}></label>`;
+  const footer = label => `<footer>${button('cancel', t('cancel'))}<button type="submit" class="dark">${t(label)}</button></footer>`;
+  const form = (action, content, label) => `<form data-submit="${action}" autocomplete="off">${content}${footer(label)}</form>`;
+
+  function open(title, content) {
+    modal.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${button('cancel', icon('close', t('close')), 'plain')}</header>
+      ${content}<div role="alert" hidden></div>`;
+    if (!modal.open) modal.showModal();
+    modal.querySelector('input:not([type=hidden]),select')?.focus();
+  }
+
+  function dialog(action, p, value) {
+    const name = esc(p?.name ?? '');
+    const credential = () => field('key', keyLabel(p), 'password') + p.fields.map(k => field(k, k)).join('');
+    switch (action) {
+      case 'custom':
+        return open(t('custom'), form('providers/add', field('name', 'name') +
+          `<label class="field">${t('protocol')}<select name="protocol">
+            <option value="chat">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option>
+            <option value="messages">Anthropic Messages</option><option value="gemini">Google Generative AI</option></select></label>` +
+          field('url', 'url', 'url', false, 'https://example.com/v1') + field('key', 'key', 'password', true) + field('modelId', 'modelId'), 'add'));
+      case 'addModel':
+        return open(`${t('addModel')} · ${name}`, form('models/add', field('modelId', 'modelId') + field('displayName', 'displayName', 'text', true) +
+          `<div class="pair">${field('contextWindow', 'context', 'number', true, '128000')}${field('maxTokens', 'maxOutput', 'number', true, '16384')}</div>
+          <div class="options"><label class="option"><input name="images" type="checkbox">${t('vision')}</label>
+          <label class="option"><input name="reasoning" type="checkbox">${t('reasoning')}</label></div>`, 'add'));
+      case 'dropModel':
+        return open(t(action), form('models/remove', `<p><code>${esc(value)}</code></p><input type="hidden" name="modelId" value="${esc(value)}">`, 'confirm'));
+      case 'connect':
+        return open(`${t('connect')} · ${name}`, `<div class="signin">${p.oauth ? button('oauth', t('signIn') + icon('external'), 'primary dark') : ''}
+          ${p.id === 'google-ai-ultra' ? `<p>${t('googleTerms')}</p>` : ''}
+          ${p.oauth && p.key ? `<div class="or">${t('or')}</div>` : ''}
+          ${p.key ? form('key', credential() + `<p>${t('keyHint')}</p>`, 'saveKey') : ''}</div>`);
+      case 'manageConnection':
+        return open(`${t('manage')} · ${name}`, (p.oauth ? `<div class="choice">${t('oauth')}${button('oauth', t(p.connection === 'oauth' ? 'again' : 'signIn'))}</div>` : '') +
+          (p.key ? `<div class="choice">${t(keyLabel(p))}${button('key', t(p.connection === 'key' ? 'changeKey' : 'useKey'))}</div>` : '') +
+          `<footer>${p.custom ? button('dropProvider', t('dropProvider'), 'danger') : ''}${p.connection && p.connection !== 'local' ? button('logout', t('logout'), 'danger') : ''}</footer>`);
+      case 'key': return open(name, form('key', credential() + `<p>${t('keyHint')} ${p.connection ? t('replace') : ''}</p>`, 'saveKey'));
+      case 'logout': case 'dropProvider':
+        return open(`${t(action)} · ${name}`, form(action === 'logout' ? 'logout' : 'providers/remove', `<p>${t(action + 'Hint')}</p>`, 'confirm'));
+    }
+  }
+
+  function authorize({ url, code, manual }) {
+    const signature = JSON.stringify([url, code, manual]);
+    if (authStep === signature) return;
+    authStep = signature;
+    open(t('oauth'), `<div class="center"><p>${t(code ? 'device' : 'wait')}</p>
+      ${code ? `<code class="device">${esc(code)}</code>` : ''}
+      ${url ? `<a class="auth-link" href="${esc(url)}" rel="noopener noreferrer" target="_blank">${t('open')}${icon('external')}</a>` : ''}</div>
+      ${manual ? form('oauth/answer', field('value', 'paste', 'password', false, t('manual')), 'next') : `<footer>${button('cancel', t('cancel'))}</footer>`}`);
+  }
+
+  function close() {
+    authStep = undefined;
+    modal.close();
+    modal.replaceChildren();
+  }
+  function error(code) {
+    const box = modal.open ? modal.querySelector('[role=alert]') : notice;
+    box.innerHTML = t(code) + (modal.open ? '' : button('reload', t('retry')));
+    box.hidden = false;
+  }
+  function busy(active) {
+    for (const el of modal.querySelectorAll('button')) el.disabled = active;
+  }
+  document.addEventListener('click', event => {
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    if (target.dataset.action === 'cancel') close();
+    dispatch(target.dataset.action, target.dataset.value);
+  });
+  document.addEventListener('input', event => {
+    if (event.target.dataset.search) dispatch(event.target.dataset.search, event.target.value);
+  });
+  modal.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (modal.querySelector('button:disabled')) return;
+    close();
+    dispatch('cancel');
+  });
+  modal.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.target));
+    for (const el of event.target.elements) {
+      if (el.type === 'number') fields[el.name] = el.value === '' ? undefined : el.valueAsNumber;
+      if (el.type === 'checkbox') fields[el.name] = el.checked;
+    }
+    dispatch('submit', { action: event.target.dataset.submit, fields });
+  });
+  return { render, dialog, authorize, close, error, busy,
+    language() { language = language === 'en' ? 'zh-CN' : 'en'; },
+    loading() { main.textContent = t('loading'); },
+  };
+}

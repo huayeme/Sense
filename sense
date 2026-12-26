@@ -7,9 +7,10 @@ root=$PWD
 bin=$root/runtime/bin
 
 case "${1:-}" in
+  start) set -- "$root/source/backend/server.js" ;;
   node) shift ;;
   npm)  shift; set -- "$root/runtime/lib/node_modules/npm/bin/npm-cli.js" "$@" ;;
-  *) echo 'Usage: ./sense node|npm [args...]' >&2; exit 2 ;;
+  *) echo 'Usage: ./sense start|node|npm [args...]' >&2; exit 2 ;;
 esac
 
 # Keep the caller's Node, npm and Pi settings out of this process tree.

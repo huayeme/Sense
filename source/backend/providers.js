@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import { ProviderError } from '../adapter/index.js';
+
+function requireValue(ok, code = 'invalid') {
+  if (!ok) throw new ProviderError(code);
+}
+
+function text(value, max = 256) {
+  requireValue(typeof value === 'string' && value.trim() && value.length <= max && !/[\x00-\x1f]/.test(value));
+  return value.trim();
+}
+
+function key(value) {
+  const literal = text(value, 8192);
+  requireValue(!/^[!$]|\$\{|\s/.test(literal), 'invalidKey');
+  return literal;
+}
+
+function model(input) {
+  const id = text(input.modelId);
+  requireValue(!/\s/.test(id));
+  const result = { id, input: input.images === true ? ['text', 'image'] : ['text'], reasoning: input.reasoning === true };
+  if (input.displayName) result.name = text(input.displayName);
+  for (const field of ['contextWindow', 'maxTokens']) {
+    if (input[field] == null) continue;
+    requireValue(Number.isSafeInteger(input[field]) && input[field] > 0);
+    result[field] = input[field];
+  }
+  return result;
+}
+
+function custom(input) {
+  const url = URL.parse(text(input.url, 2048));
+  requireValue(url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash, 'invalidUrl');
+  const protocol = text(input.protocol);
+  return { name: text(input.name, 80), url: url.href.replace(/\/$/, ''), protocol,
+    key: input.key ? key(input.key) : undefined, model: model(input) };
+}
+
+// One local user, one interactive login. Keep callbacks, tokens and prompts off URLs.
+function beginLogin(adapter, id) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const state = { ticket: randomUUID(), status: 'waiting' };
+  let answer;
+  const timeout = setTimeout(() => controller.abort(), 10 * 60_000).unref();
+  const done = adapter.oauth(id, {
+    signal,
+    notify({ url, code }) {
+      const target = URL.parse(url);
+      if (target?.protocol !== 'https:') return;
+      state.url = target.href;
+      state.code = code;
+    },
+    prompt(stepSignal) {
+      const pending = AbortSignal.any([stepSignal, signal]);
+      pending.throwIfAborted();
+      state.manual = true;
+      return new Promise((resolve, reject) => {
+        const cancel = () => { answer = undefined; state.manual = false; reject(pending.reason); };
+        pending.addEventListener('abort', cancel, { once: true });
+        answer = value => {
+          pending.removeEventListener('abort', cancel);
+          answer = undefined;
+          state.manual = false;
+          resolve(value);
+        };
+      });
+    },
+  }).then(() => { state.status = 'done'; }, () => { state.status = signal.aborted ? 'expired' : 'failed'; })
+    .finally(() => {
+      clearTimeout(timeout);
+      delete state.url;
+      delete state.code;
+      delete state.manual;
+      answer = undefined;
+    });
+  return {
+    state,
+    respond(value) { requireValue(answer, 'expired'); answer(text(value, 8192)); },
+    async cancel() { controller.abort(); await done; },
+  };
+}
+
+export function providerService(adapter) {
+  let login;
+  let writing = false;
+
+  async function request(action, input) {
+    requireValue(input && typeof input === 'object' && !Array.isArray(input));
+    if (action === 'catalog') return adapter.catalog();
+    if (['oauth/status', 'oauth/answer', 'oauth/cancel'].includes(action)) {
+      requireValue(login && input.ticket === login.state.ticket, 'expired');
+      if (action === 'oauth/answer') login.respond(input.value);
+      if (action === 'oauth/cancel') await login.cancel();
+      return login.state;
+    }
+    requireValue(!writing && login?.state.status !== 'waiting', 'busy');
+    const id = action === 'providers/add' ? null : text(input.provider);
+    writing = true;
+    try {
+      switch (action) {
+        case 'oauth/start':
+          login = beginLogin(adapter, id);
+          return login.state;
+        case 'key': {
+          const fields = { key: key(input.key) };
+          for (const field of ['account', 'gateway', 'resource']) {
+            if (input[field] != null) fields[field] = text(input[field]);
+          }
+          await adapter.setKey(id, fields);
+          break;
+        }
+        case 'logout': await adapter.logout(id); break;
+        case 'providers/add': return { id: await adapter.addProvider(custom(input)) };
+        case 'providers/remove': await adapter.removeProvider(id); break;
+        case 'models/add': await adapter.addModel(id, model(input)); break;
+        case 'models/remove': await adapter.removeModel(id, text(input.modelId)); break;
+        default: throw new ProviderError('unknown');
+      }
+      return { id };
+    } finally {
+      writing = false;
+    }
+  }
+  return { request, async close() { await login?.cancel(); await adapter.close(); } };
+}

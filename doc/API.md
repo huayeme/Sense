@@ -1,0 +1,36 @@
+# 服务商与模型
+
+项目根目录执行 `./sense start`，默认打开 `http://127.0.0.1:5700/`。此版本只管理本机凭据，不对局域网开放。测试：`./sense node --test source/backend/providers.test.js`。
+
+适配层与后端以 `source/adapter/index.d.ts` 交接；后端与前端通过以下同源 JSON 接口通信；前端与界面的状态和事件见 `source/interface/index.d.ts`。文案与错误提示由 `source/interface/i18n/index.js` 提供。
+
+## 目录
+
+`GET /api/catalog` → 服务商数组。`id` 标识接入项，`name` 为显示名，`custom` 表示自定义。`oauth`、`key` 是支持的认证方式，`fields` 是密钥额外所需字段。`connection` 表示本机配置：`null`、`oauth`、`key` 或免密接口 `local`，不是连通性或计费验证结果。
+
+每个接入项的 `models` 包含 `id`、`name`、`type`（`chat`、`image`、`classifier`）、`input`、`thinking`、`manual`，以及可用的 `context`、`maxOutput`、`output`。按接入项、类型、模型 ID 区分。授权后沿用 SDK 的目录刷新及账号过滤，不保证目录中的每个模型均有调用权限。
+
+## 操作
+
+以下均为 `POST /api/…`，请求头 `Content-Type: application/json`、`X-Sense: 1`，最多 32 KiB。`provider` 是服务商 ID。除授权流程外，成功返回 `{ "id": "服务商 ID" }`，之后重新读取目录。
+
+| 路径 | 请求字段 | 行为 |
+| --- | --- | --- |
+| `key` | `provider`、`key` 和目录中 `fields` 所列字段 | 保存或替换一份凭据。Azure 需 `resource`；Cloudflare 需 `account`，网关还需 `gateway` |
+| `logout` | `provider` | 仅移除本机凭据，不撤销远端授权，不删除模型 |
+| `providers/add` | `name`、`url`、`protocol`、可选 `key`、首个模型字段 | 新增独立的自定义接入项。协议：`chat`、`responses`、`messages`、`gemini` |
+| `providers/remove` | `provider` | 仅能删除自定义服务商，同时移除本机凭据和该项模型 |
+| `models/add` | `provider` 和模型字段 | 添加对话模型，不可覆盖现有 ID |
+| `models/remove` | `provider`、`modelId` | 只删除手动添加的对话模型 |
+
+模型字段：必填 `modelId`；可选 `displayName`、正整数 `contextWindow` 和 `maxTokens`、布尔值 `images` 和 `reasoning`。
+
+## 账号授权
+
+1. `oauth/start` 发送 `{ provider }`，返回 `{ ticket, status, url?, code?, manual? }`。同一时刻只允许一个登录流程。
+2. `oauth/status` 发送 `{ ticket }`。`waiting` 时显示授权链接；若有 `code`，提示用户在服务商官网输入设备码。`manual` 为真时可调用 `oauth/answer`，发送 `{ ticket, value }` 回填地址或验证码。
+3. `done` 后重新读取目录。`failed` 表示失败；`expired` 表示取消或超时（10 分钟）。主动取消调用 `oauth/cancel`，发送 `{ ticket }`。
+
+错误返回 `{ "error": "错误码" }`。常用错误：`invalid`、`invalidKey`、`invalidUrl`、`unknown`、`duplicate`、`readonly`、`busy`、`expired`、`storage`、`forbidden`、`failed`。
+
+凭据保存在项目 `agent/auth.json`，不是加密保险箱。模型定义保存在 `agent/models.json`。不记录请求正文，不将密钥、授权令牌或 SDK 异常原文返回给页面。密钥只接受字面值，不支持命令和环境变量。免密自定义接口采用 SDK 需要的非秘密占位值 `local`。

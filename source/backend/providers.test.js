@@ -1,0 +1,161 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { openProviders } from '../adapter/index.js';
+import { providerService } from './providers.js';
+import { createSite } from './server.js';
+
+function fixture(t) {
+  const dir = mkdtempSync(join(import.meta.dirname, '../../temp/providers-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return { dir, open: () => openProviders(dir, { network: false }) };
+}
+
+const sample = { name: 'Local Demo', protocol: 'chat', url: 'http://127.0.0.1:9999/v1', modelId: 'demo/chat' };
+
+test('the installed SDK supplies the catalog and all key login forms work offline', async t => {
+  const { open, dir } = fixture(t);
+  const adapter = await open();
+  const catalog = await adapter.catalog();
+  assert.equal(catalog.length, 44);
+  assert.equal(catalog.flatMap(p => p.models).length, 1981);
+  assert.equal(catalog.filter(p => p.oauth).length, 10);
+  const keys = catalog.filter(p => p.key);
+  assert.equal(keys.length, 42);
+  for (const p of keys) {
+    await adapter.setKey(p.id, { key: 'test-secret-one', account: 'account', gateway: 'gateway', resource: 'test' });
+  }
+  await adapter.setKey('deepseek', { key: 'test-secret-two' });
+  await adapter.close();
+  const restored = await open();
+  const after = await restored.catalog();
+  assert.equal(after.filter(p => p.connection === 'key').length, 42);
+  assert.doesNotMatch(JSON.stringify(after), /test-secret/);
+  const authPath = join(dir, 'auth.json');
+  assert.equal(statSync(authPath).mode & 0o777, 0o600);
+  const stored = JSON.parse(readFileSync(authPath));
+  assert.equal(stored.deepseek.key, 'test-secret-two');
+  assert.equal(stored['cloudflare-ai-gateway'].env.CLOUDFLARE_GATEWAY_ID, 'gateway');
+  await restored.logout('deepseek');
+  assert.equal(JSON.parse(readFileSync(authPath)).deepseek, undefined);
+  await restored.close();
+});
+
+test('custom providers and manual chat models survive restart, never override built-ins', async t => {
+  const { open, dir } = fixture(t);
+  const service = providerService(await open());
+  const req = service.request;
+  const { id } = await req('providers/add', { ...sample, key: 'dummy-secret' });
+  assert.doesNotMatch(readFileSync(join(dir, 'models.json'), 'utf8'), /dummy-secret/);
+  await assert.rejects(req('providers/add', sample), /duplicate/);
+  await assert.rejects(req('providers/add', { ...sample, name: 'DeepSeek' }), /duplicate/);
+  await assert.rejects(req('models/add', { provider: 'deepseek', modelId: 'deepseek-flash' }), /duplicate/);
+  await assert.rejects(req('models/remove', { provider: 'deepseek', modelId: 'deepseek-flash' }), /readonly/);
+  await assert.rejects(req('providers/remove', { provider: 'openai' }), /readonly/);
+  await req('models/add', { provider: id, modelId: 'second', displayName: 'Example', images: true, reasoning: true, contextWindow: 32768 });
+  await req('models/add', { provider: 'deepseek', modelId: 'extra' });
+  await service.close();
+  const second = providerService(await open());
+  const all = await second.request('catalog', {});
+  const custom = all.find(p => p.id === id);
+  assert.equal(custom.connection, 'key');
+  assert.equal(custom.models.length, 2);
+  assert.ok(custom.models.every(m => m.type === 'chat' && m.manual));
+  assert.deepEqual(custom.models[1].input, ['text', 'image']);
+  assert.equal(custom.models[1].context, 32768);
+  assert.equal(custom.models[1].name, 'Example');
+  assert.ok(custom.models[1].thinking.length > 1);
+  await second.request('models/remove', { provider: 'deepseek', modelId: 'extra' });
+  await second.request('models/remove', { provider: id, modelId: 'second' });
+  await second.request('providers/remove', { provider: id });
+  assert.equal((await second.request('catalog', {})).length, 44);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'auth.json'))), {});
+  await second.close();
+});
+
+test('HTTP serves only application assets, rejects cross-origin writes and unsafe values', async t => {
+  const { open } = fixture(t);
+  const site = createSite(await open());
+  site.server.listen(0, '127.0.0.1');
+  await once(site.server, 'listening');
+  t.after(() => site.close());
+  const base = `http://127.0.0.1:${site.server.address().port}`;
+  const post = (action, body, origin = base) => fetch(`${base}/api/${action}`, {
+    method: 'POST', headers: { origin, 'X-Sense': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  for (const file of ['/', '/app.js', '/ui.js', '/style.css', '/i18n.js', '/icons/anthropic.svg']) {
+    assert.equal((await fetch(base + file)).status, 200);
+  }
+  for (const file of ['/agent/auth.json', '/config.json', '/source/backend/server.js', '/icons/../agent/auth.json']) {
+    assert.equal((await fetch(base + file)).status, 404);
+  }
+  assert.equal((await post('providers/add', sample, 'https://example.org')).status, 403);
+  for (const key of ['!command', '$TOKEN', '${VALUE}', '  ', 'x\ny']) {
+    assert.equal((await post('key', { provider: 'anthropic', key })).status, 400);
+  }
+  for (const url of ['file:///tmp', 'https://a:b@example.com', 'https://example.com/?key=abc']) {
+    assert.equal((await post('providers/add', { ...sample, url })).status, 400);
+  }
+  const response = await post('providers/add', sample);
+  assert.equal(response.status, 200);
+  const provider = (await response.json()).id;
+  assert.equal((await post('key', { provider, key: 'not-a-real-credential' })).status, 200);
+  const catalog = await (await fetch(`${base}/api/catalog`)).json();
+  assert.doesNotMatch(JSON.stringify(catalog), /not-a-real-credential/);
+  assert.equal(catalog.find(p => p.id === provider).connection, 'key');
+});
+
+test('OAuth bridge handles manual callback, device code, cancellation and exclusive tickets', async () => {
+  const service = providerService({
+    async oauth(id, { signal, notify, prompt }) {
+      notify({ url: 'https://example.org/auth', code: 'DEMO' });
+      assert.equal(await prompt(signal), 'callback');
+    },
+    async close() {},
+  });
+  const start = () => service.request('oauth/start', { provider: 'demo' });
+  const first = await start();
+  assert.equal(first.code, 'DEMO');
+  assert.equal(first.manual, true);
+  await assert.rejects(start(), /busy/);
+  await assert.rejects(service.request('oauth/status', { ticket: 'wrong' }), /expired/);
+  await service.request('oauth/answer', { ticket: first.ticket, value: 'callback' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(first.status, 'done');
+  assert.equal(first.url, undefined);
+  const second = await start();
+  await service.request('oauth/cancel', { ticket: second.ticket });
+  assert.equal(second.status, 'expired');
+  await service.close();
+});
+
+test('OAuth catalogs use the account-specific SDK filters without exposing credentials', async t => {
+  const { open, dir } = fixture(t);
+  const mock = { type: 'oauth', access: 'not-real', refresh: 'not-real', expires: Date.now() + 3600000 };
+  writeFileSync(join(dir, 'auth.json'), JSON.stringify({
+    openai: mock,
+    'github-copilot': { ...mock, availableModelIds: ['claude-fable-5.1'], availableClassifierModelIds: [] },
+  }));
+  const adapter = await open();
+  const providers = await adapter.catalog();
+  assert.doesNotMatch(JSON.stringify(providers), /not-real/);
+  assert.deepEqual(providers.find(p => p.id === 'github-copilot').models.map(m => m.id), ['claude-fable-5.1']);
+  assert.ok(providers.find(p => p.id === 'openai').models.every(m => m.type === 'chat'));
+  await adapter.logout('openai');
+  assert.ok((await adapter.catalog()).find(p => p.id === 'openai').models.some(m => m.type === 'classifier'));
+  await adapter.close();
+});
+
+test('all compatible API formats support local definitions without storing a real key', async t => {
+  const { open } = fixture(t);
+  const service = providerService(await open());
+  for (const protocol of ['chat', 'messages', 'responses', 'gemini']) {
+    const { id } = await service.request('providers/add', { ...sample, name: protocol, protocol });
+    const local = (await service.request('catalog', {})).find(p => p.id === id);
+    assert.equal(local.connection, 'local');
+    assert.equal(local.models[0].id, sample.modelId);
+  }
+  await service.close();
+});
