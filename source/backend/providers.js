@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ProviderError } from '../adapter/index.js';
 
+/** @param {unknown} ok @returns {asserts ok} */
 function requireValue(ok, code = 'invalid') {
   if (!ok) throw new ProviderError(code);
 }
@@ -19,6 +20,7 @@ function key(value) {
 function model(input) {
   const id = text(input.modelId);
   requireValue(!/\s/.test(id));
+  /** @type {import('../adapter/index.js').ModelInput} */
   const result = { id, input: input.images === true ? ['text', 'image'] : ['text'], reasoning: input.reasoning === true };
   if (input.displayName) result.name = text(input.displayName);
   for (const field of ['contextWindow', 'maxTokens']) {
@@ -40,10 +42,13 @@ function models(input) {
   return result;
 }
 
+/** @returns {import('../adapter/index.js').ProviderFields} */
 function custom(input) {
   const url = URL.parse(text(input.url, 2048));
   requireValue(url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash, 'invalidUrl');
-  return { name: text(input.name, 80), url: url.href.replace(/\/$/, ''), protocol: text(input.protocol) };
+  const protocol = text(input.protocol);
+  requireValue(protocol === 'chat' || protocol === 'responses' || protocol === 'messages' || protocol === 'gemini');
+  return { name: text(input.name, 80), url: url.href.replace(/\/$/, ''), protocol };
 }
 
 // One local user, one interactive login. Keep callbacks, tokens and prompts off URLs.
@@ -91,6 +96,7 @@ function beginLogin(adapter, id) {
   };
 }
 
+/** @param {import('../adapter/index.js').Providers} adapter */
 export function providerService(adapter) {
   let login;
   let writing = false;
@@ -105,9 +111,14 @@ export function providerService(adapter) {
       return login.state;
     }
     requireValue(!writing && login?.state.status !== 'waiting', 'busy');
-    const id = action === 'providers/add' ? null : text(input.provider);
     writing = true;
     try {
+      if (action === 'providers/add') {
+        return { id: await adapter.addProvider({
+          ...custom(input), key: input.key ? key(input.key) : undefined, models: models(input),
+        }) };
+      }
+      const id = text(input.provider);
       switch (action) {
         case 'oauth/start':
           login = beginLogin(adapter, id);
@@ -121,9 +132,6 @@ export function providerService(adapter) {
           break;
         }
         case 'logout': await adapter.logout(id); break;
-        case 'providers/add': return { id: await adapter.addProvider({
-          ...custom(input), key: input.key ? key(input.key) : undefined, models: models(input),
-        }) };
         case 'providers/edit': await adapter.editProvider(id, custom(input)); break;
         case 'providers/remove': await adapter.removeProvider(id); break;
         case 'models/add': await adapter.addModels(id, models(input)); break;

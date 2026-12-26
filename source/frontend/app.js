@@ -1,4 +1,13 @@
-import { createView } from './ui.js';
+import { createView } from '/ui.js';
+
+/** @import { Dispatch, FormFields, Group, SubmitIntent, ViewState } from '/ui.js' */
+
+/** @satisfies {Record<SubmitIntent, string>} */
+const routes = {
+  createProvider: 'providers/add', updateProvider: 'providers/edit', removeProvider: 'providers/remove',
+  addModels: 'models/add', updateModel: 'models/edit', removeModel: 'models/remove',
+  saveKey: 'key', disconnect: 'logout', answerAuthorization: 'oauth/answer',
+};
 
 async function api(action, input) {
   const response = await fetch(`/api/${action}`, input === undefined ? {} : {
@@ -12,6 +21,7 @@ async function api(action, input) {
 
 const order = ['anthropic', 'openai', 'deepseek', 'google', 'openai-codex', 'github-copilot', 'openrouter'];
 const rank = p => (p.connection || p.custom ? 0 : 100) + (order.includes(p.id) ? order.indexOf(p.id) : order.length);
+/** @type {Pick<ViewState, 'providers' | 'current' | 'group' | 'filter'>} */
 const state = { providers: [], current: null, group: 'chat', filter: '' };
 const view = createView(dispatch);
 let login, saving = false;
@@ -36,12 +46,14 @@ function render(part) {
   const visible = state.providers.filter(p => matches(p) || p.models.some(matches));
   if (part === 'filter') {
     const exact = query && visible.find(p => p.name.toLowerCase() === query || p.id.toLowerCase() === query);
-    state.current = exact || (visible.includes(state.current) ? state.current : visible.find(matches) ?? visible[0] ?? null);
+    state.current = exact || (state.current && visible.includes(state.current) ? state.current : visible.find(matches) ?? visible[0] ?? null);
   }
   const { current } = state;
   // A provider match shows its full catalog; a model match narrows both tabs and rows.
   const list = !current ? [] : matches(current) ? current.models : current.models.filter(matches);
-  const groups = ['chat', 'image', 'classifier'].map(type => ({ type, count: list.filter(m => m.type === type).length }))
+  /** @type {Group[]} */
+  const types = ['chat', 'image', 'classifier'];
+  const groups = types.map(type => ({ type, count: list.filter(m => m.type === type).length }))
     .filter(g => g.count || (g.type === 'chat' && current?.custom && !current.models.length));
   if (!groups.some(g => g.type === state.group)) state.group = groups[0]?.type ?? 'chat';
   const models = list.filter(m => m.type === state.group);
@@ -55,6 +67,7 @@ async function cancelLogin() {
 }
 
 async function signIn() {
+  if (!state.current) throw new Error('unknown');
   const session = { id: state.current.id };
   login = session;
   view.authorize({});
@@ -81,12 +94,15 @@ async function signIn() {
   }
 }
 
-async function save(action, values) {
+/** @param {SubmitIntent} intent @param {FormFields} values */
+async function save(intent, values) {
+  if (!Object.hasOwn(routes, intent)) throw new Error('invalid');
+  const action = routes[intent];
   if (saving) return;
   saving = true;
   view.busy(true);
   try {
-    if (action === 'oauth/answer') {
+    if (intent === 'answerAuthorization') {
       if (!login) throw new Error('expired');
       await api(action, { ticket: login.ticket, value: values.value });
       return;
@@ -94,14 +110,15 @@ async function save(action, values) {
     const provider = state.current?.id;
     const result = await api(action, { ...values, provider });
     view.close();
-    await load(action === 'providers/remove' ? null : result.id);
+    await load(intent === 'removeProvider' ? null : result.id);
   } finally {
     saving = false;
     view.busy(false);
   }
 }
 
-async function dispatch(action, value) {
+/** @type {Dispatch} */
+async function dispatch(...[action, value]) {
   try {
     switch (action) {
       case 'reload': return await load(null, true);
@@ -109,21 +126,24 @@ async function dispatch(action, value) {
       case 'overview': return select(null);
       case 'manage': return select(state.providers[0]?.id);
       case 'filter': state.filter = value; return render('filter');
-      case 'group': state.group = value; return render('catalog');
+      case 'group':
+        if (value === 'chat' || value === 'image' || value === 'classifier') state.group = value;
+        return render('catalog');
       case 'language': view.language(); return render();
       case 'oauth': return await signIn();
       case 'cancel': return await cancelLogin();
-      case 'submit': return await save(value.action, value.fields);
+      case 'pagehide': return leave();
+      case 'submit': return await save(value.intent, value.fields);
       default: view.dialog(action, state.current, value);
     }
   } catch (error) { view.error(error.message); }
 }
 
-window.addEventListener('pagehide', () => {
+function leave() {
   if (login?.ticket) fetch('/api/oauth/cancel', {
     method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Sense': '1' },
     body: JSON.stringify({ ticket: login.ticket }),
   }).catch(() => {});
-});
+}
 view.loading();
 dispatch('reload');

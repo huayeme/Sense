@@ -1,8 +1,10 @@
 # 服务商与模型
 
-项目根目录执行 `./sense start`，默认打开 `http://127.0.0.1:5700/`。如需局域网访问，将 `config.json` 的 `host` 改为 `0.0.0.0` 并重启，使用 `http://服务器的局域网IP:5700/`。服务将监听所有 IPv4 网卡，未设访问鉴权且 HTTP 不加密，仅在可信网络使用。测试：`./sense node --test source/backend/providers.test.js`。
+项目根目录执行 `./sense start`，默认打开 `http://127.0.0.1:5700/`。如需局域网访问，将 `config.json` 的 `host` 改为 `0.0.0.0` 并重启，使用 `http://服务器的局域网IP:5700/`。服务将监听所有 IPv4 网卡，未设访问鉴权且 HTTP 不加密，仅在可信网络使用。提交前运行 `./sense check`，检查 JavaScript 类型、四层依赖及功能测试。
 
 适配层与后端以 `source/adapter/index.d.ts` 交接；后端与前端通过以下同源 JSON 接口通信；前端与界面的状态和事件见 `source/interface/index.d.ts`。文案与错误提示由 `source/interface/i18n/index.js` 提供。
+
+界面只发送事件和表单数据，例如 `submit` 携带 `{ intent: 'addModels', fields: { models: [...] } }`。前端在 `source/frontend/app.js` 将意图映射为请求，补充服务商 ID 或授权票据；不接受任意路径。新增表单意图时同步更新 `SubmitIntent`、前端映射及测试。
 
 ## 目录
 

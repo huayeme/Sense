@@ -48,7 +48,7 @@ export function createSite(adapter) {
     const validHost = host === `${address}:${localPort}` || (loopback && host === `localhost:${localPort}`);
     if (!validHost || (origin && origin !== `http://${host}`)) return send(res, 403, { error: 'forbidden' });
     try {
-      const path = req.url;
+      const path = req.url ?? '';
       if (path.startsWith('/api/')) {
         const action = path.slice(5);
         const read = action === 'catalog';

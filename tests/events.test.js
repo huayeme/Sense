@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+
+// Use the same two public modules as the browser, with no live account or HTTP server.
+const modules = {
+  '/ui.js': '../source/interface/components/providers.js',
+  '/i18n.js': '../source/interface/i18n/index.js',
+};
+const hooks = registerHooks({
+  resolve(id, context, next) {
+    return Object.hasOwn(modules, id)
+      ? { shortCircuit: true, url: new URL(modules[id], import.meta.url).href }
+      : next(id, context);
+  },
+});
+
+// This test file runs in its own Node process. Only emulate the controls needed for submit.
+class Control {
+  listeners = {};
+  addEventListener(name, fn) { this.listeners[name] = fn; }
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
+  setAttribute() {}
+  removeAttribute() {}
+  close() {}
+  showModal() {}
+  replaceChildren() {}
+}
+globalThis.HTMLElement = Control;
+globalThis.HTMLInputElement = class extends Control {};
+globalThis.HTMLSelectElement = class extends Control {};
+globalThis.HTMLFormElement = class extends Control {
+  constructor(intent) {
+    super();
+    this.dataset = { submit: intent };
+    this.elements = [{ name: 'modelId', value: 'demo' }];
+  }
+};
+globalThis.window = new EventTarget();
+const modal = new Control();
+modal.querySelector = selector => selector === 'form' ? { elements: { namedItem: () => new HTMLInputElement() } } : null;
+globalThis.document = Object.assign(new Control(), {
+  documentElement: {}, querySelector: selector => selector === 'dialog' ? modal : new Control(),
+});
+const submit = intent => modal.listeners.submit({ preventDefault() {}, target: new HTMLFormElement(intent) });
+
+test('the interface emits semantic intents, never API routes', async () => {
+  const { createView } = await import('/ui.js');
+  const events = [];
+  const view = createView((...event) => events.push(event));
+  const provider = { name: 'Demo', fields: [], models: [{ type: 'chat', id: 'demo' }] };
+  for (const [dialog, intent] of Object.entries({
+    custom: 'createProvider', editProvider: 'updateProvider', dropProvider: 'removeProvider',
+    addModel: 'addModels', editModel: 'updateModel', dropModel: 'removeModel',
+    key: 'saveKey', logout: 'disconnect', authorize: 'answerAuthorization',
+  })) {
+    if (dialog === 'authorize') view.authorize({ manual: true });
+    else view.dialog(dialog, provider, 'demo');
+    submit(modal.innerHTML.match(/data-submit="([^"]+)"/)[1]);
+    assert.deepEqual(events.pop(), ['submit', { intent, fields: { modelId: 'demo' } }]);
+  }
+});
+
+test('only the frontend maps form intents to requests; raw paths cannot be submitted', async t => {
+  const writes = [];
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    if (!options.method) return Response.json([{ id: 'demo', name: 'Demo', models: [] }]);
+    writes.push([path, JSON.parse(options.body)]);
+    return Response.json({ id: 'demo' });
+  });
+  await import('../source/frontend/app.js');
+  hooks.deregister();
+  await setImmediate();
+  for (const [intent, path] of Object.entries({
+    createProvider: 'providers/add', updateProvider: 'providers/edit', removeProvider: 'providers/remove',
+    addModels: 'models/add', updateModel: 'models/edit', removeModel: 'models/remove',
+    saveKey: 'key', disconnect: 'logout',
+  })) {
+    submit(intent);
+    await setImmediate();
+    assert.equal(writes.at(-1)[0], `/api/${path}`);
+    assert.equal(writes.at(-1)[1].modelId, 'demo');
+  }
+  for (const invalid of ['models/add', 'notAnIntent', 'toString']) submit(invalid);
+  await setImmediate();
+  assert.equal(writes.length, 8);
+});

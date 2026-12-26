@@ -1,12 +1,13 @@
 // The select owns the form value; the button and listbox handle all interaction.
 class SenseDropdown extends HTMLElement {
   connectedCallback() {
-    const select = this.querySelector('select');
-    if (!select?.options.length || select.hidden) return;
+    const control = this.querySelector('select');
+    const label = this.querySelector('label');
+    if (!control?.options.length || control.hidden || !label) return;
+    const select = control;
     if (!('popover' in HTMLElement.prototype) || !CSS.supports('position-area: bottom')) return;
     const trigger = document.createElement('button');
     const list = document.createElement('div');
-    const label = this.querySelector('label');
     trigger.type = 'button';
     trigger.id = select.id;
     select.removeAttribute('id');

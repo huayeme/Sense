@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path';
 import { ModelRuntime, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 
+/** @import { Providers, Provider } from './index.js' */
+
 const root = resolve(import.meta.dirname, '../..');
 const protocols = {
   chat: 'openai-completions', responses: 'openai-responses',
@@ -41,6 +43,7 @@ function describeModel(m, definition) {
   };
 }
 
+/** @returns {Promise<Providers>} */
 export async function openProviders(dir = join(root, 'agent'), { network = true } = {}) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (!lstatSync(dir).isDirectory()) throw new ProviderError('storage');
@@ -53,6 +56,8 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
   config.providers ??= {};
   const runtime = await ModelRuntime.create({ authPath, modelsPath, allowModelNetwork: false });
   if (runtime.getError()) throw new ProviderError('storage');
+
+  const protocolNames = /** @type {(keyof typeof protocols)[]} */ (Object.keys(protocols));
 
   function provider(id) {
     const p = runtime.getProvider(id);
@@ -71,13 +76,15 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
       const available = auth && (p.filterAllModels || p.filterModels)
         ? await runtime.getAllAvailable(p.id) : runtime.getAllModels(p.id);
       const models = available.map(m => describeModel(m, manual.get(`${m.type ?? 'chat'}:${m.id}`)));
-      return {
+      /** @type {Provider} */
+      const item = {
         id: p.id, name: p.name, custom, models,
-        ...(custom && { url: entry.baseUrl, protocol: Object.keys(protocols).find(k => protocols[k] === entry.api) }),
+        ...(custom && { url: entry.baseUrl, protocol: protocolNames.find(k => protocols[k] === entry.api) }),
         oauth: Boolean(p.auth.oauth?.login), key: Boolean(p.auth.apiKey?.login),
         connection: auth === 'oauth' ? 'oauth' : auth ? 'key' : custom && entry.apiKey === 'local' ? 'local' : null,
         fields: { azure: ['resource'], 'cloudflare-workers-ai': ['account'], 'cloudflare-ai-gateway': ['account', 'gateway'] }[p.id] ?? [],
       };
+      return item;
     }));
   }
 
@@ -108,6 +115,7 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     } catch { /* Keep the last known catalog. */ }
   }
 
+  /** @type {Providers['setKey']} */
   async function storeKey(id, { key, account, gateway }) {
     if (!provider(id).auth.apiKey?.login || !key || /^[!$]/.test(key)) throw new ProviderError('invalidKey');
     const answers = [account, gateway];
@@ -119,7 +127,8 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
           const method = prompt.options.find(o => ['api-key', 'bearer-token'].includes(o.id));
           if (method) return method.id;
         }
-        if (prompt.type === 'text' && answers[0]) return answers.shift();
+        const answer = answers.shift();
+        if (prompt.type === 'text' && answer) return answer;
         throw new ProviderError('invalid');
       },
     });
@@ -170,6 +179,7 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     return { name, api: protocols[protocol], baseUrl: url };
   }
 
+  /** @type {Providers['addProvider']} */
   async function addProvider({ key, models, ...input }) {
     const fields = providerFields(input);
     const id = `sense-${randomUUID()}`;
