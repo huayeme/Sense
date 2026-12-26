@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-html{font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;color:#202124;--line:#e9e9ea;--muted:#797b82;--bg:#f8f8f9;--dark:#1e1f21;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+html{font:14px/1.5 var(--font-sans);color:#202124;--line:#e9e9ea;--muted:#797b82;--bg:#f8f8f9;--dark:#1e1f21;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 body,h1,h2,h3,p{margin:0}
 button,input,select{font:inherit;color:inherit}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;background:white;border:1px solid #dedee0;height:36px;padding:0 13px;font-size:13px;white-space:nowrap;box-shadow:0 1px 2px #00000008;font-weight:500}
@@ -79,7 +79,7 @@ aside>.search{margin:2px var(--inset) 0}
   .model-switch{transition:background-color .16s}
   .model-switch:before{transition:transform .16s}
 }
-code{font:13px/1.6 ui-monospace,Consolas,monospace}
+code{font:13px/1.6 var(--font-mono)}
 .methods{display:grid;gap:10px}
 .signin{text-align:center}
 .signin p{color:#74767c;line-height:1.7;font-size:13px;margin:14px 0}

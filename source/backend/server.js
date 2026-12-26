@@ -13,8 +13,14 @@ const files = new Map([
   ['/dropdown.js', 'interface/components/dropdown.js'],
   ['/i18n.js', 'interface/i18n/index.js'],
   ['/style.css', 'interface/styles/main.css'],
+  ['/fonts.css', 'interface/styles/fonts.css'],
+  ['/fonts/inter-latin-wght-normal.woff2', 'interface/fonts/inter-latin-wght-normal.woff2'],
+  ['/fonts/jetbrains-mono-latin-wght-normal.woff2', 'interface/fonts/jetbrains-mono-latin-wght-normal.woff2'],
 ]);
-const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const mime = {
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8', svg: 'image/svg+xml; charset=utf-8', woff2: 'font/woff2',
+};
 
 function send(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -61,7 +67,7 @@ export function createSite(adapter, dataDir) {
       const file = /^\/icons\/[a-z0-9-]+\.svg$/.test(path) ? `interface${path}` : files.get(path);
       if (!file || req.method !== 'GET') return send(res, 404, { error: 'unknown' });
       const content = await readFile(join(source, file));
-      res.writeHead(200, { 'Content-Type': `${mime[file.split('.').at(-1)]}; charset=utf-8` });
+      res.writeHead(200, { 'Content-Type': mime[file.split('.').at(-1)] });
       res.end(content);
     } catch (error) {
       if (error instanceof ProviderError) return send(res, 400, { error: error.message });

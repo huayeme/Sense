@@ -118,7 +118,16 @@ test('HTTP serves only application assets, rejects cross-origin writes and unsaf
   for (const file of ['/', '/app.js', '/ui.js', '/dropdown.js', '/style.css', '/i18n.js', '/icons/anthropic.svg']) {
     assert.equal((await fetch(base + file)).status, 200);
   }
-  for (const file of ['/agent/auth.json', '/config.json', '/source/backend/server.js', '/icons/../agent/auth.json']) {
+  const styles = await (await fetch(`${base}/fonts.css`)).text();
+  for (const face of ['inter', 'jetbrains-mono']) {
+    const path = `/fonts/${face}-latin-wght-normal.woff2`;
+    assert.ok(styles.includes(path));
+    const font = await fetch(base + path);
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get('content-type'), 'font/woff2');
+    assert.equal(Buffer.from(await font.arrayBuffer()).toString('ascii', 0, 4), 'wOF2');
+  }
+  for (const file of ['/agent/auth.json', '/config.json', '/source/backend/server.js', '/icons/../agent/auth.json', '/fonts/LICENSE']) {
     assert.equal((await fetch(base + file)).status, 404);
   }
   assert.equal((await post('providers/add', sample, 'https://example.org')).status, 403);
