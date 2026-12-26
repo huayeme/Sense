@@ -44,44 +44,28 @@
   }
   button {
     min-height: 0;
-  }
-  button:enabled:hover {
-    background: transparent;
-  }
-  button,
-  input,
-  select {
-    font: inherit;
-    color: inherit;
-    outline: none;
-  }
-  button {
-    border: 0;
-    background: transparent;
     padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     gap: 7px;
-    cursor: pointer;
-    white-space: nowrap;
     border-radius: var(--radius);
+  }
+  button:where(:not(.btn)) {
     transition:
       background 0.14s,
       color 0.14s;
-  }
-  button:focus-visible {
-    outline: 2px solid #919890;
-    outline-offset: 2px;
-  }
-  button:disabled {
-    cursor: default;
-  }
-  button:not(:disabled):active {
-    filter: brightness(0.92);
-  }
-  button:hover:not(:disabled) {
-    color: #111;
+    &:enabled:hover {
+      background: transparent;
+      color: #111;
+    }
+    &:focus-visible {
+      outline: 2px solid #919890;
+      outline-offset: 2px;
+    }
+    &:disabled {
+      opacity: 0.5;
+    }
+    &:enabled:active {
+      filter: brightness(0.92);
+    }
   }
   svg,
   img {
@@ -154,12 +138,9 @@
   .nav:hover {
     background: #0000000a;
   }
-  .btn,
   .icon,
   .crumb,
-  .language,
-  .lock,
-  .method {
+  .lock {
     border: 1px solid var(--edge);
     background: white;
     box-shadow: 0 1px 2px #1d281d0b;
@@ -193,39 +174,12 @@
     box-shadow: none;
     border-color: var(--line);
   }
-  :is(.btn, .icon, .crumb, .language, .lock, .method):hover:not(:disabled) {
+  :is(.icon, .crumb, .lock):hover:not(:disabled) {
     background: #f0f2ef;
     border-color: #bec3bb;
   }
-  :is(.btn, .icon, .crumb, .language, .lock, .method):active:not(:disabled) {
+  :is(.icon, .crumb, .lock):active:not(:disabled) {
     box-shadow: inset 0 1px 3px #21232012;
-  }
-  .toolbar .primary {
-    --primary-bg: #e9ebe7;
-    --primary-edge: #e4e6e1;
-    --primary-ink: #333730;
-    --primary-hover: #dfe2dc;
-    box-shadow: none;
-  }
-  .btn.primary {
-    background: var(--primary-bg, var(--ink));
-    border-color: var(--primary-edge, var(--ink));
-    color: var(--primary-ink, white);
-  }
-  .btn.primary:hover:not(:disabled) {
-    background: var(--primary-hover, #373936);
-    border-color: var(--primary-hover, #373936);
-    color: var(--primary-ink, white);
-  }
-  .btn.red {
-    color: #ab332d;
-    background: #fff6f5;
-    border-color: #efc7c3;
-  }
-  .btn.red:hover:not(:disabled) {
-    color: #942720;
-    background: #ffece9;
-    border-color: #dfaaa5;
   }
   .rail {
     background: #f7f8f6;
@@ -275,13 +229,10 @@
     overflow: auto;
   }
   .language {
-    height: var(--control);
     flex: none;
     margin: 16px 0;
     padding: 0 12px;
     gap: 9px;
-    color: var(--ink);
-    font-size: 13px;
   }
   .language svg:last-child {
     margin-left: auto;
@@ -919,12 +870,6 @@
     padding-inline: 8px;
     min-width: 0;
   }
-  .provider .quick[data-action='provider'] {
-    background: var(--pale);
-  }
-  .provider .quick[data-action='provider']:hover {
-    background: #edf0eb;
-  }
   .hint {
     display: block;
     color: var(--secondary);
@@ -1043,9 +988,6 @@
     font-weight: 650;
     border-radius: 50%;
     flex: none;
-  }
-  button:disabled {
-    opacity: 0.5;
   }
   .sheet {
     border: none;
@@ -1579,8 +1521,7 @@
     gap: 8px;
     margin-top: 20px;
   }
-  .auth .btn,
-  .auth .method {
+  .auth .btn {
     min-height: var(--control);
     height: auto;
     padding-block: 7px;
@@ -1610,28 +1551,11 @@
     justify-content: center;
     text-decoration: none;
     border-radius: 8px;
-    color: inherit;
     margin-bottom: 16px;
   }
   .auth .segment button {
     white-space: normal;
     line-height: 1.2;
-  }
-  .auth .btn.primary.danger-action {
-    background: #b5342e;
-    border-color: #b5342e;
-  }
-  .auth .btn.primary.danger-action:hover {
-    background: #9e2821;
-  }
-  .auth .btn[aria-busy='true']:before {
-    content: '';
-    border-radius: 50%;
-    width: 12px;
-    height: 12px;
-    border: 2px solid #fff6;
-    border-top-color: white;
-    animation: settings-spin 0.75s linear infinite;
   }
   sense-dropdown {
     min-width: 0;
@@ -1751,11 +1675,6 @@
     .sheet {
       animation: settings-pop 0.15s ease-out;
     }
-  }
-}
-@keyframes settings-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 @keyframes settings-pop {

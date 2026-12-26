@@ -168,7 +168,7 @@ export function createView(dispatch) {
           .join('');
         const actions =
           m.manual && group === 'chat'
-            ? `<div class="model-actions">${button('editModel', t('editModel'), 'btn compact', m.id)}${button('dropModel', t('dropModel'), 'btn compact red', m.id)}</div>`
+            ? `<div class="model-actions">${button('editModel', t('editModel'), 'btn compact', m.id)}${button('dropModel', t('dropModel'), 'btn compact danger-action', m.id)}</div>`
             : '';
         const toggle = p?.connection
           ? `<input class="toggle" type="checkbox" role="switch" aria-label="${t('enabled')} ${esc(m.id)}" data-model-id="${esc(m.id)}" ${m.enabled ? 'checked' : ''}>`
@@ -256,7 +256,7 @@ export function createView(dispatch) {
   };
   function modelFields(batch = false) {
     return `<fieldset class="model-fields fieldset editor">
-     ${batch ? `<div class="row section-top"><h2>${t('modelName')}</h2><button type="button" class="btn compact red" data-row="remove">${t('removeRow')}</button></div>` : ''}
+     ${batch ? `<div class="row section-top"><h2>${t('modelName')}</h2><button type="button" class="btn compact danger-action" data-row="remove">${t('removeRow')}</button></div>` : ''}
      <div class="pair title-pair">${field('modelId', 'modelId')}${field('displayName', 'displayName', 'text', true)}</div>
      <div class="pair">${field('contextWindow', 'context', 'number', true, '128000')}${field('maxTokens', 'maxOutput', 'number', true, '16384')}</div>
      <div class="checks row"><label><input name="images" type="checkbox">${t('vision')}</label><label><input name="reasoning" type="checkbox">${t('reasoning')}</label></div></fieldset>`;
@@ -339,7 +339,7 @@ export function createView(dispatch) {
     );
   }
   const method = (action, symbol, text) =>
-    button(action, `${icon(symbol)}<span class="grow">${text}</span>${icon('arrow')}`, 'method');
+    button(action, `${icon(symbol)}<span class="grow">${text}</span>${icon('arrow')}`, 'btn method');
   const tabs = (p, key) =>
     !p.key || !p.oauth || p.connection
       ? ''
@@ -413,8 +413,8 @@ export function createView(dispatch) {
         const danger = [
           p.connection &&
             p.connection !== 'local' &&
-            button('logout', icon('disconnect') + t('logout'), 'btn red'),
-          p.custom && button('dropProvider', t('dropProvider'), 'btn red'),
+            button('logout', icon('disconnect') + t('logout'), 'btn danger-action'),
+          p.custom && button('dropProvider', t('dropProvider'), 'btn danger-action'),
         ]
           .filter(Boolean)
           .join('');
@@ -460,7 +460,7 @@ export function createView(dispatch) {
       const choices = prompt.methods
         .map(
           (method) =>
-            `<button class="method" type="submit" value="${esc(method)}">${icon(method)}<span class="grow">${t(method)}</span>${icon('arrow')}</button>`
+            `<button class="btn method" type="submit" value="${esc(method)}">${icon(method)}<span class="grow">${t(method)}</span>${icon('arrow')}</button>`
         )
         .join('');
       content = `<form data-submit="answerAuthorization">${kind}<div class="methods">${choices}</div>${footer()}</form>`;
