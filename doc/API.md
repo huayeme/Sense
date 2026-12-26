@@ -10,6 +10,8 @@
 
 `GET /api/catalog` → 服务商数组。`id` 标识接入项，`name` 为显示名，`custom` 表示自定义。`oauth`、`key` 是支持的认证方式，`fields` 是密钥额外所需字段。`connection` 表示本机配置：`null`、`oauth`、`key` 或免密接口 `local`，不是连通性或计费验证结果。
 
+`canAddModel` 表示能否手动添加对话模型。适配层根据配置和内置模型能否提供协议与接口地址判断，与登录状态无关。仅在对话模型页且该值为 `true` 时显示添加按钮。
+
 自定义服务商还返回 `url` 和 `protocol`，不返回密钥。手动模型的 `settings` 返回用户填写的可选字段，未填写的数值不回填 SDK 默认值。
 
 每个接入项的 `models` 包含 `id`、`name`、`type`（`chat`、`image`、`classifier`）、`input`、`thinking`、`manual`，以及可用的 `context`、`maxOutput`、`output`。按接入项、类型、模型 ID 区分。授权后沿用 SDK 的目录刷新及账号过滤，不保证目录中的每个模型均有调用权限。
@@ -25,7 +27,7 @@
 | `providers/add` | `name`、`url`、`protocol`、可选 `key`、`models` 数组 | 新增独立的自定义接入项。协议：`chat`、`responses`、`messages`、`gemini` |
 | `providers/edit` | `provider`、`name`、`url`、`protocol` | 仅编辑自定义服务商，保留模型；地址变更时先解除旧密钥绑定，免密接口仍免密 |
 | `providers/remove` | `provider` | 仅能删除自定义服务商，同时移除本机凭据和该项模型 |
-| `models/add` | `provider`、`models` 数组 | 一次添加多个对话模型，不可覆盖现有 ID |
+| `models/add` | `provider`、`models` 数组 | 服务端写入前重新检查 `canAddModel`，不满足时返回 `modelConfigRequired`。可批量添加，不可覆盖现有 ID |
 | `models/edit` | `provider`、`originalId` 和模型字段 | 仅编辑手动添加的对话模型，允许修改 ID，但不可与已有对话模型重名；留空的可选值恢复默认 |
 | `models/remove` | `provider`、`modelId` | 只删除手动添加的对话模型 |
 

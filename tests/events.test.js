@@ -63,6 +63,19 @@ test('the interface emits semantic intents, never API routes', async () => {
   }
 });
 
+test('the add button follows the provider capability and the active model group', async t => {
+  const { createView } = await import('/ui.js');
+  const catalog = new Control();
+  const main = new Control();
+  main.querySelector = () => catalog;
+  t.mock.method(document, 'querySelector', selector => selector === 'main' ? main : new Control());
+  const view = createView(async () => {});
+  for (const [group, canAddModel, visible] of [['chat', false, false], ['chat', true, true], ['image', true, false]]) {
+    view.render({ current: { canAddModel }, group, groups: [], models: [] }, 'catalog');
+    assert.equal(catalog.innerHTML.includes('data-action="addModel"'), visible);
+  }
+});
+
 test('only the frontend maps form intents to requests; raw paths cannot be submitted', async t => {
   const writes = [];
   t.mock.method(globalThis, 'fetch', async (path, options) => {

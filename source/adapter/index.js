@@ -65,6 +65,15 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     return p;
   }
 
+  function canAddModel(id) {
+    const entry = config.providers[id];
+    const chat = runtime.getModels(id);
+    // Match Pi's defaults for a new chat model with no explicit protocol or URL.
+    const fallback = (entry?.api && chat.find(m => m.api === entry.api))
+      || chat.find(m => m.api === 'openai-completions') || chat[0];
+    return Boolean((entry?.api ?? fallback?.api) && (entry?.baseUrl ?? fallback?.baseUrl));
+  }
+
   async function catalog() {
     const credentials = new Map((await runtime.listCredentials()).map(c => [c.providerId, c.type]));
     return Promise.all(runtime.getProviders().map(async p => {
@@ -78,7 +87,7 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
       const models = available.map(m => describeModel(m, manual.get(`${m.type ?? 'chat'}:${m.id}`)));
       /** @type {Provider} */
       const item = {
-        id: p.id, name: p.name, custom, models,
+        id: p.id, name: p.name, custom, models, canAddModel: canAddModel(p.id),
         ...(custom && { url: entry.baseUrl, protocol: protocolNames.find(k => protocols[k] === entry.api) }),
         oauth: Boolean(p.auth.oauth?.login), key: Boolean(p.auth.apiKey?.login),
         connection: auth === 'oauth' ? 'oauth' : auth ? 'key' : custom && entry.apiKey === 'local' ? 'local' : null,
@@ -205,6 +214,7 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
 
   async function addModels(id, models) {
     provider(id);
+    if (!canAddModel(id)) throw new ProviderError('modelConfigRequired');
     if (models.some(model => runtime.getModel(id, model.id))) throw new ProviderError('duplicate');
     await update(entries => {
       const entry = entries[id] ??= {};

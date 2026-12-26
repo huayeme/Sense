@@ -6,6 +6,7 @@ interface ModelView {
 }
 interface ProviderView {
   id: string; name: string; custom: boolean; oauth: boolean; key: boolean;
+  canAddModel: boolean;
   models: ModelView[]; url?: string; protocol?: 'chat' | 'responses' | 'messages' | 'gemini';
   connection: 'oauth' | 'key' | 'local' | null; fields: string[];
 }

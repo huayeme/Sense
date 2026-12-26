@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { get } from 'node:http';
@@ -42,6 +42,31 @@ test('the installed SDK supplies the catalog and all key login forms work offlin
   await restored.logout('deepseek');
   assert.equal(JSON.parse(readFileSync(authPath)).deepseek, undefined);
   await restored.close();
+});
+
+test('chat model creation requires an effective protocol and URL, not a credential', async t => {
+  const { open, dir } = fixture(t);
+  const service = providerService(await open());
+  t.after(() => service.close());
+  const req = service.request;
+  const catalog = await req('catalog', {});
+  assert.deepEqual(catalog.filter(p => !p.canAddModel).map(p => p.id).sort(), ['azure', 'typesafe']);
+  const input = { provider: 'azure', models: [{ modelId: 'example' }] };
+  await assert.rejects(req('models/add', input), /modelConfigRequired/);
+  assert.equal(existsSync(join(dir, 'models.json')), false);
+
+  await req('key', { provider: 'azure', key: 'dummy-key', resource: 'example' });
+  const azure = async () => (await req('catalog', {})).find(p => p.id === 'azure');
+  assert.equal((await azure()).canAddModel, true);
+  await req('logout', { provider: 'azure' });
+  assert.equal((await azure()).canAddModel, true);
+  await req('models/add', input);
+  assert.ok((await azure()).models.some(m => m.manual && m.id === 'example'));
+
+  const { id } = await req('providers/add', sample);
+  await req('models/remove', { provider: id, modelId: sample.modelId });
+  assert.equal((await req('catalog', {})).find(p => p.id === id).canAddModel, true);
+  await req('models/add', { provider: id, modelId: 'replacement' });
 });
 
 test('custom providers and manual chat models survive restart, never override built-ins', async t => {

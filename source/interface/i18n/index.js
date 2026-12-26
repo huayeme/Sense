@@ -34,6 +34,7 @@ const labels = {
   next: ['继续', 'Continue'], device: ['在授权页输入设备码', 'Enter this device code on the authorization page'],
   invalid: ['请检查输入的配置。', 'Check the configuration.'], invalidUrl: ['请填写不含凭据、参数或片段的 HTTP(S) 地址。', 'Use an HTTP(S) URL without credentials, query or fragment.'],
   invalidKey: ['请输入有效的密钥，不支持命令或环境变量。', 'Use a literal key, not a command or variable.'],
+  modelConfigRequired: ['请先配置服务商的接口协议和地址，再添加对话模型。', 'Configure the provider protocol and base URL before adding chat models.'],
   busy: ['正在处理另一项操作，请稍后再试。', 'Another operation is in progress. Try again shortly.'],
   duplicate: ['服务商名称或模型 ID 已存在。', 'Provider name or model ID already exists.'],
   expired: ['授权已取消或过期，请重新登录。', 'Authorization cancelled or expired. Sign in again.'],

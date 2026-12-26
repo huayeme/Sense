@@ -19,6 +19,7 @@ export interface Provider {
   id: string;
   name: string;
   custom: boolean;
+  canAddModel: boolean;
   url?: string;
   protocol?: ProviderFields['protocol'];
   models: Model[];

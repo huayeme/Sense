@@ -84,7 +84,7 @@ export function createView(dispatch) {
     const { groups, group } = state;
     const tabs = groups.map(g => button('group', t(g.type) + count(g.count), g.type === group ? 'active' : '', g.type)).join('');
     return `<div class="tools"><h2>${tabs}</h2>
-      ${group === 'chat' ? button('addModel', icon('plus') + t('addModel'), 'dark') : ''}</div>
+      ${group === 'chat' && state.current?.canAddModel ? button('addModel', icon('plus') + t('addModel'), 'dark') : ''}</div>
       <div class="table">${rows(state)}</div>`;
   }
 
