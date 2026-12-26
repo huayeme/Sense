@@ -1134,8 +1134,7 @@
         margin: -4px 0 16px;
         min-height: 34px;
       }
-      .summary .state,
-      .auth .state {
+      .summary .state {
         padding: 5px 11px;
         font-size: 13px;
         gap: 6px;
@@ -1338,9 +1337,7 @@
       .auth p + .methods,
       .auth p + .credential,
       .auth [role='alert']:not(:empty),
-      .auth .credential + p,
-      .auth .state + p,
-      .auth .state + .methods {
+      .auth .credential + p {
         margin-top: 14px;
       }
 
@@ -1813,11 +1810,8 @@
         `<div class="row toolbar"><div class="search">${icon('search')}<input type="search" aria-label="${dir ? '搜索服务商或模型' : '搜索模型'}" placeholder="${dir ? '搜索服务商或模型' : '搜索模型'}"></div>${dir ? btn('custom', icon('plus') + '添加服务商', 'btn primary') : s().id === 'azure' ? '' : btn('add', icon('plus') + '添加模型')}</div>`;
       const empty = '<p class="empty">没有匹配结果</p>';
       function state(p, detail = false) {
-        const label = { account: '账号已授权', key: p.key + ' 已验证', expired: '授权已过期', local: '无需密钥' }[
-          p.status
-        ];
-        if (label)
-          return `<span class="state ${ready(p) ? 'good' : 'warn'}">${icon(ready(p) ? 'verified' : 'warning')}${label}</span>`;
+        if (ready(p)) return `<span class="state good">${icon('verified')}已连接</span>`;
+        if (p.status === 'expired') return `<span class="state warn">${icon('warning')}授权已过期</span>`;
         if (detail) return '<span class="state off">未连接</span>';
         const options = [p.methods.length && ['user', '账号登录'], p.key && ['key', p.key]].filter(Boolean);
         return `<span class="auth-options">${options.map(([symbol, text]) => `<span>${icon(symbol)}${text}</span>`).join('')}</span>`;
@@ -1888,15 +1882,16 @@
         const p = s(),
           active = ready(p);
         const manage = active
-          ? btn('manage', icon('sliders') + '管理连接')
+          ? btn('manage', icon('sliders') + '管理连接', 'btn compact')
           : btn('connect', p.status ? '重新登录' : '连接服务商', 'btn primary');
         const label = active ? '启用' : '需连接';
         shell(
           esc(p.name),
-          `<div class="pinned"><div class="summary">${state(p, true)}${manage}</div>${toolbar()}<div class="grid columns ${active ? '' : 'locked'}"><span><b>对话模型</b><small id="count"></small></span><span>上下文</span><span>最大输出</span><span>输入</span><span>${label}</span></div></div><div class="scroll list fill" id="rows"></div>`,
+          `<div class="pinned">${active ? '' : `<div class="summary">${state(p, true)}${manage}</div>`}${toolbar()}<div class="grid columns ${active ? '' : 'locked'}"><span><b>对话模型</b><small id="count"></small></span><span>上下文</span><span>最大输出</span><span>输入</span><span>${label}</span></div></div><div class="scroll list fill" id="rows"></div>`,
           'providers',
           true,
         );
+        if (active) $('#trail').insertAdjacentHTML('afterend', manage);
         $('.search input').value = search;
         rows();
         $('#rows').scrollTop = listTop;
@@ -1966,14 +1961,8 @@
           models();
           if (target >= 0) $('.details')?.scrollIntoView({ block: 'nearest' });
         }
-        const feedback = !status
-          ? '已断开连接，模型设置已保留'
-          : target >= 0
-            ? '已启用 ' + p.models[target].name
-            : status === 'key'
-              ? p.key + ' 已验证'
-              : '账号已授权';
-        toast(feedback);
+        if (!status) toast('已断开连接，模型设置已保留');
+        else if (target >= 0) toast('已启用 ' + p.models[target].name);
       }
       function demoKey(label, optional = false) {
         return `<div class="field credential"><label for="${optional ? 'custom-key' : 'demo-key'}">${label}${optional ? '<small>选填</small>' : ''}</label><input id="${optional ? 'custom-key' : 'demo-key'}" readonly autocomplete="off" placeholder="仅使用示例${label === 'API Key' ? '密钥' : '令牌'}">${btn(optional ? 'exampleCustom' : 'example', '填入示例', 'btn compact')}</div>`;
@@ -2014,7 +2003,7 @@
         switch (step) {
           case 'manage':
             title = name;
-            body = `${state(p, true)}<div class="methods">`;
+            body = '<div class="methods">';
             if (p.status === 'account') body += method('account', 'user', '重新登录', '更换账号或更新授权');
             if (p.key)
               body += method(
@@ -2038,7 +2027,7 @@
             break;
           case 'choose': {
             back = a.managed ? 'manage' : '';
-            if (replace) title = keyMode ? '更换 ' + p.key + ' · ' + name : '登录 ' + name;
+            if (replace) title = keyMode ? name : '登录 ' + name;
             if (p.status === 'expired') title = (keyMode ? '连接 ' : '重新登录 ') + name;
             if (p.status === 'expired' && !keyMode)
               body += '<p class="policy">上次授权已过期，重新登录后会恢复原有模型设置。</p>';
