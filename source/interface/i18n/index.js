@@ -1,5 +1,6 @@
 const labels = {
   settings: ['设置', 'Settings'], title: ['服务商与模型', 'Providers & models'],
+  resizeSidebar: ['拖动调整侧栏宽度，双击恢复默认', 'Drag to resize the sidebar. Double-click to reset.'],
   searchProviders: ['搜索服务商或模型', 'Find a provider or model'],
   configured: ['已配置', 'Configured'], others: ['其他服务商', 'Other providers'], all: ['服务商', 'Providers'],
   custom: ['自定义服务商', 'Custom provider'], manageProviders: ['管理服务商', 'Manage providers'],

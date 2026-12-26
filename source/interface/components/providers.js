@@ -35,11 +35,56 @@ function required(element) {
   return element;
 }
 
+/** @param {HTMLElement} aside @param {HTMLElement} splitter */
+function bindSidebarResize(aside, splitter) {
+  const layout = aside.parentElement;
+  if (!layout) return;
+  const initial = aside.offsetWidth;
+  const min = 240;
+  let preferred = initial;
+  let offset = 0;
+
+  // A narrow window can temporarily constrain the user's chosen width.
+  const apply = (width = preferred) => {
+    const max = Math.min(360, layout.clientWidth - 744);
+    const actual = Math.max(min, Math.min(max, Math.round(width)));
+    aside.style.width = `${actual}px`;
+    splitter.setAttribute('aria-valuemax', String(max));
+    splitter.setAttribute('aria-valuenow', String(actual));
+    return actual;
+  };
+  splitter.setAttribute('aria-valuemin', String(min));
+  apply();
+  window.addEventListener('resize', () => apply());
+  splitter.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    offset = event.clientX - aside.offsetWidth;
+    splitter.setPointerCapture(event.pointerId);
+  });
+  splitter.addEventListener('pointermove', event => {
+    if (event.isPrimary && splitter.hasPointerCapture(event.pointerId)) {
+      preferred = apply(event.clientX - offset);
+    }
+  });
+  splitter.addEventListener('dblclick', () => {
+    preferred = initial;
+    apply();
+  });
+  splitter.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    preferred = apply(aside.offsetWidth + (event.key === 'ArrowLeft' ? -1 : 1));
+  });
+}
+
 /** @param {Dispatch} dispatch @returns {ReturnType<typeof import('../index.js').createView>} */
 export function createView(dispatch) {
   let language = navigator.language.startsWith('en') ? 'en' : 'zh-CN';
   const t = key => translate(language, key);
   const aside = required(document.querySelector('aside'));
+  /** @type {HTMLElement} */
+  const splitter = required(document.querySelector('.splitter'));
+  bindSidebarResize(aside, splitter);
   const main = required(document.querySelector('main'));
   const modal = required(document.querySelector('dialog'));
   const notice = required(document.querySelector('[role=status]'));
@@ -110,6 +155,8 @@ export function createView(dispatch) {
     if (part === 'catalog') { required(main.querySelector('.catalog')).innerHTML = catalog(state); return; }
     document.documentElement.lang = language;
     document.title = `${t('title')} · Sense`;
+    splitter.setAttribute('aria-label', t('resizeSidebar'));
+    splitter.title = t('resizeSidebar');
     notice.setAttribute('hidden', '');
     const p = state.current;
     const browsing = p || state.filter;

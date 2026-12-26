@@ -14,7 +14,9 @@ button:focus-visible,label:focus-visible{outline:2px solid #9aa1ad}
 svg{vertical-align:middle;flex:none}
 .i{width:17px;height:17px;display:inline-block;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 body{display:flex;min-width:1024px;height:100vh;height:100dvh;overflow:hidden}
-aside{width:clamp(248px,20.2vw,300px);background:var(--bg);border-right:1px solid #e8e8e9;display:flex;flex-direction:column;flex-shrink:0}
+aside{width:320px;background:var(--bg);border-right:1px solid #e8e8e9;display:flex;flex-direction:column;flex-shrink:0}
+.splitter{position:relative;z-index:1;flex:0 0 10px;margin-inline:-5px;cursor:col-resize;touch-action:none;user-select:none}
+.splitter:is(:hover,:focus-visible,:active)::before{content:'';position:absolute;inset:0 auto 0 4px;width:1px;background:#797b82}
 .brand{height:76px;display:flex;align-items:center;gap:10px;font-size:23px;font-weight:630;letter-spacing:-1px;color:#141517;margin:0 25px;flex-shrink:0}
 .brand img{width:29px;height:29px}
 .search{height:36px;border-radius:9px;border:1px solid #e2e3e5;display:flex;gap:8px;align-items:center;padding:0 11px;background:white;color:#898b91;font-size:13px;flex-shrink:0}
