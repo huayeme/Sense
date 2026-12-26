@@ -1,5 +1,6 @@
 /** @type {Record<string,string>} */
 const paths = {
+  back: 'M20 12H4m7-7-7 7 7 7',
   tool: 'M14.7 6.3 18.4 2.6a5.8 5.8 0 0 0-7.3 7.3l-8.2 8.2a2.1 2.1 0 0 0 3 3l8.2-8.2a5.8 5.8 0 0 0 7.3-7.3l-3.7 3.7Z',
   panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
   plus: 'M5 12h14M12 5v14',
@@ -45,11 +46,6 @@ export function $(selector) {
   return el;
 }
 
-// Only successful saves fade. A draft or a failed save needs a persistent cue.
-let saveTimer;
-export function saveState(message = '', transient = false) {
-  clearTimeout(saveTimer);
-  const status = $('#save-state');
-  status.textContent = message;
-  if (transient) saveTimer = setTimeout(() => { status.textContent = ''; }, 2200);
+export function saveState(message = '') {
+  $('#save-state').textContent = message;
 }

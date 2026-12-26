@@ -74,19 +74,25 @@
       </main>
     </div>
     <dialog id="settings" aria-labelledby="settings-title" closedby="any">
-      <header class="row">
-        <span tabindex="-1" autofocus id="settings-title">系统设置</span>
-        <h1 id="settings-section" class="grow"></h1>
-        <span id="save-state" role="status"></span>
-        <button id="language" data-action="language">English</button>
-        <button class="icon" id="close" title="关闭设置" data-icon="x"></button>
-      </header>
-      <div class="options">
+      <div class="rail">
+        <div class="settings-brand row"><img src="/icons/sense.svg" alt=""><span tabindex="-1" autofocus id="settings-title"></span>
+          <button class="icon phone" id="rail-close" data-icon="x"></button>
+        </div>
         <nav aria-label="设置分类"></nav>
-        <div id="prefs">
+        <button id="language" data-action="language" class="language row"></button>
+      </div>
+      <div class="settings-main">
+        <header>
+          <button class="icon phone" id="settings-back" data-action="overview"></button>
+          <h1 class="grow" id="settings-section"></h1>
+          <div id="provider-heading" hidden></div>
+          <span id="save-state" role="status"></span>
+          <button class="icon" id="close" data-icon="x"></button>
+        </header>
+        <div id="prefs" class="scroll fill">
           <article id="general"></article>
           <article id="provider-page" hidden>
-            <div role="status" hidden></div>
+            <div role="status" class="error" hidden></div>
             <div id="provider-content"></div>
             <div id="provider-form" hidden></div>
           </article>

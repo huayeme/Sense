@@ -11,7 +11,7 @@ import { translate } from '/i18n.js';
 export function enabledModels(providers) {
   return providers.flatMap((provider) =>
     provider.models
-      .filter((m) => m.enabled && m.type === 'chat')
+      .filter((m) => provider.connection && m.enabled && m.type === 'chat')
       .map((m) => ({
         key: JSON.stringify([provider.id, m.id]),
         provider,
@@ -371,9 +371,9 @@ export function mountHome(dispatch) {
       const value = key === 'model' ? choice?.key : levelFor(prefs.model, prefs.level);
       const control =
         key === 'model' && !models.length
-          ? `<button data-open-models>${t('manageProviders')}</button>`
-          : `<select data-pref="${key}" ${!values.length ? 'disabled' : ''}>${!values.length ? `<option>${t('off')}</option>` : !value ? `<option disabled selected>${t('chooseModel')}</option>` : ''}${values.map(([v, name]) => `<option value="${esc(v)}" ${value === v ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>${icon('down')}`;
-      return `<label class="setting row" id="opt-${key}"><span class="grow">${label}</span><span class="control row">${control}</span></label>`;
+          ? `<button class="btn" data-open-models>${t('manageProviders')}</button>`
+          : `<sense-dropdown><select hidden id="preference-${key}" aria-label="${label}" data-pref="${key}" ${!values.length ? 'disabled' : ''}>${!values.length ? `<option>${t('off')}</option>` : !value ? `<option disabled selected>${t('chooseModel')}</option>` : ''}${values.map(([v, name]) => `<option value="${esc(v)}" ${value === v ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></sense-dropdown>`;
+      return `<div class="setting" id="opt-${key}"><span class="grow">${label}</span><div class="select">${control}</div></div>`;
     }
     const choices = (key === 'pc' || key === 'touch' ? enter : modes)
       .map(
@@ -387,7 +387,7 @@ export function mountHome(dispatch) {
     if (page === 1) return;
     primary.innerHTML =
       page === 2
-        ? `<h2>${t('defaultWorkspace')}</h2><p class="note">${t('workspaceNote')}</p><div class="space">${icon('folder')}<code>${esc(workspacePath || t('loading'))}</code></div>`
+        ? `<h2>${t('defaultWorkspace')}</h2><p class="help">${t('workspaceNote')}</p><div class="path">${icon('folder')}<code>${esc(workspacePath || t('loading'))}</code></div>`
         : `<h2>${t('newChat')}</h2>${row('model')}${row('level')}<h2>${t('process')}</h2>${row('thinking')}${row('tools')}<h2>${t('returnKey')}</h2>${row('pc')}${row('touch')}`;
   }
   const positions = [0, 0, 0];
@@ -402,11 +402,14 @@ export function mountHome(dispatch) {
     else if (index !== 1 || !settings.open) delete settings.dataset.pick;
     if (page === 1 && index !== 1) settings.dispatchEvent(new Event('leave-providers'));
     page = index;
+    settings.classList.remove('menu');
+    $('#settings-section').hidden = page === 1;
+    $('#provider-heading').hidden = page !== 1;
     $('#settings-section').textContent = t(tabs[page]);
     $('#settings nav').innerHTML = tabs
       .map(
         (key, i) =>
-          `<button data-tab="${i}" ${page === i ? 'aria-current="page" class="picked"' : ''}>${icon(sectionIcons[i])}${t(key)}</button>`
+          `<button data-tab="${i}" class="nav${page === i ? ' active' : ''}" ${page === i ? 'aria-current="page"' : ''}>${icon(sectionIcons[i])}${t(key)}</button>`
       )
       .join('');
     primary.hidden = page === 1;
@@ -427,11 +430,13 @@ export function mountHome(dispatch) {
   }
   $('#settings nav').onclick = (e) => {
     const tab = e.target.closest('[data-tab]');
-    if (tab && Number(tab.dataset.tab) !== page) openSettings(+tab.dataset.tab);
+    if (!tab) return;
+    settings.classList.remove('menu');
+    if (Number(tab.dataset.tab) !== page) openSettings(+tab.dataset.tab);
   };
   settings.addEventListener('return-to-default', () => openSettings(0, 'model'));
   $('#prefsBtn').onclick = () => openSettings();
-  $('#close').onclick = () => settings.close();
+  $('#rail-close').onclick = $('#close').onclick = () => settings.close();
   primary.onclick = (e) => {
     if (e.target.closest('[data-open-models]')) openSettings(1, '', 'default');
   };
@@ -446,7 +451,7 @@ export function mountHome(dispatch) {
       return false;
     }
     Object.assign(prefs, next);
-    saveState(t('autoSaved'), true);
+    saveState();
     if (key === 'model') general();
     if (!active.lines.length && !active.text && !active.files.length && (key === 'model' || key === 'level')) {
       active.model = prefs.model;
@@ -526,8 +531,10 @@ export function mountHome(dispatch) {
         : t('newChat');
     $('#greeting').textContent = greeting();
     $('#settings-title').textContent = t('settings');
-    $('#language').innerHTML = icon('globe') + (language === 'en' ? '中文' : 'English');
-    $('#close').title = t('close');
+    $('#language').innerHTML = icon('globe') + (language === 'en' ? 'English' : '简体中文') + icon('down');
+    $('#rail-close').title = $('#close').title = t('close');
+    $('#settings-back').innerHTML = icon('back');
+    $('#settings-back').title = t('back');
     $('#query').placeholder = t('searchAll');
     box.placeholder = t('writeMessage');
     send.title = t('noChat');
@@ -562,9 +569,6 @@ export function mountHome(dispatch) {
       language = language === 'en' ? 'zh-CN' : 'en';
       labels();
       openSettings(page);
-    },
-    offerFirstModel() {
-      if (!models.length && page === 1) settings.dataset.pick ??= 'current';
     },
     useModel(provider, id) {
       const key = JSON.stringify([provider, id]);

@@ -12,10 +12,6 @@ export function createView(dispatch) {
       if (!part || part === 'enabled') home.updateModels(state.providers);
     },
     workspace: home.workspace,
-    saved(automatic = false) {
-      view.saved(automatic);
-      if (!automatic) home.offerFirstModel();
-    },
     useModel: home.useModel,
     language() {
       view.language();

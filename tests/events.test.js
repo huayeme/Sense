@@ -53,7 +53,7 @@ test('the interface emits semantic intents, never API routes', async () => {
   const { createView } = await import('/ui.js');
   const events = [];
   const view = createView((...event) => events.push(event));
-  const provider = { name: 'Demo', fields: [], models: [{ type: 'chat', id: 'demo' }] };
+  const provider = { id: 'demo', name: 'Demo', fields: [], models: [{ type: 'chat', id: 'demo' }] };
   for (const [dialog, intent] of Object.entries({
     custom: 'createProvider', editProvider: 'updateProvider', dropProvider: 'removeProvider',
     addModel: 'addModels', editModel: 'updateModel', dropModel: 'removeModel',
@@ -66,23 +66,19 @@ test('the interface emits semantic intents, never API routes', async () => {
   }
 });
 
-test('credential labels and authorization notices follow capabilities, not brand IDs', async t => {
-  const area = new Control();
-  const content = new Control();
-  content.querySelector = () => area;
-  t.mock.method(document, 'querySelector', selector => selector === '#provider-content' ? content : modal);
+test('credential labels and authorization notices follow capabilities, not brand IDs', async () => {
   const { createView } = await import('/ui.js');
   const view = createView(async () => {});
   const fields = { id: 'example', name: 'Example', key: true, oauth: true, fields: [], credentialType: 'token', notice: 'googleTerms' };
 
   for (const action of ['connect', 'manageConnection']) {
     view.dialog(action, fields);
-    assert.match(area.innerHTML, /访问令牌|Access token/);
-    assert.match(area.innerHTML, /Google AI Ultra/);
+    assert.match(modal.innerHTML, /访问令牌|Access token/);
+    assert.match(modal.innerHTML, /Google AI Ultra/);
     view.dialog(action, { ...fields, id: 'google-ai-ultra', notice: undefined });
-    assert.doesNotMatch(area.innerHTML, /Google AI Ultra/);
+    assert.doesNotMatch(modal.innerHTML, /Google AI Ultra/);
     view.dialog(action, { ...fields, id: 'github-copilot', credentialType: 'key' });
-    assert.match(area.innerHTML, /API key/i);
+    assert.match(modal.innerHTML, /API key/i);
   }
 });
 
@@ -134,7 +130,7 @@ test('model information and switches are visible without expanding a row', async
   const events = [];
   const view = createView(async (...event) => { events.push(event); });
   const model = { name: 'Example', id: 'test/id', input: ['text', 'image'], thinking: ['low', 'high'], enabled: true, manual: true };
-  view.render({ current: { id: 'example', name: 'Example' }, group: 'chat', groups: [], models: [model] }, 'catalog');
+  view.render({ current: { id: 'example', name: 'Example', connection: 'key' }, group: 'chat', groups: [], models: [model] }, 'catalog');
   assert.doesNotMatch(catalog.innerHTML, /<details|<summary/);
   assert.match(catalog.innerHTML, /<code>test\/id<\/code>/);
   assert.match(catalog.innerHTML, /Text \/ Image|文字 \/ 图片/);
@@ -158,7 +154,7 @@ test('a failed switch restores the previous state without reloading the catalog'
     requests.push([path, options.body && JSON.parse(options.body)]);
     if (options.method) return Response.json({ error: 'storage' }, { status: 400 });
     const model = { id: 'demo', name: 'Demo', type: 'chat', input: ['text'], thinking: [], enabled: true };
-    return Response.json([{ id: 'test', name: 'Test', models: [model] }]);
+    return Response.json([{ id: 'test', name: 'Test', connection: 'key', models: [model] }]);
   });
   await import('../source/frontend/app.js?switch');
   await setImmediate();
@@ -214,7 +210,7 @@ test('going back restores a form draft; cancel discards it and returns to the di
 test('refresh after saving keeps the provider and model filters independent', async t => {
   const main = new Control(), settings = new Control(), pane = new Control(), form = new Control();
   const nodes = { '#provider-content': main, '#provider-form': form, '#prefs': pane, '#settings': settings };
-  main.querySelector = selector => ['.models', '.tabs', '.add-model', '.directory'].includes(selector) ? new Control() : null;
+  main.querySelector = selector => ['.models', '.model-head', '.add-model', '.directory'].includes(selector) ? new Control() : null;
   t.mock.method(document, 'querySelector', selector => nodes[selector] ?? new Control());
   const oldElement = globalThis.Element;
   globalThis.Element = Control;
@@ -237,7 +233,8 @@ test('refresh after saving keeps the provider and model filters independent', as
   form.listeners.submit({ preventDefault() {}, target: new HTMLFormElement('addModels') });
   await setImmediate();
   assert.match(main.innerHTML, /data-search="filter" value="Demo"/);
-  assert.match(main.innerHTML, /data-action="useModel" data-value="demo"/);
+  assert.match(main.innerHTML, /data-model-id="demo"/);
+  assert.doesNotMatch(main.innerHTML, /data-action="useModel"/);
   assert.equal(pane.scrollTop, 250);
   click('overview');
   assert.match(main.innerHTML, /data-search="filter" value="Test"/);
