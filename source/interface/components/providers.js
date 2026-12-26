@@ -120,15 +120,22 @@ export function createView(dispatch) {
 
   const field = (name, label, type = 'text', optional = false, placeholder = '') =>
     `<label class="field">${t(label)}${optional ? `<small>${t('optional')}</small>` : ''}<input name="${name}" type="${type}" placeholder="${placeholder}" autocomplete="${type === 'password' ? 'new-password' : 'off'}" ${type === 'number' ? 'min="1" step="1"' : ''} ${optional ? '' : 'required'}></label>`;
-  const footer = label => `<footer>${button('cancel', t('cancel'))}<button type="submit" class="dark">${t(label)}</button></footer>`;
-  const form = (action, content, label) => `<form data-submit="${action}" autocomplete="off">${content}${footer(label)}</form>`;
+  const footer = (label, extra = '') => `<footer>${extra}${button('cancel', t('cancel'))}<button type="submit" class="dark">${t(label)}</button></footer>`;
+  const form = (action, content, label, extra) => `<form data-submit="${action}" autocomplete="off">${content}${footer(label, extra)}</form>`;
 
-  function modelFields() {
-    return `<div class="model-fields">
+  function modelFields(batch = false) {
+    return `<fieldset class="model-fields">
       <div class="pair">${field('modelId', 'modelId')}${field('displayName', 'displayName', 'text', true)}</div>
       <div class="pair">${field('contextWindow', 'context', 'number', true, '128000')}${field('maxTokens', 'maxOutput', 'number', true, '16384')}</div>
       <div class="options"><label class="option"><input name="images" type="checkbox">${t('vision')}</label>
-      <label class="option"><input name="reasoning" type="checkbox">${t('reasoning')}</label></div></div>`;
+      <label class="option"><input name="reasoning" type="checkbox">${t('reasoning')}</label>
+      ${batch ? `<button type="button" data-row="remove">${t('removeRow')}</button>` : ''}</div></fieldset>`;
+  }
+
+  function modelForm(action, heading = '') {
+    const list = `<div class="model-list">${modelFields(true)}</div>`;
+    const more = `<button type="button" data-row="add">${icon('plus')}${t('anotherModel')}</button>`;
+    return form(action, heading + list, 'add', more);
   }
 
   function providerFields() {
@@ -160,14 +167,14 @@ export function createView(dispatch) {
     const credential = () => field('key', keyLabel(p), 'password') + p.fields.map(k => field(k, k)).join('');
     switch (action) {
       case 'custom':
-        return open(t('custom'), form('providers/add', providerFields() + field('key', 'key', 'password', true) +
-          `<h3>${t('addModel')}</h3>` + modelFields(), 'add'));
+        return open(t('custom'), modelForm('providers/add', providerFields() + field('key', 'key', 'password', true) +
+          `<h3>${t('addModel')}</h3>`));
       case 'editProvider':
         return open(t(action), form('providers/edit', providerFields() +
           (p.connection === 'key' ? `<p>${t('changeUrlHint')}</p>` : ''), 'save'),
         { name: p.name, url: p.url, protocol: p.protocol });
       case 'addModel':
-        return open(`${t(action)} · ${name}`, form('models/add', modelFields(), 'add'));
+        return open(`${t(action)} · ${name}`, modelForm('models/add'));
       case 'editModel': {
         const model = p.models.find(m => m.type === 'chat' && m.id === value);
         return open(`${t(action)} · ${name}`, form('models/edit', `<input type="hidden" name="originalId">` + modelFields(), 'save'),
@@ -223,20 +230,44 @@ export function createView(dispatch) {
   document.addEventListener('input', event => {
     if (event.target.dataset.search) dispatch(event.target.dataset.search, event.target.value);
   });
+  modal.addEventListener('click', event => {
+    const control = event.target.closest('[data-row]');
+    if (!control) return;
+    const list = modal.querySelector('.model-list');
+    if (control.dataset.row === 'add') {
+      list.insertAdjacentHTML('beforeend', modelFields(true));
+      list.lastElementChild.elements.modelId.focus({ preventScroll: true });
+      modal.scrollTop = modal.scrollHeight;
+    } else if (list.childElementCount > 1) {
+      const row = control.closest('fieldset');
+      const next = row.nextElementSibling ?? row.previousElementSibling;
+      row.remove();
+      next.elements.modelId.focus();
+    }
+  });
   modal.addEventListener('cancel', event => {
     event.preventDefault();
     if (modal.querySelector('button:disabled')) return;
     close();
     dispatch('cancel');
   });
+  function readFields(elements) {
+    const fields = {};
+    for (const el of elements) {
+      if (!el.name) continue;
+      if (el.type === 'number') fields[el.name] = el.value === '' ? undefined : el.valueAsNumber;
+      else if (el.type === 'checkbox') fields[el.name] = el.checked;
+      else fields[el.name] = el.value;
+    }
+    return fields;
+  }
   modal.addEventListener('submit', event => {
     event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.target));
-    for (const el of event.target.elements) {
-      if (el.type === 'number') fields[el.name] = el.value === '' ? undefined : el.valueAsNumber;
-      if (el.type === 'checkbox') fields[el.name] = el.checked;
-    }
-    dispatch('submit', { action: event.target.dataset.submit, fields });
+    const form = event.target;
+    const list = form.querySelector('.model-list');
+    const fields = readFields([...form.elements].filter(el => !list?.contains(el)));
+    if (list) fields.models = Array.from(list.children, row => readFields(row.elements));
+    dispatch('submit', { action: form.dataset.submit, fields });
   });
   return { render, dialog, authorize, close, error, busy,
     language() { language = language === 'en' ? 'zh-CN' : 'en'; },

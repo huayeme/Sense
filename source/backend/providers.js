@@ -29,6 +29,17 @@ function model(input) {
   return result;
 }
 
+function models(input) {
+  const items = input.models === undefined ? [input] : input.models;
+  requireValue(Array.isArray(items) && items.length > 0);
+  const result = items.map(item => {
+    requireValue(item && typeof item === 'object' && !Array.isArray(item));
+    return model(item);
+  });
+  requireValue(new Set(result.map(m => m.id)).size === result.length, 'duplicate');
+  return result;
+}
+
 function custom(input) {
   const url = URL.parse(text(input.url, 2048));
   requireValue(url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash, 'invalidUrl');
@@ -111,11 +122,11 @@ export function providerService(adapter) {
         }
         case 'logout': await adapter.logout(id); break;
         case 'providers/add': return { id: await adapter.addProvider({
-          ...custom(input), key: input.key ? key(input.key) : undefined, model: model(input),
+          ...custom(input), key: input.key ? key(input.key) : undefined, models: models(input),
         }) };
         case 'providers/edit': await adapter.editProvider(id, custom(input)); break;
         case 'providers/remove': await adapter.removeProvider(id); break;
-        case 'models/add': await adapter.addModel(id, model(input)); break;
+        case 'models/add': await adapter.addModels(id, models(input)); break;
         case 'models/edit': await adapter.editModel(id, text(input.originalId), model(input)); break;
         case 'models/remove': await adapter.removeModel(id, text(input.modelId)); break;
         default: throw new ProviderError('unknown');

@@ -46,10 +46,10 @@ export interface Providers {
     prompt(signal: AbortSignal): Promise<string>;
   }): Promise<void>;
   logout(id: string): Promise<void>;
-  addProvider(input: ProviderFields & { key?: string; model: ModelInput }): Promise<string>;
+  addProvider(input: ProviderFields & { key?: string; models: ModelInput[] }): Promise<string>;
   editProvider(id: string, input: ProviderFields): Promise<void>;
   removeProvider(id: string): Promise<void>;
-  addModel(id: string, model: ModelInput): Promise<void>;
+  addModels(id: string, models: ModelInput[]): Promise<void>;
   editModel(id: string, originalId: string, model: ModelInput): Promise<void>;
   removeModel(id: string, modelId: string): Promise<void>;
   close(): Promise<void>;

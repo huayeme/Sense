@@ -170,11 +170,11 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     return { name, api: protocols[protocol], baseUrl: url };
   }
 
-  async function addProvider({ key, model, ...input }) {
+  async function addProvider({ key, models, ...input }) {
     const fields = providerFields(input);
     const id = `sense-${randomUUID()}`;
     await update(entries => {
-      entries[id] = { ...fields, models: [model] };
+      entries[id] = { ...fields, models };
       // Pi requires an auth value even on compatible local servers that ignore it.
       if (!key) entries[id].apiKey = 'local';
     }, key ? () => storeKey(id, { key }) : undefined);
@@ -193,12 +193,12 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     });
   }
 
-  async function addModel(id, model) {
+  async function addModels(id, models) {
     provider(id);
-    if (runtime.getModel(id, model.id)) throw new ProviderError('duplicate');
+    if (models.some(model => runtime.getModel(id, model.id))) throw new ProviderError('duplicate');
     await update(entries => {
       const entry = entries[id] ??= {};
-      (entry.models ??= []).push(model);
+      (entry.models ??= []).push(...models);
     });
   }
 
@@ -241,5 +241,5 @@ export async function openProviders(dir = join(root, 'agent'), { network = true 
     await runtime.logout(id);
   }
 
-  return { catalog, oauth, setKey, logout, addProvider, editProvider, removeProvider, addModel, editModel, removeModel, close: () => runtime.dispose() };
+  return { catalog, oauth, setKey, logout, addProvider, editProvider, removeProvider, addModels, editModel, removeModel, close: () => runtime.dispose() };
 }

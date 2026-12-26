@@ -15,11 +15,12 @@ interface ViewState {
   models: ModelView[];
 }
 type Dialog = 'connect' | 'manageConnection' | 'key' | 'logout' | 'custom' | 'editProvider' | 'dropProvider' | 'addModel' | 'editModel' | 'dropModel';
+type FormFields = Record<string, string | number | boolean | undefined>;
 type Dispatch = (...event:
   | ['provider' | 'filter' | 'group', string]
   | ['reload' | 'overview' | 'manage' | 'language' | 'oauth' | 'cancel']
   | [Dialog, string?]
-  | ['submit', { action: string; fields: Record<string, string | number | boolean | undefined> }]
+  | ['submit', { action: string; fields: FormFields | { models: FormFields[]; name?: string; protocol?: string; url?: string; key?: string } }]
 ) => Promise<void>;
 export function createView(dispatch: Dispatch): {
   render(state: ViewState, part?: 'filter' | 'catalog'): void;

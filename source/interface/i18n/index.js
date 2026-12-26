@@ -20,6 +20,7 @@ const labels = {
   chat: ['对话模型', 'Chat'], image: ['图像生成', 'Images'], classifier: ['决策模型', 'Decision'],
   editModel: ['编辑模型', 'Edit model'], editProvider: ['编辑服务商', 'Edit provider'], save: ['保存', 'Save'],
   changeUrlHint: ['更改接口地址会移除原密钥。请为新地址重新配置密钥。', 'Changing the base URL removes the saved key. Set a new key for the new address.'],
+  anotherModel: ['添加另一个模型', 'Add another model'], removeRow: ['移除', 'Remove'],
   addModel: ['添加模型', 'Add model'], dropModel: ['删除模型', 'Remove model'], name: ['名称', 'Name'],
   modelName: ['模型名称', 'Model'], modelId: ['模型 ID', 'Model ID'], displayName: ['显示名称', 'Display name'],
   context: ['上下文', 'Context'], maxOutput: ['最大输出', 'Max output'], capability: ['能力', 'Capabilities'],

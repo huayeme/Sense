@@ -20,14 +20,16 @@
 | --- | --- | --- |
 | `key` | `provider`、`key` 和目录中 `fields` 所列字段 | 保存或替换一份凭据。Azure 需 `resource`；Cloudflare 需 `account`，网关还需 `gateway` |
 | `logout` | `provider` | 仅移除本机凭据，不撤销远端授权，不删除模型 |
-| `providers/add` | `name`、`url`、`protocol`、可选 `key`、首个模型字段 | 新增独立的自定义接入项。协议：`chat`、`responses`、`messages`、`gemini` |
+| `providers/add` | `name`、`url`、`protocol`、可选 `key`、`models` 数组 | 新增独立的自定义接入项。协议：`chat`、`responses`、`messages`、`gemini` |
 | `providers/edit` | `provider`、`name`、`url`、`protocol` | 仅编辑自定义服务商，保留模型；地址变更时先解除旧密钥绑定，免密接口仍免密 |
 | `providers/remove` | `provider` | 仅能删除自定义服务商，同时移除本机凭据和该项模型 |
-| `models/add` | `provider` 和模型字段 | 添加对话模型，不可覆盖现有 ID |
+| `models/add` | `provider`、`models` 数组 | 一次添加多个对话模型，不可覆盖现有 ID |
 | `models/edit` | `provider`、`originalId` 和模型字段 | 仅编辑手动添加的对话模型，允许修改 ID，但不可与已有对话模型重名；留空的可选值恢复默认 |
 | `models/remove` | `provider`、`modelId` | 只删除手动添加的对话模型 |
 
-新建服务商的首个模型与单独添加、编辑共用模型字段：必填 `modelId`；可选 `displayName`、正整数 `contextWindow` 和 `maxTokens`、布尔值 `images` 和 `reasoning`。
+`providers/add` 与 `models/add` 共用非空 `models` 数组，按填写顺序一次保存。任一模型无效、批内 ID 重复或与已有对话模型 ID 冲突，整批不写入。省略 `models` 时仍接受原来的单模型字段。
+
+每个模型与单独编辑共用字段：必填 `modelId`；可选 `displayName`、正整数 `contextWindow` 和 `maxTokens`、布尔值 `images` 和 `reasoning`。
 
 ## 账号授权
 

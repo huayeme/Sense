@@ -236,3 +236,46 @@ test('only custom providers are editable; changing endpoints disconnects a store
   assert.equal(p.connection, null);
   assert.deepEqual(p.models.map(m => m.id), [sample.modelId]);
 });
+
+test('batch creation and append persist every model in order with independent settings', async t => {
+  const { open } = fixture(t);
+  const service = providerService(await open());
+  const { name, url, protocol } = sample;
+  const models = [
+    { modelId: 'first', displayName: 'First', images: true, contextWindow: 8192 },
+    { modelId: 'second', reasoning: true, maxTokens: 2048 },
+  ];
+  const { id: provider } = await service.request('providers/add', { name, url, protocol, models });
+  await service.request('models/add', { provider, models: [{ modelId: 'third' }, { modelId: 'fourth', images: true }] });
+  await service.close();
+  const restored = await open();
+  t.after(() => restored.close());
+  const saved = (await restored.catalog()).find(p => p.id === provider).models;
+  assert.deepEqual(saved.map(m => m.id), ['first', 'second', 'third', 'fourth']);
+  assert.deepEqual(saved.map(m => m.settings.images), [true, false, false, true]);
+  assert.deepEqual(saved.map(m => m.settings.reasoning), [false, true, false, false]);
+  assert.equal(saved[0].name, 'First');
+  assert.equal(saved[0].context, 8192);
+  assert.equal(saved[1].maxOutput, 2048);
+});
+
+test('invalid and duplicate batch entries never partially save providers, credentials or models', async t => {
+  const { open, dir } = fixture(t);
+  const service = providerService(await open());
+  t.after(() => service.close());
+  const { request } = service;
+  const first = { modelId: 'first' };
+  for (const models of [[], [first, null], [first, { modelId: 'bad', maxTokens: -1 }], [first, { modelId: ' first ' }]]) {
+    await assert.rejects(request('providers/add', { ...sample, key: 'dummy-key', models }), /invalid|duplicate/);
+  }
+  assert.equal((await request('catalog', {})).some(p => p.custom), false);
+  const { id: provider } = await request('providers/add', sample);
+  const path = join(dir, 'models.json');
+  const initial = readFileSync(path, 'utf8');
+  await assert.rejects(request('models/add', { provider, models: [first, first] }), /duplicate/);
+  await assert.rejects(request('models/add', { provider, models: [first, { modelId: sample.modelId }] }), /duplicate/);
+  await assert.rejects(request('models/add', { provider: 'deepseek', models: [first, { modelId: 'deepseek-flash' }] }), /duplicate/);
+  await assert.rejects(request('models/add', { provider, models: [first, { modelId: ' ' }] }), /invalid/);
+  assert.equal(readFileSync(path, 'utf8'), initial);
+  assert.doesNotMatch(readFileSync(join(dir, 'auth.json'), 'utf8'), /dummy-key/);
+});
