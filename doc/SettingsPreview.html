@@ -445,18 +445,15 @@
       .setting:last-child {
         border: 0;
       }
-      .mline:hover {
-        background: #f8f9f7;
-        box-shadow:
-          10px 0 #f8f9f7,
-          -10px 0 #f8f9f7;
-      }
       .scroll.list {
         padding-top: 0;
       }
+      main {
+        container-type: inline-size;
+      }
       .grid {
         display: grid;
-        grid-template-columns: minmax(0, 2.2fr) 1fr 1fr 1.15fr 42px;
+        grid-template-columns: minmax(0, 2.8fr) 0.95fr 1fr 1.1fr 1.55fr 34px;
         align-items: center;
         gap: 8px;
         text-align: left;
@@ -482,54 +479,67 @@
         color: var(--ink);
         margin-right: 7px;
       }
-      .mline {
-        min-height: var(--row);
-        position: relative;
-      }
       .model {
+        padding: 12px 0;
         border-bottom: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      .model-title {
+        font-size: 14px;
+        min-width: 0;
+      }
+      .model-id {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 2px;
+      }
+      .model-id code {
+        font-size: 12px;
+        user-select: all;
+      }
+      .model-id button {
+        flex: none;
+      }
+      .model .spec {
+        color: #50544f;
+      }
+      .spec small {
+        display: none;
+      }
+      @container (max-width: 679px) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr) 34px;
+        }
+        .columns .spec {
+          display: none;
+        }
+        .model {
+          grid-template-columns: 0.8fr 1fr 1.25fr 1.85fr;
+          gap: 9px 6px;
+          font-size: 12px;
+        }
+        .model-title {
+          grid-column: 1 / -1;
+          padding-right: 46px;
+          grid-row: 1;
+        }
+        .model > button {
+          grid-area: 1 / 4;
+        }
+        .model .spec {
+          grid-row: 2;
+          align-self: start;
+        }
+        .spec small {
+          display: block;
+          margin-bottom: 2px;
+          font-size: 11px;
+        }
       }
       .model:last-child {
         border-bottom: 0;
-      }
-      .mline > span {
-        color: #535651;
-        font-variant-numeric: tabular-nums;
-      }
-      .name {
-        font-size: 14px;
-        justify-content: start;
-        min-width: 0;
-        gap: 9px;
-        font-weight: 520;
-        cursor: pointer;
-      }
-      .name:after {
-        content: '';
-        position: absolute;
-        inset: 0;
-      }
-      .name svg {
-        background: var(--pale);
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        width: 22px;
-        height: 22px;
-        padding: 3px;
-        stroke-width: 2;
-        color: #717570;
-        transition: transform 0.15s;
-      }
-      .mline:has([aria-expanded='true']):hover {
-        background: none;
-        box-shadow: none;
-      }
-      .name:hover svg {
-        background: #e9ece7;
-        border-color: var(--edge);
-      }
-      .name[aria-expanded='true'] svg {
-        transform: rotate(90deg);
       }
       .switch {
         position: relative;
@@ -562,29 +572,6 @@
       }
       .switch[aria-checked='true']:after {
         transform: translateX(14px);
-      }
-      .details {
-        background: var(--pale);
-        padding: 14px 18px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin: 0 0 16px;
-        border-radius: 10px;
-        line-height: 1.8;
-        font-size: 13px;
-      }
-      .details span {
-        color: var(--secondary);
-        display: inline-block;
-        width: 76px;
-      }
-      .details code {
-        font-size: 12px;
-        overflow-wrap: anywhere;
-      }
-      .details .btn {
-        height: 32px;
       }
       .empty {
         padding: 70px 0;
@@ -742,23 +729,11 @@
         .nav {
           gap: 8px;
         }
-        .grid {
-          grid-template-columns: minmax(0, 2fr) 0.9fr 1fr 1fr 35px;
-        }
-        .model .grid {
-          font-size: 12px;
-        }
-        .name {
-          font-size: 13px;
-        }
         .crumb {
           font-size: 13px;
         }
         #trail {
           gap: 5px;
-        }
-        .details {
-          flex-wrap: wrap;
         }
       }
       @media (max-width: 760px) {
@@ -836,15 +811,6 @@
         .btn {
           padding-inline: 12px;
         }
-        .details {
-          display: grid;
-          gap: 10px;
-          justify-items: start;
-          line-height: 1.7;
-        }
-        .details .grow {
-          width: 100%;
-        }
         .setting {
           gap: 8px;
         }
@@ -855,42 +821,15 @@
           width: 15px;
         }
       }
-      @media (min-width: 541px) {
-        .details .phone {
-          display: none;
-        }
-      }
       @media (max-width: 540px) {
-        .grid {
-          grid-template-columns: minmax(0, 1fr) 68px 36px;
-        }
-        .grid > :nth-child(3),
-        .grid > :nth-child(4) {
-          display: none;
-        }
-        .name {
-          font-size: 14px;
-        }
-        .model .grid {
-          font-size: 13px;
-        }
         .pair.title-pair {
           grid-template-columns: 1fr;
-        }
-        .details .phone {
-          display: block;
-        }
-        .details span {
-          width: 65px;
         }
         .scroll {
           padding-bottom: 24px;
         }
         .checks {
           gap: 18px;
-        }
-        .model .details {
-          padding: 12px 14px;
         }
         .setting .select,
         .setting .segment {
@@ -911,9 +850,6 @@
         :root {
           --pad: 14px;
         }
-        .grid {
-          grid-template-columns: minmax(0, 1fr) 53px 35px;
-        }
         .toolbar {
           gap: 6px;
         }
@@ -933,10 +869,6 @@
         .search svg {
           left: 9px;
           width: 15px;
-        }
-        .name {
-          gap: 5px;
-          font-size: 13px;
         }
       }
 
@@ -1123,13 +1055,7 @@
       .toolbar .btn {
         min-width: 112px;
       }
-      .columns.locked > :last-child {
-        font-size: 0;
-      }
-      .locked .name {
-        cursor: pointer;
-      }
-      .locked .lock {
+      .lock {
         color: #5e625c;
         width: 34px;
         height: 34px;
@@ -1139,32 +1065,16 @@
       .lock svg {
         width: 15px;
       }
-      .name[aria-expanded='true'] .clip {
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      .details .copy-id {
+      .model .copy-id {
         min-width: 0;
         height: 26px;
         width: 26px;
         padding: 0;
-        margin-left: 7px;
         vertical-align: middle;
         border-radius: 6px;
       }
-      .details .copy-id svg {
+      .model .copy-id svg {
         width: 14px;
-      }
-      .details .state {
-        width: fit-content;
-        color: var(--green);
-        display: inline-flex;
-      }
-      .details code {
-        user-select: all;
-      }
-      .details .grow {
-        min-width: 0;
       }
       #feedback {
         overflow-wrap: anywhere;
@@ -1516,10 +1426,6 @@
         .summary .state {
           font-size: 12px;
         }
-
-        .details .btn:not(.copy-id) {
-          height: 36px;
-        }
       }
       @media (max-width: 370px) {
         .auth {
@@ -1724,12 +1630,10 @@
       for (const p of services) if (!p.status) p.models.forEach((m) => (m.on = false));
       let current = 0,
         page = 'providers',
-        model = -1,
         search = '',
         dirSearch = '',
         dirTop = 0,
-        listTop = 0,
-        selected = null;
+        listTop = 0;
       const ready = (p) => ['account', 'key', 'local'].includes(p.status);
       const enabled = (p) => p.models.filter((m) => m.on);
       const matches = (m, q) => [m.name, m.id].some((t) => t.toLowerCase().includes(q));
@@ -1830,7 +1734,6 @@
       function enterProvider(i) {
         dirTop = $('#directory').scrollTop;
         current = i;
-        model = -1;
         listTop = 0;
         search = matches(s(), dirSearch.trim().toLowerCase()) ? '' : dirSearch;
         view('models');
@@ -1841,10 +1744,10 @@
         const manage = active
           ? btn('manage', icon('sliders') + '管理连接', 'btn compact')
           : btn('connect', p.status ? '重新登录' : '连接服务商', 'btn primary');
-        const label = active ? '启用' : '需连接';
+        const headings = specs.map(([, label]) => `<span class="spec">${label}</span>`).join('');
         shell(
           esc(p.name),
-          `<div class="pinned">${active ? '' : `<div class="summary">${state(p, true)}${manage}</div>`}${toolbar()}<div class="grid columns ${active ? '' : 'locked'}"><span><b>对话模型</b><small id="count"></small></span><span>上下文</span><span>最大输出</span><span>输入</span><span>${label}</span></div></div><div class="scroll list fill" id="rows"></div>`,
+          `<div class="pinned">${active ? '' : `<div class="summary">${state(p, true)}${manage}</div>`}${toolbar()}<div class="grid columns"><span><b>对话模型</b><small id="count"></small></span>${headings}<span>启用</span></div></div><div class="scroll list fill" id="rows"></div>`,
           'providers',
           true,
         );
@@ -1853,6 +1756,7 @@
         rows();
         $('#rows').scrollTop = listTop;
       }
+      const specs = [['context', '上下文'], ['output', '最大输出'], ['input', '输入'], ['levels', '思考档位']];
       function rows() {
         const p = s(),
           active = ready(p),
@@ -1863,18 +1767,17 @@
             .map((m, i) => {
               if (!matches(m, q)) return '';
               count++;
-              const expanded = model === i;
               const name = esc(m.name);
+              const values = specs.map(([key, label]) =>
+                `<span class="spec"><small>${label}</small>${esc(m[key] || '—')}</span>`
+              ).join('');
               const toggle = active
                 ? `<button class="switch" role="switch" aria-checked="${m.on}" aria-label="启用 ${name}" data-act="toggle:${i}"></button>`
                 : btn('forModel:' + i, icon('lock'), 'lock', '连接并启用 ' + name);
-              const action = active
-                ? selected === m
-                  ? `<span class="state good">${icon('verified')}当前对话已选用</span>`
-                  : btn('use:' + i, m.on ? '在对话中使用' : '启用并使用')
-                : btn('forModel:' + i, '连接并启用');
-              return `<div class="model"><div class="grid mline ${active ? '' : 'locked'}"><button class="name" data-act="detail:${i}" aria-expanded="${expanded}">${icon('right')}<span class="clip">${name}</span></button><span>${m.context}</span><span>${m.output}</span><span>${m.input}</span>${toggle}</div>
- ${expanded ? `<div class="details"><div class="grow"><div><span>模型 ID</span><code>${esc(m.id)}</code>${btn('copyId:' + i, icon('copy'), 'btn copy-id', '复制模型 ID')}</div><div class="phone"><span>最大输出</span>${m.output}</div><div class="phone"><span>输入</span>${m.input}</div>${m.levels ? `<div><span>思考档位</span>${m.levels}</div>` : ''}</div>${action}</div>` : ''}</div>`;
+              return `<div class="grid model">
+                <div class="model-title"><strong>${name}</strong><div class="model-id"><code>${esc(m.id)}</code>${btn('copyId:' + i, icon('copy'), 'btn copy-id', '复制模型 ID')}</div></div>
+                ${values}${toggle}
+              </div>`;
             })
             .join('') || empty;
         $('#count').textContent = count;
@@ -1907,16 +1810,12 @@
           p = services[index];
         dismiss();
         p.status = status;
-        if (!status) {
-          if (p.models.includes(selected)) selected = null;
-          if (p.models.includes(defaultModel)) defaultModel = null;
-        }
+        if (!status && p.models.includes(defaultModel)) defaultModel = null;
         if (status && target >= 0) p.models[target].on = true;
         if (page === 'providers') enterProvider(index);
         else {
           listTop = $('#rows').scrollTop;
           models();
-          if (target >= 0) $('.details')?.scrollIntoView({ block: 'nearest' });
         }
       }
       function demoKey(label, optional = false) {
@@ -2200,7 +2099,6 @@
           services.push(p);
         }
         p.models.unshift(...added);
-        model = 0;
         search = '';
         listTop = 0;
         view('models');
@@ -2223,7 +2121,6 @@
             directory();
           } else {
             search = e.target.value;
-            model = -1;
             rows();
           }
           $('.scroll').scrollTop = 0;
@@ -2275,28 +2172,12 @@
           case 'copyId':
             copy(s().models[i].id, button);
             break;
-          case 'detail':
-            model = model === i ? -1 : i;
-            rows();
-            $(`[data-act="detail:${i}"]`).focus({ preventScroll: true });
-            if (model >= 0) $('.details').scrollIntoView({ block: 'nearest' });
-            break;
           case 'toggle': {
             const item = s().models[i];
             item.on = !item.on;
-            if (!item.on && selected === item) selected = null;
             button.setAttribute('aria-checked', item.on);
-            if (model === i) {
-              rows();
-              $(`[data-act="toggle:${i}"]`).focus({ preventScroll: true });
-            }
             break;
           }
-          case 'use':
-            selected = s().models[i];
-            selected.on = true;
-            rows();
-            break;
           case 'choice':
             if (arg === 'mode') {
               attempt.mode = +n;
