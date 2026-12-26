@@ -133,9 +133,12 @@ export function createView(dispatch) {
 
   function providerFields() {
     return `<div class="pair">${field('name', 'name')}
-      <label class="field">${t('protocol')}<select name="protocol">
-        <option value="chat">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option>
-        <option value="messages">Anthropic Messages</option><option value="gemini">Google Generative AI</option></select></label></div>` +
+      <sense-dropdown class="field"><label for="provider-protocol">${t('protocol')}</label>
+        <select id="provider-protocol" name="protocol">
+          <option value="chat">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option>
+          <option value="messages">Anthropic Messages</option><option value="gemini">Google Generative AI</option>
+        </select>
+      </sense-dropdown></div>` +
       field('url', 'url', 'url', false, 'https://example.com/v1');
   }
 

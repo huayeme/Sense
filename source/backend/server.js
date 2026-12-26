@@ -10,6 +10,7 @@ const files = new Map([
   ['/', 'interface/index.html'],
   ['/app.js', 'frontend/app.js'],
   ['/ui.js', 'interface/components/providers.js'],
+  ['/dropdown.js', 'interface/components/dropdown.js'],
   ['/i18n.js', 'interface/i18n/index.js'],
   ['/style.css', 'interface/styles/main.css'],
 ]);

@@ -86,7 +86,7 @@ test('HTTP serves only application assets, rejects cross-origin writes and unsaf
   const post = (action, body, origin = base) => fetch(`${base}/api/${action}`, {
     method: 'POST', headers: { origin, 'X-Sense': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  for (const file of ['/', '/app.js', '/ui.js', '/style.css', '/i18n.js', '/icons/anthropic.svg']) {
+  for (const file of ['/', '/app.js', '/ui.js', '/dropdown.js', '/style.css', '/i18n.js', '/icons/anthropic.svg']) {
     assert.equal((await fetch(base + file)).status, 200);
   }
   for (const file of ['/agent/auth.json', '/config.json', '/source/backend/server.js', '/icons/../agent/auth.json']) {

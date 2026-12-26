@@ -69,7 +69,21 @@ code{font:13px/1.6 ui-monospace,Consolas,monospace}
 .signin .or{color:#939399;margin:21px 0;font-size:12px;display:flex;align-items:center;gap:16px}
 .or:before,.or:after{content:'';background:var(--line);height:1px;flex:1}
 .field{display:block;font-weight:500;text-align:left;font-size:13px;margin:16px 0}
-.field input,.field select{background:white;border-radius:9px;display:block;width:100%;padding:0 12px;border:1px solid #dddee1;margin-top:7px;height:40px;font-size:14px;font-weight:400;outline-color:#a9acb3}
+.field input,.field select:not([hidden]),.field [role=combobox]{background:white;border-radius:9px;display:block;width:100%;padding:0 12px;border:1px solid #dddee1;margin-top:7px;height:40px;font-size:14px;font-weight:400;outline-color:#a9acb3}
+sense-dropdown.field [role=combobox]{display:flex;align-items:center;justify-content:space-between;box-shadow:none;text-align:left}
+sense-dropdown [role=combobox]::after{content:'';width:7px;height:7px;flex:none;border:solid #71747a;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+sense-dropdown.field [aria-expanded=true]{border-color:#9ca3af}
+sense-dropdown [aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+sense-dropdown [role=listbox]{position:fixed;inset:auto;position-area:bottom;position-try-fallbacks:flip-block;width:anchor-size(width);max-height:min(260px,45vh);overflow:auto;margin:6px 0;padding:5px;border:1px solid #e3e4e7;border-radius:12px;background:white;color:inherit;box-shadow:0 8px 26px #17191f16,0 2px 6px #17191f0a}
+sense-dropdown [role=option]{display:flex;justify-content:space-between;align-items:center;padding:9px;gap:6px;border-radius:7px;font-weight:400;cursor:pointer}
+sense-dropdown [role=option].active{background:#f1f2f4}
+sense-dropdown [aria-selected=true]{font-weight:500}
+sense-dropdown [aria-selected=true]::after{content:'';flex:none;width:6px;height:11px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-1px) rotate(45deg);margin-right:3px}
+@media(prefers-reduced-motion:no-preference){
+  sense-dropdown [role=combobox]::after{transition:transform .15s}
+  sense-dropdown :popover-open{animation:dropdown-in .14s ease-out}
+  @keyframes dropdown-in{from{opacity:0;transform:translateY(-4px)}}
+}
 .field input::placeholder{color:#a1a2a8}
 .field small{color:var(--muted);font-weight:400;margin-left:5px;font-size:12px}
 .field input:disabled{background:#f8f8f9;color:#686970}
@@ -83,7 +97,7 @@ dialog footer{display:flex;gap:10px;justify-content:flex-end;margin-top:25px}
 dialog footer button{min-width:70px}
 dialog .pair{display:flex;gap:14px}
 dialog .pair>*{flex:1;min-width:0;margin:0 0 16px}
-dialog .pair>.field:has(select){flex:0 0 224px}
+dialog .pair>sense-dropdown.field{flex:0 0 224px}
 dialog .pair+.field{margin-top:0}
 dialog h3{font-size:15px;margin:22px 0 15px;padding-top:18px;border-top:1px solid var(--line)}
 .provider-config span{overflow-wrap:anywhere;min-width:0}
