@@ -311,9 +311,8 @@
   max-width: 100%;
   white-space: normal;
   text-align: left;
-  padding: var(--sp-2) var(--sp-3);
-  font-size: var(--fs-control);
-  background: var(--bg-control);
+  --btn-height: var(--btn-large);
+  background-color: var(--bg-control);
   color: var(--fg-action);
   line-height: var(--lh-control);
 }
@@ -359,8 +358,7 @@
 }
 #image-view button {
   color: var(--fg-inverse);
-  background: var(--bg-viewer-action);
-  border-radius: var(--r-md);
+  background-color: var(--bg-viewer-action);
   font-size: var(--fs-control);
   font-variant-numeric: tabular-nums;
 }

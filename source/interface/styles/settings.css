@@ -144,10 +144,10 @@
     max-width: 100%;
   }
   #trail .crumb {
-    min-height: var(--size-compact);
+    --btn-height: var(--btn-compact);
     padding-inline: var(--sp-2);
     color: var(--fg-secondary);
-    background: var(--bg-control);
+    background-color: var(--bg-control);
     max-width: 34%;
     display: block;
     overflow: hidden;
@@ -155,7 +155,7 @@
     white-space: nowrap;
   }
   #trail .crumb:enabled:hover {
-    background: var(--bg-hover);
+    background-color: var(--bg-hover);
   }
   #trail > svg {
     width: var(--icon-sm);
@@ -700,7 +700,8 @@
     }
     button.identity::after {
       right: 0;
-      bottom: calc(var(--size-control) + var(--gap-control) + var(--sp-3));
+      /* 热区到信息行末尾为止，不依赖下方连接按钮的高度。 */
+      grid-row-end: 3;
     }
     .identity .logo {
       position: static;
@@ -792,12 +793,6 @@
   .model-actions {
     grid-column: 1/-1;
     justify-content: end;
-  }
-  .lock {
-    width: var(--action-slot);
-    padding: 0;
-    color: var(--fg-secondary);
-    border: 1px solid var(--border-action);
   }
   .lock svg {
     width: var(--icon-sm);
@@ -1087,8 +1082,8 @@
     gap: var(--gap-inline);
   }
   .method {
+    --btn-height: var(--btn-large);
     width: 100%;
-    padding-block: var(--sp-3);
     text-align: left;
   }
   .method svg:last-child {

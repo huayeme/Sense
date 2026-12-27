@@ -35,7 +35,11 @@
   --pad-panel-x: var(--sp-8);
   --pad-panel-y: var(--sp-6);
 
-  /* 可见尺寸与可点击区域分开。 */
+  /* 按钮的可见高度独立于输入控件和最小热区。 */
+  --btn-compact: 1.75rem;
+  --btn-regular: 2rem;
+  --btn-large: 2.25rem;
+  --btn-icon: 32px;
   --h-compact: 2rem;
   --h-control: 2.25rem;
   --h-large: 2.5rem;
@@ -193,7 +197,7 @@ button,
     box-shadow var(--dur-control);
 }
 :where(button:enabled):hover {
-  background: var(--bg-hover);
+  background-color: var(--bg-hover);
 }
 button:disabled,
 input:disabled {
@@ -206,24 +210,48 @@ input:disabled {
 }
 :is(button:enabled, a.btn):active {
   filter: brightness(0.92);
-  box-shadow: var(--shadow-pressed);
+  box-shadow: var(--shadow-pressed), inset 0 0 0 1px var(--btn-edge, transparent);
+}
+
+/* 透明边框保留原生热区；底色和描边只画在内侧。 */
+.btn,
+.icon,
+.lock,
+.crumb,
+.image-link,
+#prefsBtn,
+#model,
+#level,
+#zoom,
+#attachments button {
+  --btn-height: var(--btn-regular);
+  --hit-y: max(0px, (var(--hit-min) - var(--btn-height)) / 2);
+  --hit-x: 0px;
+  min-height: max(var(--btn-height), var(--hit-min));
+  border: var(--hit-y) solid transparent;
+  border-inline-width: var(--hit-x);
+  border-radius: calc(var(--r-md) + var(--hit-x)) / calc(var(--r-md) + var(--hit-y));
+  background-clip: padding-box;
+}
+.btn,
+.lock {
+  --btn-edge: var(--border-action);
+  box-shadow: inset 0 0 0 1px var(--btn-edge);
 }
 .btn {
   --btn-bg: transparent;
-  --btn-edge: var(--border-action);
   --btn-ink: var(--fg-action);
   --btn-hover: var(--bg-hover);
   --btn-hover-edge: var(--border-hover);
-  background: var(--btn-bg);
-  border: 1px solid var(--btn-edge);
+  background-color: var(--btn-bg);
   color: var(--btn-ink);
   text-decoration: none;
   min-width: max(72px, var(--hit-min));
   max-width: 100%;
 
   &.compact {
+    --btn-height: var(--btn-compact);
     min-width: var(--hit-min);
-    min-height: var(--size-compact);
     padding-inline: var(--sp-2);
   }
   &.primary {
@@ -240,8 +268,8 @@ input:disabled {
     --btn-hover-edge: transparent;
   }
   &:hover:not(:disabled) {
-    background: var(--btn-hover);
-    border-color: var(--btn-hover-edge);
+    background-color: var(--btn-hover);
+    --btn-edge: var(--btn-hover-edge);
   }
   &[aria-busy='true'] {
     position: relative;
@@ -285,16 +313,18 @@ svg {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
-.icon {
-  width: var(--hit-min);
-  height: var(--hit-min);
-  min-height: var(--hit-min);
+.icon,
+.lock {
+  --btn-height: var(--btn-icon);
+  --hit-x: var(--hit-y);
+  width: max(var(--btn-height), var(--hit-min));
+  height: max(var(--btn-height), var(--hit-min));
   padding: 0;
   color: var(--fg-secondary);
   flex: none;
 }
 .icon:enabled:hover {
-  background: var(--bg-hover);
+  background-color: var(--bg-hover);
   color: var(--fg-strong);
 }
 .row {
@@ -341,16 +371,15 @@ aside {
   margin-left: auto;
 }
 #new,
-aside footer button {
+#prefsBtn {
+  --btn-height: var(--btn-large);
   justify-content: flex-start;
-  min-height: var(--size-large);
   padding-inline: var(--inset);
   font-size: var(--fs-body);
   flex: none;
 }
 #new {
   margin: var(--inset) var(--inset) 0;
-  padding-inline: calc(var(--inset) - 1px);
 }
 #new svg {
   width: var(--icon-md);
@@ -407,7 +436,7 @@ aside footer {
   padding-block: var(--inset) calc(var(--inset) + var(--safe-bottom));
   border-top: 1px solid var(--divider);
 }
-aside footer button {
+#prefsBtn {
   width: 100%;
   font-weight: var(--fw-regular);
 }
@@ -602,16 +631,16 @@ input::placeholder {
   margin-left: auto;
 }
 #preview[aria-pressed='true'] {
-  background: var(--bg-selected);
+  background-color: var(--bg-selected);
   color: var(--fg-strong);
 }
 #send {
-  background: var(--bg-primary);
+  background-color: var(--bg-primary);
   color: var(--fg-primary);
   border-radius: 50%;
 }
 #send:enabled:hover {
-  background: var(--bg-primary-hover);
+  background-color: var(--bg-primary-hover);
 }
 #send:disabled {
   cursor: not-allowed;
@@ -626,7 +655,7 @@ input::placeholder {
 }
 #attachments button {
   max-width: 100%;
-  background: var(--bg-control);
+  background-color: var(--bg-control);
   outline-offset: var(--focus-inset);
 }
 #attachments svg {
