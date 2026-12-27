@@ -7,12 +7,12 @@
     });
     const control = password.input;
     control.autocomplete = 'off';
-    return { ...ui.createField(password.root, { label, showLabel }), control, value: () => control.value.trim() };
+    return { ...ui.createField(password.root, { label, showLabel }), label, control, value: () => control.value.trim() };
   }
 
   function singleField(label, placeholder = label) {
     const control = Object.assign(input(placeholder), { autocomplete: 'off', ariaLabel: label });
-    return { ...ui.createField(control), control, value: () => control.value.trim() };
+    return { ...ui.createField(control), label, control, value: () => control.value.trim() };
   }
 
   function credentialLabel(p) {
@@ -103,21 +103,20 @@
         changed();
         revealProvider();
         finish();
-        toast('已连接 · ' + p.name, 'success');
       }, 650);
     }
 
     function disconnect() {
       const oauth = p.connection === '账号授权';
-      const impact = p.models.includes(preferred) ? '默认模型将暂不可用。' : '';
+      const impact = p.models.includes(preferred) ? '重新连接前无法使用默认模型。' : '';
       const removal = p.custom
         ? '密钥与请求头将被移除。'
         : oauth
-          ? '仅移除本机凭据，服务商侧授权不受影响。'
-          : '仅移除本机凭据。';
+          ? '将删除本机凭据，不撤销服务商授权。'
+          : '将删除本机凭据。';
       ui.openConfirmDialog({
         title: '断开与 ' + p.name + ' 的连接？',
-        description: removal + '模型设置将保留。' + impact,
+        description: removal + '保留模型设置。' + impact,
         onConfirm() {
           p.connection = '';
           if (p.custom) p.headers = [];
@@ -127,7 +126,6 @@
           changed();
           revealProvider();
           finish();
-          toast('已断开 · ' + p.name);
         },
       });
     }
@@ -203,9 +201,12 @@
         variant: 'primary',
         onClick() {
           const missing = entries.find(entry => !entry.value());
-          if (missing) return missing.fail('此项为必填项');
-          if (secret && (/^[!$]|\s/.test(entries[0].value()) || entries[0].value() === 'error')) {
-            return entries[0].fail('凭据格式无效');
+          if (missing) return missing.fail('请填写' + (/^[A-Za-z]/.test(missing.label) ? ' ' : '') + missing.label);
+          if (secret) {
+            const value = entries[0].value();
+            if (/^[!$]/.test(value)) return entries[0].fail('不能以 ! 或 $ 开头');
+            if (/\s/.test(value)) return entries[0].fail('不能包含空格或换行');
+            if (value === 'error') return entries[0].fail(methodName + ' 无效');
           }
           complete(methodName, submit);
         },
@@ -273,8 +274,8 @@
         const submitCallback = button('提交', {
           onClick() {
             const val = callbackInput.value();
-            if (!val) return callbackInput.fail('此项为必填项');
-            if (val.length < 6) return callbackInput.fail('格式无效');
+            if (!val) return callbackInput.fail('请输入回调地址或授权码');
+            if (val.length < 6) return callbackInput.fail('回调地址或授权码至少需要 6 个字符');
             complete('账号授权', submitCallback);
           },
         });
@@ -294,7 +295,7 @@
     function showCopyCodeAuth(onBack) {
       const authUrl = 'https://claude.ai/oauth/authorize?response_type=code&state=' + crypto.randomUUID().slice(0, 8);
       const actionPair = box('login-action-pair',
-        button('打开授权页', { icon: 'externalLink', onClick: () => toast('已打开授权页') }),
+        button('填写授权码', { icon: 'edit', onClick: () => codeEntry.control.focus() }),
         ui.createCopyButton(() => authUrl, { label: '复制链接', textButton: true }),
       );
       const codeEntry = secretField('授权码', false, '授权码');
@@ -302,8 +303,8 @@
         variant: 'primary',
         onClick() {
           const val = codeEntry.value();
-          if (!val) return codeEntry.fail('此项为必填项');
-          if (val.length < 6) return codeEntry.fail('授权码无效');
+          if (!val) return codeEntry.fail('请输入授权码');
+          if (val.length < 6) return codeEntry.fail('授权码至少需要 6 个字符');
           complete('账号授权', submitBtn);
         },
       });
@@ -403,9 +404,7 @@
     // ── Connected Management ───────────────────────────────────────────────
     function showManagement() {
       const isOAuth = p.connection === '账号授权';
-      const rows = [
-        row('凭据来源', el('span', 't-value', p.custom ? '自定义配置' : '本机凭据')),
-      ];
+      const rows = [];
       if (p.custom) {
         rows.push(
           row('接口协议', el('span', 't-value', p.protocol || '—')),
@@ -433,11 +432,11 @@
           }
         },
       });
-      rows.push(row(p.custom ? '服务商配置' : isOAuth ? '账号授权' : keyName, updateBtn));
+      rows.push(row(p.custom ? '服务商配置' : '认证方式', updateBtn));
 
       if (!p.custom && hasOAuth && hasKey) {
         const switchToOAuth = !isOAuth;
-        rows.push(row('认证方式', button(switchToOAuth ? '切换为账号登录' : '切换为 ' + keyName, {
+        rows.push(row('其他登录方式', button(switchToOAuth ? '改用账号登录' : '改用 ' + keyName, {
           onClick: () => (switchToOAuth ? startOAuth(showManagement) : startCredentials(showManagement, '保存')),
         })));
       }

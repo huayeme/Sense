@@ -40,9 +40,9 @@ const capabilityTypes = {
   reasoning:['brain','思考',i18n.models.reasoning],
   classifier:['layers','分类','分类器'],
 };
-function capabilityIcon(key,reserved=false) {
+function capabilityIcon(key) {
   const [glyph,label,hint] = capabilityTypes[key];
-  return iconText(glyph,label + (reserved ? '（预留）' : ''),hint);
+  return iconText(glyph,label,hint);
 }
 function capabilitiesFor(model) {
   const keys = ['text'];
@@ -57,13 +57,11 @@ const onLine = nodes => same(nodes.map(midY));
 
 // Only surface actual regressions. Recheck after filtering and responsive changes.
 function watchLayout(root, inspect) {
-  const warning = el('p','pv-warning');
-  warning.setAttribute('role','status');
+  let lastIssue;
   function update() {
     const issue = inspect(root);
-    if (!issue) { warning.remove(); return; }
-    warning.textContent = '布局偏差 · ' + issue;
-    if (!warning.isConnected) root.after(warning);
+    if (issue && issue !== lastIssue) console.warn(issue, root);
+    lastIssue = issue;
   }
   measurements.push(update);
   new ResizeObserver(update).observe(root);
@@ -83,11 +81,6 @@ function checkLists(root) {
     const b = groups[1][i];
     return b && (!same([rect(a).top,rect(b).top]) || !same([rect(a).bottom,rect(b).bottom]));
   })) return '并排列表的对应行上下边界未对齐';
-}
-
-function checkHelp(root) {
-  if (root.closest('details') || root.querySelector('details,[aria-expanded]') ||
-      !root.lastElementChild?.getClientRects().length) return '简短说明应直接可见';
 }
 
 function checkProviders(root) {
@@ -114,8 +107,8 @@ function checkProviders(root) {
 
 // Insert provider preview
 
-section('guide','控件对照','layers');
-const board = sheet('control','用途','实际组件','实测宽 × 高');
+section('guide','控件尺寸','layers');
+const board = sheet('control','用途','控件','宽 × 高');
 function specimen(name,node,target = node,fill = false) {
   const size = metric(output => {
     const rect = target.getBoundingClientRect();
@@ -127,14 +120,15 @@ function specimen(name,node,target = node,fill = false) {
 const save = simulate(button('保存',{variant:'primary'}));
 const saveBusy = button('保存',{variant:'primary',loading:true});
 const login = simulate(accessSubmit('登录'));
-const password = ui.createAccessPasswordInput({placeholder:'输入站点密码'});
-const regularInput = input('输入显示名称','林予');
+const password = ui.createAccessPasswordInput();
+const regularInput = input('显示名称','林予');
 const selectDemo = ui.createSelect({label:'主题模式',value:'浅色',options:themes}).root;
 const segmented = ui.createSegmented({label:'主题模式',value:'浅色',options:options(['浅色','深色'])}).root;
-specimen('保存',save);
+specimen('主按钮',save);
 specimen('保存中',saveBusy);
-specimen('登录',login);
-specimen('登录密码',password.root,password.input);
+specimen('登录按钮',login);
+password.input.ariaLabel = '站点密码';
+specimen('站点密码',password.root,password.input);
 specimen('普通输入',regularInput);
 specimen('下拉选择',selectDemo,selectDemo,true);
 specimen('分段选择',segmented,segmented,true);
@@ -153,10 +147,10 @@ measurements.push(() => {
   const [a,b] = compare.querySelectorAll('button');
   deltaLabel.textContent = widthDelta(deltaLabel,a,b);
 });
-chapter.append(board,subhead('加载时保持原位'),compare);
+chapter.append(board,subhead('加载前后'),compare);
 
 section('type','文字层级','fileCode');
-const typeSheet = sheet('font','用途','实际效果','字号 / 行高 · px','字重与颜色');
+const typeSheet = sheet('font','用途','文字','字号 / 行高 · px','字重与颜色');
 for (const [label,name,example] of [
   ['页面标题','title','账户与常规'],['面板标题','heading','对话设置'],['分区标题','section','界面与阅读'],
   ['字段名','label','上下文'],['参数值','value','1M'],['正文','body','显示思考过程'],
@@ -186,7 +180,7 @@ function colorValue(key) {
   return getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim().toUpperCase();
 }
 section('color','颜色与对比度','palette');
-const palette = sheet('color','用途','前景','背景','实测对比度');
+const palette = sheet('color','用途','前景','背景','对比度');
 function swatch(key) {
   return box('pv-inline',colorChip(key),metric(() => colorValue(key)));
 }
@@ -206,24 +200,24 @@ for (const [label,fg,bg,limit = 4.5] of [
 chapter.append(palette);
 
 section('space','留白与尺寸','expand');
-const gaps = sheet('space-row','间距','图示','规范用途');
+const gaps = sheet('space-row','间距','图示','用途');
 for (const [n,label] of [[4,'字段名与说明、控件与错误提示、相邻菜单项'],[8,'图标与文字、同组按钮、设置行上下内边距'],
   [12,'输入框和按钮左右内边距、相邻表单字段'],[16,'正文与操作区、移动端面板内边距'],
   [24,'相邻分区、桌面面板内边距'],[32,'独立章节的上下留白']]) {
   const bar = spaceBar(n/4);
   gaps.append(record('space-row',mono(n+' px'),bar,label));
 }
-chapter.append(gaps,subhead('按内容选宽度'));
+chapter.append(gaps,subhead('输入框宽度'));
 const sizes = box('sizes');
-for (const [name,width,kind,value,mode] of [
-  ['重试次数',96,'brief','3','numeric'],['上下文窗口',136,'short','1280000','numeric'],
-  ['计费单价',136,'short','0.00125','decimal'],['显示名称',280,'regular','林予','text'],
-  ['接口地址',568,'long','https://api.example.com/v1','url'],
+for (const [name,kind,value,mode] of [
+  ['重试次数','brief','3','numeric'],['上下文窗口','short','1280000','numeric'],
+  ['计费单价','short','0.00125','decimal'],['显示名称','regular','林予','text'],
+  ['接口地址','long','https://api.openai.com/v1','url'],
 ]) {
   const field = input(name,value);
   field.inputMode = mode;
   if (kind === 'brief') field.maxLength = 6;
-  const readout = metric(() => '目标 ' + width + ' px  ·  实测 ' + px(field.getBoundingClientRect().width) + ' px');
+  const readout = metric(() => px(field.getBoundingClientRect().width) + ' px');
   sizes.append(box('size-row',el('span','t-label pv-field-name',name),box('field-sample',box('stretch ' + kind,field),readout)));
 }
 chapter.append(sizes);

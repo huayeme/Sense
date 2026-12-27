@@ -1,5 +1,5 @@
 // All changes live only in this document. No credentials or network requests.
-section('forms-preview','服务商与模型','settings');
+section('models','服务商与模型','settings');
 const preview = (() => {
   const page = chapter;
   const directory = window.previewProviders;
@@ -128,7 +128,7 @@ const preview = (() => {
       page.classList.remove('show-models');
     }
     page.scrollIntoView({block:'start'});
-    if (location.hash !== '#forms-preview') location.hash = 'forms-preview';
+    if (location.hash !== '#' + page.id) location.hash = page.id;
     revealProvider();
     if (connect && p?.connection) openConnection(p);
   }
@@ -167,7 +167,6 @@ const preview = (() => {
     filterButton.setAttribute('aria-pressed',String(filter !== '全部模型'));
     const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
     if (p.protocol) toolbar.append(button('添加模型',{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
-    if (!p.protocol) details.append(caption(p.id === 'typesafe' ? '此服务商只提供分类器，暂无对话模型。' : '追加模型需要接口地址和协议，请添加自定义服务商。'));
     const totals = caption(count(p));
     const activeFilter = button(filter,{icon:'close',variant:'ghost',onClick:()=>setFilter('全部模型')});
     const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
@@ -184,8 +183,7 @@ const preview = (() => {
       activeFilter.setLabel(filter+' · '+result.length);
       list.replaceChildren();
       if (!result.length) {
-        list.append(ui.createEmptyState({title:!p.models.length ? '暂无对话模型' : '没有符合条件的模型',
-          subtitle:!p.protocol ? '可添加自定义服务商。' : '试试其他名称或调整筛选条件。'}));
+        list.append(ui.createEmptyState({title:p.models.length ? '没有符合条件的模型' : '暂无对话模型'}));
       }
       for (const m of result.slice(0,listLimit)) {
         const enabled = !!m.enabled;
@@ -201,7 +199,7 @@ const preview = (() => {
           };
           if (!next && preferred === m) {
             toggle.input.checked = true;
-            ui.openConfirmDialog({title:'停用默认模型？',description:m.name + ' 将从对话选择器中移除，同时清除默认模型。',onConfirm:apply});
+            ui.openConfirmDialog({title:'停用 '+m.name+'？',description:'停用后将清除默认模型设置。',onConfirm:apply});
           } else apply();
         }});
         const controls = [];
@@ -211,19 +209,16 @@ const preview = (() => {
         const badges = m.manual ? ['手动添加'] : [];
         const actions = [];
         if (enabled) {
-          const use = button(picked === m ? '当前对话使用中' : '用于当前对话',{disabled:picked===m,onClick:()=>{
+          const use = button(picked === m ? '当前模型' : '用于当前对话',{disabled:picked===m,onClick:()=>{
             picked = m;
             changed();
             renderList(true);
-            toast('已用于当前对话 · '+m.name,'success');
           }});
           const save = button(preferred === m ? '取消默认' : '设为默认',{variant:'ghost',onClick:()=>{
             preferred = preferred === m ? undefined : m;
             changed();
             renderList(true);
-            toast(preferred ? '已设为默认模型 · '+m.name : '已取消默认模型','success');
           }});
-          if (preferred === m) badges.push('默认');
           actions.push(use,save);
         }
         const record = summaryCard({
@@ -236,7 +231,7 @@ const preview = (() => {
         record.dataset.modelId = m.id;
         list.append(record);
       }
-      if (result.length>listLimit) list.append(button('加载更多模型（剩余 '+(result.length-listLimit)+'）',{onClick:()=>{
+      if (result.length>listLimit) list.append(button('加载更多（剩余 '+(result.length-listLimit)+' 个）',{onClick:()=>{
         listLimit += 24;
         renderList(true);
       }}));
@@ -269,7 +264,7 @@ const preview = (() => {
             show(p,hit ? value : '');
           }}));
         }
-        if (!list.length) results.append(ui.createEmptyState({title:'未找到匹配项',subtitle:'可以添加自定义服务商。'}));
+        if (!list.length) results.append(ui.createEmptyState({title:'未找到服务商或模型'}));
       }
       body.append(box('provider-tools',box('search-slot',search.root),custom),results);
       render(q);
@@ -280,22 +275,23 @@ const preview = (() => {
   function field(label,value='',placeholder='',inputMode='text') {
     const control = Object.assign(input(placeholder,String(value)),{inputMode,ariaLabel:label});
     const field = ui.createField(control,{label,showLabel:true});
-    return {...field,control,value:()=>control.value.trim()};
+    return {...field,label,control,value:()=>control.value.trim()};
   }
   function modelForm(parent,provider,model,prefill=false) {
-    const id = field('模型 ID',model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''),'服务商提供的模型 ID');
+    const id = field('模型 ID',model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''));
     const name = field('显示名称',model?.name,'留空使用模型 ID');
     const context = field('上下文上限',model?.contextWindow ?? 128000,'','numeric');
     const output = field('最大输出',model?.maxTokens ?? 8192,'','numeric');
     const image = ui.createSwitchRow('图片',{checked:model?.image});
     const thinking = ui.createSwitchRow('支持思考',{checked:model?.thinking});
-    const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','未提供','decimal')]);
+    const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','','decimal')]);
     parent.append(fieldGrid([id.root,name.root,context.root,output.root]),
       fieldGrid([image.root,thinking.root]),el('span','t-label','基础单价 · '+rateUnit),
       fieldGrid(rates.map(([,field])=>field.root),true));
     return (batch=[]) => {
-      if (batch.some(item=>item.id===id.value())) return id.fail('同批次已有此模型');
-      if (!id.value() || /\s/.test(id.value())) return id.fail('模型 ID 必填，不能包含空格');
+      if (batch.some(item=>item.id===id.value())) return id.fail('模型 ID 重复');
+      if (!id.value()) return id.fail('模型 ID 不能为空');
+      if (/\s/.test(id.value())) return id.fail('模型 ID 不能包含空格');
       if (provider?.models.some(m=>m!==model && m.id === id.value())) return id.fail('该服务商已有此模型');
       for (const f of [context,output]) {
         if (!Number.isSafeInteger(Number(f.value())) || Number(f.value())<=0) return f.fail('请输入正整数');
@@ -405,9 +401,13 @@ const preview = (() => {
       function sync() {
         const keepHeaders = prev.length && !moved();
         const needsKey = auth==='API Key';
-        key.control.placeholder = keep() ? '留空保留原密钥' : '';
+        key.control.placeholder = keep() ? '留空则保留原密钥' : '';
         keyArea.replaceChildren(...(connect && needsKey ? [key.root] : []));
-        warning.textContent = moved() ? '接口地址或协议已更改，请重新填写密钥和请求头。' : '';
+        const reset = [];
+        if (needsKey && provider?.auth === 'API Key') reset.push('密钥');
+        if (prev.length) reset.push('请求头');
+        warning.textContent = connect && moved() && reset.length
+          ? '接口已更改，请重新填写' + reset.join('和') + '。' : '';
         const editable = !keepHeaders || replace;
         headers.replaceChildren(box('provider-between',el('span','t-label','自定义请求头'),...(editable ? [add] : [])),
           ...(keepHeaders ? [replaceSwitch.root] : []),...(editable ? [headerList] : []));
@@ -427,14 +427,15 @@ const preview = (() => {
         if (!name.value()) return name.fail('请填写服务商名称');
         if (directory.some(p=>p!==provider && p.name.toLowerCase()===name.value().toLowerCase())) return name.fail('服务商名称已存在');
         const url = URL.canParse(endpoint.value()) && new URL(endpoint.value());
-        if (!url || !['http:','https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
-          return endpoint.fail('请填写有效的 HTTP 或 HTTPS 接口地址，不含凭证、查询参数或片段');
+        if (!url || !['http:','https:'].includes(url.protocol)) return endpoint.fail('请输入 HTTP 或 HTTPS 地址');
+        if (url.username || url.password) return endpoint.fail('地址不能包含用户名或密码');
+        if (url.search || url.hash) return endpoint.fail('地址不能包含查询参数或片段');
         if (auth==='API Key' && connect && !keep() && !key.value()) return key.fail('请填写密钥或选择无需密钥');
         const names = [];
         if (prev.length && !replace && !moved()) names.push(...prev);
         else for (const {name,value} of entries.values()) {
           if (!/^[!#$%&'*+.^_|~\w-]+$/.test(name.value())) return name.fail('请填写有效的请求头名称');
-          if (names.some(n=>n.toLowerCase()===name.value().toLowerCase())) return name.fail('名称重复');
+          if (names.some(n=>n.toLowerCase()===name.value().toLowerCase())) return name.fail('请求头名称重复');
           if (!value.value()) return value.fail('请填写请求头值');
           names.push(name.value());
         }
@@ -446,11 +447,10 @@ const preview = (() => {
         close();
         show(p);
         changed();
-        toast(connect ? '已连接 · '+p.name : '配置已保存，尚未连接','success');
       }});
       const remove = provider && button('删除服务商',{variant:'destructive',onClick:()=>ui.openConfirmDialog({
-        title:'删除 '+provider.name+'？',description:'将移除该服务商和 '+provider.models.length+' 个模型。'+
-          (provider.models.includes(preferred) ? '默认模型将清除。' : ''),onConfirm() {
+        title:'删除 '+provider.name+'？',description:'将同时删除 '+provider.models.length+' 个模型的配置。'+
+          (provider.models.includes(preferred) ? '默认模型设置也将清除。' : ''),onConfirm() {
           if (provider.models.includes(preferred)) preferred = undefined;
           if (provider.models.includes(picked)) picked = undefined;
           directory.splice(directory.indexOf(provider),1);
@@ -465,9 +465,7 @@ const preview = (() => {
 
   function editModel(p,m) {
     editorModal((m ? '编辑模型' : '添加模型')+' · '+p.name,(body,close,cancel,mark)=>{
-      const section = ui.createFormSection('模型信息',{subtitle:'沿用 '+p.name+' 的连接 · '+p.protocol});
-      body.append(section);
-      const read = m ? modelForm(section,p,m) : modelBatch(body,p,mark);
+      const read = m ? modelForm(body,p,m) : modelBatch(body,p,mark);
       const submit = button('保存',{variant:'primary',onClick:()=>{
         const values = read();
         if (!values) return;
@@ -482,10 +480,9 @@ const preview = (() => {
         const target = m || values[0];
         const record = [...details.querySelectorAll('[data-model-id]')].find(node=>node.dataset.modelId===target.id);
         record?.scrollIntoView({block:'nearest',container:'nearest'});
-        toast(m ? '模型已更新' : '已添加 '+values.length+' 个模型','success');
       }});
       const remove = m && button('删除模型',{variant:'destructive',onClick:()=>ui.openConfirmDialog({
-        title:'删除 '+m.name+'？',description:'从 '+p.name+' 移除此模型。'+(preferred===m ? '默认模型将清除。' : ''),onConfirm() {
+        title:'从 '+p.name+' 删除 '+m.name+'？',description:preferred===m ? '默认模型设置也将清除。' : '',onConfirm() {
           if (preferred===m) preferred = undefined;
           if (picked===m) picked = undefined;
           p.models.splice(p.models.indexOf(m),1);

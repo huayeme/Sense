@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sense · 界面规范与组件对照</title>
+<title>Sense</title>
 <link rel="icon" href="sense.svg">
 <script>
 const compactScreen = matchMedia("(max-width: 53.75em)");
@@ -16,11 +16,11 @@ compactScreen.addEventListener('change',syncScreen);
 <body>
 <div id="gallery">
   <header class="mast pv-bar"><div class="wrap mast-inner">
-    <div class="pv-brand"><img width="24" height="24" src="sense.svg" alt="">Sense<small>界面规范与组件对照</small></div>
+    <div class="pv-brand"><img width="24" height="24" src="sense.svg" alt="">Sense</div>
     <div id="theme"></div>
     <div id="mobile-nav"></div>
   </div></header>
-  <div class="wrap layout"><nav id="toc" class="pv-nav" aria-label="组件目录"></nav><main id="catalog"></main></div>
+  <div class="wrap layout"><nav id="toc" class="pv-nav" aria-label="目录"></nav><main id="catalog"></main></div>
 </div>
 <script type="module">
 import { box, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
@@ -35,6 +35,7 @@ import { ICONS, ICON_GROUPS } from 'sense/icons/index.ts';
 import { i18n } from 'sense/i18n/index.ts';
 import markedCjkFriendly from 'marked-cjk-friendly';
 window.markedCjkFriendly = markedCjkFriendly;
+i18n.markdown.viewer = '查看图片';
 
 if (new URLSearchParams(location.search).has('mobile')) {
   const frame = document.createElement('iframe');
@@ -53,7 +54,7 @@ const line = (...items) => box('line', ...items);
 const stack = (...items) => box('stack', ...items);
 const pair = (...items) => box('pair', ...items);
 const caption = text => el('span', 't-caption', text);
-const input = (placeholder, value = '', disabled = false) => Object.assign(ui.createInput(), { placeholder, value, disabled, ariaLabel: placeholder });
+const input = (placeholder, value = '', disabled = false) => Object.assign(ui.createInput(), { placeholder, value, disabled, ariaLabel: placeholder || null });
 const options = labels => labels.map(label => ({ label, value: label }));
 const themes = options(['跟随系统', '浅色', '深色']);
 const system = matchMedia('(prefers-color-scheme: dark)');
@@ -71,7 +72,7 @@ document.getElementById('mobile-nav').append(
     trigger:event.currentTarget,value:current,groups:[{items:themes}],
     onSelect:({value})=>{themeSwitch.setValue(value);setTheme(value);},
   })}),
-  icon('menu',{label:'组件目录',onClick:event=>ui.openPopoverMenu({
+  icon('menu',{label:'目录',onClick:event=>ui.openPopoverMenu({
     trigger:event.currentTarget,value:toc.querySelector('[aria-current]')?.hash,
     groups:[{items:[...toc.children].map(a=>({value:a.hash,label:a.textContent}))}],
     onSelect:({value})=>{location.hash=value;},
@@ -114,34 +115,33 @@ sample('带图标', action('新建对话', undefined, {icon:'newChat'}), action(
   action('导出', 'ghost', {icon:'download'}), action('删除', 'destructive', {icon:'trash', onClick:remove}));
 sample('图标按钮', icon('sidebar', {label:'侧栏', onClick:demo}), icon('search', {label:'搜索', onClick:search}),
   copy(), icon('edit', {label:'编辑', onClick:editor}), icon('settings', {label:'设置', onClick:settings}),
-  icon('moreHorizontal', {label:'更多', onClick:menu}), icon('trash', {label:'禁用', variant:'destructive', disabled:true}));
+  icon('moreHorizontal', {label:'更多', onClick:menu}), icon('trash', {label:'删除', variant:'destructive', disabled:true}));
 sample('登录按钮', ...[{}, {loading:true}, {disabled:true}].map(state => {
   const btn = accessSubmit('登录');
   btn.setLoading(!!state.loading);
   if (state.disabled) btn.disabled = true;
   return simulate(btn);
 }));
-chapter.append(subhead('宽度与位置'));
-sample('长短文案',line(simulate(button('保存',{variant:'primary'})),simulate(button('保存并继续编辑',{variant:'primary'}))));
-sample('同组操作',ui.createActionBar({right:[action('取消'),simulate(button('保存',{variant:'primary'}))]}));
+sample('保存选项',line(simulate(button('保存',{variant:'primary'})),simulate(button('保存并继续编辑',{variant:'primary'}))));
+sample('表单操作',ui.createActionBar({right:[action('取消'),simulate(button('保存',{variant:'primary'}))]}));
 
 section('inputs', '输入与选择', 'sliders');
-sample('输入框', pair(input('输入显示名称'), input('显示名称', 'Sense')));
+sample('输入框', pair(input('显示名称'), input('显示名称', 'Sense')));
 sample('禁用与错误', pair(input('显示名称', 'Sense', true), invalid()));
 function invalid() {
-  const control = input('输入模型 ID');
+  const control = input('模型 ID');
   const field = ui.createField(control);
-  field.setError('请输入模型 ID');
-  control.oninput = () => field.setError(control.value.trim() ? '' : '请输入模型 ID');
+  field.setError('模型 ID 不能为空');
+  control.oninput = () => field.setError(control.value.trim() ? '' : '模型 ID 不能为空');
   return field.root;
 }
-sample('密码与搜索', pair(ui.createPasswordInput({placeholder:'输入 API Key'}).root, ui.createSearchInput({value:'DeepSeek'}).root));
+sample('密码与搜索', pair(ui.createPasswordInput({placeholder:'API Key'}).root, ui.createSearchInput({value:'DeepSeek'}).root));
 sample('登录表单', pair(...['站点密码','确认密码'].map(label =>
-  ui.createField(ui.createAccessPasswordInput({placeholder:'输入' + label}).root, {label, showLabel:true}).root)));
-sample('多行输入', Object.assign(ui.createTextarea(), { placeholder:'输入会话提示词…', ariaLabel:'会话提示词' }));
+  ui.createField(ui.createAccessPasswordInput().root, {label, showLabel:true}).root)));
+sample('多行输入', Object.assign(ui.createTextarea(), { placeholder:'会话提示词', ariaLabel:'会话提示词' }));
 sample('只读与复制', ui.createCopyableText({label:'目录', text:'~/Documents/Sense', copyLabel:'复制目录', fallbackMessage:'请手动复制'}));
 sample('开关', ...[false,true].flatMap(disabled => [false,true].map(checked => ui.createSwitch({label:'开关', checked, disabled}).root)));
-sample('复选框', ...['未选','已选','部分','禁用'].map((caption, i) => {
+sample('复选框', ...['未选','已选','部分选中','禁用'].map((caption, i) => {
   const check = ui.createSelectionCheckbox({label:caption, caption, onChange(){}});
   check.update({checked:i === 1, indeterminate:i === 2, disabled:i === 3});
   return check.root;
@@ -152,7 +152,7 @@ const models = preview.directory.map(p=>({label:p.name, providerId:p.id, value:p
 const select = disabled => ui.createSelect({label:'服务商', options:models, value:models[0].value, disabled}).root;
 sample('下拉选择', pair(select(false), select(true)));
 sample('键值对', ui.createKeyValueRow(input('请求头名称','X-Title'), input('请求头值','Sense'), icon('trash', {label:'移除',variant:'destructive',onClick:demo})));
-sample('行内表单', ui.createSectionForm(input('输入工作区路径'), [action('收藏', undefined, {icon:'star'}), button('切换', {type:'submit',variant:'primary'})], demo));
+sample('行内表单', ui.createSectionForm(input('工作区路径'), [action('收藏', undefined, {icon:'star'}), button('切换', {type:'submit',variant:'primary'})], demo));
 
 section('lists', '导航与列表', 'sidebar');
 const profile = {displayName:'林予'};
@@ -162,7 +162,7 @@ sample('侧栏标题', ui.createTopbar([el('span','t-heading','Sense')], [icon('
 sample('对话标题', ui.createTopbar([icon('sidebar',{label:'展开侧栏',onClick:demo}), el('span','t-heading','新对话')],
   [icon('search',{label:'搜索',onClick:search})], 'chat'));
 const sessions = ui.createGroup();
-const titles = ['公共组件整理','图标库 · 分支2','工作区设置','外观与阅读'];
+const titles = ['书房布局','书架尺寸 · 分支2','采光与照明','家具清单'];
 let active = 0;
 const rows = titles.map((name, i) => {
   const item = createSessionRow({mode:'sidebar', mobile:document.documentElement.hasAttribute('data-mobile'), onOpen() { active = i; syncSessions(); },
@@ -176,14 +176,14 @@ function syncSessions() {
     active:active === i, unread:i === 1 && active !== i, busyLabel:i === 2 ? '生成中' : undefined}));
 }
 syncSessions();
-const hits = ui.createGroup(...titles.map((title,i) => ui.createSearchItem({icon:'chat',title,detail:'最近对话',current:i === 0,onClick:search})));
+const hits = ui.createGroup(...titles.map((title,i) => ui.createSearchItem({icon:'chat',title,detail:['昨天','周二','周一','上周五'][i],current:i === 0,onClick:search})));
 const lists = box('gallery-columns',stack(el('span','t-label','会话列表'),sessions), stack(el('span','t-label','搜索结果'),hits));
 chapter.append(lists);
 watchLayout(lists,checkLists);
 const archived = createSessionRow({mode:'open',onOpen:demo});
-archived.sync({name:'已归档对话',meta:'昨天',active:true});
+archived.sync({name:'旧书分类',meta:'昨天',active:true});
 const selectable = createSessionRow({mode:'select'});
-selectable.sync({name:'已选对话',meta:'昨天',active:false});
+selectable.sync({name:'阅读计划',meta:'昨天',active:false});
 const check = ui.createSelectionCheckbox({label:'选择对话',onChange:value => selectable.select(value)});
 selectable.root.prepend(check.root);
 check.checked = true;
@@ -204,15 +204,15 @@ watchLayout(favorite,root => {
 });
 
 section('chat','对话与附件','chat');
-const note = new File(['Sense'], '会话记录.txt', {type:'text/plain'});
+const note = new File(['室内净高 240 厘米'], '书房尺寸.txt', {type:'text/plain'});
 const picture = new File([atob('sense.svg'.split(',')[1])], 'Sense.svg', {type:'image/svg+xml'});
-const quote = ui.createQuoteBar('怎样统一公共组件的视觉风格？', () => quote.setText(''));
-sample('引用', stack(ui.createQuoteBar('怎样统一公共组件的视觉风格？').root, quote.root));
+const quote = ui.createQuoteBar('书架能从门口搬进去吗？', () => quote.setText(''));
+sample('引用', stack(ui.createQuoteBar('门框内宽 80 厘米，高 210 厘米。').root, quote.root));
 sample('只读附件', ui.createAttachmentBar({files:[picture,note], readOnly:true}).root);
 function composer(mode) {
   const dropTarget = box('stretch');
   const attachments = ui.createAttachmentBar({above:true, files:mode === 'ready' ? [picture,note] : []});
-  const state = {draft:mode === 'ready' ? '帮我看看这两个文件' : '', placeholder:'有什么我可以帮你的吗？',
+  const state = {draft:mode === 'ready' ? '帮我看看这两个文件' : '', placeholder:'输入消息',
     archived:false, loading:mode === 'busy', waiting:mode === 'busy', blocked:mode === 'busy',
     running:mode === 'stop', compacting:false, canStop:true};
   const control = createComposer({dropTarget, attachments, empty:mode === 'empty',
@@ -235,7 +235,7 @@ function edit(text) {
   editBox.replaceChildren(ui.createInlineEditor({label:'编辑提问',text,
     onClose:() => edit(text),onSave:value => edit(value)}).root);
 }
-edit('怎样统一图标尺寸？');
+edit('书架在房间里能竖起来吗？');
 sample('编辑提问',editBox);
 const older = ui.createPageControl('加载更早的消息',demo);
 const newer = ui.createPageControl('加载更新的消息',demo);
@@ -245,9 +245,9 @@ sample('历史消息',pair(ui.createTimelinePlaceholder(true,demo),ui.createTime
 
 section('answer','回复与排版','fileText');
 setupMarkdown(chapter);
-const parts = [{role:'thinking',text:'先比较按钮、输入框和菜单的视觉状态。'},
+const parts = [{role:'thinking',text:'先核对书架的高度、深度和房间净高。'},
   ...['done','running','failed','stopped'].map((status,i) => ({role:'tool',name:['read','search','edit','write'][i],
-    args:{file:'example.txt'},status,text:['Sense','正在查找…','文件不存在','已停止'][i]}))];
+    args:{file:['书房尺寸.txt','家具清单.csv','安装计划.md','搬运路线.md'][i]},status,text:['室内净高 240 厘米','正在查找书架尺寸…','找不到文件','写入已停止'][i]}))];
 const appearance = {thinking:true, tools:'expanded'};
 const tools = stack(...activityPanels(parts,appearance));
 sample('思考与工具',tools);
@@ -259,14 +259,18 @@ watchLayout(tools,root => {
         !onLine([glyph,meta.parentElement])) return '工具状态图标的尺寸、位置或名称异常';
   }
 });
-sample('流式回复', line(...renderAnswer({pending:true,parts:[{role:'assistant',text:'正在生成回复'}]},appearance)));
+sample('流式回复', line(...renderAnswer({pending:true,parts:[{role:'assistant',text:'可以。书架竖起时，最高点离地约 222 厘米。'}]},appearance)));
 const markdown = [
-  '### 正文格式', '正文包含 **加粗**、*斜体*、~~删除线~~、行内代码 `color` 与公式 $a^2 + b^2 = c^2$。[^1]',
-  '> 引用内容保留左侧标记。', '- [x] 检查浅色主题\n- [ ] 检查深色主题',
-  '| 组件 | 默认 | 禁用 |\n| --- | --- | --- |\n| 按钮 | 保存 | 保存 |\n| 开关 | 开启 | 关闭 |',
-  '```javascript\nconst greeting = "你好，Sense";\nconsole.log(greeting);\n```',
-  '```mermaid\nflowchart LR\n A[输入] --> B[生成] --> C[回复]\n```',
-  '[^1]: 点击脚注可以回到正文。',
+  '### 书架安装', '书架可以在室内竖起，顶部还剩 **约 18 厘米**。[^1]',
+  '> 室内净高 240 厘米。',
+  '| 尺寸 | 长度 |\n| --- | ---: |\n| 书架高度 | 220 厘米 |\n| 书架深度 | 30 厘米 |',
+  '沿底边翻起时，最高点由侧面对角线决定：$d = \\sqrt{220^2 + 30^2} \\approx 222$。',
+  '用 `Math.hypot` 可以算出剩余空间：',
+  '```javascript\nconst clearance = 240 - Math.hypot(220, 30);\n```',
+  '安装顺序从~~先装层板~~改为*先固定柜体*。',
+  '- [x] 核对尺寸\n- [ ] 清空地面',
+  '```mermaid\nflowchart LR\n A[竖起书架] --> B[固定柜体] --> C[安装层板]\n```',
+  '[^1]: 按平整的天花板计算，未扣除吊灯高度。',
 ].join('\n\n');
 sample('Markdown', stack(...renderAnswer({parts:[{role:'assistant',text:markdown}]},appearance)));
 enhanceMarkdown(chapter);
@@ -275,16 +279,14 @@ section('forms','设置与表单','settings');
 function preferences() {
   return settingsPanel('界面与阅读', [row('主题模式',ui.createSegmented({value:'浅色',options:themes}).root),
     ui.createSwitchRow('显示问候语',{checked:true}).root,
-    ui.createSwitchRow('显示思考过程',{checked:false,description:'在回复中展示思考详情'}).root,
-    row('显示名称',input('名称','林予'),{compact:true}),
+    ui.createSwitchRow('显示思考过程',{checked:false}).root,
+    row('显示名称',input('','林予'),{compact:true}),
     row('系统提示词',button('编辑',{onClick:editor}))]);
 }
-const shortcuts = box('inline-help',el('span','t-body','快捷键'),caption('按 Esc 关闭当前弹窗，按 Tab 切换焦点。'));
-chapter.append(box('pv-frame',preferences()),shortcuts);
-watchLayout(shortcuts,checkHelp);
+chapter.append(box('pv-frame',preferences()));
 
 section('providers','服务商目录','cpu');
-const field = ui.createSearchInput({placeholder:'搜索服务商或模型…',onChange:renderProviders});
+const field = ui.createSearchInput({placeholder:'搜索服务商或模型',onChange:renderProviders});
 const directory = ui.createSearchDirectory('服务商',ui.createSearchToolbar(field.root,button('自定义服务商',{icon:'plus',onClick:()=>preview.editProvider()})));
 function renderProviders() {
   const list = preview.matches(field.input.value);
@@ -294,7 +296,7 @@ function renderProviders() {
       status:preview.status(p),meta:preview.count(p),onOpen:open,
       action:button(p.connection ? '管理' : '连接',{onClick:()=>preview.show(p,hit ? field.input.value : '',true)})});
   }));
-  if (!list.length) directory.results.append(ui.createEmptyState({title:'未找到匹配服务商'}));
+  if (!list.length) directory.results.append(ui.createEmptyState({title:'未找到服务商或模型'}));
   if (list.length>6) directory.results.append(button('查看全部 '+list.length+' 家服务商',{variant:'ghost',onClick:()=>preview.showDirectory(field.input.value)}));
   body.replaceChildren();
   for (const {provider:p,hit} of list.slice(0,3)) {
@@ -306,8 +308,8 @@ function renderProviders() {
 }
 chapter.append(directory.root);
 watchLayout(directory.results,checkProviders);
-chapter.append(box('library-heading',el('h3','t-section','表格与状态')));
-const body = tableBody(chapter,['服务商','模型','连接状态']);
+chapter.append(box('library-heading',el('h3','t-section','连接状态')));
+const body = tableBody(chapter,['服务商','模型','状态']);
 preview.subscribe(renderProviders);
 
 section('layers','弹层与反馈','layers');
@@ -318,14 +320,14 @@ function menu(event, rename = demo) {
     onSelect:item => item.value === 'rename' ? rename() : item.value === 'delete' ? remove() : demo()});
 }
 function search() {
-  ui.openGlobalSearchDialog({initialQuery:'组件',search(query) {
+  ui.openGlobalSearchDialog({initialQuery:'书架',placeholder:'搜索对话或消息',search(query) {
     return [{label:'对话',icon:'chat',items:titles.filter(t => t.includes(query)).map(title => ({title,detail:'最近对话'}))},
-      {label:'消息内容',icon:'fileText',items:['公共组件样式','组件交互状态'].filter(t => t.includes(query)).map(title => ({title,meta:'助手'}))}];
+      {label:'消息内容',icon:'fileText',items:['书架高度 220 厘米','书架应固定在墙上'].filter(t => t.includes(query)).map(title => ({title,meta:'助手'}))}];
   },onSelect:item => toast(item.title)});
 }
 function editor() {
   ui.openModal({title:'对话设置',background,canClose:async () => true,render(body,close,cancel) {
-    const field = Object.assign(ui.createTextarea(),{rows:8,placeholder:'输入提示词…',ariaLabel:'会话提示词'});
+    const field = Object.assign(ui.createTextarea(),{rows:8,ariaLabel:'会话提示词'});
     const section = ui.createFormSection('会话提示词',{actions:ui.createSwitch({label:'启用',checked:true,onChange:v => field.disabled = !v}).root});
     section.append(field);
     body.append(section);
@@ -338,31 +340,31 @@ const navigation = ui.createNavigationModal({title:'系统设置',background,act
     {id:'appearance',label:'外观',icon:'palette',dividerBefore:true},{id:'models',label:'服务商与模型',icon:'cpu'}],
   renderContent(body,id) {
     if (id === 'appearance') return body.append(preferences());
-    if (id === 'profile') return body.append(ui.createGroup(row('头像',avatar()),row('显示名称',input('名称','林予'))));
+    if (id === 'profile') return body.append(ui.createGroup(row('头像',avatar()),row('显示名称',input('','林予'))));
     body.append(ui.createGroup(row('默认模型',preview.defaultPicker()),row('服务商与模型',button('管理',{onClick:async () => {
       await navigation.requestClose();
       preview.show();
     }}))));
   }});
 sample('弹层',button('菜单',{icon:'chevronDown',onClick:menu}),button('全局搜索',{icon:'search',onClick:search}),
-  button('对话设置',{onClick:editor}),button('系统设置',{onClick:settings}),button('确认框',{onClick:remove}));
+  button('对话设置',{onClick:editor}),button('系统设置',{onClick:settings}),button('删除对话',{variant:'destructive',onClick:remove}));
 sample('轻提示',...['信息','成功','错误'].map((label,i) => button(label,{onClick:() =>
-  toast(['此功能暂未接入','提示词已保存','连接失败，请重试'][i],['info','success','error'][i])})));
+  toast(['已连接 '+preview.directory.filter(p=>p.connection).length+' 家服务商','提示词已保存','无法连接服务商'][i],['info','success','error'][i])})));
 sample('状态',ui.createSpinner('加载中'),ui.createStatus('正在加载…'),errorStatus('连接中断'),
   ...['','muted','accent','danger'].map(dot));
-sample('错误提示',errorBar('连接失败，请重试',button('重试',{onClick:demo})));
-sample('空状态',pair(ui.createEmptyState({title:'暂无已归档对话'}),ui.createEmptyState({icon:'plug',title:'暂无扩展与技能',subtitle:'未找到项目资源'})));
+sample('错误提示',errorBar('无法连接服务商',button('重试',{onClick:demo})));
+sample('空状态',pair(ui.createEmptyState({title:'暂无已归档对话'}),ui.createEmptyState({icon:'plug',title:'暂无扩展与技能'})));
 
 function library(id, title, glyph, groups, draw) {
   section(id, title, glyph);
   const entries = [];
   const count = caption('');
-  const filter = ui.createSearchInput({placeholder:'按名称筛选…',label:title,onChange:refresh});
-  const empty = ui.createEmptyState({title:'没有找到匹配图标'});
+  const filter = ui.createSearchInput({placeholder:'搜索图标',label:title,onChange:refresh});
+  const empty = ui.createEmptyState({title:'未找到图标'});
   chapter.append(box('pair',filter.root,line(count)));
   if (id === 'icons') {
-    chapter.append(box('capability-key',...Object.keys(capabilityTypes).map(key=>capabilityIcon(key,key === 'classifier'))));
-    const audit = metric(output => {
+    chapter.append(box('capability-key',...Object.keys(capabilityTypes).map(capabilityIcon)));
+    measurements.push(() => {
       const glyphs = [...background.querySelectorAll('svg.ui-glyph:not(.ui-provider-icon > svg)')]
         .filter(node => node.getClientRects().length);
       const expected = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -370,13 +372,11 @@ function library(id, title, glyph, groups, draw) {
         const {width,height} = node.getBoundingClientRect();
         return Math.abs(width - expected) > .5 || Math.abs(height - expected) > .5;
       });
-      output.classList.toggle('pv-delta',invalid.length > 0);
-      return '全页已显示的普通图标 · ' + glyphs.length + ' 处 · 目标 ' + expected + ' × ' + expected + ' px · 偏差 ' + invalid.length + ' 处';
+      if (invalid.length) console.warn('图标尺寸异常',invalid);
     });
-    chapter.append(box('guide-note t-caption',audit));
     new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) measure();
-    }).observe(audit);
+    }).observe(filter.root);
   }
   for (const {label,icons} of groups) {
     const grid = box('pv-tiles');
@@ -412,19 +412,19 @@ library('brands','服务商图标','server',[{label:'服务商',icons:Object.key
 
 section('sources','规范依据','bookmark');
 const references = box('references');
-for (const [name,url,detail] of [
-  ['Microsoft Fluent 2 · 文字','https://fluent2.microsoft.design/typography','参考 Web 端 12、14、16、20 px 的层级，中文标题增加行高。'],
-  ['Microsoft Fluent 2 · 布局','https://fluent2.microsoft.design/layout','采用 4 px 间距基准，按内容的关联程度分配留白。'],
-  ['Microsoft Fluent 2 · 输入框','https://fluent2.microsoft.design/components/web/react/core/input/usage/','用预期输入长度确定控件宽度。'],
-  ['Apple HIG · 按钮','https://developer.apple.com/design/human-interface-guidelines/buttons','同组操作通过样式体现主次。苹果建议至少 44 × 44 pt 的点按区域，Sense 移动端为单行控件选用 44 CSS px 高度。'],
-  ['Google Material 3 · 排版','https://m3.material.io/styles/typography/applying-type','按标题、正文、标签等用途选择文字样式。'],
-  ['Google Material 3 · 颜色','https://m3.material.io/styles/color/the-color-system/','前景与背景按角色配对，明暗主题一起检查。'],
-  ['Google Material 3 · 加载指示器','https://m3.material.io/components/loading-indicator/accessibility','转圈和所在按钮的底色需要足够的对比度。'],
-  ['WCAG 2.2 · 文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html','普通正文的最低对比度取 4.5∶1。'],
-  ['WCAG 2.2 · 非文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html','必要的状态图形与相邻颜色至少达到 3∶1。'],
+for (const [name,url] of [
+  ['Microsoft Fluent 2 · 文字','https://fluent2.microsoft.design/typography'],
+  ['Microsoft Fluent 2 · 布局','https://fluent2.microsoft.design/layout'],
+  ['Microsoft Fluent 2 · 输入框','https://fluent2.microsoft.design/components/web/react/core/input/usage/'],
+  ['Apple HIG · 按钮','https://developer.apple.com/design/human-interface-guidelines/buttons'],
+  ['Google Material 3 · 排版','https://m3.material.io/styles/typography/applying-type'],
+  ['Google Material 3 · 颜色','https://m3.material.io/styles/color/the-color-system/'],
+  ['Google Material 3 · 加载指示器','https://m3.material.io/components/loading-indicator/accessibility'],
+  ['WCAG 2.2 · 文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html'],
+  ['WCAG 2.2 · 非文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html'],
 ]) {
   const link = Object.assign(el('a','pv-link',name),{href:url,target:'_blank',rel:'noopener noreferrer'});
-  references.append(box('stack',link,caption(detail)));
+  references.append(link);
 }
 chapter.append(references);
 const chapters = [...catalog.children];

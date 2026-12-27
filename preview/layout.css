@@ -19,7 +19,6 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 .gallery-columns { gap:var(--sp-6); }
 .gallery-columns > .stack { gap:var(--sp-2); }
 .sample + .gallery-columns, .gallery-columns + .sample { margin-top:var(--sp-4); }
-.inline-help { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--sp-1) var(--sp-2); margin-top:var(--sp-4); }
 .capability-key { margin-top:var(--sp-4); gap:var(--sp-4); }
 .variants { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:var(--sp-2); justify-items:start; }
 .library-heading { justify-content:space-between; margin:var(--sp-6) 0 var(--sp-3); }
@@ -27,7 +26,6 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 .demo-slot { display:flex; align-items:center; gap:var(--sp-2); max-width:280px; min-width:0; }
 .demo-slot.fill { display:grid; grid-template-columns:minmax(0,1fr); }
 .references { display:grid; gap:var(--sp-3); }
-.guide-note { margin-top:var(--sp-3); }
 .short { max-width:var(--w-setting-short); }
 .brief { max-width:var(--w-count); }
 .regular { max-width:var(--w-setting-control); }
@@ -55,7 +53,7 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 }
 
 /* Service directory and connection screens. */
-#forms-preview { container:workspace / inline-size; }
+#models { container:workspace / inline-size; }
 .provider-titlebar, .provider-between, .provider-compact {
   display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); flex-wrap:wrap;
 }
@@ -98,7 +96,7 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
   .wide-only, .model-legend.filtered .totals-slot { display:none; }
   .provider-workspace { grid-template-columns:minmax(0,1fr); height:auto; overflow:visible; }
   .show-models .provider-titlebar, .show-models .provider-rail,
-  #forms-preview:not(.show-models) .provider-main, .provider-overview { display:none; }
+  #models:not(.show-models) .provider-main, .provider-overview { display:none; }
   .provider-choices { flex:auto; max-height:max(16rem,calc(100dvh - var(--mast) - 10rem)); margin:0; padding:0; }
   .provider-compact { display:flex; flex-wrap:nowrap; gap:var(--sp-2); }
   .login-brand, .login-stage-nav { display:none; }
