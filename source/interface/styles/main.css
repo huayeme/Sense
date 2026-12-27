@@ -327,6 +327,10 @@ svg {
   background-color: var(--bg-hover);
   color: var(--fg-strong);
 }
+.icon:enabled[aria-pressed='true'] {
+  background-color: var(--bg-selected);
+  color: var(--fg-strong);
+}
 .row {
   display: flex;
   align-items: center;
@@ -621,18 +625,11 @@ input::placeholder {
   flex-shrink: 2;
 }
 #bar #level {
-  max-width: 38%;
-}
-#bar:has(#preview[hidden]) #level {
   flex-shrink: 0;
 }
 #preview,
 #preview[hidden] + #send {
   margin-left: auto;
-}
-#preview[aria-pressed='true'] {
-  background-color: var(--bg-selected);
-  color: var(--fg-strong);
 }
 #send {
   background-color: var(--bg-primary);
@@ -669,6 +666,13 @@ input::placeholder {
   #bar button:not(.icon) {
     padding-inline: var(--sp-1);
   }
+  #bar:has(#level:not([hidden])) {
+    column-gap: var(--sp-1);
+    button:not(.icon) {
+      gap: var(--sp-1);
+      padding-inline: 2px;
+    }
+  }
   #bar .divider,
   #bar #model .logo,
   #bar #level svg:first-child {
@@ -692,7 +696,6 @@ input::placeholder {
     }
     #level {
       grid-column: 3 / -1;
-      max-width: 5em;
       justify-self: end;
     }
     #preview {

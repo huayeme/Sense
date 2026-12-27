@@ -252,9 +252,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.markdown .nowrap [data-act='wrap'] {
-  color: var(--fg-secondary);
-}
 /* 代码本身始终按实际宽度排版，只裁切外层视口。 */
 .markdown pre > code {
   display: block;
