@@ -1,4 +1,4 @@
-import { $, icon, esc } from './common.js';
+import { $, icon, esc, highlightTarget } from './common.js';
 function markdownLink(href, body, title) {
   let url;
   try {
@@ -387,8 +387,7 @@ export function markdownAction(e) {
       target.tabIndex = -1;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'center' });
-      if (!matchMedia('(prefers-reduced-motion:reduce)').matches)
-        target.animate([{ background: '#e0eee5' }, { background: 'transparent' }], 900);
+      highlightTarget(target);
     }
     return true;
   }

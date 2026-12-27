@@ -1,4 +1,4 @@
-import { $, esc, icon, saveState } from './common.js';
+import { $, esc, icon, highlightTarget, saveState } from './common.js';
 import { logo } from './providers.js';
 import { activityPanel, toggleActivity } from './activities.js';
 import { setupMarkdown, renderMarkdown, enhanceMarkdown, markdownAction, copyFeedback } from './markdown.js';
@@ -203,8 +203,10 @@ export function mountHome(dispatch) {
     enhanceMarkdown(stream);
   }
   function syncInput() {
-    box.style.height = 'auto';
-    box.style.height = box.scrollHeight + 'px';
+    if (!CSS.supports('field-sizing: content')) {
+      box.style.height = 'auto';
+      box.style.height = box.scrollHeight + 'px';
+    }
     $('#preview').hidden = !active.text.trim();
   }
   box.oninput = () => {
@@ -424,8 +426,10 @@ export function mountHome(dispatch) {
     if (page === 2 && !workspacePath) dispatch('workspace');
     if (focus) {
       const el = document.getElementById('opt-' + focus);
-      el?.scrollIntoView({ block: 'center' });
-      el?.animate([{ background: '#f8f0d7' }, { background: 'transparent' }], 1000);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        highlightTarget(el);
+      }
     }
   }
   $('#settings nav').onclick = (e) => {

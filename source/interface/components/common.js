@@ -46,6 +46,14 @@ export function $(selector) {
   return el;
 }
 
+// 跳到设置项或脚注时标出落点。减少动态效果时只短暂保留底色，不渐变。
+export function highlightTarget(target) {
+  target.animate(
+    { backgroundColor: ['var(--bg-selected)', 'transparent'] },
+    { duration: 1000, easing: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'step-end' : 'ease-out' }
+  );
+}
+
 export function saveState(message = '') {
   $('#save-state').textContent = message;
 }
