@@ -3,13 +3,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: var(--fs-control);
   line-height: 1.6;
   color: #535350;
   border: 1px solid #e3e3df;
   border-radius: 14px;
   overflow: clip;
-  background: #fff;
+  background: var(--bg);
 }
 .activity-row + .activity-row {
   border-top: 1px solid #ededea;
@@ -24,8 +24,8 @@
   border-radius: 0;
   gap: 10px;
   color: #61615b;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--fs-control);
+  line-height: 1.25rem;
 }
 .activity-head[aria-expanded='true'],
 .activity-head:enabled:hover {
@@ -53,7 +53,7 @@
   width: 13px;
   height: 13px;
   color: #8c8c85;
-  transition: transform 0.14s;
+  transition: transform var(--dur-control);
 }
 .activity-head[aria-expanded='true'] .disclosure svg {
   transform: rotate(90deg);
@@ -61,7 +61,7 @@
 .activity-head .name {
   flex: none;
   color: #373d46;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 .activity-head:hover .name {
   color: #141413;
@@ -77,7 +77,7 @@
 .activity-head .meta {
   margin-left: auto;
   color: #73736c;
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 .activity .status-mark {
   display: flex;
@@ -130,7 +130,7 @@
   line-height: 1.8;
 }
 .step .scope {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: #73736f;
   margin-bottom: 5px;
 }
@@ -159,8 +159,8 @@
   margin-top: 12px;
 }
 .step .location {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
   color: #696966;
   margin-bottom: 3px;
 }
@@ -172,13 +172,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 2;
-  font: 13px/1.65 var(--font-mono);
+  font: var(--fs-control)/var(--lh-message) var(--font-mono);
   margin: 0;
 }
 .step .snippet pre {
-  background: #fff;
+  background: var(--bg);
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 .step .diff {
   display: grid;
@@ -193,10 +193,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 .step .change::before {
-  font: 12px/1.5 var(--font-sans);
+  font: var(--fs-caption)/var(--lh-control) var(--font-sans);
   content: attr(aria-label);
   opacity: 0.93;
 }
@@ -219,7 +219,7 @@
   }
   .step pre,
   .step .change {
-    font-size: 12px;
+    font-size: var(--fs-caption);
   }
 }
 .activity,
@@ -277,7 +277,7 @@
 }
 .activity-head .name,
 .step .location {
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 .activity-head:enabled:hover {
   background: transparent;
@@ -310,7 +310,7 @@
   width: 100%;
   height: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 .step:has(.web-shot) {
   padding: 0;

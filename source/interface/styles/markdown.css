@@ -10,16 +10,16 @@
   margin-top: 10px;
 }
 .markdown :is(h1, h2, h3, h4, h5, h6) {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-heading);
   text-wrap: pretty;
 }
 .markdown h1 {
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 .markdown h2 {
-  font-size: 16px;
+  font-size: var(--fs-heading);
 }
 .markdown * + :is(h1, h2, h3, h4, h5, h6) {
   margin-top: 20px;
@@ -29,10 +29,10 @@
 }
 .markdown strong,
 .markdown th {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 .markdown a {
-  color: #2e6058;
+  color: var(--fg-link);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -76,7 +76,7 @@
 }
 .markdown code,
 .markdown pre {
-  font: 14px/1.65 var(--font-mono);
+  font: var(--fs-body)/var(--lh-message) var(--font-mono);
   tab-size: 2;
 }
 .markdown :not(pre) > code {
@@ -97,8 +97,8 @@
   padding: 4px 6px 0 15px;
   gap: 10px;
   color: #696965;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-control);
+  font-weight: var(--fw-medium);
 }
 .markdown .code-bar .icon {
   min-height: 32px;
@@ -115,7 +115,7 @@
   padding: 4px 15px 13px;
   color: #343431;
   white-space: pre;
-  line-height: 1.65;
+  line-height: var(--lh-message);
 }
 .markdown .hljs-comment,
 .markdown .hljs-quote {
@@ -176,7 +176,7 @@
   max-width: 100%;
   width: auto;
   height: auto;
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 /* Markdown */
 .markdown .katex {
@@ -207,7 +207,7 @@
 }
 .markdown sup a,
 .markdown .footnotes a[href^='#'] {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-decoration: none;
   padding: 0 2px;
 }
@@ -216,11 +216,11 @@
   padding-top: 10px;
   margin-top: 15px;
   color: #656560;
-  font-size: 13px;
+  font-size: var(--fs-control);
 }
 .markdown .footnotes h2 {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-control);
+  font-weight: var(--fw-medium);
 }
 .markdown .footnotes ol {
   padding-left: 20px;
@@ -280,7 +280,7 @@
 }
 .markdown .fold-toggle {
   width: 100%;
-  font-size: 13px;
+  font-size: var(--fs-control);
   gap: 5px;
   color: #575753;
   min-height: 36px;
@@ -294,7 +294,7 @@
   transform: rotate(180deg);
 }
 .markdown .code-frame.diagram {
-  background: white;
+  background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--border);
 }
 .markdown .diagram-scroll {
@@ -311,7 +311,7 @@
 }
 .markdown .diagram-note {
   display: block;
-  font-size: 13px;
+  font-size: var(--fs-control);
   padding: 4px 15px;
   color: #8c5135;
 }
@@ -320,7 +320,7 @@
   white-space: normal;
   text-align: left;
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-control);
   background: var(--soft);
   color: #51514c;
   gap: 7px;
@@ -331,7 +331,7 @@
   height: 16px;
 }
 .markdown .image-link small {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--gray);
   overflow-wrap: anywhere;
 }
@@ -370,12 +370,12 @@
   color: white;
   background: #ffffff18;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: var(--fs-control);
   font-variant-numeric: tabular-nums;
 }
 #image-view .diagram-sheet {
-  background: white;
-  border-radius: 8px;
+  background: var(--bg);
+  border-radius: var(--r-md);
 }
 #image-view button:focus-visible {
   outline-color: white;
