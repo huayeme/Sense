@@ -94,18 +94,6 @@
       };
     }
 
-    function choiceButton(glyph, title, onClick, featured = false) {
-      const btn = el('button', featured ? 'login-choice featured' : 'login-choice');
-      btn.type = 'button';
-      btn.append(
-        ui.iconEl(glyph, 'login-choice-lead'),
-        el('span', 'login-choice-title', title),
-        ui.iconEl('chevronRight', 'login-choice-arrow'),
-      );
-      btn.onclick = onClick;
-      return btn;
-    }
-
     function complete(method, triggerButton) {
       stop();
       triggerButton?.setLoading?.(true);
@@ -151,7 +139,7 @@
       const backLabel = onBack === showManagement ? '返回连接管理' : onBack ? '上一步' : '返回服务商列表';
       compact.replaceChildren(
         icon('arrowLeft', { label: backLabel, onClick: backFn }),
-        ui.providerIcon(p.id),
+        brandIcon(p.id, 'large'),
         box('provider-name', el('h3', 't-heading', p.name)),
       );
 
@@ -160,7 +148,7 @@
         topbar.append(icon('arrowLeft', { label: backLabel, onClick: onBack }));
       }
       const brand = box('login-brand',
-        ui.providerIcon(p.id, 'login-brand-icon'),
+        brandIcon(p.id, 'hero'),
         el('h3', 't-title', p.name),
       );
       const stage = box('login-stage', brand, ...contentNodes);
@@ -183,18 +171,18 @@
       const backFn = onBack || finish;
       compact.replaceChildren(
         icon('arrowLeft', { label: '返回模型管理', onClick: backFn }),
-        ui.providerIcon(p.id),
+        brandIcon(p.id, 'large'),
         box('provider-name', el('h3', 't-heading', p.name), caption(status(p))),
       );
 
-      const badge = box('ui-status', el('span', 'ui-dot'), status(p));
-      const heading = box('provider-heading connection-heading',
+      const badge = statusBadge(status(p));
+      const heading = box('provider-heading',
         icon('arrowLeft', { label: '返回模型管理', onClick: backFn }),
-        ui.providerIcon(p.id),
+        brandIcon(p.id, 'large'),
         el('h3', 't-heading', p.name),
         badge,
       );
-      const header = box('provider-between provider-overview connection-panel-header', heading);
+      const header = box('provider-between provider-overview pv-ruled-head', heading);
       flow.className = 'connection-flow is-panel';
       flow.replaceChildren(contentNode);
       details.replaceChildren(header, flow);
@@ -222,7 +210,6 @@
           complete(methodName, submit);
         },
       });
-      submit.classList.add('login-submit');
       entries.forEach((entry, i) => bindEnter(entry, submit, entries[i + 1]));
       renderStage([box('login-form', ...entries.map(entry => entry.root), submit)], onBack);
     }
@@ -260,21 +247,20 @@
           icon: 'externalLink',
           onClick: () => showWaiting(showReady),
         });
-        startBtn.classList.add('login-submit');
         const nodes = [startBtn];
         if (p.id === 'google-ai-ultra') {
-          const terms = el('a', 'login-terms', 'Google 未付费服务条款');
+          const terms = el('a', 'pv-link', 'Google 未付费服务条款');
           terms.href = 'https://ai.google.dev/gemini-api/terms#unpaid-services';
           terms.target = '_blank';
           terms.rel = 'noopener noreferrer';
-          nodes.push(box('login-note t-caption', terms));
+          nodes.push(box('pv-note t-caption', terms));
         }
         renderStage([box('login-form', ...nodes)], onBack);
       }
 
       function showWaiting(backTarget) {
         const authUrl = 'https://' + browserHost + '/oauth/authorize?client_id=' + p.id + '&state=' + crypto.randomUUID().slice(0, 8);
-        const statusLine = box('login-waiting-status', ui.createSpinner(), el('span', 't-body', '等待授权'));
+        const statusLine = waiting('等待授权');
         const actionPair = box('login-action-pair',
           ui.createCopyButton(() => authUrl, { label: '复制链接', textButton: true }),
           button('打开授权页', {
@@ -296,8 +282,8 @@
         renderStage([box('login-form',
           statusLine,
           actionPair,
-          el('hr', 'connection-divider'),
-          box('connection-callback-row', callbackInput.root, submitCallback),
+          el('hr', 'pv-divider'),
+          box('connection-callback-row', callbackInput.root, box('callback-action', submitCallback)),
         )], backTarget);
       }
 
@@ -321,7 +307,6 @@
           complete('账号授权', submitBtn);
         },
       });
-      submitBtn.classList.add('login-submit');
       bindEnter(codeEntry, submitBtn);
       renderStage([box('login-form', actionPair, codeEntry.root, submitBtn)], onBack);
     }
@@ -333,29 +318,20 @@
       const durationSec = ['openai-codex', 'kimi-coding'].includes(p.id) ? 900 : 600;
       let remain = durationSec;
       const remainText = el('span', 't-caption', Math.floor(remain / 60) + ':00');
-      const codeBox = box('login-code-panel',
-        box('login-code-head', el('span', 't-caption', targetHost), remainText),
-        box('login-code-value-row',
-          el('strong', 'login-code-value', code),
-          ui.createCopyButton(() => code, { label: '复制设备码' }),
-        ),
-      );
-      const waiting = box('login-waiting-status', ui.createSpinner(), el('span', 't-caption', '等待验证'));
+      const codeBox = deviceCode(targetHost, code, remainText, '复制设备码');
+      const progress = waiting('等待验证');
       const openVerify = button('打开验证页', {
         variant: 'primary',
         icon: 'externalLink',
         onClick: () => complete('账号授权', openVerify),
       });
-      openVerify.classList.add('login-submit');
-      renderStage([box('login-form', codeBox, waiting, openVerify)], onBack);
+      renderStage([box('login-form', codeBox, progress, openVerify)], onBack);
       countdown = setInterval(() => {
         remain -= 1;
         if (remain <= 0) {
           stop();
-          const err = ui.createStatus('设备码已过期', true);
-          err.prepend(ui.iconEl('alert'));
+          const err = errorStatus('设备码已过期');
           const retryBtn = button('重新获取', { variant: 'primary', icon: 'refresh', onClick: () => showDeviceAuth(onBack, enterpriseDomain) });
-          retryBtn.classList.add('login-submit');
           renderStage([box('login-form', err, retryBtn)], onBack);
           return;
         }
@@ -376,7 +352,6 @@
           showDeviceAuth(() => showCopilotDomain(onBack), cleaned);
         },
       });
-      nextBtn.classList.add('login-submit');
       bindEnter(domain, nextBtn);
       renderStage([box('login-form', domain.root, nextBtn)], onBack);
     }
@@ -404,9 +379,8 @@
     function showConnect() {
       if (p.custom) {
         const reconnectBtn = button('重新连接', { variant: 'primary', onClick: () => editProvider(p, true) });
-        reconnectBtn.classList.add('login-submit');
         renderStage([box('login-form',
-          el('p', 't-caption login-note', [p.protocol, p.endpoint].filter(Boolean).join(' · ')),
+          el('p', 't-caption pv-note', [p.protocol, p.endpoint].filter(Boolean).join(' · ')),
           reconnectBtn,
         )]);
         return;
@@ -474,7 +448,7 @@
         onClick: disconnect,
       })));
 
-      const list = box('connection-settings-list', ...rows);
+      const list = box('pv-row-list', ...rows);
       renderPanel(list, finish);
     }
 

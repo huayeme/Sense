@@ -4,10 +4,10 @@ const controlHeight = () => mobile() ? 44 : 32;
 const measurements = [];
 const measure = () => measurements.forEach(update => update());
 const subhead = text => el('h3','t-heading rule-title',text);
-const mono = text => el('span','measure',text);
+const mono = text => el('span','pv-measure',text);
 const cell = value => typeof value === 'string' ? el('span','',value) : value;
-const record = (style,...cells) => box('spec-row ' + style,...cells.map(cell));
-const sheet = (style,...headers) => box('sheet',record(style + ' head t-label',...headers));
+const record = (style,...cells) => box('pv-spec-row ' + style,...cells.map(cell));
+const sheet = (style,...headers) => box('pv-sheet',record(style + ' head t-label',...headers));
 const px = n => Number(n.toFixed(1));
 function metric(read) {
   const result = mono('');
@@ -16,26 +16,15 @@ function metric(read) {
 }
 
 function simulate(btn) {
-  if (btn.querySelector('.ui-icon')) btn.dataset.leading = '';
   btn.addEventListener('click', () => {
     if (btn.disabled) return;
     btn.setLoading(true);
-    btn.setAttribute('aria-busy','true');
     setTimeout(() => {
       btn.setLoading(false);
-      btn.removeAttribute('aria-busy');
       measure();
     },1600);
   });
   return btn;
-}
-
-function settingsPanel(title, rows, actions) {
-  const panel = ui.createFormSection(title);
-  panel.classList.add('settings-panel');
-  panel.append(...rows);
-  if (actions) panel.append(ui.createActionBar({...actions,wrap:true}));
-  return panel;
 }
 
 const levelNames = {
@@ -53,9 +42,7 @@ const capabilityTypes = {
 };
 function capabilityIcon(key,reserved=false) {
   const [glyph,label,hint] = capabilityTypes[key];
-  const root = box('capability',ui.iconEl(glyph),el('span','t-value',label + (reserved ? '（预留）' : '')));
-  root.title = hint;
-  return root;
+  return iconText(glyph,label + (reserved ? '（预留）' : ''),hint);
 }
 function capabilitiesFor(model) {
   const keys = ['text'];
@@ -68,17 +55,9 @@ const same = values => Math.max(...values) - Math.min(...values) < 1;
 const midY = node => rect(node).top + rect(node).height / 2;
 const onLine = nodes => same(nodes.map(midY));
 
-// Keep the action outside the wrapping content.
-function providerEntry(options) {
-  const entry = ui.createProviderEntry(options);
-  const [identity,status] = entry.children;
-  entry.prepend(box('provider-content',identity,status));
-  return entry;
-}
-
 // Only surface actual regressions. Recheck after filtering and responsive changes.
 function watchLayout(root, inspect) {
-  const warning = el('p','layout-warning');
+  const warning = el('p','pv-warning');
   warning.setAttribute('role','status');
   function update() {
     const issue = inspect(root);
@@ -113,7 +92,7 @@ function checkHelp(root) {
 
 function checkProviders(root) {
   for (const entry of root.querySelectorAll('.ui-provider-entry')) {
-    const content = entry.querySelector('.provider-content');
+    const content = entry.querySelector('.pv-entry-content');
     const names = content.querySelector('.ui-provider-name');
     const status = content.querySelector('.ui-provider-status');
     const check = status.querySelector('.ui-icon');
@@ -140,14 +119,14 @@ const board = sheet('control','用途','实际组件','实测宽 × 高');
 function specimen(name,node,target = node,fill = false) {
   const size = metric(output => {
     const rect = target.getBoundingClientRect();
-    output.classList.toggle('delta', Math.abs(rect.height - controlHeight()) > .5);
+    output.classList.toggle('pv-delta', Math.abs(rect.height - controlHeight()) > .5);
     return px(rect.width) + ' × ' + px(rect.height) + ' px';
   });
   board.append(record('control', name,box('demo-slot' + (fill ? ' fill' : ''),node),size));
 }
 const save = simulate(button('保存',{variant:'primary'}));
 const saveBusy = button('保存',{variant:'primary',loading:true});
-const login = simulate(ui.createAccessSubmit('登录'));
+const login = simulate(accessSubmit('登录'));
 const password = ui.createAccessPasswordInput({placeholder:'输入站点密码'});
 const regularInput = input('输入显示名称','林予');
 const selectDemo = ui.createSelect({label:'主题模式',value:'浅色',options:themes}).root;
@@ -162,13 +141,12 @@ specimen('分段选择',segmented,segmented,true);
 const deltaLabel = mono('');
 const test = simulate(button('保存更改',{variant:'primary',icon:'check'}));
 const testBusy = button('保存更改',{variant:'primary',icon:'check',loading:true});
-testBusy.dataset.leading = '';
-const compare = box('sheet example',
-  line(el('span','t-label','纯文字按钮'),line(simulate(button('保存',{variant:'primary'})),button('保存',{variant:'primary',loading:true})),deltaLabel),
-  line(el('span','t-label','带图标按钮'),line(test,testBusy),metric(node => widthDelta(node,test,testBusy))));
+const compare = box('pv-sheet pv-example',
+  box('pv-inline',el('span','t-label','纯文字按钮'),box('pv-inline',simulate(button('保存',{variant:'primary'})),button('保存',{variant:'primary',loading:true})),deltaLabel),
+  box('pv-inline',el('span','t-label','带图标按钮'),box('pv-inline',test,testBusy),metric(node => widthDelta(node,test,testBusy))));
 function widthDelta(output,a,b) {
   const delta = px(b.getBoundingClientRect().width - a.getBoundingClientRect().width);
-  output.classList.toggle('delta',Math.abs(delta) > .5);
+  output.classList.toggle('pv-delta',Math.abs(delta) > .5);
   return '宽度变化  ' + (delta > 0 ? '+' : '') + delta + ' px';
 }
 measurements.push(() => {
@@ -188,7 +166,7 @@ for (const [label,name,example] of [
   const node = name === 'button' ? button(example,{onClick:demo}) :
     name === 'code' ? el('code','',example) : el('span','t-' + name,example);
   const read = () => getComputedStyle(node);
-  typeSheet.append(record('font', label,line(node),metric(() =>
+  typeSheet.append(record('font', label,box('pv-inline',node),metric(() =>
     px(parseFloat(read().fontSize)) + ' / ' + px(parseFloat(read().lineHeight))),
     metric(() => read().fontWeight + '  ' + hex(read().color))));
 }
@@ -210,10 +188,7 @@ function colorValue(key) {
 section('color','颜色与对比度','palette');
 const palette = sheet('color','用途','前景','背景','实测对比度');
 function swatch(key) {
-  const chip = el('span','ink');
-  chip.style.backgroundColor = 'var(--' + key + ')';
-  chip.title = '--' + key;
-  return line(chip,metric(() => colorValue(key)));
+  return box('pv-inline',colorChip(key),metric(() => colorValue(key)));
 }
 for (const [label,fg,bg,limit = 4.5] of [
   ['标题','fg-heading','bg'],['正文','fg','bg'],['说明','fg-secondary','bg-panel'],
@@ -224,7 +199,7 @@ for (const [label,fg,bg,limit = 4.5] of [
   palette.append(record('color',label,swatch(fg),swatch(bg),metric(node => {
     const values = [fg,bg].map(k => luminance(colorValue(k)));
     const ratio = (Math.max(...values)+.05)/(Math.min(...values)+.05);
-    node.classList.toggle('delta', ratio < limit);
+    node.classList.toggle('pv-delta', ratio < limit);
     return ratio.toFixed(2) + '∶1' + (ratio < limit ? '  偏低' : '');
   })));
 }
@@ -235,8 +210,7 @@ const gaps = sheet('space-row','间距','图示','规范用途');
 for (const [n,label] of [[4,'字段名与说明、控件与错误提示、相邻菜单项'],[8,'图标与文字、同组按钮、设置行上下内边距'],
   [12,'输入框和按钮左右内边距、相邻表单字段'],[16,'正文与操作区、移动端面板内边距'],
   [24,'相邻分区、桌面面板内边距'],[32,'独立章节的上下留白']]) {
-  const bar = el('div','space-bar');
-  bar.style.width = 'var(--sp-' + n/4 + ')';
+  const bar = spaceBar(n/4);
   gaps.append(record('space-row',mono(n+' px'),bar,label));
 }
 chapter.append(gaps,subhead('按内容选宽度'));
@@ -250,6 +224,6 @@ for (const [name,width,kind,value,mode] of [
   field.inputMode = mode;
   if (kind === 'brief') field.maxLength = 6;
   const readout = metric(() => '目标 ' + width + ' px  ·  实测 ' + px(field.getBoundingClientRect().width) + ' px');
-  sizes.append(box('',el('span','t-label',name),box('field-sample',box('stretch ' + kind,field),readout)));
+  sizes.append(box('size-row',el('span','t-label pv-field-name',name),box('field-sample',box('stretch ' + kind,field),readout)));
 }
 chapter.append(sizes);

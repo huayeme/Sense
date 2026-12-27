@@ -1,0 +1,43 @@
+// Layout accepts only named slots, simple structural selectors and responsive groups.
+const properties = new Set(`--mast display position top z-index scroll-padding-top width min-width max-width
+  height min-height max-height overflow margin margin-inline margin-top margin-bottom padding padding-block
+  padding-inline padding-bottom align-items align-self align-content justify-self justify-content justify-items
+  gap flex flex-wrap flex-direction grid-template-columns grid-auto-rows container`.split(/\s+/));
+
+function checkSelector(selector, reserved) {
+  if (selector === 'html') return;
+  const slots = selector.replace(/:(first-child|empty)\b/g, '').replace(/:not\((\.[\w-]+)\)/g, '$1');
+  for (const slot of slots.split(/\s*[>+]\s*|\s+/)) {
+    if (!/^(?:[.#][\w-]+)+$/.test(slot)) throw new Error('布局只能选择页面容器：' + selector);
+    for (const [name] of slot.matchAll(/[.#][\w-]+/g)) {
+      if (/^[.#](ui|pv|t)-/.test(name) || reserved.has(name)) throw new Error('布局不能覆盖公共组件：' + name);
+    }
+  }
+}
+
+export function checkBoundaries(page, layout, components) {
+  if (/<style\b|\bstyle\s*=|\.style\b|setAttribute\(\s*['"]style['"]|<link[^>]+stylesheet/i.test(page)) {
+    throw new Error('预览页面不能直接设置样式');
+  }
+  const selectors = components.split('{').slice(0,-1).map(block => block.slice(block.lastIndexOf('}') + 1));
+  const reserved = new Set(selectors.join(' ').match(/[.#][a-zA-Z_][\w-]*/g));
+  const css = layout.replace(/\/\*[\s\S]*?\*\//g, '');
+  let inRule = false, groups = 0;
+  for (const [,raw, end] of css.matchAll(/([^{}]*)([{}])/g)) {
+    const text = raw.trim();
+    if (end === '{') {
+      if (inRule) throw new Error('布局规则不允许嵌套选择器');
+      if (/^@(media|container)\s+[^;]+$/.test(text)) { groups++; continue; }
+      for (const selector of text.split(/\s*,\s*/)) checkSelector(selector, reserved);
+      inRule = true;
+    } else if (inRule) {
+      for (const declaration of text.split(';')) {
+        if (!declaration.trim()) continue;
+        const key = declaration.split(':')[0].trim();
+        if (!properties.has(key)) throw new Error('布局不能设置外观：' + key);
+      }
+      inRule = false;
+    } else if (text || --groups < 0) throw new Error('布局分组不匹配');
+  }
+  if (inRule || groups || css.slice(css.lastIndexOf('}') + 1).trim()) throw new Error('布局规则不完整');
+}

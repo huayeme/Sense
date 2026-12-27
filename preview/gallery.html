@@ -12,137 +12,20 @@ syncScreen();
 compactScreen.addEventListener('change',syncScreen);
 </script>
 <!-- assets -->
-<style>
-/* Review page layout. The proposed component rules are in standard.css. */
-html { --mast: 72px; scroll-padding-top: var(--mast); }
-.wrap { width: min(1120px, 92%); margin-inline: auto; }
-.phone-preview { display:block; width:min(390px,100%); height:100dvh; margin-inline:auto; border:0; box-shadow:0 0 0 1px var(--border); }
-.mast { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--border); }
-.mast-inner, .line, .brand, .sample, .library-heading { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.mast-inner { min-height: var(--mast); justify-content: space-between; }
-.brand { gap: 8px; font-size: 20px; font-weight: 600; letter-spacing: -.4px; }
-.brand small { border-left: 1px solid var(--border-strong); padding-left: 16px; margin-left: 8px; font-size: 14px; font-weight: 500; }
-#theme { display:grid; grid-template-columns:minmax(0,1fr); width:216px; }
-#mobile-nav { display:none; }
-.layout { display: grid; grid-template-columns: 176px minmax(0,1fr); gap: clamp(32px,5vw,72px); }
-#toc { position: sticky; top: 96px; align-self: start; display: grid; gap: 4px; max-height: calc(100dvh - 112px); overflow: auto; }
-#toc a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-decoration: none; color: var(--fg-secondary); border-radius: var(--r-control); white-space: nowrap; }
-#toc a:hover { background: var(--bg-control); }
-#toc a[aria-current] { background: var(--accent-soft); color: var(--accent-fg); font-weight: 500; }
-#toc a:is([href="#buttons"],[href="#icons"],[href="#sources"]) { margin-top: 12px; }
-#catalog { min-width: 0; padding-bottom: 18vh; }
-.chapter { padding: 32px 0; border-bottom: 1px solid var(--border); }
-.chapter:last-child { border-bottom: 0; }
-.chapter > h2 { margin: 0 0 24px; font-size: 20px; font-weight: 600; line-height: 28px; }
-.sample { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 16px; }
-.sample + .sample { margin-top: 16px; }
-.stack { display: grid; align-content: start; gap: var(--sp-3); min-width: 0; grid-template-columns: minmax(0,1fr); }
-.line { gap: 8px; min-width: 0; }
-.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; }
-.gallery-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: var(--sp-6); }
-.gallery-columns > .stack { gap:var(--sp-2); }
-.sample + .gallery-columns, .gallery-columns + .sample { margin-top: var(--sp-4); }
-.inline-help { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--sp-1) var(--sp-2); margin-top:var(--sp-4); }
-.provider-content { display:contents; }
-.summary-identity,.summary-facts,.summary-fact { display:flex; flex-wrap:wrap; gap:var(--sp-2); align-items:center; }
-.summary-identity { min-width:0; }
-.level-options,.capability-key,.capability { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2); min-width:0; }
-.capability-key { margin-top:var(--sp-4); gap:var(--sp-4); }
-.capability { flex-wrap:nowrap; gap:var(--sp-1); }
-.rate-fields { display:grid; width:100%; gap:var(--sp-2); min-width:0; }
-.tool-symbol { display:none; }
-.layout-warning { color:var(--danger-fg); margin:var(--sp-2) 0; }
-.review-frame { padding:var(--pad-panel-x); border:1px solid var(--border-strong); border-radius:16px; container-type:inline-size; }
-.review-checks { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:16px; }
-.review-checks .passed { color:var(--success); }
-.stretch { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); }
-.variants { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap: 8px; justify-items:start; }
-.library-heading { justify-content:space-between; margin: 24px 0 12px; }
-.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap: 1px; border: 1px solid var(--border); border-radius: var(--r-lg); overflow:hidden; }
-.tile { outline: 1px solid var(--hairline); }
-.tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 12px; background:var(--bg); padding:12px 4px; min-height:88px; text-align:center; overflow-wrap:anywhere; }
-.tile:hover { background: var(--bg-subtle); }
-.tile code { font-size:12px; color:var(--fg-secondary); }
-.rule-title { margin: 24px 0 12px; }
-.sheet { border: 1px solid var(--border-strong); border-radius: var(--r-lg); overflow: hidden; }
-.spec-row { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 16px; align-items: center; padding: 12px 16px; }
-.spec-row + .spec-row { border-top: 1px solid var(--hairline); }
-.spec-row > *, .demo-slot { min-width: 0; }
-.spec-row > :last-child { text-align: right; justify-self: end; }
-.spec-row.head { background: var(--bg-control); }
-.measure { font: 12px/16px var(--font-mono); color:var(--fg-secondary); overflow-wrap:anywhere; }
-.spec-row.control { grid-template-columns: minmax(120px,1fr) minmax(0, 1.9fr) minmax(100px,1fr); }
-.demo-slot { display:flex; align-items:center; gap:8px; max-width: 280px; }
-.demo-slot.fill { display: grid; grid-template-columns:minmax(0,1fr); }
-.delta { color:var(--danger-fg); }
-.spec-row.font { grid-template-columns: minmax(100px,.8fr) minmax(120px,1.4fr) minmax(100px,1fr) minmax(100px,1fr); }
-.spec-row.color { grid-template-columns: 1.25fr 1.15fr 1fr 1fr; }
-.ink { width: 24px; height:24px; display:inline-block; border-radius:6px; box-shadow: inset 0 0 0 1px var(--border); }
-.space-row { grid-template-columns: 80px 160px 1fr; }
-.space-bar { height: 12px; background: var(--accent); border-radius: 2px; }
-.space-row > :last-child { justify-self: start; text-align: left; }
-.ref { color: var(--accent-fg); text-underline-offset: 3px; }
-.references { display:grid; gap:12px; }
-.references p { margin:0; }
-.guide-note { margin:12px 0 0; color:var(--fg-secondary); }
-.spec-row .line { flex-wrap:nowrap; }
-.short { max-width:var(--w-setting-short); }
-.brief { max-width:var(--w-count, var(--w-setting-short)); }
-.regular { max-width:var(--w-setting-control); }
-.long { max-width:var(--w-setting-long); }
-.sizes { display: grid; gap:12px; }
-.sizes > div { display:grid; grid-template-columns: 128px minmax(0,1fr); gap:16px; align-items:center; }
-.field-sample { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }
-.example { padding: 16px; display:grid; gap:16px; background: var(--bg-subtle); }
-.example > .line { display:grid; grid-template-columns: 1fr 2fr 1fr; }
-.example > .line > .line { flex-wrap:nowrap; }
-.example > .line > :last-child { text-align:right; }
-
-@media (max-width: 960px) {
-  html { scroll-padding-top: calc(var(--mast) + 56px); }
-  .layout { display:block; }
-  #toc { display:flex; background: var(--bg); top: var(--mast); z-index: 9; border-bottom: 1px solid var(--hairline); padding-block: 8px; }
-  #toc a[href] { margin: 0; }
-  .chapter { padding-block: 24px; }
-  .brand small { display:none; }
-}
-@media (max-width: 660px) {
-  html { --mast: 56px; scroll-padding-top:var(--mast); }
-  .mast-inner { flex-wrap:nowrap; gap:8px; }
-  .brand { font-size:16px; gap:4px; }
-  #theme, #toc { display:none; }
-  #mobile-nav { display:flex; align-items:center; }
-  .chapter { padding-block:16px; }
-  .sample, .pair { grid-template-columns:minmax(0,1fr); gap:8px; }
-  .gallery-columns { grid-template-columns:minmax(0,1fr); gap:var(--sp-4); }
-  .spec-row { padding:12px; gap:8px; }
-  .spec-row.control { grid-template-columns:1fr auto; }
-  .spec-row.control > :nth-child(2) { grid-area:2/1/3/3; }
-  .spec-row.control.head { display:none; }
-  .spec-row.font,.spec-row.color { grid-template-columns:1fr 1fr; }
-  .spec-row.font > :nth-child(2),.spec-row.color > :nth-child(2) { text-align:right; }
-  .space-row { grid-template-columns:48px 40px 1fr; }
-  .sizes > div { grid-template-columns:1fr; gap:4px; }
-  .spec-row .line { flex-wrap:wrap; }
-  .demo-slot { max-width:100%; }
-  .spec-row.color .line { flex-wrap:nowrap; }
-  .spec-row.font.head,.spec-row.color.head { display:none; }
-  .example > .line { grid-template-columns: 1fr auto; }
-  .example > .line > .line { grid-area: 2 / 1 / 3 / 3; }
-  .variants { grid-template-columns:repeat(auto-fit,minmax(64px,1fr)); }
-}
-</style>
 </head>
 <body>
 <div id="gallery">
-  <header class="mast"><div class="wrap mast-inner">
-    <div class="brand"><img width="24" height="24" src="sense.svg" alt="">Sense<small>界面规范与组件对照</small></div>
+  <header class="mast pv-bar"><div class="wrap mast-inner">
+    <div class="pv-brand"><img width="24" height="24" src="sense.svg" alt="">Sense<small>界面规范与组件对照</small></div>
     <div id="theme"></div>
     <div id="mobile-nav"></div>
   </div></header>
-  <div class="wrap layout"><nav id="toc" aria-label="组件目录"></nav><main id="catalog"></main></div>
+  <div class="wrap layout"><nav id="toc" class="pv-nav" aria-label="组件目录"></nav><main id="catalog"></main></div>
 </div>
 <script type="module">
+import { box, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
+  directoryItem, providerEntry, settingsPanel, fieldSection, fieldGrid, deviceCode, waiting, iconText,
+  summaryCard, activityPanels, colorChip, spaceBar } from 'sense/preview';
 import * as ui from 'sense/components/index.ts';
 import { createComposer } from 'sense/components/composer.ts';
 import { createSessionRow } from 'sense/components/session-row.ts';
@@ -155,22 +38,17 @@ window.markedCjkFriendly = markedCjkFriendly;
 
 if (new URLSearchParams(location.search).has('mobile')) {
   const frame = document.createElement('iframe');
-  frame.className = 'phone-preview';
+  frame.className = 'phone-preview pv-outline';
   frame.title = '移动端';
   const url = new URL(location.href);
   url.searchParams.delete('mobile');
   frame.src = url.href;
   document.body.replaceChildren(frame);
 } else {
-const { el, createButton: button, createIconButton: icon, createSettingRow: row, showToast: toast } = ui;
+const { el, createIconButton: icon, createSettingRow: row, showToast: toast } = ui;
 const background = document.getElementById('gallery');
 const catalog = document.getElementById('catalog');
 const toc = document.getElementById('toc');
-const box = (style, ...children) => {
-  const node = el('div', style);
-  node.append(...children);
-  return node;
-};
 const line = (...items) => box('line', ...items);
 const stack = (...items) => box('stack', ...items);
 const pair = (...items) => box('pair', ...items);
@@ -202,17 +80,18 @@ document.getElementById('mobile-nav').append(
 
 let chapter;
 function section(id, title, glyph) {
-  chapter = el('section', 'chapter');
+  chapter = el('section', 'chapter pv-section');
   chapter.id = id;
-  chapter.append(el('h2', '', title));
+  chapter.append(el('h2', 't-title', title));
   catalog.append(chapter);
   const link = el('a');
+  if (['buttons','icons','sources'].includes(id)) link.classList.add('pv-group-start');
   link.href = '#' + id;
   link.append(ui.iconEl(glyph), title);
   toc.append(link);
 }
 function sample(label, ...items) {
-  chapter.append(box('sample', el('div', 't-label', label), items.length === 1 ? items[0] : line(...items)));
+  chapter.append(box('sample', el('div', 't-label pv-field-name', label), items.length === 1 ? items[0] : line(...items)));
 }
 const demo = () => {};
 const copy = () => ui.createCopyButton(() => 'Sense', { label: '复制' });
@@ -237,7 +116,7 @@ sample('图标按钮', icon('sidebar', {label:'侧栏', onClick:demo}), icon('se
   copy(), icon('edit', {label:'编辑', onClick:editor}), icon('settings', {label:'设置', onClick:settings}),
   icon('moreHorizontal', {label:'更多', onClick:menu}), icon('trash', {label:'禁用', variant:'destructive', disabled:true}));
 sample('登录按钮', ...[{}, {loading:true}, {disabled:true}].map(state => {
-  const btn = ui.createAccessSubmit('登录');
+  const btn = accessSubmit('登录');
   btn.setLoading(!!state.loading);
   if (state.disabled) btn.disabled = true;
   return simulate(btn);
@@ -370,30 +249,11 @@ const parts = [{role:'thinking',text:'先比较按钮、输入框和菜单的视
   ...['done','running','failed','stopped'].map((status,i) => ({role:'tool',name:['read','search','edit','write'][i],
     args:{file:'example.txt'},status,text:['Sense','正在查找…','文件不存在','已停止'][i]}))];
 const appearance = {thinking:true, tools:'expanded'};
-const toolPanels = renderAnswer({parts},appearance).map(panel=>{
-  const summary = panel.querySelector('summary');
-  summary.querySelector('.ui-details-chev').remove();
-  return box(panel.className,box('tool-heading',...summary.childNodes),panel.querySelector('.ui-details-body'));
-});
-const symbols = {done:'check',failed:'close',stopped:'stop'};
-toolPanels.forEach((node,i) => {
-  if (parts[i].role !== 'tool') return;
-  const {status} = parts[i];
-  const meta = node.querySelector('.ui-details-meta');
-  const label = meta.textContent;
-  const glyph = status === 'running' ? ui.createSpinner() : ui.iconEl(symbols[status]);
-  glyph.classList.add('tool-symbol');
-  meta.dataset.status = status;
-  meta.title = label;
-  meta.setAttribute('role','img');
-  meta.ariaLabel = label;
-  meta.replaceChildren(el('span','tool-label',label),glyph);
-});
-const tools = stack(...toolPanels);
+const tools = stack(...activityPanels(parts,appearance));
 sample('思考与工具',tools);
 watchLayout(tools,root => {
   for (const meta of root.querySelectorAll('.ui-details-meta')) {
-    const glyph = meta.querySelector('.tool-symbol');
+    const glyph = meta.firstElementChild;
     // Measure the layout box, independent of the spinner's current rotation.
     if (!meta.ariaLabel || !glyph || glyph.offsetWidth !== 16 || glyph.offsetHeight !== 16 ||
         !onLine([glyph,meta.parentElement])) return '工具状态图标的尺寸、位置或名称异常';
@@ -420,7 +280,7 @@ function preferences() {
     row('系统提示词',button('编辑',{onClick:editor}))]);
 }
 const shortcuts = box('inline-help',el('span','t-body','快捷键'),caption('按 Esc 关闭当前弹窗，按 Tab 切换焦点。'));
-chapter.append(box('review-frame',preferences()),shortcuts);
+chapter.append(box('pv-frame',preferences()),shortcuts);
 watchLayout(shortcuts,checkHelp);
 
 section('providers','服务商目录','cpu');
@@ -441,16 +301,13 @@ function renderProviders() {
     const record = body.insertRow();
     record.insertCell().textContent = p.name;
     record.insertCell().textContent = p.connection ? hit?.name || p.models[0]?.name || '—' : '—';
-    record.insertCell().append(box('ui-status',el('span',p.connection ? 'ui-dot' : 'ui-dot muted'),preview.status(p)));
+    record.insertCell().append(statusBadge(preview.status(p),!!p.connection));
   }
 }
 chapter.append(directory.root);
 watchLayout(directory.results,checkProviders);
-const table = el('table','ui-table');
-const header = table.createTHead().insertRow();
-for (const label of ['服务商','模型','连接状态']) header.append(el('th','',label));
-const body = table.createTBody();
-chapter.append(box('library-heading',el('h3','t-section','表格与状态')),table);
+chapter.append(box('library-heading',el('h3','t-section','表格与状态')));
+const body = tableBody(chapter,['服务商','模型','连接状态']);
 preview.subscribe(renderProviders);
 
 section('layers','弹层与反馈','layers');
@@ -491,9 +348,9 @@ sample('弹层',button('菜单',{icon:'chevronDown',onClick:menu}),button('全�
   button('对话设置',{onClick:editor}),button('系统设置',{onClick:settings}),button('确认框',{onClick:remove}));
 sample('轻提示',...['信息','成功','错误'].map((label,i) => button(label,{onClick:() =>
   toast(['此功能暂未接入','提示词已保存','连接失败，请重试'][i],['info','success','error'][i])})));
-sample('状态',ui.createSpinner('加载中'),ui.createStatus('正在加载…'),ui.createStatus('连接中断',true),
-  ...['','muted','accent','danger'].map(tone => el('span','ui-dot ' + tone)));
-sample('错误提示',box('ui-alert-bar error',line(ui.iconEl('alert'),'连接失败，请重试'),button('重试',{onClick:demo})));
+sample('状态',ui.createSpinner('加载中'),ui.createStatus('正在加载…'),errorStatus('连接中断'),
+  ...['','muted','accent','danger'].map(dot));
+sample('错误提示',errorBar('连接失败，请重试',button('重试',{onClick:demo})));
 sample('空状态',pair(ui.createEmptyState({title:'暂无已归档对话'}),ui.createEmptyState({icon:'plug',title:'暂无扩展与技能',subtitle:'未找到项目资源'})));
 
 function library(id, title, glyph, groups, draw) {
@@ -513,19 +370,19 @@ function library(id, title, glyph, groups, draw) {
         const {width,height} = node.getBoundingClientRect();
         return Math.abs(width - expected) > .5 || Math.abs(height - expected) > .5;
       });
-      output.classList.toggle('delta',invalid.length > 0);
+      output.classList.toggle('pv-delta',invalid.length > 0);
       return '全页已显示的普通图标 · ' + glyphs.length + ' 处 · 目标 ' + expected + ' × ' + expected + ' px · 偏差 ' + invalid.length + ' 处';
     });
-    chapter.append(box('guide-note',audit));
+    chapter.append(box('guide-note t-caption',audit));
     new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) measure();
     }).observe(audit);
   }
   for (const {label,icons} of groups) {
-    const grid = box('grid');
+    const grid = box('pv-tiles');
     const heading = box('library-heading',el('h3','t-section',label));
     const tiles = icons.map(name => {
-      const tile = box('tile',draw(name),el('code','',name));
+      const tile = box('pv-tile',draw(name),el('code','',name));
       grid.append(tile);
       return tile;
     });
@@ -566,7 +423,7 @@ for (const [name,url,detail] of [
   ['WCAG 2.2 · 文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html','普通正文的最低对比度取 4.5∶1。'],
   ['WCAG 2.2 · 非文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html','必要的状态图形与相邻颜色至少达到 3∶1。'],
 ]) {
-  const link = Object.assign(el('a','ref',name),{href:url,target:'_blank',rel:'noopener noreferrer'});
+  const link = Object.assign(el('a','pv-link',name),{href:url,target:'_blank',rel:'noopener noreferrer'});
   references.append(box('stack',link,caption(detail)));
 }
 chapter.append(references);

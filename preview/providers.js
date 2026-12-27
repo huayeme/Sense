@@ -47,30 +47,21 @@ const preview = (() => {
     });
   }
 
-  const rail = box('provider-rail');
+  const rail = box('provider-rail pv-rail');
   const choices = box('provider-choices');
   const details = box('provider-detail');
   const searchProviders = ui.createSearchInput({placeholder:'搜索服务商或模型',onChange:renderRail});
   const add = button('自定义服务商',{icon:'plus',onClick:()=>editProvider()});
-  rail.append(searchProviders.root,choices,add);
+  rail.append(searchProviders.root,choices,box('wide-only stretch',add));
   const compact = box('provider-compact');
-  const workspace = box('provider-workspace',rail,box('provider-main',compact,details));
+  const workspace = box('provider-workspace pv-split',rail,box('provider-main pv-pane',compact,details));
   const title = page.querySelector('h2');
-  title.className = 't-title';
   const addCompact = button('自定义服务商',{icon:'plus',variant:'ghost',onClick:()=>editProvider()});
-  page.append(box('provider-titlebar',title,addCompact),workspace);
+  page.append(box('provider-titlebar',title,box('narrow-only',addCompact)),workspace);
   const rateLabels = {input:'输入',output:'输出',cacheRead:'缓存读取',cacheWrite:'缓存写入'};
   const rateUnit = '美元 / 1M Tokens';
   const protocols = ['openai-completions','openai-responses','anthropic-messages','google-generative-ai',
     'mistral-conversations','azure-openai-responses','bedrock-converse-stream','google-vertex'];
-
-  function providerItem(p,detail,onClick,selected=false) {
-    const item = ui.createSearchItem({title:p.name,detail,onClick});
-    item.prepend(ui.providerIcon(p.id));
-    item.title = p.name;
-    if (selected) item.setAttribute('aria-current','true');
-    return item;
-  }
 
   function renderRail() {
     const q = searchProviders.input.value;
@@ -80,11 +71,10 @@ const preview = (() => {
     for (const connected of [true,false]) {
       const group = list.filter(({provider})=>!!provider.connection === connected);
       if (!group.length) continue;
-      choices.append(el('span','t-label',(connected ? '已连接' : '未连接') + ' · ' + group.length));
+      choices.append(el('span','t-label group-heading',(connected ? '已连接' : '未连接') + ' · ' + group.length));
       for (const {provider:p,hit} of group) {
-        const item = providerItem(p,hit?.name || count(p),()=>selectProvider(p,hit ? q : ''),p === current);
-        item.append(ui.iconEl('chevronRight','provider-next'));
-        choices.append(item);
+        choices.append(directoryItem({id:p.id,name:p.name,detail:hit?.name || count(p),
+          onClick:()=>selectProvider(p,hit ? q : ''),selected:p === current,drilldown:true}));
       }
     }
     if (!list.length) choices.append(ui.createEmptyState({title:'未找到服务商或模型'}));
@@ -107,7 +97,7 @@ const preview = (() => {
   function renderCompact(p) {
     const back = icon('arrowLeft',{label:'返回服务商列表',onClick:backToProviders});
     const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
-    compact.replaceChildren(back,ui.providerIcon(p.id),heading,connectionButton(p));
+    compact.replaceChildren(back,brandIcon(p.id, 'large'),heading,connectionButton(p));
   }
 
   function selectProvider(p,q='') {
@@ -153,8 +143,8 @@ const preview = (() => {
     const p = current;
     if (!p.connection) return openConnection(p);
     renderCompact(p);
-    const badge = box('ui-status',el('span','ui-dot'),status(p));
-    const info = box('provider-heading',ui.providerIcon(p.id),el('h3','t-heading',p.name),badge);
+    const badge = statusBadge(status(p));
+    const info = box('provider-heading',brandIcon(p.id, 'large'),el('h3','t-heading',p.name),badge);
     const actions = line();
     actions.append(connectionButton(p));
     const header = box('provider-between provider-overview',info,actions);
@@ -174,14 +164,13 @@ const preview = (() => {
     const filterButton = icon('sliders',{label:'筛选模型',onClick:event=>{
       ui.openPopoverMenu({trigger:event.currentTarget,value:filter,groups:[{items:filters}],onSelect:item=>setFilter(item.value)});
     }});
-    filterButton.classList.add('model-filter');
     filterButton.setAttribute('aria-pressed',String(filter !== '全部模型'));
-    const toolbar = box('provider-tools model-toolbar',search.root,category.root,filterButton);
-    if (p.protocol) toolbar.append(button('添加模型',{icon:'plus',onClick:()=>editModel(p)}));
+    const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
+    if (p.protocol) toolbar.append(button('添加模型',{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
     if (!p.protocol) details.append(caption(p.id === 'typesafe' ? '此服务商只提供分类器，暂无对话模型。' : '追加模型需要接口地址和协议，请添加自定义服务商。'));
     const totals = caption(count(p));
     const activeFilter = button(filter,{icon:'close',variant:'ghost',onClick:()=>setFilter('全部模型')});
-    const legend = box('provider-between model-legend',totals,activeFilter);
+    const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
     const list = box('model-list');
     details.append(toolbar,legend,list);
     function renderList(keepPosition=false) {
@@ -215,23 +204,12 @@ const preview = (() => {
             ui.openConfirmDialog({title:'停用默认模型？',description:m.name + ' 将从对话选择器中移除，同时清除默认模型。',onConfirm:apply});
           } else apply();
         }});
-        const name = box('model-identity',el('strong','t-body',m.name));
-        if (m.id !== m.name) name.append(el('code','model-id',m.id));
-        if (m.manual) name.append(el('span','ui-badge','手动添加'));
-        const controls = line();
-        if (m.manual) controls.append(icon('edit',{label:'编辑 '+m.name,onClick:()=>editModel(p,m)}));
-        controls.append(toggle.root);
-        const identity = box('provider-between',name,controls);
-        const capabilities = box('model-capabilities',...capabilitiesFor(m).map(key=>capabilityIcon(key)));
-        const specs = box('model-specs',capabilities,
-          tokenLimit('上下文',m.contextWindow),tokenLimit('最大输出',m.maxTokens));
+        const controls = [];
+        if (m.manual) controls.push(icon('edit',{label:'编辑 '+m.name,onClick:()=>editModel(p,m)}));
+        controls.push(toggle.root);
         const levels = m.thinking ? levelOptions(m).map(item=>item.label).join('、') || '由服务商决定' : '不支持';
-        const prices = box('model-prices',...Object.entries(rateLabels).map(([key,label])=>
-          fact('model-rate',label,String(m.cost[key] ?? '—'))));
-        const reasoning = fact('model-thinking','思考等级',levels);
-        const pricing = box('model-pricing',fact('model-unit','单价',rateUnit),prices);
-        const record = box('model-record',identity);
-        record.dataset.modelId = m.id;
+        const badges = m.manual ? ['手动添加'] : [];
+        const actions = [];
         if (enabled) {
           const use = button(picked === m ? '当前对话使用中' : '用于当前对话',{disabled:picked===m,onClick:()=>{
             picked = m;
@@ -245,10 +223,17 @@ const preview = (() => {
             renderList(true);
             toast(preferred ? '已设为默认模型 · '+m.name : '已取消默认模型','success');
           }});
-          if (preferred === m) name.append(el('span','ui-badge','默认'));
-          record.append(line(use,save));
+          if (preferred === m) badges.push('默认');
+          actions.push(use,save);
         }
-        record.append(specs,reasoning,pricing);
+        const record = summaryCard({
+          title:m.name, identifier:m.id, badges, controls, actions,
+          features:capabilitiesFor(m).map(key=>capabilityIcon(key)),
+          limits:[tokenLimit('上下文',m.contextWindow),tokenLimit('最大输出',m.maxTokens)],
+          detail:{label:'思考等级',value:levels}, unit:{label:'单价',value:rateUnit},
+          rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? '—')})),
+        });
+        record.dataset.modelId = m.id;
         list.append(record);
       }
       if (result.length>listLimit) list.append(button('加载更多模型（剩余 '+(result.length-listLimit)+'）',{onClick:()=>{
@@ -260,16 +245,10 @@ const preview = (() => {
     renderList(true);
   }
 
-  function fact(style,label,value) {
-    return box(style,el('span','t-label',label),el('span','t-value',value));
-  }
-
   function tokenLimit(label,value) {
     const short = value >= 1_000_000 ? Number((value / 1_000_000).toFixed(2)) + 'M'
       : value >= 1000 ? Number((value / 1000).toFixed(1)) + 'K' : String(value);
-    const limit = fact('model-limit',label,short);
-    limit.title = value.toLocaleString('en-US') + ' Tokens';
-    return limit;
+    return {label,value:short,hint:value.toLocaleString('en-US') + ' Tokens'};
   }
 
   function showDirectory(q='') {
@@ -285,14 +264,14 @@ const preview = (() => {
         results.replaceChildren();
         for (const {provider:p,hit} of list) {
           const detail = [hit?.name,status(p),count(p)].filter(Boolean).join(' · ');
-          results.append(providerItem(p,detail,()=>{
+          results.append(directoryItem({id:p.id,name:p.name,detail,onClick:()=>{
             close();
             show(p,hit ? value : '');
-          }));
+          }}));
         }
         if (!list.length) results.append(ui.createEmptyState({title:'未找到匹配项',subtitle:'可以添加自定义服务商。'}));
       }
-      body.append(box('provider-tools',search.root,custom),results);
+      body.append(box('provider-tools',box('search-slot',search.root),custom),results);
       render(q);
       search.input.focus();
     }});
@@ -311,9 +290,9 @@ const preview = (() => {
     const image = ui.createSwitchRow('图片',{checked:model?.image});
     const thinking = ui.createSwitchRow('支持思考',{checked:model?.thinking});
     const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','未提供','decimal')]);
-    parent.append(box('model-fields',id.root,name.root,context.root,output.root),
-      box('model-fields',image.root,thinking.root),el('span','t-label','基础单价 · '+rateUnit),
-      box('model-fees',...rates.map(([,field])=>field.root)));
+    parent.append(fieldGrid([id.root,name.root,context.root,output.root]),
+      fieldGrid([image.root,thinking.root]),el('span','t-label','基础单价 · '+rateUnit),
+      fieldGrid(rates.map(([,field])=>field.root),true));
     return (batch=[]) => {
       if (batch.some(item=>item.id===id.value())) return id.fail('同批次已有此模型');
       if (!id.value() || /\s/.test(id.value())) return id.fail('模型 ID 必填，不能包含空格');
@@ -390,7 +369,7 @@ const preview = (() => {
       const endpoint = field('接口地址',provider?.endpoint,'','url');
       let protocol = provider?.protocol || protocols[0];
       let auth = provider?.auth || 'API Key';
-      const config = ui.createFormSection('连接信息');
+      const config = fieldSection('连接信息');
       const labels = ['OpenAI Completions','OpenAI Responses','Anthropic Messages','Google Generative AI',
         'Mistral Conversations','Azure OpenAI Responses','Bedrock Converse Stream','Google Vertex'];
       const key = secretField('API Key');
@@ -434,7 +413,6 @@ const preview = (() => {
           ...(keepHeaders ? [replaceSwitch.root] : []),...(editable ? [headerList] : []));
       }
       endpoint.control.addEventListener('input',sync);
-      config.classList.add('provider-config');
       config.append(name.root,
         row('接口协议',ui.createSelect({label:'接口协议',options:protocols.map((value,i)=>({value,label:labels[i]})),
           value:protocol,onChange:v=>{protocol=v;mark();sync();}}).root),
@@ -502,7 +480,7 @@ const preview = (() => {
         changed();
         renderDetail();
         const target = m || values[0];
-        const record = [...details.querySelectorAll('.model-record')].find(node=>node.dataset.modelId===target.id);
+        const record = [...details.querySelectorAll('[data-model-id]')].find(node=>node.dataset.modelId===target.id);
         record?.scrollIntoView({block:'nearest',container:'nearest'});
         toast(m ? '模型已更新' : '已添加 '+values.length+' 个模型','success');
       }});
@@ -547,8 +525,8 @@ const preview = (() => {
   renderDetail();
   watchLayout(workspace,root=>{
     if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return '服务商与模型超出可用宽度';
-    for (const record of root.querySelectorAll('.model-record')) {
-      if (record.querySelectorAll('.model-rate').length!==4 || record.scrollWidth>record.clientWidth) return '请检查模型参数与四项单价';
+    for (const record of root.querySelectorAll('[data-model-id]')) {
+      if (record.querySelectorAll('.pv-card-rate').length!==4 || record.scrollWidth>record.clientWidth) return '请检查模型参数与四项单价';
     }
   });
   return {directory,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count};
