@@ -212,7 +212,12 @@ export function createView(dispatch) {
     group = state.group;
     if (part === 'catalog') {
       const area = required(main.querySelector('.catalog'));
+      const groupFocused = area.querySelector('.tabs :focus-visible');
       area.innerHTML = catalog(state);
+      if (groupFocused) {
+        const selected = area.querySelector('.tabs [aria-pressed=true]');
+        if (selected instanceof HTMLButtonElement) selected.focus({ preventScroll: true });
+      }
       return;
     }
     const p = state.current;
@@ -234,7 +239,7 @@ export function createView(dispatch) {
     titleBar();
     main.innerHTML = p
       ? `<div class="catalog">${catalog(state)}</div>`
-      : `<div class="pinned"><div class="row toolbar">${search(state.filter, 'searchProviders')}${button('custom', icon('plus') + t('custom'), 'btn primary')}</div></div><div class="directory">${directory(state)}</div>`;
+      : `<div class="pinned"><div class="row toolbar">${search(state.filter, 'searchProviders')}${button('custom', icon('plus') + t('custom'))}</div></div><div class="directory">${directory(state)}</div>`;
     if (!main.closest('[hidden]')) pane.scrollTop = p ? detailTop : directoryTop;
     if (resume) {
       const { action, value } = resume;
@@ -244,8 +249,9 @@ export function createView(dispatch) {
   }
   const field = (name, label, type = 'text', optional = false, placeholder = '') =>
     `<label class="field"><span>${t(label)}${optional ? `<small>${t('optional')}</small>` : ''}</span><input name="${name}" type="${type}" placeholder="${placeholder}" autocomplete="${type === 'password' ? 'new-password' : 'off'}" ${type === 'number' ? 'min="1" step="1"' : ''} ${optional ? '' : 'required'}></label>`;
+  const submitButton = () => modal.querySelector(':is(footer, .sheet-actions) > button[type=submit]');
   const footer = (label = '', danger = false) =>
-    `<div class="sheet-actions"><div class="error" role="alert" hidden></div>${button('cancel', t('cancel'))}${label ? `<button type="submit" class="btn primary${danger ? ' danger-action' : ''}">${t(label)}</button>` : ''}</div>`;
+    `<div class="sheet-actions"><div class="error" role="alert" hidden></div>${button('cancel', t('cancel'))}${label ? `<button type="submit" class="btn ${danger ? 'danger-action' : 'primary'}">${t(label)}</button>` : ''}</div>`;
   /** @param {SubmitIntent} intent */
   const form = (intent, content, label) => {
     const editor = ['createProvider', 'updateProvider', 'addModels', 'updateModel'].includes(intent);
@@ -383,7 +389,7 @@ export function createView(dispatch) {
           form(
             'removeModel',
             `<code>${esc(value)}</code><input type="hidden" name="modelId" value="${esc(value)}">`,
-            'confirm'
+            action
           ),
           {},
           true
@@ -438,11 +444,7 @@ export function createView(dispatch) {
       case 'dropProvider':
         return open(
           `${t(action)} · ${name}`,
-          form(
-            action === 'logout' ? 'disconnect' : 'removeProvider',
-            `<p>${t(action + 'Hint')}</p>`,
-            'confirm'
-          ),
+          form(action === 'logout' ? 'disconnect' : 'removeProvider', `<p>${t(action + 'Hint')}</p>`, action),
           {},
           true
         );
@@ -542,7 +544,7 @@ export function createView(dispatch) {
         el.removeAttribute('disabled');
       }
     }
-    modal.querySelector('[type=submit].primary')?.setAttribute('aria-busy', String(active));
+    submitButton()?.setAttribute('aria-busy', String(active));
     if (!active) syncSubmit();
   }
   function saved(automatic = false) {
@@ -678,7 +680,7 @@ export function createView(dispatch) {
       dispatch('filter', event.target.value);
   });
   function syncSubmit() {
-    const submit = modal.querySelector('button.primary[type=submit]');
+    const submit = submitButton();
     if (submit instanceof HTMLButtonElement)
       submit.disabled =
         saving ||

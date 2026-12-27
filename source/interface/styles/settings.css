@@ -1390,9 +1390,6 @@
   .search input {
     min-width: 0;
   }
-  .toolbar + .tabs {
-    margin-top: 12px;
-  }
   .tabs:empty,
   .add-model:empty {
     display: none;
@@ -1400,16 +1397,25 @@
   .tabs {
     display: flex;
     gap: 6px;
+    margin-top: 12px;
     overflow: auto;
     scrollbar-width: none;
   }
-  .tabs .btn[aria-pressed='true'] {
-    background: var(--ink);
-    color: white;
-    border-color: var(--ink);
-  }
-  .tabs .btn[aria-pressed='true'] small {
-    color: inherit;
+  .tabs .btn {
+    --btn-edge: transparent;
+    --btn-hover-edge: transparent;
+    --btn-ink: var(--secondary);
+    --btn-hover: var(--pale);
+    outline-offset: -2px;
+    &[aria-pressed='true'] {
+      --btn-bg: var(--line);
+      --btn-hover: var(--btn-bg);
+      --btn-ink: var(--ink);
+      font-weight: 600;
+    }
+    small {
+      color: inherit;
+    }
   }
   .endpoint {
     margin-bottom: 12px;
