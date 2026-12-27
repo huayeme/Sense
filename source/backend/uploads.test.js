@@ -23,7 +23,7 @@ test(fixture.uploads, { timeout: 30000 }, async t => {
     assert.equal(response.status, 201);
     return response.json();
   }
-  const image = await upload('图.png', png);
+  const image = await upload(fixture.imageName, png);
   const id = image.chat;
   const file = Buffer.alloc(2 * 1024 * 1024, 123);
   const docs = await Promise.all([1, 2, 3].map(() => upload('file.pdf', file, id)));
@@ -56,7 +56,7 @@ test(fixture.uploads, { timeout: 30000 }, async t => {
   assert.equal(fallback.status, 'done');
   assert.ok(!JSON.stringify(requests.at(-1)).includes('image_url'));
   assert.ok(requests.at(-1).messages.at(-1).content[0].text.includes(join(dir, image.name)));
-  const other = await upload('图.png', png);
+  const other = await upload(fixture.imageName, png);
   assert.notEqual(other.chat, id);
   assert.equal((await request('/api/send', { id, text: '', attachments: [other.token] })).status, 400);
   assert.equal((await request('/api/send', { id: null, text: '', attachments: tokens })).status, 400);

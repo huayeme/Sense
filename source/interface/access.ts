@@ -41,10 +41,10 @@ export function showAccess(app: HTMLElement, setup: boolean, authenticate: Authe
     form.append(control.root);
     return { input, ...control };
   }
-  const code = setup && field('code', text.code, text.enterCode, 'one-time-code');
+  const code = setup && field('code', text.code, '', 'one-time-code');
   const password = field('password', setup ? text.setPassword : text.password,
-    setup ? text.requirements : text.enterPassword, setup ? 'new-password' : 'current-password');
-  const confirm = setup && field('confirm', text.confirm, text.repeat, 'new-password');
+    setup ? text.requirements : text.password, setup ? 'new-password' : 'current-password');
+  const confirm = setup && field('confirm', text.confirm, '', 'new-password');
   const submit = createAccessSubmit(setup ? text.initialize : text.login);
   const actions = el('div', 'sense-access-actions');
   actions.append(submit);

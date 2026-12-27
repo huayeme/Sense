@@ -4,25 +4,25 @@ import { checkBoundaries } from './boundaries.mjs';
 
 const check = (layout, page = '') => checkBoundaries(page, layout, '.ui-btn { color:red } @media (width<600px) { .split { gap:4px } }');
 
-test('页面可排列命名容器并按宽度重排', () => {
+test('named layout slots support responsive positioning', () => {
   check('.stack > .slot { flex:1 } @container workspace (width<560px) { .stack, #rail:not(.open) { display:grid } }');
 });
 
-test('布局不能修改控件、文字或交互状态', () => {
+test('layout selectors cannot target controls, typography or interaction states', () => {
   for (const selector of ['.row .ui-btn', '.pv-card', '.t-label', '.row > input', '.row:hover', '.row > *', '.split']) {
-    assert.throws(() => check(`${selector} { width:100% }`), /布局/, selector);
+    assert.throws(() => check(`${selector} { width:100% }`), /Layout/, selector);
   }
 });
 
-test('响应式布局也不能写外观或覆盖主题变量', () => {
+test('responsive layout rules cannot override visuals or theme tokens', () => {
   for (const key of ['background', 'color', 'border', 'font-size', 'opacity', '--accent']) {
-    assert.throws(() => check(`@media (width<560px) { .slot { gap:8px; ${key}:initial } }`), /外观/, key);
+    assert.throws(() => check(`@media (width<560px) { .slot { gap:8px; ${key}:initial } }`), /visual properties/, key);
   }
-  assert.throws(() => check('.slot { color:red; & .item { gap:8px } }'), /嵌套/);
+  assert.throws(() => check('.slot { color:red; & .item { gap:8px } }'), /Nested/);
 });
 
-test('页面不能旁路样式表', () => {
+test('pages cannot bypass the shared stylesheet', () => {
   for (const page of ['<style></style>', '<span style="">', 'control.style.width = "1px"', `field.setAttribute('style', css)`]) {
-    assert.throws(() => check('', page), /样式/);
+    assert.throws(() => check('', page), /styles/);
   }
 });

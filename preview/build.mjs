@@ -1,4 +1,4 @@
-// node preview/build.mjs → temp/components.html (opens directly, including offline).
+// node preview/build.mjs -> temp/components.html (opens directly, including offline).
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { posix as path } from 'node:path';
 import ts from 'typescript';
@@ -41,7 +41,7 @@ const diagram = '<!doctype html><meta charset="utf-8"><body>' +
 // file: pages cannot load sibling ES modules. Embed the same modules and point
 // the two import.meta.url asset lookups at embedded copies.
 const imports = { 'sense/preview': data('text/javascript', read('preview/components.js')) };
-for (const name of ['i18n/zh-CN.ts', 'i18n/index.ts', 'icons/index.ts', 'components/index.ts',
+for (const name of ['i18n/zh-CN.ts', 'i18n/gallery.zh-CN.ts', 'i18n/index.ts', 'icons/index.ts', 'components/index.ts',
   'components/composer.ts', 'components/session-row.ts', 'components/markdown.ts', 'components/answer.ts']) {
   const { outputText } = ts.transpileModule(read(ui + name), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },

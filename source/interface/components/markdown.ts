@@ -353,7 +353,7 @@ function initViewer(root: HTMLElement) {
     const fit = Math.min((stage.clientWidth - 32) / img.naturalWidth, stage.clientHeight / img.naturalHeight, 1);
     const scale = large ? Math.max(1, fit * 2) : fit;
     img.style.width = `${img.naturalWidth * scale}px`;
-    zoom.textContent = `${large ? labels.zoomed : labels.fit} · ${Math.round(scale * 100)}%`;
+    zoom.textContent = i18n.ui.withMeta(large ? labels.zoomed : labels.fit, `${Math.round(scale * 100)}%`);
     zoom.setAttribute('aria-pressed', String(large));
     zoom.title = large ? labels.fit : labels.zoom;
     stage.scrollLeft = img.width * x - stage.clientWidth / 2;

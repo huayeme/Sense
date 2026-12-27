@@ -1647,7 +1647,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     fieldWrap.classList.add('has-results');
 
     if (!groups.length) {
-      resultsWrap.append(createEmptyState({ title: i18n.history.noResults, subtitle: i18n.ui.searchHint }));
+      resultsWrap.append(createEmptyState({ title: i18n.history.noResults }));
       return;
     }
 

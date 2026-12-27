@@ -44,7 +44,7 @@ function field(label: string, value = '', placeholder = '', numeric?: 'integer' 
 function modelFields(model?: Model) {
   const { id = '', name = '', contextWindow, maxTokens, image, thinking, cost } = model ?? {};
   const root = createFormSection(modelsText.info);
-  const idField = field(modelsText.id, id, modelsText.idExample);
+  const idField = field(modelsText.id, id);
   const nameField = field(text.modelName, name, modelsText.nameHint);
   const context = field(modelsText.contextWindow, String(contextWindow ?? ''), '128000', 'integer');
   const output = field(modelsText.maxOutput, String(maxTokens ?? ''), '8192', 'integer');
@@ -183,7 +183,7 @@ export function providerSettings(
           section.append(createSettingRow(text.oauthAccount, button));
         }
         if (p.supports.includes('apikey') || p.custom) {
-          const secret = createPasswordInput({ placeholder: p.hasKey ? text.configuredKey : text.keyExample });
+          const secret = createPasswordInput({ placeholder: p.hasKey ? text.replaceKey : '' });
           secret.input.autocomplete = 'new-password';
           const control = createField(secret.root);
           secret.input.disabled = catalog.readOnly || requiresDisconnect('apikey');
@@ -227,8 +227,8 @@ export function providerSettings(
 
   function status(p: Provider) {
     const method = p.connection ?? p.authMode ?? (p.hasKey ? 'apikey' : undefined);
-    if (p.connected) return method ? `${text.statusOnline} · ${methodLabel(p, method)}` : text.statusOnline;
-    return [text.statusOffline, p.supports.map(method => methodLabel(p, method)).join(' / ')].filter(Boolean).join(' · ');
+    if (p.connected) return method ? i18n.ui.withMeta(text.statusOnline, methodLabel(p, method)) : text.statusOnline;
+    return [text.statusOffline, p.supports.map(method => methodLabel(p, method)).join(' / ')].filter(Boolean).join(i18n.ui.separator);
   }
 
   function openModelEditor(id: string, refresh: () => void, source?: Model) {
@@ -275,8 +275,8 @@ export function providerSettings(
       title: p ? custom.configure(p.name) : custom.addProvider, providerId: p?.id, isDirty: () => isDirty(),
       render(container, ctx) {
         const section = createFormSection(custom.basic);
-        const name = field(custom.providerName, p?.name, custom.nameExample);
-        const url = field(custom.endpoint, p?.baseUrl, custom.endpointExample);
+        const name = field(custom.providerName, p?.name);
+        const url = field(custom.endpoint, p?.baseUrl);
         const key = createPasswordInput({ placeholder: p?.hasKey ? text.configuredKey : custom.optionalKey });
         key.input.autocomplete = 'new-password';
         const protocolOptions = p?.protocol && !protocols.some(option => option.value === p.protocol)
@@ -296,7 +296,7 @@ export function providerSettings(
         const entries = new Set<{name: ReturnType<typeof field>; value: ReturnType<typeof field>}>();
         headers.hidden = !!p;
         const addHeader = createButton(text.addRow, { icon: 'plus', onClick() {
-          const header = { name: field(text.headerName, '', text.nameExample), value: field(text.headerValue, '', text.value) };
+          const header = { name: field(text.headerName, '', text.headerName), value: field(text.headerValue, '', text.value) };
           header.value.input.type = 'password';
           header.value.input.autocomplete = 'new-password';
           const remove = createIconButton('trash', { label: text.removeHeader, variant: 'destructive', onClick() {
@@ -310,7 +310,7 @@ export function providerSettings(
           header.name.input.focus();
         } });
         headers.append(addHeader);
-        if (p?.headerNames?.length) headerSection.append(el('p', 't-caption', text.keptHeaders(p.headerNames.join(' · '))));
+        if (p?.headerNames?.length) headerSection.append(el('p', 't-caption', text.keptHeaders(p.headerNames.join(i18n.ui.separator))));
         headerSection.append(headers);
         container.append(section, headerSection);
         const batch = !p && batchFields(container);
@@ -321,7 +321,7 @@ export function providerSettings(
         const submit = createButton(i18n.prompts.save, { variant: 'primary', onClick() {
           const providerName = name.input.value.trim();
           const baseUrl = url.input.value.trim();
-          if (!providerName) return name.fail(text.nameRequired);
+          if (!providerName) return name.fail(custom.nameRequired);
           if (!baseUrl) return url.fail(custom.endpointRequired);
           const parsed = URL.canParse(baseUrl) ? new URL(baseUrl) : undefined;
           if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
@@ -407,7 +407,7 @@ export function providerSettings(
           for (const [title, group] of [[text.connectedModels, matched.filter(m => m.enabled)],
               [text.otherModels, matched.filter(m => !m.enabled)]] as const) {
             if (!group.length) continue;
-            const section = createFormSection(`${title} · ${group.length}`);
+            const section = createFormSection(i18n.ui.withMeta(title, String(group.length)));
             for (const model of group) {
               const checked = provider.connected && (model.selected ?? model.enabled);
               const toggle = createSwitch({
@@ -469,7 +469,7 @@ export function providerSettings(
           onClick() { if (connected) openProvider(p.id); else openConnection(p.id, showResults); },
         });
         const row = createProviderEntry({
-          id: p.id, name: p.name, detail: hits.slice(0, 3).map(m => m.name).join(' · '),
+          id: p.id, name: p.name, detail: hits.slice(0, 3).map(m => m.name).join(i18n.ui.separator),
           connected: p.connected, status: status(p), meta: custom.modelCount(p.models.length), action: quick,
           onOpen: () => openProvider(p.id, nameMatch ? '' : q),
         });
@@ -477,7 +477,7 @@ export function providerSettings(
       }
       for (const kind of ['configured', 'otherProviders'] as const) {
         if (!groups[kind].length) continue;
-        const section = createFormSection(`${text[kind]} · ${groups[kind].length}`);
+        const section = createFormSection(i18n.ui.withMeta(text[kind], String(groups[kind].length)));
         section.append(...groups[kind]);
         results.append(section);
       }

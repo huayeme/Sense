@@ -53,7 +53,6 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     return new Promise<boolean>(resolve => {
       openConfirmDialog({
         title: i18n.chat.discardTitle,
-        description: i18n.chat.discardWarning,
         tone: 'danger',
         onConfirm: () => resolve(true),
         onCancel: () => resolve(false),
@@ -438,7 +437,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       setSessionTitle(chatTitle, i18n.chat.newTitle);
       chatBody.className = 'sense-chat-body empty-mode';
       timeline.render(null);
-      const greeting = el('h2', 'sense-greeting t-title', i18n.chat.greeting(new Date().getHours()));
+      const greeting = el('h2', 'sense-greeting t-title', i18n.chat.greeting);
       greeting.hidden = !appearance.greeting;
       chatBody.replaceChildren(greeting, buildComposer());
     } else {

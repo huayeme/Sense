@@ -35,10 +35,10 @@ function levelOptions(model) {
   return model.thinking ? model.levels.map(value=>({value,label:levelNames[value] ?? value})) : [];
 }
 const capabilityTypes = {
-  text:['fileText','文本',i18n.models.textInput],
-  image:['image','图片',i18n.models.imageInput],
-  reasoning:['brain','思考',i18n.models.reasoning],
-  classifier:['layers','分类','分类器'],
+  text:['fileText',i18n.settings.text,i18n.models.textInput],
+  image:['image',i18n.settings.image,i18n.models.imageInput],
+  reasoning:['brain',i18n.settings.thinking,i18n.models.reasoning],
+  classifier:['layers',guideText.classification,guideText.classifier],
 };
 function capabilityIcon(key) {
   const [glyph,label,hint] = capabilityTypes[key];
@@ -74,13 +74,13 @@ function checkLists(root) {
   const groups = [...root.children].map(column => [...column.lastElementChild.children]);
   for (const [i,rows] of groups.entries()) {
     const label = root.children[i].firstElementChild;
-    if (rows.length && Math.abs(rect(rows[0]).top - rect(label).bottom - 8) >= 1) return '列表标题到首项应为 8 px';
-    if (rows.some((item,j) => j && Math.abs(rect(item).top - rect(rows[j-1]).bottom - 4) >= 1)) return '列表行距应为 4 px';
+    if (rows.length && Math.abs(rect(rows[0]).top - rect(label).bottom - 8) >= 1) return 'Expected an 8 px gap below the list heading';
+    if (rows.some((item,j) => j && Math.abs(rect(item).top - rect(rows[j-1]).bottom - 4) >= 1)) return 'Expected a 4 px gap between rows';
   }
   if (parallel && groups[0].some((a,i) => {
     const b = groups[1][i];
     return b && (!same([rect(a).top,rect(b).top]) || !same([rect(a).bottom,rect(b).bottom]));
-  })) return '并排列表的对应行上下边界未对齐';
+  })) return 'Parallel list rows do not align';
 }
 
 function checkProviders(root) {
@@ -89,73 +89,73 @@ function checkProviders(root) {
     const names = content.querySelector('.ui-provider-name');
     const status = content.querySelector('.ui-provider-status');
     const check = status.querySelector('.ui-icon');
-    if (check && !onLine([check,check.parentElement])) return '连接图标与文字未居中';
+    if (check && !onLine([check,check.parentElement])) return 'Connection icon and label are misaligned';
     for (const group of [names,status]) {
       const parts = [...group.children];
       const needed = parts.reduce((sum,part) => sum + rect(part).width,0) +
         (parts.length - 1) * parseFloat(getComputedStyle(group).columnGap);
       const available = rect(content).width - (group === names ? 72 : 16);
-      if (needed <= available && !onLine(parts)) return '名称与型号、连接状态与数量应各自同行';
+      if (needed <= available && !onLine(parts)) return 'Unexpected wrapping within a provider group';
     }
     const identity = content.firstElementChild;
     if (rect(identity).width + rect(status).width + 12 <= rect(content).width &&
-        !onLine([identity,status])) return '服务商信息有足够空间时应同行';
+        !onLine([identity,status])) return 'Provider groups wrap despite sufficient space';
     if (entry.scrollWidth > entry.clientWidth || rect(content).right > rect(entry.lastElementChild).left)
-      return '服务商信息超出可用空间';
+      return 'Provider details overflow their container';
   }
 }
 
 // Insert provider preview
 
-section('guide','控件尺寸','layers');
-const board = sheet('control','用途','控件','宽 × 高');
+section('guide',guideText.sizes,'layers');
+const board = sheet('control',guideText.usage,guideText.control,guideText.dimensions);
 function specimen(name,node,target = node,fill = false) {
   const size = metric(output => {
     const rect = target.getBoundingClientRect();
     output.classList.toggle('pv-delta', Math.abs(rect.height - controlHeight()) > .5);
-    return px(rect.width) + ' × ' + px(rect.height) + ' px';
+    return guideText.size(px(rect.width), px(rect.height));
   });
   board.append(record('control', name,box('demo-slot' + (fill ? ' fill' : ''),node),size));
 }
-const save = simulate(button('保存',{variant:'primary'}));
-const saveBusy = button('保存',{variant:'primary',loading:true});
-const login = simulate(accessSubmit('登录'));
+const save = simulate(button(i18n.prompts.save,{variant:'primary'}));
+const saveBusy = button(i18n.prompts.save,{variant:'primary',loading:true});
+const login = simulate(accessSubmit(i18n.access.login));
 const password = ui.createAccessPasswordInput();
-const regularInput = input('显示名称','林予');
-const selectDemo = ui.createSelect({label:'主题模式',value:'浅色',options:themes}).root;
-const segmented = ui.createSegmented({label:'主题模式',value:'浅色',options:options(['浅色','深色'])}).root;
-specimen('主按钮',save);
-specimen('保存中',saveBusy);
-specimen('登录按钮',login);
-password.input.ariaLabel = '站点密码';
-specimen('站点密码',password.root,password.input);
-specimen('普通输入',regularInput);
-specimen('下拉选择',selectDemo,selectDemo,true);
-specimen('分段选择',segmented,segmented,true);
+const regularInput = input(i18n.settings.displayName,galleryText.displayName);
+const selectDemo = ui.createSelect({label:i18n.settings.theme,value:'light',options:themes}).root;
+const segmented = ui.createSegmented({label:i18n.settings.theme,value:'light',options:themes.slice(1)}).root;
+specimen(guideText.primary,save);
+specimen(guideText.saving,saveBusy);
+specimen(galleryText.loginButton,login);
+password.input.ariaLabel = i18n.access.password;
+specimen(i18n.access.password,password.root,password.input);
+specimen(guideText.input,regularInput);
+specimen(galleryText.select,selectDemo,selectDemo,true);
+specimen(galleryText.segmented,segmented,segmented,true);
 const deltaLabel = mono('');
-const test = simulate(button('保存更改',{variant:'primary',icon:'check'}));
-const testBusy = button('保存更改',{variant:'primary',icon:'check',loading:true});
+const test = simulate(button(guideText.saveChanges,{variant:'primary',icon:'check'}));
+const testBusy = button(guideText.saveChanges,{variant:'primary',icon:'check',loading:true});
 const compare = box('pv-sheet pv-example',
-  box('pv-inline',el('span','t-label','纯文字按钮'),box('pv-inline',simulate(button('保存',{variant:'primary'})),button('保存',{variant:'primary',loading:true})),deltaLabel),
-  box('pv-inline',el('span','t-label','带图标按钮'),box('pv-inline',test,testBusy),metric(node => widthDelta(node,test,testBusy))));
+  box('pv-inline',el('span','t-label',guideText.textButton),box('pv-inline',simulate(button(i18n.prompts.save,{variant:'primary'})),button(i18n.prompts.save,{variant:'primary',loading:true})),deltaLabel),
+  box('pv-inline',el('span','t-label',guideText.iconButton),box('pv-inline',test,testBusy),metric(node => widthDelta(node,test,testBusy))));
 function widthDelta(output,a,b) {
   const delta = px(b.getBoundingClientRect().width - a.getBoundingClientRect().width);
   output.classList.toggle('pv-delta',Math.abs(delta) > .5);
-  return '宽度变化  ' + (delta > 0 ? '+' : '') + delta + ' px';
+  return guideText.widthChange(delta);
 }
 measurements.push(() => {
   const [a,b] = compare.querySelectorAll('button');
   deltaLabel.textContent = widthDelta(deltaLabel,a,b);
 });
-chapter.append(board,subhead('加载前后'),compare);
+chapter.append(board,subhead(guideText.loadingSize),compare);
 
-section('type','文字层级','fileCode');
-const typeSheet = sheet('font','用途','文字','字号 / 行高 · px','字重与颜色');
+section('type',guideText.typography,'fileCode');
+const typeSheet = sheet('font',guideText.usage,guideText.text,guideText.fontSize,guideText.fontWeight);
 for (const [label,name,example] of [
-  ['页面标题','title','账户与常规'],['面板标题','heading','对话设置'],['分区标题','section','界面与阅读'],
-  ['字段名','label','上下文'],['参数值','value','1M'],['正文','body','显示思考过程'],
-  ['操作文字','button','保存更改'],['次要说明','caption','仅影响新对话'],
-  ['列表分组','group','最近对话'],['菜单分组','menu-group','可用模型'],['时间与元信息','meta','今天 10:24'],['代码','code','const n = 128;'],
+  [guideText.pageTitle,'title',i18n.settings.general],[guideText.panelTitle,'heading',i18n.chat.settings],[guideText.sectionTitle,'section',i18n.settings.reading],
+  [guideText.fieldName,'label',catalogText.context],[guideText.fieldValue,'value','1M'],[guideText.body,'body',i18n.settings.showThinking],
+  [guideText.action,'button',guideText.saveChanges],[guideText.secondary,'caption',guideText.newOnly],
+  [guideText.listGroup,'group',i18n.search.recent],[guideText.menuGroup,'menu-group',i18n.providers.chatModels],[guideText.metadata,'meta',guideText.time],[guideText.code,'code','const n = 128;'],
 ]) {
   const node = name === 'button' ? button(example,{onClick:demo}) :
     name === 'code' ? el('code','',example) : el('span','t-' + name,example);
@@ -179,40 +179,40 @@ function luminance(color) {
 function colorValue(key) {
   return getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim().toUpperCase();
 }
-section('color','颜色与对比度','palette');
-const palette = sheet('color','用途','前景','背景','对比度');
+section('color',guideText.colors,'palette');
+const palette = sheet('color',guideText.usage,guideText.foreground,guideText.background,guideText.contrast);
 function swatch(key) {
   return box('pv-inline',colorChip(key),metric(() => colorValue(key)));
 }
 for (const [label,fg,bg,limit = 4.5] of [
-  ['标题','fg-heading','bg'],['正文','fg','bg'],['说明','fg-secondary','bg-panel'],
-  ['辅助文字','fg-muted','bg'],['主按钮','ink-btn-fg','ink-btn'],['主按钮悬停','ink-btn-fg','ink-btn-hover'],
-  ['登录','access-action-fg','access-blue'],['危险操作','fg-on-accent','danger'],
-  ['错误提示','danger-fg','bg-panel'],['成功图标','success','bg-panel',3],['焦点环','focus-color','bg-panel',3],
+  [guideText.title,'fg-heading','bg'],[guideText.body,'fg','bg'],[guideText.caption,'fg-secondary','bg-panel'],
+  [guideText.helper,'fg-muted','bg'],[guideText.primary,'ink-btn-fg','ink-btn'],[guideText.primaryHover,'ink-btn-fg','ink-btn-hover'],
+  [i18n.access.login,'access-action-fg','access-blue'],[guideText.destructive,'fg-on-accent','danger'],
+  [galleryText.errorMessage,'danger-fg','bg-panel'],[guideText.success,'success','bg-panel',3],[guideText.focus,'focus-color','bg-panel',3],
 ]) {
   palette.append(record('color',label,swatch(fg),swatch(bg),metric(node => {
     const values = [fg,bg].map(k => luminance(colorValue(k)));
     const ratio = (Math.max(...values)+.05)/(Math.min(...values)+.05);
     node.classList.toggle('pv-delta', ratio < limit);
-    return ratio.toFixed(2) + '∶1' + (ratio < limit ? '  偏低' : '');
+    return guideText.ratio(ratio, limit);
   })));
 }
 chapter.append(palette);
 
-section('space','留白与尺寸','expand');
-const gaps = sheet('space-row','间距','图示','用途');
-for (const [n,label] of [[4,'字段名与说明、控件与错误提示、相邻菜单项'],[8,'图标与文字、同组按钮、设置行上下内边距'],
-  [12,'输入框和按钮左右内边距、相邻表单字段'],[16,'正文与操作区、移动端面板内边距'],
-  [24,'相邻分区、桌面面板内边距'],[32,'独立章节的上下留白']]) {
+section('space',guideText.spacing,'expand');
+const gaps = sheet('space-row',guideText.gap,guideText.diagram,guideText.usage);
+for (const [n,label] of [[4,guideText.adjacent],[8,guideText.inline],
+  [12,guideText.controlPadding],[16,guideText.actionArea],
+  [24,guideText.sections],[32,guideText.chapters]]) {
   const bar = spaceBar(n/4);
   gaps.append(record('space-row',mono(n+' px'),bar,label));
 }
-chapter.append(gaps,subhead('输入框宽度'));
+chapter.append(gaps,subhead(guideText.fieldWidth));
 const sizes = box('sizes');
 for (const [name,kind,value,mode] of [
-  ['重试次数','brief','3','numeric'],['上下文窗口','short','1280000','numeric'],
-  ['计费单价','short','0.00125','decimal'],['显示名称','regular','林予','text'],
-  ['接口地址','long','https://api.openai.com/v1','url'],
+  [guideText.retries,'brief','3','numeric'],[i18n.models.contextWindow,'short','1280000','numeric'],
+  [catalogText.price,'short','0.00125','decimal'],[i18n.settings.displayName,'regular',galleryText.displayName,'text'],
+  [i18n.custom.endpoint,'long','https://api.openai.com/v1','url'],
 ]) {
   const field = input(name,value);
   field.inputMode = mode;

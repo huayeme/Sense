@@ -131,7 +131,7 @@ export function createComposer<M extends Choice, T extends Choice>({
   function setThinking(options: { items: T[]; current: T; unconfigured: boolean; onChange(choice: T): void }) {
     const { items, current, unconfigured, onChange } = options;
     thinking.button.setAttribute('aria-haspopup', 'listbox');
-    thinking.button.ariaLabel = i18n.chat.thinking + '，' + current.label;
+    thinking.button.ariaLabel = i18n.ui.withMeta(i18n.chat.thinking, current.label);
     thinking.button.title = unconfigured ? '' : i18n.chat.thinking;
     thinking.button.hidden = items.length <= 1;
     thinking.badge.hidden = !unconfigured;

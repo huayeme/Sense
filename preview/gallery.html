@@ -20,12 +20,13 @@ compactScreen.addEventListener('change',syncScreen);
     <div id="theme"></div>
     <div id="mobile-nav"></div>
   </div></header>
-  <div class="wrap layout"><nav id="toc" class="pv-nav" aria-label="目录"></nav><main id="catalog"></main></div>
+  <div class="wrap layout"><nav id="toc" class="pv-nav"></nav><main id="catalog"></main></div>
 </div>
 <script type="module">
 import { box, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
   directoryItem, providerEntry, settingsPanel, fieldSection, fieldGrid, deviceCode, waiting, iconText,
   summaryCard, activityPanels, colorChip, spaceBar } from 'sense/preview';
+import { authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
 import * as ui from 'sense/components/index.ts';
 import { createComposer } from 'sense/components/composer.ts';
 import { createSessionRow } from 'sense/components/session-row.ts';
@@ -35,12 +36,11 @@ import { ICONS, ICON_GROUPS } from 'sense/icons/index.ts';
 import { i18n } from 'sense/i18n/index.ts';
 import markedCjkFriendly from 'marked-cjk-friendly';
 window.markedCjkFriendly = markedCjkFriendly;
-i18n.markdown.viewer = '查看图片';
 
 if (new URLSearchParams(location.search).has('mobile')) {
   const frame = document.createElement('iframe');
   frame.className = 'phone-preview pv-outline';
-  frame.title = '移动端';
+  frame.title = galleryText.mobile;
   const url = new URL(location.href);
   url.searchParams.delete('mobile');
   frame.src = url.href;
@@ -50,29 +50,29 @@ const { el, createIconButton: icon, createSettingRow: row, showToast: toast } = 
 const background = document.getElementById('gallery');
 const catalog = document.getElementById('catalog');
 const toc = document.getElementById('toc');
+toc.ariaLabel = galleryText.contents;
 const line = (...items) => box('line', ...items);
 const stack = (...items) => box('stack', ...items);
 const pair = (...items) => box('pair', ...items);
 const caption = text => el('span', 't-caption', text);
 const input = (placeholder, value = '', disabled = false) => Object.assign(ui.createInput(), { placeholder, value, disabled, ariaLabel: placeholder || null });
-const options = labels => labels.map(label => ({ label, value: label }));
-const themes = options(['跟随系统', '浅色', '深色']);
+const themes = ['system','light','dark'].map(value=>({value,label:i18n.settings[value]}));
 const system = matchMedia('(prefers-color-scheme: dark)');
-let current = '浅色';
+let current = 'light';
 function setTheme(value) {
   current = value;
-  document.documentElement.dataset.theme = (value === '跟随系统' ? system.matches : value === '深色') ? 'dark' : 'light';
+  document.documentElement.dataset.theme = (value === 'system' ? system.matches : value === 'dark') ? 'dark' : 'light';
   measure();
 }
 system.onchange = () => setTheme(current);
-const themeSwitch = ui.createSegmented({ label: '主题', options: themes, value: current, onChange: setTheme });
+const themeSwitch = ui.createSegmented({ label: i18n.settings.theme, options: themes, value: current, onChange: setTheme });
 document.getElementById('theme').append(themeSwitch.root);
 document.getElementById('mobile-nav').append(
-  icon('sun',{label:'主题',onClick:event=>ui.openPopoverMenu({
+  icon('sun',{label:i18n.settings.theme,onClick:event=>ui.openPopoverMenu({
     trigger:event.currentTarget,value:current,groups:[{items:themes}],
     onSelect:({value})=>{themeSwitch.setValue(value);setTheme(value);},
   })}),
-  icon('menu',{label:'目录',onClick:event=>ui.openPopoverMenu({
+  icon('menu',{label:galleryText.contents,onClick:event=>ui.openPopoverMenu({
     trigger:event.currentTarget,value:toc.querySelector('[aria-current]')?.hash,
     groups:[{items:[...toc.children].map(a=>({value:a.hash,label:a.textContent}))}],
     onSelect:({value})=>{location.hash=value;},
@@ -95,74 +95,74 @@ function sample(label, ...items) {
   chapter.append(box('sample', el('div', 't-label pv-field-name', label), items.length === 1 ? items[0] : line(...items)));
 }
 const demo = () => {};
-const copy = () => ui.createCopyButton(() => 'Sense', { label: '复制' });
+const copy = () => ui.createCopyButton(() => 'Sense', { label: galleryText.copy });
 function action(label, variant, extra = {}) {
   if (extra.onClick) return button(label, { variant, ...extra });
   return simulate(button(label, { variant, ...extra }));
 }
 const settings = () => navigation.open();
-const remove = () => ui.openConfirmDialog({ title: '删除此对话？', onConfirm: demo });
+const remove = () => ui.openConfirmDialog({ title: i18n.chat.deleteTitle, onConfirm: demo });
 
 // Insert design guide
 
-section('buttons', '按钮与操作', 'command');
+section('buttons', galleryText.buttons, 'command');
 const kinds = [undefined, 'primary', 'ghost', 'destructive', 'danger'];
-const labels = ['取消', '保存', '返回', '移除', '删除'];
-for (const [state, config] of [['常规', {}], ['加载中', {loading:true}], ['禁用', {disabled:true}]]) {
+const labels = [i18n.chat.cancel, i18n.prompts.save, i18n.ui.back, galleryText.remove, i18n.chat.delete];
+for (const [state, config] of [[galleryText.normal, {}], [galleryText.loading, {loading:true}], [galleryText.disabled, {disabled:true}]]) {
   sample(state, box('variants', ...kinds.map((kind, i) => simulate(button(labels[i], {variant:kind,...config})))));
 }
-sample('带图标', action('新建对话', undefined, {icon:'newChat'}), action('添加模型', 'primary', {icon:'plus'}),
-  action('导出', 'ghost', {icon:'download'}), action('删除', 'destructive', {icon:'trash', onClick:remove}));
-sample('图标按钮', icon('sidebar', {label:'侧栏', onClick:demo}), icon('search', {label:'搜索', onClick:search}),
-  copy(), icon('edit', {label:'编辑', onClick:editor}), icon('settings', {label:'设置', onClick:settings}),
-  icon('moreHorizontal', {label:'更多', onClick:menu}), icon('trash', {label:'删除', variant:'destructive', disabled:true}));
-sample('登录按钮', ...[{}, {loading:true}, {disabled:true}].map(state => {
-  const btn = accessSubmit('登录');
+sample(galleryText.withIcon, action(i18n.chat.create, undefined, {icon:'newChat'}), action(i18n.providers.addModel, 'primary', {icon:'plus'}),
+  action(i18n.history.export, 'ghost', {icon:'download'}), action(i18n.chat.delete, 'destructive', {icon:'trash', onClick:remove}));
+sample(galleryText.iconButton, icon('sidebar', {label:galleryText.sidebar, onClick:demo}), icon('search', {label:i18n.settings.search, onClick:search}),
+  copy(), icon('edit', {label:i18n.custom.edit, onClick:editor}), icon('settings', {label:galleryText.settings, onClick:settings}),
+  icon('moreHorizontal', {label:galleryText.more, onClick:menu}), icon('trash', {label:i18n.chat.delete, variant:'destructive', disabled:true}));
+sample(galleryText.loginButton, ...[{}, {loading:true}, {disabled:true}].map(state => {
+  const btn = accessSubmit(i18n.access.login);
   btn.setLoading(!!state.loading);
   if (state.disabled) btn.disabled = true;
   return simulate(btn);
 }));
-sample('保存选项',line(simulate(button('保存',{variant:'primary'})),simulate(button('保存并继续编辑',{variant:'primary'}))));
-sample('表单操作',ui.createActionBar({right:[action('取消'),simulate(button('保存',{variant:'primary'}))]}));
+sample(galleryText.saveOptions,line(simulate(button(i18n.prompts.save,{variant:'primary'})),simulate(button(galleryText.saveContinue,{variant:'primary'}))));
+sample(galleryText.formActions,ui.createActionBar({right:[action(i18n.chat.cancel),simulate(button(i18n.prompts.save,{variant:'primary'}))]}));
 
-section('inputs', '输入与选择', 'sliders');
-sample('输入框', pair(input('显示名称'), input('显示名称', 'Sense')));
-sample('禁用与错误', pair(input('显示名称', 'Sense', true), invalid()));
+section('inputs', galleryText.controls, 'sliders');
+sample(galleryText.input, pair(input(i18n.settings.displayName), input(i18n.settings.displayName, 'Sense')));
+sample(galleryText.invalid, pair(input(i18n.settings.displayName, 'Sense', true), invalid()));
 function invalid() {
-  const control = input('模型 ID');
+  const control = input(i18n.models.id);
   const field = ui.createField(control);
-  field.setError('模型 ID 不能为空');
-  control.oninput = () => field.setError(control.value.trim() ? '' : '模型 ID 不能为空');
+  field.setError(i18n.models.idRequired);
+  control.oninput = () => field.setError(control.value.trim() ? '' : i18n.models.idRequired);
   return field.root;
 }
-sample('密码与搜索', pair(ui.createPasswordInput({placeholder:'API Key'}).root, ui.createSearchInput({value:'DeepSeek'}).root));
-sample('登录表单', pair(...['站点密码','确认密码'].map(label =>
+sample(galleryText.passwordSearch, pair(ui.createPasswordInput({placeholder:i18n.providers.apiKey}).root, ui.createSearchInput({value:'DeepSeek'}).root));
+sample(galleryText.loginForm, pair(...[i18n.access.password,i18n.access.confirm].map(label =>
   ui.createField(ui.createAccessPasswordInput().root, {label, showLabel:true}).root)));
-sample('多行输入', Object.assign(ui.createTextarea(), { placeholder:'会话提示词', ariaLabel:'会话提示词' }));
-sample('只读与复制', ui.createCopyableText({label:'目录', text:'~/Documents/Sense', copyLabel:'复制目录', fallbackMessage:'请手动复制'}));
-sample('开关', ...[false,true].flatMap(disabled => [false,true].map(checked => ui.createSwitch({label:'开关', checked, disabled}).root)));
-sample('复选框', ...['未选','已选','部分选中','禁用'].map((caption, i) => {
+sample(galleryText.textarea, Object.assign(ui.createTextarea(), { placeholder:i18n.prompts.session, ariaLabel:i18n.prompts.session }));
+sample(galleryText.readOnly, ui.createCopyableText({label:i18n.workspace.directory, text:'~/Documents/Sense', copyLabel:i18n.workspace.copyDirectory, fallbackMessage:i18n.workspace.copyManually}));
+sample(galleryText.toggle, ...[false,true].flatMap(disabled => [false,true].map(checked => ui.createSwitch({label:galleryText.toggle, checked, disabled}).root)));
+sample(galleryText.checkbox, ...[galleryText.unchecked,galleryText.checked,galleryText.partial,galleryText.disabled].map((caption, i) => {
   const check = ui.createSelectionCheckbox({label:caption, caption, onChange(){}});
   check.update({checked:i === 1, indeterminate:i === 2, disabled:i === 3});
   return check.root;
 }));
-sample('分段选择', pair(...[false,true].map(disabled => ui.createSegmented({ label:'主题', value:'浅色',
+sample(galleryText.segmented, pair(...[false,true].map(disabled => ui.createSegmented({ label:i18n.settings.theme, value:'light',
   options:themes.map(item => ({...item, disabled})) }).root)));
 const models = preview.directory.map(p=>({label:p.name, providerId:p.id, value:p.id}));
-const select = disabled => ui.createSelect({label:'服务商', options:models, value:models[0].value, disabled}).root;
-sample('下拉选择', pair(select(false), select(true)));
-sample('键值对', ui.createKeyValueRow(input('请求头名称','X-Title'), input('请求头值','Sense'), icon('trash', {label:'移除',variant:'destructive',onClick:demo})));
-sample('行内表单', ui.createSectionForm(input('工作区路径'), [action('收藏', undefined, {icon:'star'}), button('切换', {type:'submit',variant:'primary'})], demo));
+const select = disabled => ui.createSelect({label:i18n.settings.provider, options:models, value:models[0].value, disabled}).root;
+sample(galleryText.select, pair(select(false), select(true)));
+sample(galleryText.keyValue, ui.createKeyValueRow(input(i18n.providers.headerName,'X-Title'), input(i18n.providers.headerValue,'Sense'), icon('trash', {label:galleryText.remove,variant:'destructive',onClick:demo})));
+sample(galleryText.inlineForm, ui.createSectionForm(input(i18n.workspace.path), [action(i18n.chat.favorite, undefined, {icon:'star'}), button(i18n.workspace.switch, {type:'submit',variant:'primary'})], demo));
 
-section('lists', '导航与列表', 'sidebar');
-const profile = {displayName:'林予'};
+section('lists', galleryText.navigation, 'sidebar');
+const profile = {displayName:galleryText.displayName};
 const avatar = () => ui.createAvatar(profile).root;
-sample('头像', avatar(), ui.createAvatar({displayName:'Sense'}).root, ui.createAvatar({...profile, avatar:'sense.svg'}).root);
-sample('侧栏标题', ui.createTopbar([el('span','t-heading','Sense')], [icon('sidebar',{label:'收起侧栏',onClick:demo})], 'sidebar'));
-sample('对话标题', ui.createTopbar([icon('sidebar',{label:'展开侧栏',onClick:demo}), el('span','t-heading','新对话')],
-  [icon('search',{label:'搜索',onClick:search})], 'chat'));
+sample(i18n.settings.avatar, avatar(), ui.createAvatar({displayName:'Sense'}).root, ui.createAvatar({...profile, avatar:'sense.svg'}).root);
+sample(galleryText.sidebarTitle, ui.createTopbar([el('span','t-heading','Sense')], [icon('sidebar',{label:i18n.chat.collapseSidebar,onClick:demo})], 'sidebar'));
+sample(galleryText.chatTitle, ui.createTopbar([icon('sidebar',{label:i18n.chat.expandSidebar,onClick:demo}), el('span','t-heading',i18n.chat.newTitle)],
+  [icon('search',{label:i18n.settings.search,onClick:search})], 'chat'));
 const sessions = ui.createGroup();
-const titles = ['书房布局','书架尺寸 · 分支2','采光与照明','家具清单'];
+const titles = [galleryText.layoutTitle,galleryText.dimensionsTitle,galleryText.lightingTitle,galleryText.inventoryTitle];
 let active = 0;
 const rows = titles.map((name, i) => {
   const item = createSessionRow({mode:'sidebar', mobile:document.documentElement.hasAttribute('data-mobile'), onOpen() { active = i; syncSessions(); },
@@ -172,47 +172,47 @@ const rows = titles.map((name, i) => {
   return item;
 });
 function syncSessions() {
-  rows.forEach((item, i) => item.sync({name:titles[i], meta:['刚刚','5 分钟前','生成中','昨天'][i],
-    active:active === i, unread:i === 1 && active !== i, busyLabel:i === 2 ? '生成中' : undefined}));
+  rows.forEach((item, i) => item.sync({name:titles[i], meta:[i18n.chat.justNow,galleryText.minutesAgo,i18n.chat.generating,galleryText.yesterday][i],
+    active:active === i, unread:i === 1 && active !== i, busyLabel:i === 2 ? i18n.chat.generating : undefined}));
 }
 syncSessions();
-const hits = ui.createGroup(...titles.map((title,i) => ui.createSearchItem({icon:'chat',title,detail:['昨天','周二','周一','上周五'][i],current:i === 0,onClick:search})));
-const lists = box('gallery-columns',stack(el('span','t-label','会话列表'),sessions), stack(el('span','t-label','搜索结果'),hits));
+const hits = ui.createGroup(...titles.map((title,i) => ui.createSearchItem({icon:'chat',title,detail:[galleryText.yesterday,galleryText.tuesday,galleryText.monday,galleryText.friday][i],current:i === 0,onClick:search})));
+const lists = box('gallery-columns',stack(el('span','t-label',galleryText.sessions),sessions), stack(el('span','t-label',galleryText.hits),hits));
 chapter.append(lists);
 watchLayout(lists,checkLists);
 const archived = createSessionRow({mode:'open',onOpen:demo});
-archived.sync({name:'旧书分类',meta:'昨天',active:true});
+archived.sync({name:galleryText.archiveTitle,meta:galleryText.yesterday,active:true});
 const selectable = createSessionRow({mode:'select'});
-selectable.sync({name:'阅读计划',meta:'昨天',active:false});
-const check = ui.createSelectionCheckbox({label:'选择对话',onChange:value => selectable.select(value)});
+selectable.sync({name:galleryText.readingTitle,meta:galleryText.yesterday,active:false});
+const check = ui.createSelectionCheckbox({label:galleryText.selectSession,onChange:value => selectable.select(value)});
 selectable.root.prepend(check.root);
 check.checked = true;
 selectable.select(true);
 const selections = pair(archived.root,selectable.root);
-sample('归档与多选',selections);
+sample(galleryText.multiSelect,selections);
 watchLayout(selections,root => {
   if (check.checked && new Set([...root.children].map(node => getComputedStyle(node).backgroundColor)).size > 1)
-    return '同级列表选中底色不一致';
+    return 'Inconsistent selection backgrounds';
 });
-sample('链接行',row('管理工作区',ui.iconEl('chevronRight'),{onClick:settings}));
+sample(galleryText.linkRow,row(galleryText.manageWorkspace,ui.iconEl('chevronRight'),{onClick:settings}));
 const favorite = ui.createActionRow(ui.createSearchItem({title:'Sense',detail:'~/Documents/Sense',icon:'folder',onClick:demo}),
-  icon('close',{label:'取消收藏',onClick:demo}));
-sample('收藏夹',favorite);
+  icon('close',{label:i18n.chat.unfavorite,onClick:demo}));
+sample(galleryText.favorites,favorite);
 watchLayout(favorite,root => {
   const copy = root.querySelector('.ui-search-item-copy');
-  if (rect(copy).width >= 180 && !onLine([...copy.children])) return '收藏名称与路径应同行';
+  if (rect(copy).width >= 180 && !onLine([...copy.children])) return 'Favorite name and path should share a line';
 });
 
-section('chat','对话与附件','chat');
-const note = new File(['室内净高 240 厘米'], '书房尺寸.txt', {type:'text/plain'});
+section('chat',galleryText.chatAttachments,'chat');
+const note = new File([galleryText.roomHeight], galleryText.dimensionsFile, {type:'text/plain'});
 const picture = new File([atob('sense.svg'.split(',')[1])], 'Sense.svg', {type:'image/svg+xml'});
-const quote = ui.createQuoteBar('书架能从门口搬进去吗？', () => quote.setText(''));
-sample('引用', stack(ui.createQuoteBar('门框内宽 80 厘米，高 210 厘米。').root, quote.root));
-sample('只读附件', ui.createAttachmentBar({files:[picture,note], readOnly:true}).root);
+const quote = ui.createQuoteBar(galleryText.doorwayQuery, () => quote.setText(''));
+sample(galleryText.quote, stack(ui.createQuoteBar(galleryText.doorwaySize).root, quote.root));
+sample(galleryText.attachments, ui.createAttachmentBar({files:[picture,note], readOnly:true}).root);
 function composer(mode) {
   const dropTarget = box('stretch');
   const attachments = ui.createAttachmentBar({above:true, files:mode === 'ready' ? [picture,note] : []});
-  const state = {draft:mode === 'ready' ? '帮我看看这两个文件' : '', placeholder:'输入消息',
+  const state = {draft:mode === 'ready' ? galleryText.reviewRequest : '', placeholder:i18n.chat.message,
     archived:false, loading:mode === 'busy', waiting:mode === 'busy', blocked:mode === 'busy',
     running:mode === 'stop', compacting:false, canStop:true};
   const control = createComposer({dropTarget, attachments, empty:mode === 'empty',
@@ -226,141 +226,130 @@ function composer(mode) {
   dropTarget.append(control.root);
   return dropTarget;
 }
-sample('新对话', composer('empty'));
-sample('待发送', composer('ready'));
-sample('生成中', composer('stop'));
-sample('加载中', composer('busy'));
+sample(i18n.chat.newTitle, composer('empty'));
+sample(galleryText.queued, composer('ready'));
+sample(i18n.chat.generating, composer('stop'));
+sample(galleryText.loading, composer('busy'));
 const editBox = box('stretch');
 function edit(text) {
-  editBox.replaceChildren(ui.createInlineEditor({label:'编辑提问',text,
+  editBox.replaceChildren(ui.createInlineEditor({label:i18n.chat.editQuestion,text,
     onClose:() => edit(text),onSave:value => edit(value)}).root);
 }
-edit('书架在房间里能竖起来吗？');
-sample('编辑提问',editBox);
-const older = ui.createPageControl('加载更早的消息',demo);
-const newer = ui.createPageControl('加载更新的消息',demo);
+edit(galleryText.assemblyQuery);
+sample(i18n.chat.editQuestion,editBox);
+const older = ui.createPageControl(i18n.history.before,demo);
+const newer = ui.createPageControl(i18n.history.after,demo);
 newer.setLoading(true);
-sample('消息分页',pair(older.root,newer.root));
-sample('历史消息',pair(ui.createTimelinePlaceholder(true,demo),ui.createTimelinePlaceholder(false,demo)));
+sample(galleryText.pagination,pair(older.root,newer.root));
+sample(galleryText.history,pair(ui.createTimelinePlaceholder(true,demo),ui.createTimelinePlaceholder(false,demo)));
 
-section('answer','回复与排版','fileText');
+section('answer',galleryText.answer,'fileText');
 setupMarkdown(chapter);
-const parts = [{role:'thinking',text:'先核对书架的高度、深度和房间净高。'},
+const parts = [{role:'thinking',text:galleryText.verification},
   ...['done','running','failed','stopped'].map((status,i) => ({role:'tool',name:['read','search','edit','write'][i],
-    args:{file:['书房尺寸.txt','家具清单.csv','安装计划.md','搬运路线.md'][i]},status,text:['室内净高 240 厘米','正在查找书架尺寸…','找不到文件','写入已停止'][i]}))];
+    args:{file:[galleryText.dimensionsFile,galleryText.inventoryFile,galleryText.installationFile,galleryText.routeFile][i]},status,text:[galleryText.roomHeight,galleryText.searching,galleryText.fileMissing,galleryText.stopped][i]}))];
 const appearance = {thinking:true, tools:'expanded'};
 const tools = stack(...activityPanels(parts,appearance));
-sample('思考与工具',tools);
+sample(galleryText.activity,tools);
 watchLayout(tools,root => {
   for (const meta of root.querySelectorAll('.ui-details-meta')) {
     const glyph = meta.firstElementChild;
     // Measure the layout box, independent of the spinner's current rotation.
     if (!meta.ariaLabel || !glyph || glyph.offsetWidth !== 16 || glyph.offsetHeight !== 16 ||
-        !onLine([glyph,meta.parentElement])) return '工具状态图标的尺寸、位置或名称异常';
+        !onLine([glyph,meta.parentElement])) return 'Invalid tool status icon size, alignment or label';
   }
 });
-sample('流式回复', line(...renderAnswer({pending:true,parts:[{role:'assistant',text:'可以。书架竖起时，最高点离地约 222 厘米。'}]},appearance)));
-const markdown = [
-  '### 书架安装', '书架可以在室内竖起，顶部还剩 **约 18 厘米**。[^1]',
-  '> 室内净高 240 厘米。',
-  '| 尺寸 | 长度 |\n| --- | ---: |\n| 书架高度 | 220 厘米 |\n| 书架深度 | 30 厘米 |',
-  '沿底边翻起时，最高点由侧面对角线决定：$d = \\sqrt{220^2 + 30^2} \\approx 222$。',
-  '用 `Math.hypot` 可以算出剩余空间：',
-  '```javascript\nconst clearance = 240 - Math.hypot(220, 30);\n```',
-  '安装顺序从~~先装层板~~改为*先固定柜体*。',
-  '- [x] 核对尺寸\n- [ ] 清空地面',
-  '```mermaid\nflowchart LR\n A[竖起书架] --> B[固定柜体] --> C[安装层板]\n```',
-  '[^1]: 按平整的天花板计算，未扣除吊灯高度。',
-].join('\n\n');
-sample('Markdown', stack(...renderAnswer({parts:[{role:'assistant',text:markdown}]},appearance)));
+sample(galleryText.streaming, line(...renderAnswer({pending:true,parts:[{role:'assistant',text:galleryText.conclusion}]},appearance)));
+const markdown = galleryText.report;
+sample(galleryText.markdown, stack(...renderAnswer({parts:[{role:'assistant',text:markdown}]},appearance)));
 enhanceMarkdown(chapter);
 
-section('forms','设置与表单','settings');
+section('forms',galleryText.forms,'settings');
 function preferences() {
-  return settingsPanel('界面与阅读', [row('主题模式',ui.createSegmented({value:'浅色',options:themes}).root),
-    ui.createSwitchRow('显示问候语',{checked:true}).root,
-    ui.createSwitchRow('显示思考过程',{checked:false}).root,
-    row('显示名称',input('','林予'),{compact:true}),
-    row('系统提示词',button('编辑',{onClick:editor}))]);
+  return settingsPanel(i18n.settings.reading, [row(i18n.settings.theme,ui.createSegmented({value:'light',options:themes}).root),
+    ui.createSwitchRow(i18n.settings.greeting,{checked:true}).root,
+    ui.createSwitchRow(i18n.settings.showThinking,{checked:false}).root,
+    row(i18n.settings.displayName,input('',galleryText.displayName),{compact:true}),
+    row(i18n.prompts.system,button(i18n.custom.edit,{onClick:editor}))]);
 }
 chapter.append(box('pv-frame',preferences()));
 
-section('providers','服务商目录','cpu');
-const field = ui.createSearchInput({placeholder:'搜索服务商或模型',onChange:renderProviders});
-const directory = ui.createSearchDirectory('服务商',ui.createSearchToolbar(field.root,button('自定义服务商',{icon:'plus',onClick:()=>preview.editProvider()})));
+section('providers',galleryText.directory,'cpu');
+const field = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderProviders});
+const directory = ui.createSearchDirectory(i18n.settings.provider,ui.createSearchToolbar(field.root,button(catalogText.custom,{icon:'plus',onClick:()=>preview.editProvider()})));
 function renderProviders() {
   const list = preview.matches(field.input.value);
   directory.results.replaceChildren(...list.slice(0,6).map(({provider:p,hit}) => {
     const open = () => preview.show(p,hit ? field.input.value : '');
     return providerEntry({id:p.id,name:p.name,detail:p.connection ? hit?.name || p.models[0]?.name : undefined,connected:!!p.connection,
       status:preview.status(p),meta:preview.count(p),onOpen:open,
-      action:button(p.connection ? '管理' : '连接',{onClick:()=>preview.show(p,hit ? field.input.value : '',true)})});
+      action:button(p.connection ? i18n.chat.manage : i18n.providers.connect,{onClick:()=>preview.show(p,hit ? field.input.value : '',true)})});
   }));
-  if (!list.length) directory.results.append(ui.createEmptyState({title:'未找到服务商或模型'}));
-  if (list.length>6) directory.results.append(button('查看全部 '+list.length+' 家服务商',{variant:'ghost',onClick:()=>preview.showDirectory(field.input.value)}));
+  if (!list.length) directory.results.append(ui.createEmptyState({title:catalogText.noResults}));
+  if (list.length>6) directory.results.append(button(catalogText.showAll(list.length),{variant:'ghost',onClick:()=>preview.showDirectory(field.input.value)}));
   body.replaceChildren();
   for (const {provider:p,hit} of list.slice(0,3)) {
     const record = body.insertRow();
     record.insertCell().textContent = p.name;
-    record.insertCell().textContent = p.connection ? hit?.name || p.models[0]?.name || '—' : '—';
+    record.insertCell().textContent = p.connection ? hit?.name || p.models[0]?.name || i18n.ui.missing : i18n.ui.missing;
     record.insertCell().append(statusBadge(preview.status(p),!!p.connection));
   }
 }
 chapter.append(directory.root);
 watchLayout(directory.results,checkProviders);
-chapter.append(box('library-heading',el('h3','t-section','连接状态')));
-const body = tableBody(chapter,['服务商','模型','状态']);
+chapter.append(box('library-heading',el('h3','t-section',galleryText.connectionStatus)));
+const body = tableBody(chapter,[i18n.settings.provider,galleryText.model,galleryText.status]);
 preview.subscribe(renderProviders);
 
-section('layers','弹层与反馈','layers');
+section('layers',galleryText.layers,'layers');
 function menu(event, rename = demo) {
   ui.openPopoverMenu({trigger:event.currentTarget,groups:[
-    {items:[{value:'rename',label:'重命名',icon:'edit'},{value:'star',label:'收藏',icon:'star'}]},
-    {dividerBefore:true,items:[{value:'delete',label:'删除对话',icon:'trash',variant:'destructive'}]}],
+    {items:[{value:'rename',label:i18n.chat.rename,icon:'edit'},{value:'star',label:i18n.chat.favorite,icon:'star'}]},
+    {dividerBefore:true,items:[{value:'delete',label:i18n.chat.deleteChat,icon:'trash',variant:'destructive'}]}],
     onSelect:item => item.value === 'rename' ? rename() : item.value === 'delete' ? remove() : demo()});
 }
 function search() {
-  ui.openGlobalSearchDialog({initialQuery:'书架',placeholder:'搜索对话或消息',search(query) {
-    return [{label:'对话',icon:'chat',items:titles.filter(t => t.includes(query)).map(title => ({title,detail:'最近对话'}))},
-      {label:'消息内容',icon:'fileText',items:['书架高度 220 厘米','书架应固定在墙上'].filter(t => t.includes(query)).map(title => ({title,meta:'助手'}))}];
+  ui.openGlobalSearchDialog({initialQuery:galleryText.query,placeholder:i18n.chat.search,search(query) {
+    return [{label:i18n.chat.conversation,icon:'chat',items:titles.filter(t => t.includes(query)).map(title => ({title,detail:i18n.search.recent}))},
+      {label:i18n.search.messages,icon:'fileText',items:[galleryText.dimensionResult,galleryText.installationResult].filter(t => t.includes(query)).map(title => ({title,meta:i18n.search.assistant}))}];
   },onSelect:item => toast(item.title)});
 }
 function editor() {
-  ui.openModal({title:'对话设置',background,canClose:async () => true,render(body,close,cancel) {
-    const field = Object.assign(ui.createTextarea(),{rows:8,ariaLabel:'会话提示词'});
-    const section = ui.createFormSection('会话提示词',{actions:ui.createSwitch({label:'启用',checked:true,onChange:v => field.disabled = !v}).root});
+  ui.openModal({title:i18n.chat.settings,background,canClose:async () => true,render(body,close,cancel) {
+    const field = Object.assign(ui.createTextarea(),{rows:8,ariaLabel:i18n.prompts.session});
+    const section = ui.createFormSection(i18n.prompts.session,{actions:ui.createSwitch({label:i18n.providers.enabled,checked:true,onChange:v => field.disabled = !v}).root});
     section.append(field);
     body.append(section);
-    ui.setFormActions(body,{secondary:cancel,submit:button('保存',{variant:'primary',onClick() { close(); demo(); }})});
+    ui.setFormActions(body,{secondary:cancel,submit:button(i18n.prompts.save,{variant:'primary',onClick() { close(); demo(); }})});
   }});
 }
-const navigation = ui.createNavigationModal({title:'系统设置',background,active:'appearance',searchable:true,
+const navigation = ui.createNavigationModal({title:i18n.chat.systemSettings,background,active:'appearance',searchable:true,
   isDirty:() => false,confirmDiscard:async () => true,
-  categories:[{id:'profile',label:'账户与常规',icon:'user',profile:() => profile},
-    {id:'appearance',label:'外观',icon:'palette',dividerBefore:true},{id:'models',label:'服务商与模型',icon:'cpu'}],
+  categories:[{id:'profile',label:i18n.settings.general,icon:'user',profile:() => profile},
+    {id:'appearance',label:i18n.settings.appearance,icon:'palette',dividerBefore:true},{id:'models',label:i18n.settings.models,icon:'cpu'}],
   renderContent(body,id) {
     if (id === 'appearance') return body.append(preferences());
-    if (id === 'profile') return body.append(ui.createGroup(row('头像',avatar()),row('显示名称',input('','林予'))));
-    body.append(ui.createGroup(row('默认模型',preview.defaultPicker()),row('服务商与模型',button('管理',{onClick:async () => {
+    if (id === 'profile') return body.append(ui.createGroup(row(i18n.settings.avatar,avatar()),row(i18n.settings.displayName,input('',galleryText.displayName))));
+    body.append(ui.createGroup(row(i18n.settings.defaultModel,preview.defaultPicker()),row(i18n.settings.models,button(i18n.chat.manage,{onClick:async () => {
       await navigation.requestClose();
       preview.show();
     }}))));
   }});
-sample('弹层',button('菜单',{icon:'chevronDown',onClick:menu}),button('全局搜索',{icon:'search',onClick:search}),
-  button('对话设置',{onClick:editor}),button('系统设置',{onClick:settings}),button('删除对话',{variant:'destructive',onClick:remove}));
-sample('轻提示',...['信息','成功','错误'].map((label,i) => button(label,{onClick:() =>
-  toast(['已连接 '+preview.directory.filter(p=>p.connection).length+' 家服务商','提示词已保存','无法连接服务商'][i],['info','success','error'][i])})));
-sample('状态',ui.createSpinner('加载中'),ui.createStatus('正在加载…'),errorStatus('连接中断'),
+sample(galleryText.overlay,button(galleryText.menu,{icon:'chevronDown',onClick:menu}),button(i18n.search.global,{icon:'search',onClick:search}),
+  button(i18n.chat.settings,{onClick:editor}),button(i18n.chat.systemSettings,{onClick:settings}),button(i18n.chat.deleteChat,{variant:'destructive',onClick:remove}));
+sample(galleryText.notifications,...[galleryText.info,galleryText.success,galleryText.error].map((label,i) => button(label,{onClick:() =>
+  toast([catalogText.connectionCount(preview.directory.filter(p=>p.connection).length),galleryText.promptSaved,galleryText.unavailable][i],['info','success','error'][i])})));
+sample(galleryText.status,ui.createSpinner(galleryText.loading),ui.createStatus(i18n.chat.loading),errorStatus(galleryText.disconnected),
   ...['','muted','accent','danger'].map(dot));
-sample('错误提示',errorBar('无法连接服务商',button('重试',{onClick:demo})));
-sample('空状态',pair(ui.createEmptyState({title:'暂无已归档对话'}),ui.createEmptyState({icon:'plug',title:'暂无扩展与技能'})));
+sample(galleryText.errorMessage,errorBar(galleryText.unavailable,button(i18n.chat.retry,{onClick:demo})));
+sample(galleryText.empty,pair(ui.createEmptyState({title:i18n.history.empty}),ui.createEmptyState({icon:'plug',title:i18n.workspace.empty})));
 
 function library(id, title, glyph, groups, draw) {
   section(id, title, glyph);
   const entries = [];
   const count = caption('');
-  const filter = ui.createSearchInput({placeholder:'搜索图标',label:title,onChange:refresh});
-  const empty = ui.createEmptyState({title:'未找到图标'});
+  const filter = ui.createSearchInput({placeholder:galleryText.searchIcons,label:title,onChange:refresh});
+  const empty = ui.createEmptyState({title:galleryText.noIcons});
   chapter.append(box('pair',filter.root,line(count)));
   if (id === 'icons') {
     chapter.append(box('capability-key',...Object.keys(capabilityTypes).map(capabilityIcon)));
@@ -372,7 +361,7 @@ function library(id, title, glyph, groups, draw) {
         const {width,height} = node.getBoundingClientRect();
         return Math.abs(width - expected) > .5 || Math.abs(height - expected) > .5;
       });
-      if (invalid.length) console.warn('图标尺寸异常',invalid);
+      if (invalid.length) console.warn('Unexpected icon size',invalid);
     });
     new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) measure();
@@ -399,7 +388,7 @@ function library(id, title, glyph, groups, draw) {
       }
       grid.hidden = heading.hidden = tiles.every(tile => tile.hidden);
     }
-    count.textContent = total + ' 个图标';
+    count.textContent = galleryText.iconCount(total);
     empty.hidden = total > 0;
     if (id === 'icons') measure();
   }
@@ -407,21 +396,21 @@ function library(id, title, glyph, groups, draw) {
 }
 const grouped = new Set(ICON_GROUPS.flatMap(group => group.icons));
 const extra = Object.keys(ICONS).filter(name => !grouped.has(name));
-library('icons','界面图标','sparkles',[...ICON_GROUPS,...(extra.length ? [{label:'其他',icons:extra}] : [])],name => ui.iconEl(name));
-library('brands','服务商图标','server',[{label:'服务商',icons:Object.keys(window.providerImages)}],name => ui.providerIcon(name));
+library('icons',galleryText.icons,'sparkles',[...ICON_GROUPS,...(extra.length ? [{label:galleryText.brandsOther,icons:extra}] : [])],name => ui.iconEl(name));
+library('brands',galleryText.providerIcons,'server',[{label:i18n.settings.provider,icons:Object.keys(window.providerImages)}],name => ui.providerIcon(name));
 
-section('sources','规范依据','bookmark');
+section('sources',galleryText.sources,'bookmark');
 const references = box('references');
 for (const [name,url] of [
-  ['Microsoft Fluent 2 · 文字','https://fluent2.microsoft.design/typography'],
-  ['Microsoft Fluent 2 · 布局','https://fluent2.microsoft.design/layout'],
-  ['Microsoft Fluent 2 · 输入框','https://fluent2.microsoft.design/components/web/react/core/input/usage/'],
-  ['Apple HIG · 按钮','https://developer.apple.com/design/human-interface-guidelines/buttons'],
-  ['Google Material 3 · 排版','https://m3.material.io/styles/typography/applying-type'],
-  ['Google Material 3 · 颜色','https://m3.material.io/styles/color/the-color-system/'],
-  ['Google Material 3 · 加载指示器','https://m3.material.io/components/loading-indicator/accessibility'],
-  ['WCAG 2.2 · 文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html'],
-  ['WCAG 2.2 · 非文字对比度','https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html'],
+  [galleryText.fluentType,'https://fluent2.microsoft.design/typography'],
+  [galleryText.fluentLayout,'https://fluent2.microsoft.design/layout'],
+  [galleryText.fluentInput,'https://fluent2.microsoft.design/components/web/react/core/input/usage/'],
+  [galleryText.appleButton,'https://developer.apple.com/design/human-interface-guidelines/buttons'],
+  [galleryText.materialType,'https://m3.material.io/styles/typography/applying-type'],
+  [galleryText.materialColor,'https://m3.material.io/styles/color/the-color-system/'],
+  [galleryText.materialProgress,'https://m3.material.io/components/loading-indicator/accessibility'],
+  [galleryText.wcagText,'https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html'],
+  [galleryText.wcagGraphics,'https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html'],
 ]) {
   const link = Object.assign(el('a','pv-link',name),{href:url,target:'_blank',rel:'noopener noreferrer'});
   references.append(link);

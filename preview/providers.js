@@ -1,8 +1,10 @@
 // All changes live only in this document. No credentials or network requests.
-section('models','服务商与模型','settings');
+section('models',i18n.settings.models,'settings');
 const preview = (() => {
   const page = chapter;
   const directory = window.previewProviders;
+  const authLabels = {apikey:i18n.providers.apiKey, local:catalogText.noKey, oauth:i18n.providers.oauthLabel};
+  const authOptions = ['apikey','local'].map(value=>({value,label:authLabels[value]}));
   const examples = {openai:'gpt-4o',anthropic:'claude-opus-4-7',deepseek:'deepseek-v4-pro'};
   for (const [id,modelId] of Object.entries(examples).reverse()) {
     const provider = directory.find(p=>p.id === id);
@@ -15,29 +17,29 @@ const preview = (() => {
       provider.models.unshift(model);
       model.enabled = id === 'deepseek';
     }
-    if (id === 'deepseek') provider.connection = 'API Key';
+    if (id === 'deepseek') provider.connection = 'apikey';
   }
 
   let current = directory[0];
   let preferred = directory.find(p=>p.id==='deepseek')?.models.find(m=>m.enabled), picked;
   let cancelLogin, listLimit = 24;
-  let query = '', filter = '全部模型';
+  let query = '', filter = 'all';
   const listeners = [];
   const subscribe = update => { listeners.push(update); update(); };
   function defaultPicker() {
     const items = directory.filter(p=>p.connection).flatMap(p=>p.models.filter(m=>m.enabled)
-      .map(model=>({label:p.name+' · '+model.name,value:JSON.stringify([p.id,model.id]),model})));
+      .map(model=>({label:p.name+i18n.ui.separator+model.name,value:JSON.stringify([p.id,model.id]),model})));
     const value = items.find(item=>item.model===preferred)?.value ?? '';
-    return ui.createSelect({label:'默认模型',value,disabled:!items.length,
-      options:[{label:'未设置',value:''},...items],
+    return ui.createSelect({label:i18n.settings.defaultModel,value,disabled:!items.length,
+      options:[{label:catalogText.notSet,value:''},...items],
       onChange(next) {
         preferred = items.find(item=>item.value===next)?.model;
         changed();
         renderDetail();
       }}).root;
   }
-  const status = p => p.connection ? '已连接 · ' + p.connection : '未连接';
-  const count = p => p.connection ? '已启用 ' + p.models.filter(m=>m.enabled).length + ' / ' + p.models.length : loginMethods(p);
+  const status = p => p.connection ? i18n.ui.withMeta(i18n.providers.statusOnline, authLabels[p.connection] ?? p.connection) : i18n.providers.statusOffline;
+  const count = p => p.connection ? catalogText.enabledCount(p.models.filter(m=>m.enabled).length, p.models.length) : loginMethods(p);
   const match = (item,q) => (item.name + ' ' + item.id).toLowerCase().includes(q.trim().toLowerCase());
   function matches(q) {
     return directory.flatMap(provider=>{
@@ -50,16 +52,16 @@ const preview = (() => {
   const rail = box('provider-rail pv-rail');
   const choices = box('provider-choices');
   const details = box('provider-detail');
-  const searchProviders = ui.createSearchInput({placeholder:'搜索服务商或模型',onChange:renderRail});
-  const add = button('自定义服务商',{icon:'plus',onClick:()=>editProvider()});
+  const searchProviders = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderRail});
+  const add = button(catalogText.custom,{icon:'plus',onClick:()=>editProvider()});
   rail.append(searchProviders.root,choices,box('wide-only stretch',add));
   const compact = box('provider-compact');
   const workspace = box('provider-workspace pv-split',rail,box('provider-main pv-pane',compact,details));
   const title = page.querySelector('h2');
-  const addCompact = button('自定义服务商',{icon:'plus',variant:'ghost',onClick:()=>editProvider()});
+  const addCompact = button(catalogText.custom,{icon:'plus',variant:'ghost',onClick:()=>editProvider()});
   page.append(box('provider-titlebar',title,box('narrow-only',addCompact)),workspace);
-  const rateLabels = {input:'输入',output:'输出',cacheRead:'缓存读取',cacheWrite:'缓存写入'};
-  const rateUnit = '美元 / 1M Tokens';
+  const rateLabels = {input:catalogText.input,output:catalogText.output,cacheRead:i18n.models.cacheRead,cacheWrite:i18n.models.cacheWrite};
+  const rateUnit = catalogText.unit;
   const protocols = ['openai-completions','openai-responses','anthropic-messages','google-generative-ai',
     'mistral-conversations','azure-openai-responses','bedrock-converse-stream','google-vertex'];
 
@@ -71,13 +73,13 @@ const preview = (() => {
     for (const connected of [true,false]) {
       const group = list.filter(({provider})=>!!provider.connection === connected);
       if (!group.length) continue;
-      choices.append(el('span','t-label group-heading',(connected ? '已连接' : '未连接') + ' · ' + group.length));
+      choices.append(el('span','t-label group-heading',(connected ? i18n.providers.statusOnline : i18n.providers.statusOffline) + i18n.ui.separator + group.length));
       for (const {provider:p,hit} of group) {
         choices.append(directoryItem({id:p.id,name:p.name,detail:hit?.name || count(p),
           onClick:()=>selectProvider(p,hit ? q : ''),selected:p === current,drilldown:true}));
       }
     }
-    if (!list.length) choices.append(ui.createEmptyState({title:'未找到服务商或模型'}));
+    if (!list.length) choices.append(ui.createEmptyState({title:catalogText.noResults}));
     choices.scrollTop = y;
   }
 
@@ -91,11 +93,11 @@ const preview = (() => {
   }
 
   function connectionButton(p) {
-    return button('管理连接',{onClick:()=>openConnection(p)});
+    return button(i18n.providers.manageConnection,{onClick:()=>openConnection(p)});
   }
 
   function renderCompact(p) {
-    const back = icon('arrowLeft',{label:'返回服务商列表',onClick:backToProviders});
+    const back = icon('arrowLeft',{label:catalogText.backToProviders,onClick:backToProviders});
     const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
     compact.replaceChildren(back,brandIcon(p.id, 'large'),heading,connectionButton(p));
   }
@@ -105,7 +107,7 @@ const preview = (() => {
     listLimit = 24;
     current = p;
     query = q;
-    filter = '全部模型';
+    filter = 'all';
     page.classList.add('show-models');
     renderRail();
     renderDetail();
@@ -149,26 +151,28 @@ const preview = (() => {
     actions.append(connectionButton(p));
     const header = box('provider-between provider-overview',info,actions);
     details.replaceChildren(header);
-    if (p.custom) details.append(box('provider-between',caption(p.protocol+' · '+p.endpoint),
-      button('编辑服务商',{variant:'ghost',onClick:()=>editProvider(p)})));
+    if (p.custom) details.append(box('provider-between',caption(p.protocol+i18n.ui.separator+p.endpoint),
+      button(catalogText.editProvider,{variant:'ghost',onClick:()=>editProvider(p)})));
 
-    const search = ui.createSearchInput({placeholder:'搜索模型名称或 ID',value:query,onChange:value=>{query=value; renderList();}});
-    const filters = options(['全部模型','已启用','图片','支持思考','手动添加']);
+    const search = ui.createSearchInput({placeholder:catalogText.searchModels,value:query,onChange:value=>{query=value; renderList();}});
+    const filterNames = {all:i18n.providers.allModels, enabled:i18n.providers.connectedModels,
+      image:i18n.settings.image, reasoning:catalogText.supportsThinking, manual:i18n.providers.manualModel};
+    const filters = Object.entries(filterNames).map(([value,label])=>({label,value}));
     function setFilter(value) {
       filter = value;
       category.setValue(value);
-      filterButton.setAttribute('aria-pressed',String(value !== '全部模型'));
+      filterButton.setAttribute('aria-pressed',String(value !== 'all'));
       renderList();
     }
-    const category = ui.createSelect({label:'筛选模型',value:filter,options:filters,onChange:setFilter});
-    const filterButton = icon('sliders',{label:'筛选模型',onClick:event=>{
+    const category = ui.createSelect({label:catalogText.filter,value:filter,options:filters,onChange:setFilter});
+    const filterButton = icon('sliders',{label:catalogText.filter,onClick:event=>{
       ui.openPopoverMenu({trigger:event.currentTarget,value:filter,groups:[{items:filters}],onSelect:item=>setFilter(item.value)});
     }});
-    filterButton.setAttribute('aria-pressed',String(filter !== '全部模型'));
+    filterButton.setAttribute('aria-pressed',String(filter !== 'all'));
     const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
-    if (p.protocol) toolbar.append(button('添加模型',{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
+    if (p.protocol) toolbar.append(button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
     const totals = caption(count(p));
-    const activeFilter = button(filter,{icon:'close',variant:'ghost',onClick:()=>setFilter('全部模型')});
+    const activeFilter = button(filterNames[filter],{icon:'close',variant:'ghost',onClick:()=>setFilter('all')});
     const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
     const list = box('model-list');
     details.append(toolbar,legend,list);
@@ -176,18 +180,18 @@ const preview = (() => {
       if (!keepPosition) listLimit = 24;
       const y = list.scrollTop;
       const result = p.models.filter(m=>match(m,query) && ({
-        '全部模型':true,'已启用':m.enabled,'图片':m.image,'支持思考':m.thinking,'手动添加':m.manual,
+        all:true, enabled:m.enabled, image:m.image, reasoning:m.thinking, manual:m.manual,
       })[filter]);
-      totals.textContent = count(p) + (query || filter !== '全部模型' ? ' · 匹配 ' + result.length : '');
-      legend.classList.toggle('filtered',filter !== '全部模型');
-      activeFilter.setLabel(filter+' · '+result.length);
+      totals.textContent = count(p) + (query || filter !== 'all' ? catalogText.matchCount(result.length) : '');
+      legend.classList.toggle('filtered',filter !== 'all');
+      activeFilter.setLabel(i18n.ui.withMeta(filterNames[filter],String(result.length)));
       list.replaceChildren();
       if (!result.length) {
-        list.append(ui.createEmptyState({title:p.models.length ? '没有符合条件的模型' : '暂无对话模型'}));
+        list.append(ui.createEmptyState({title:p.models.length ? i18n.providers.noMatches : i18n.providers.noModels}));
       }
       for (const m of result.slice(0,listLimit)) {
         const enabled = !!m.enabled;
-        const toggle = ui.createSwitch({label:'启用 ' + m.name,checked:enabled,onChange:next=>{
+        const toggle = ui.createSwitch({label:catalogText.enable(m.name),checked:enabled,onChange:next=>{
           const apply = () => {
             if (!next && preferred === m) preferred = undefined;
             if (!next && picked === m) picked = undefined;
@@ -199,22 +203,22 @@ const preview = (() => {
           };
           if (!next && preferred === m) {
             toggle.input.checked = true;
-            ui.openConfirmDialog({title:'停用 '+m.name+'？',description:'停用后将清除默认模型设置。',onConfirm:apply});
+            ui.openConfirmDialog({title:catalogText.disable(m.name),description:catalogText.clearDefault,onConfirm:apply});
           } else apply();
         }});
         const controls = [];
-        if (m.manual) controls.push(icon('edit',{label:'编辑 '+m.name,onClick:()=>editModel(p,m)}));
+        if (m.manual) controls.push(icon('edit',{label:catalogText.edit(m.name),onClick:()=>editModel(p,m)}));
         controls.push(toggle.root);
-        const levels = m.thinking ? levelOptions(m).map(item=>item.label).join('、') || '由服务商决定' : '不支持';
-        const badges = m.manual ? ['手动添加'] : [];
+        const levels = m.thinking ? levelOptions(m).map(item=>item.label).join(i18n.ui.listSeparator) || catalogText.providerDefined : catalogText.unsupported;
+        const badges = m.manual ? [i18n.providers.manualModel] : [];
         const actions = [];
         if (enabled) {
-          const use = button(picked === m ? '当前模型' : '用于当前对话',{disabled:picked===m,onClick:()=>{
+          const use = button(picked === m ? catalogText.current : catalogText.useForChat,{disabled:picked===m,onClick:()=>{
             picked = m;
             changed();
             renderList(true);
           }});
-          const save = button(preferred === m ? '取消默认' : '设为默认',{variant:'ghost',onClick:()=>{
+          const save = button(preferred === m ? catalogText.unsetDefault : catalogText.setDefault,{variant:'ghost',onClick:()=>{
             preferred = preferred === m ? undefined : m;
             changed();
             renderList(true);
@@ -224,14 +228,14 @@ const preview = (() => {
         const record = summaryCard({
           title:m.name, identifier:m.id, badges, controls, actions,
           features:capabilitiesFor(m).map(key=>capabilityIcon(key)),
-          limits:[tokenLimit('上下文',m.contextWindow),tokenLimit('最大输出',m.maxTokens)],
-          detail:{label:'思考等级',value:levels}, unit:{label:'单价',value:rateUnit},
-          rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? '—')})),
+          limits:[tokenLimit(catalogText.context,m.contextWindow),tokenLimit(i18n.models.maxOutput,m.maxTokens)],
+          detail:{label:i18n.chat.thinking,value:levels}, unit:{label:catalogText.price,value:rateUnit},
+          rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
         });
         record.dataset.modelId = m.id;
         list.append(record);
       }
-      if (result.length>listLimit) list.append(button('加载更多（剩余 '+(result.length-listLimit)+' 个）',{onClick:()=>{
+      if (result.length>listLimit) list.append(button(catalogText.loadMore(result.length-listLimit),{onClick:()=>{
         listLimit += 24;
         renderList(true);
       }}));
@@ -247,10 +251,10 @@ const preview = (() => {
   }
 
   function showDirectory(q='') {
-    ui.openModal({title:'添加服务商',background,canClose:async()=>true,render(body,close) {
+    ui.openModal({title:i18n.custom.addProvider,background,canClose:async()=>true,render(body,close) {
       const results = box('provider-picker');
-      const search = ui.createSearchInput({placeholder:'搜索服务商或模型',value:q,onChange:render});
-      const custom = button('自定义服务商',{variant:'primary',icon:'plus',onClick:()=>{
+      const search = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,value:q,onChange:render});
+      const custom = button(catalogText.custom,{variant:'primary',icon:'plus',onClick:()=>{
         close();
         editProvider();
       }});
@@ -258,13 +262,13 @@ const preview = (() => {
         const list = matches(value);
         results.replaceChildren();
         for (const {provider:p,hit} of list) {
-          const detail = [hit?.name,status(p),count(p)].filter(Boolean).join(' · ');
+          const detail = [hit?.name,status(p),count(p)].filter(Boolean).join(i18n.ui.separator);
           results.append(directoryItem({id:p.id,name:p.name,detail,onClick:()=>{
             close();
             show(p,hit ? value : '');
           }}));
         }
-        if (!list.length) results.append(ui.createEmptyState({title:'未找到服务商或模型'}));
+        if (!list.length) results.append(ui.createEmptyState({title:catalogText.noResults}));
       }
       body.append(box('provider-tools',box('search-slot',search.root),custom),results);
       render(q);
@@ -278,28 +282,28 @@ const preview = (() => {
     return {...field,label,control,value:()=>control.value.trim()};
   }
   function modelForm(parent,provider,model,prefill=false) {
-    const id = field('模型 ID',model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''));
-    const name = field('显示名称',model?.name,'留空使用模型 ID');
-    const context = field('上下文上限',model?.contextWindow ?? 128000,'','numeric');
-    const output = field('最大输出',model?.maxTokens ?? 8192,'','numeric');
-    const image = ui.createSwitchRow('图片',{checked:model?.image});
-    const thinking = ui.createSwitchRow('支持思考',{checked:model?.thinking});
+    const id = field(i18n.models.id,model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''));
+    const name = field(i18n.settings.displayName,model?.name,i18n.models.nameHint);
+    const context = field(catalogText.contextLimit,model?.contextWindow ?? 128000,'','numeric');
+    const output = field(i18n.models.maxOutput,model?.maxTokens ?? 8192,'','numeric');
+    const image = ui.createSwitchRow(i18n.settings.image,{checked:model?.image});
+    const thinking = ui.createSwitchRow(catalogText.supportsThinking,{checked:model?.thinking});
     const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','','decimal')]);
     parent.append(fieldGrid([id.root,name.root,context.root,output.root]),
-      fieldGrid([image.root,thinking.root]),el('span','t-label','基础单价 · '+rateUnit),
+      fieldGrid([image.root,thinking.root]),el('span','t-label',catalogText.priceHeading(rateUnit)),
       fieldGrid(rates.map(([,field])=>field.root),true));
     return (batch=[]) => {
-      if (batch.some(item=>item.id===id.value())) return id.fail('模型 ID 重复');
-      if (!id.value()) return id.fail('模型 ID 不能为空');
-      if (/\s/.test(id.value())) return id.fail('模型 ID 不能包含空格');
-      if (provider?.models.some(m=>m!==model && m.id === id.value())) return id.fail('该服务商已有此模型');
+      if (batch.some(item=>item.id===id.value())) return id.fail(catalogText.duplicateModel);
+      if (!id.value()) return id.fail(i18n.models.idRequired);
+      if (/\s/.test(id.value())) return id.fail(catalogText.idWhitespace);
+      if (provider?.models.some(m=>m!==model && m.id === id.value())) return id.fail(i18n.models.duplicateId);
       for (const f of [context,output]) {
-        if (!Number.isSafeInteger(Number(f.value())) || Number(f.value())<=0) return f.fail('请输入正整数');
+        if (!Number.isSafeInteger(Number(f.value())) || Number(f.value())<=0) return f.fail(i18n.models.positiveInteger);
       }
       const cost = {};
       for (const [key,f] of rates) {
         if (!f.value()) continue;
-        if (!Number.isFinite(Number(f.value())) || Number(f.value())<0) return f.fail('请输入非负数');
+        if (!Number.isFinite(Number(f.value())) || Number(f.value())<0) return f.fail(i18n.models.nonNegativeNumber);
         cost[key] = Number(f.value());
       }
       return {id:id.value(),name:name.value() || id.value(),manual:true,image:image.input.checked,
@@ -311,7 +315,7 @@ const preview = (() => {
     let dirty = false;
     const mark = ()=>{ dirty = true; };
     ui.openModal({title,background,canClose:async()=>!dirty || new Promise(resolve=>ui.openConfirmDialog({
-      title:'放弃未保存的更改？',onConfirm:()=>resolve(true),onCancel:()=>resolve(false),
+      title:i18n.chat.discardTitle,onConfirm:()=>resolve(true),onCancel:()=>resolve(false),
     })),render(body,close,cancel) {
       body.addEventListener('input',mark);
       render(body,close,cancel,mark);
@@ -321,18 +325,18 @@ const preview = (() => {
   function modelBatch(body,p,mark) {
     const entries = new Map();
     const list = box('stack');
-    const add = button('再添加一个模型',{icon:'plus',onClick(){ append(); mark(); }});
+    const add = button(i18n.providers.anotherModel,{icon:'plus',onClick(){ append(); mark(); }});
     function update() {
       add.disabled = entries.size >= 100;
       let index = 1;
       for (const {title,remove} of entries.values()) {
-        title.textContent = '模型 '+index++;
+        title.textContent = catalogText.numberedModel(index++);
         remove.hidden = entries.size === 1;
       }
     }
     function append() {
       const title = el('h4','t-heading');
-      const remove = icon('trash',{label:'移除此模型',variant:'destructive',onClick(){
+      const remove = icon('trash',{label:catalogText.removeModelRow,variant:'destructive',onClick(){
         entries.delete(section);
         section.remove();
         update();
@@ -360,15 +364,14 @@ const preview = (() => {
   }
 
   function editProvider(provider,reconnect=false) {
-    editorModal(reconnect ? '重新连接' : provider ? '编辑服务商' : '自定义服务商',(body,close,cancel,mark)=>{
-      const name = field('服务商名称',provider?.name);
-      const endpoint = field('接口地址',provider?.endpoint,'','url');
+    editorModal(reconnect ? catalogText.reconnect : provider ? catalogText.editProvider : catalogText.custom,(body,close,cancel,mark)=>{
+      const name = field(i18n.custom.providerName,provider?.name);
+      const endpoint = field(i18n.custom.endpoint,provider?.endpoint,'','url');
       let protocol = provider?.protocol || protocols[0];
-      let auth = provider?.auth || 'API Key';
-      const config = fieldSection('连接信息');
-      const labels = ['OpenAI Completions','OpenAI Responses','Anthropic Messages','Google Generative AI',
-        'Mistral Conversations','Azure OpenAI Responses','Bedrock Converse Stream','Google Vertex'];
-      const key = secretField('API Key');
+      let auth = provider?.auth || 'apikey';
+      const config = fieldSection(catalogText.connection);
+      const labels = ['completions','responses','messages','googleGemini','mistral','azure','bedrock','vertex'];
+      const key = secretField(i18n.providers.apiKey);
       const keyArea = box('stack');
       const warning = ui.createStatus('');
       const connect = !provider || reconnect || !!provider.connection;
@@ -378,10 +381,10 @@ const preview = (() => {
       const headerList = box('stack provider-headers');
       let replace = false;
       const entries = new Map();
-      const add = button('添加请求头',{icon:'plus',onClick(){
-        const name = field('名称');
-        const value = secretField('值');
-        const remove = icon('trash',{label:'移除请求头',variant:'destructive',onClick(){
+      const add = button(i18n.providers.addRow,{icon:'plus',onClick(){
+        const name = field(i18n.workspace.name);
+        const value = secretField(i18n.providers.value);
+        const remove = icon('trash',{label:i18n.providers.removeHeader,variant:'destructive',onClick(){
           entries.delete(item);
           item.remove();
           add.disabled = false;
@@ -396,47 +399,47 @@ const preview = (() => {
         name.control.focus();
       }});
       const prev = provider?.headers || [];
-      const replaceSwitch = ui.createSwitchRow('替换已有请求头',{checked:false,description:prev.join(' · '),
+      const replaceSwitch = ui.createSwitchRow(catalogText.replaceHeaders,{checked:false,description:prev.join(i18n.ui.separator),
         onChange:v=>{replace=v; mark(); sync();}});
       function sync() {
         const keepHeaders = prev.length && !moved();
-        const needsKey = auth==='API Key';
-        key.control.placeholder = keep() ? '留空则保留原密钥' : '';
+        const needsKey = auth==='apikey';
+        key.control.placeholder = keep() ? i18n.providers.configuredKey : '';
         keyArea.replaceChildren(...(connect && needsKey ? [key.root] : []));
         const reset = [];
-        if (needsKey && provider?.auth === 'API Key') reset.push('密钥');
-        if (prev.length) reset.push('请求头');
+        if (needsKey && provider?.auth === 'apikey') reset.push(catalogText.key);
+        if (prev.length) reset.push(catalogText.headers);
         warning.textContent = connect && moved() && reset.length
-          ? '接口已更改，请重新填写' + reset.join('和') + '。' : '';
+          ? catalogText.resetCredentials(reset) : '';
         const editable = !keepHeaders || replace;
-        headers.replaceChildren(box('provider-between',el('span','t-label','自定义请求头'),...(editable ? [add] : [])),
+        headers.replaceChildren(box('provider-between',el('span','t-label',i18n.providers.headers),...(editable ? [add] : [])),
           ...(keepHeaders ? [replaceSwitch.root] : []),...(editable ? [headerList] : []));
       }
       endpoint.control.addEventListener('input',sync);
       config.append(name.root,
-        row('接口协议',ui.createSelect({label:'接口协议',options:protocols.map((value,i)=>({value,label:labels[i]})),
+        row(i18n.custom.protocol,ui.createSelect({label:i18n.custom.protocol,options:protocols.map((value,i)=>({value,label:i18n.providers[labels[i]]})),
           value:protocol,onChange:v=>{protocol=v;mark();sync();}}).root),
         endpoint.root,warning,
-        row('认证方式',ui.createSegmented({label:'认证方式',options:options(['API Key','无需密钥']),value:auth,
+        row(i18n.providers.authMethod,ui.createSegmented({label:i18n.providers.authMethod,options:authOptions,value:auth,
           onChange:v=>{auth=v;mark();sync();}}).root),keyArea,
         ...(connect ? [headers] : []));
       sync();
       body.append(config);
       const read = !provider && modelBatch(body,null,mark);
-      const submit = button(reconnect ? '重新连接' : provider ? '保存' : '保存并连接',{variant:'primary',onClick:()=>{
-        if (!name.value()) return name.fail('请填写服务商名称');
-        if (directory.some(p=>p!==provider && p.name.toLowerCase()===name.value().toLowerCase())) return name.fail('服务商名称已存在');
+      const submit = button(reconnect ? catalogText.reconnect : provider ? i18n.prompts.save : catalogText.saveConnect,{variant:'primary',onClick:()=>{
+        if (!name.value()) return name.fail(i18n.custom.nameRequired);
+        if (directory.some(p=>p!==provider && p.name.toLowerCase()===name.value().toLowerCase())) return name.fail(catalogText.duplicateProvider);
         const url = URL.canParse(endpoint.value()) && new URL(endpoint.value());
-        if (!url || !['http:','https:'].includes(url.protocol)) return endpoint.fail('请输入 HTTP 或 HTTPS 地址');
-        if (url.username || url.password) return endpoint.fail('地址不能包含用户名或密码');
-        if (url.search || url.hash) return endpoint.fail('地址不能包含查询参数或片段');
-        if (auth==='API Key' && connect && !keep() && !key.value()) return key.fail('请填写密钥或选择无需密钥');
+        if (!url || !['http:','https:'].includes(url.protocol)) return endpoint.fail(i18n.custom.invalidEndpoint);
+        if (url.username || url.password) return endpoint.fail(catalogText.endpointCredentials);
+        if (url.search || url.hash) return endpoint.fail(catalogText.endpointQuery);
+        if (auth==='apikey' && connect && !keep() && !key.value()) return key.fail(catalogText.missingKey);
         const names = [];
         if (prev.length && !replace && !moved()) names.push(...prev);
         else for (const {name,value} of entries.values()) {
-          if (!/^[!#$%&'*+.^_|~\w-]+$/.test(name.value())) return name.fail('请填写有效的请求头名称');
-          if (names.some(n=>n.toLowerCase()===name.value().toLowerCase())) return name.fail('请求头名称重复');
-          if (!value.value()) return value.fail('请填写请求头值');
+          if (!/^[!#$%&'*+.^_|~\w-]+$/.test(name.value())) return name.fail(catalogText.invalidHeader);
+          if (names.some(n=>n.toLowerCase()===name.value().toLowerCase())) return name.fail(catalogText.duplicateHeader);
+          if (!value.value()) return value.fail(i18n.providers.valueRequired);
           names.push(name.value());
         }
         const models = read && read();
@@ -448,9 +451,8 @@ const preview = (() => {
         show(p);
         changed();
       }});
-      const remove = provider && button('删除服务商',{variant:'destructive',onClick:()=>ui.openConfirmDialog({
-        title:'删除 '+provider.name+'？',description:'将同时删除 '+provider.models.length+' 个模型的配置。'+
-          (provider.models.includes(preferred) ? '默认模型设置也将清除。' : ''),onConfirm() {
+      const remove = provider && button(i18n.custom.deleteProvider,{variant:'destructive',onClick:()=>ui.openConfirmDialog({
+        title:i18n.custom.deleteTitle(provider.name),description:catalogText.removeProvider(provider.models.length, provider.models.includes(preferred)),onConfirm() {
           if (provider.models.includes(preferred)) preferred = undefined;
           if (provider.models.includes(picked)) picked = undefined;
           directory.splice(directory.indexOf(provider),1);
@@ -459,21 +461,21 @@ const preview = (() => {
           changed();
         }})});
       body.append(ui.createActionBar({left:remove,right:[cancel,submit],wrap:true}));
-      (reconnect && auth==='API Key' ? key.control : name.control).focus();
+      (reconnect && auth==='apikey' ? key.control : name.control).focus();
     });
   }
 
   function editModel(p,m) {
-    editorModal((m ? '编辑模型' : '添加模型')+' · '+p.name,(body,close,cancel,mark)=>{
+    editorModal((m ? catalogText.editModel : i18n.providers.addModel)+i18n.ui.separator+p.name,(body,close,cancel,mark)=>{
       const read = m ? modelForm(body,p,m) : modelBatch(body,p,mark);
-      const submit = button('保存',{variant:'primary',onClick:()=>{
+      const submit = button(i18n.prompts.save,{variant:'primary',onClick:()=>{
         const values = read();
         if (!values) return;
         if (m) Object.assign(m,values);
         else p.models.unshift(...values);
         close();
         if (!m || !match(m,query)) query = '';
-        if (!m || (filter==='图片' && !m.image) || (filter==='支持思考' && !m.thinking)) filter = '全部模型';
+        if (!m || (filter==='image' && !m.image) || (filter==='reasoning' && !m.thinking)) filter = 'all';
         listLimit = Math.max(24,m ? p.models.indexOf(m)+1 : values.length);
         changed();
         renderDetail();
@@ -481,8 +483,8 @@ const preview = (() => {
         const record = [...details.querySelectorAll('[data-model-id]')].find(node=>node.dataset.modelId===target.id);
         record?.scrollIntoView({block:'nearest',container:'nearest'});
       }});
-      const remove = m && button('删除模型',{variant:'destructive',onClick:()=>ui.openConfirmDialog({
-        title:'从 '+p.name+' 删除 '+m.name+'？',description:preferred===m ? '默认模型设置也将清除。' : '',onConfirm() {
+      const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>ui.openConfirmDialog({
+        title:catalogText.removeModel(p.name, m.name),description:preferred===m ? catalogText.defaultRemoved : '',onConfirm() {
           if (preferred===m) preferred = undefined;
           if (picked===m) picked = undefined;
           p.models.splice(p.models.indexOf(m),1);
@@ -505,7 +507,7 @@ const preview = (() => {
       const choice = items.find(item=>item.model===(picked ?? preferred));
       function choose(item) {
         control.setModel({groups:items.length ? groups : undefined,choice:item,label:item?.label ||
-          (items.length ? '选择模型' : directory.some(p=>p.connection) ? '启用模型' : '连接服务商'),
+          (items.length ? i18n.chat.selectModel : directory.some(p=>p.connection) ? catalogText.enableModels : catalogText.connectProvider),
           onChange:next=>{picked=next.model; level='auto'; changed(); renderDetail();}});
         const levels = [{value:'auto',label:i18n.settings.modelDefault},...(item ? levelOptions(item.model) : [])];
         function think(current) {
@@ -521,9 +523,9 @@ const preview = (() => {
   renderRail();
   renderDetail();
   watchLayout(workspace,root=>{
-    if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return '服务商与模型超出可用宽度';
+    if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return 'Provider workspace exceeds the available width';
     for (const record of root.querySelectorAll('[data-model-id]')) {
-      if (record.querySelectorAll('.pv-card-rate').length!==4 || record.scrollWidth>record.clientWidth) return '请检查模型参数与四项单价';
+      if (record.querySelectorAll('.pv-card-rate').length!==4 || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
     }
   });
   return {directory,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count};

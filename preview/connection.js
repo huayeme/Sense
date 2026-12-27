@@ -2,8 +2,8 @@
   function secretField(label, showLabel = true, placeholder = '') {
     const password = ui.createPasswordInput({
       placeholder,
-      showLabel: '显示 ' + label,
-      hideLabel: '隐藏 ' + label,
+      showLabel: authText.show(label),
+      hideLabel: authText.hide(label),
     });
     const control = password.input;
     control.autocomplete = 'off';
@@ -16,13 +16,13 @@
   }
 
   function credentialLabel(p) {
-    if (p.custom) return p.auth;
-    if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return '云凭据';
-    return ['github-copilot', 'huggingface'].includes(p.id) ? '访问令牌' : 'API Key';
+    if (p.custom) return authLabels[p.auth];
+    if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return authText.cloud;
+    return ['github-copilot', 'huggingface'].includes(p.id) ? authText.token : i18n.providers.apiKey;
   }
 
   function loginMethods(p) {
-    return p.custom ? p.auth : p.supports.map(mode => (mode === 'oauth' ? '账号登录' : credentialLabel(p))).join(' / ');
+    return p.custom ? authLabels[p.auth] : p.supports.map(mode => (mode === 'oauth' ? authText.account : credentialLabel(p))).join(' / ');
   }
 
   function openConnection(p) {
@@ -107,22 +107,22 @@
     }
 
     function disconnect() {
-      const oauth = p.connection === '账号授权';
-      const impact = p.models.includes(preferred) ? '重新连接前无法使用默认模型。' : '';
+      const oauth = p.connection === 'oauth';
+      const impact = p.models.includes(preferred) ? authText.defaultUnavailable : '';
       const removal = p.custom
-        ? '密钥与请求头将被移除。'
+        ? authText.removeSecrets
         : oauth
-          ? '将删除本机凭据，不撤销服务商授权。'
-          : '将删除本机凭据。';
+          ? authText.removeOAuth
+          : authText.removeLocal;
       ui.openConfirmDialog({
-        title: '断开与 ' + p.name + ' 的连接？',
-        description: removal + '保留模型设置。' + impact,
+        title: i18n.providers.disconnectTitle(p.name),
+        description: removal + authText.retainModels + impact,
         onConfirm() {
           p.connection = '';
           if (p.custom) p.headers = [];
           if (p.models.includes(picked)) picked = undefined;
           query = '';
-          filter = '全部模型';
+          filter = 'all';
           changed();
           revealProvider();
           finish();
@@ -134,7 +134,7 @@
       stop();
       const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
       const backFn = onBack || leave;
-      const backLabel = onBack === showManagement ? '返回连接管理' : onBack ? '上一步' : '返回服务商列表';
+      const backLabel = onBack === showManagement ? authText.backManagement : onBack ? authText.previous : catalogText.backToProviders;
       compact.replaceChildren(
         icon('arrowLeft', { label: backLabel, onClick: backFn }),
         brandIcon(p.id, 'large'),
@@ -168,14 +168,14 @@
       const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
       const backFn = onBack || finish;
       compact.replaceChildren(
-        icon('arrowLeft', { label: '返回模型管理', onClick: backFn }),
+        icon('arrowLeft', { label: authText.backModels, onClick: backFn }),
         brandIcon(p.id, 'large'),
         box('provider-name', el('h3', 't-heading', p.name), caption(status(p))),
       );
 
       const badge = statusBadge(status(p));
       const heading = box('provider-heading',
-        icon('arrowLeft', { label: '返回模型管理', onClick: backFn }),
+        icon('arrowLeft', { label: authText.backModels, onClick: backFn }),
         brandIcon(p.id, 'large'),
         el('h3', 't-heading', p.name),
         badge,
@@ -191,8 +191,8 @@
       if (wasActive) flow.querySelector('input,button')?.focus({ preventScroll: true });
     }
 
-    // ── Credential / Cloud Steps ───────────────────────────────────────────
-    function showKeyForm(methodName, secret, extraFields, onBack, submitLabel = p.connection ? '保存' : '连接') {
+    // Credential / Cloud Steps
+    function showKeyForm(methodName, secret, extraFields, onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
       const total = (secret ? 1 : 0) + extraFields.length;
       const multi = total > 1;
       const entries = extraFields.map(label => (multi ? field(label) : singleField(label)));
@@ -201,12 +201,12 @@
         variant: 'primary',
         onClick() {
           const missing = entries.find(entry => !entry.value());
-          if (missing) return missing.fail('请填写' + (/^[A-Za-z]/.test(missing.label) ? ' ' : '') + missing.label);
+          if (missing) return missing.fail(authText.required(missing.label));
           if (secret) {
             const value = entries[0].value();
-            if (/^[!$]/.test(value)) return entries[0].fail('不能以 ! 或 $ 开头');
-            if (/\s/.test(value)) return entries[0].fail('不能包含空格或换行');
-            if (value === 'error') return entries[0].fail(methodName + ' 无效');
+            if (/^[!$]/.test(value)) return entries[0].fail(authText.invalidPrefix);
+            if (/\s/.test(value)) return entries[0].fail(authText.whitespace);
+            if (value === 'error') return entries[0].fail(authText.invalid(methodName));
           }
           complete(methodName, submit);
         },
@@ -215,42 +215,42 @@
       renderStage([box('login-form', ...entries.map(entry => entry.root), submit)], onBack);
     }
 
-    function showCloudChoice(onBack, submitLabel = p.connection ? '保存' : '连接') {
+    function showCloudChoice(onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
       const again = () => showCloudChoice(onBack, submitLabel);
       const choices = p.id === 'amazon-bedrock'
         ? [
             choiceButton('key', 'Bearer Token', () => showKeyForm('Bearer Token', true, [], again, submitLabel), true),
-            choiceButton('user', 'AWS Profile', () => showKeyForm('AWS Profile', false, ['配置名称'], again, submitLabel)),
-            choiceButton('link', '现有 AWS 凭据链', event => complete('现有 AWS 凭据链', event.currentTarget)),
+            choiceButton('user', 'AWS Profile', () => showKeyForm('AWS Profile', false, [authText.profile], again, submitLabel)),
+            choiceButton('link', authText.awsChain, event => complete(authText.awsChain, event.currentTarget)),
           ]
         : [
             choiceButton('key', 'Google Cloud API Key', () => showKeyForm('Google Cloud API Key', true, [], again, submitLabel), true),
-            choiceButton('user', '应用默认凭据', () => showKeyForm('应用默认凭据', false, ['项目 ID', '区域'], again, submitLabel)),
-            choiceButton('file', '服务账号文件', () => showKeyForm('服务账号文件', false, ['项目 ID', '区域', '凭据文件路径'], again, submitLabel)),
+            choiceButton('user', authText.defaultCredentials, () => showKeyForm(authText.defaultCredentials, false, [authText.project, authText.region], again, submitLabel)),
+            choiceButton('file', authText.serviceFile, () => showKeyForm(authText.serviceFile, false, [authText.project, authText.region, authText.filePath], again, submitLabel)),
           ];
       renderStage([box('login-choices', ...choices)], onBack);
     }
 
-    function startCredentials(onBack, submitLabel = p.connection ? '保存' : '连接') {
-      if (keyName === '云凭据') return showCloudChoice(onBack, submitLabel);
+    function startCredentials(onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
+      if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return showCloudChoice(onBack, submitLabel);
       const extra = [];
-      if (p.id.startsWith('cloudflare-')) extra.push('账号 ID');
-      if (p.id === 'cloudflare-ai-gateway') extra.push('网关 ID');
+      if (p.id.startsWith('cloudflare-')) extra.push(authText.accountId);
+      if (p.id === 'cloudflare-ai-gateway') extra.push(authText.gatewayId);
       const label = ({ google: 'Gemini API Key', azure: 'Azure OpenAI API Key' })[p.id] || keyName;
       showKeyForm(label, true, extra, onBack, submitLabel);
     }
 
-    // ── OAuth Steps ────────────────────────────────────────────────────────
+    // OAuth Steps
     function showBrowserAuth(onBack, directWaiting = false) {
       function showReady() {
-        const startBtn = button('使用 ' + accountLabel + ' 登录', {
+        const startBtn = button(authText.signIn(accountLabel), {
           variant: 'primary',
           icon: 'externalLink',
           onClick: () => showWaiting(showReady),
         });
         const nodes = [startBtn];
         if (p.id === 'google-ai-ultra') {
-          const terms = el('a', 'pv-link', 'Google 未付费服务条款');
+          const terms = el('a', 'pv-link', authText.googleTerms);
           terms.href = 'https://ai.google.dev/gemini-api/terms#unpaid-services';
           terms.target = '_blank';
           terms.rel = 'noopener noreferrer';
@@ -261,22 +261,22 @@
 
       function showWaiting(backTarget) {
         const authUrl = 'https://' + browserHost + '/oauth/authorize?client_id=' + p.id + '&state=' + crypto.randomUUID().slice(0, 8);
-        const statusLine = waiting('等待授权');
+        const statusLine = waiting(authText.waiting);
         const actionPair = box('login-action-pair',
-          ui.createCopyButton(() => authUrl, { label: '复制链接', textButton: true }),
-          button('打开授权页', {
+          ui.createCopyButton(() => authUrl, { label: authText.copyLink, textButton: true }),
+          button(i18n.login.open, {
             variant: 'primary',
             icon: 'externalLink',
-            onClick: event => complete('账号授权', event.currentTarget),
+            onClick: event => complete('oauth', event.currentTarget),
           }),
         );
-        const callbackInput = singleField('回调地址或授权码');
-        const submitCallback = button('提交', {
+        const callbackInput = singleField(authText.callback);
+        const submitCallback = button(authText.submit, {
           onClick() {
             const val = callbackInput.value();
-            if (!val) return callbackInput.fail('请输入回调地址或授权码');
-            if (val.length < 6) return callbackInput.fail('回调地址或授权码至少需要 6 个字符');
-            complete('账号授权', submitCallback);
+            if (!val) return callbackInput.fail(authText.callbackRequired);
+            if (val.length < 6) return callbackInput.fail(authText.callbackLength);
+            complete('oauth', submitCallback);
           },
         });
         bindEnter(callbackInput, submitCallback);
@@ -295,17 +295,17 @@
     function showCopyCodeAuth(onBack) {
       const authUrl = 'https://claude.ai/oauth/authorize?response_type=code&state=' + crypto.randomUUID().slice(0, 8);
       const actionPair = box('login-action-pair',
-        button('填写授权码', { icon: 'edit', onClick: () => codeEntry.control.focus() }),
-        ui.createCopyButton(() => authUrl, { label: '复制链接', textButton: true }),
+        button(authText.enterCode, { icon: 'edit', onClick: () => codeEntry.control.focus() }),
+        ui.createCopyButton(() => authUrl, { label: authText.copyLink, textButton: true }),
       );
-      const codeEntry = secretField('授权码', false, '授权码');
-      const submitBtn = button('提交', {
+      const codeEntry = secretField(authText.code, false, authText.code);
+      const submitBtn = button(authText.submit, {
         variant: 'primary',
         onClick() {
           const val = codeEntry.value();
-          if (!val) return codeEntry.fail('请输入授权码');
-          if (val.length < 6) return codeEntry.fail('授权码至少需要 6 个字符');
-          complete('账号授权', submitBtn);
+          if (!val) return codeEntry.fail(authText.codeRequired);
+          if (val.length < 6) return codeEntry.fail(authText.codeLength);
+          complete('oauth', submitBtn);
         },
       });
       bindEnter(codeEntry, submitBtn);
@@ -319,20 +319,20 @@
       const durationSec = ['openai-codex', 'kimi-coding'].includes(p.id) ? 900 : 600;
       let remain = durationSec;
       const remainText = el('span', 't-caption', Math.floor(remain / 60) + ':00');
-      const codeBox = deviceCode(targetHost, code, remainText, '复制设备码');
-      const progress = waiting('等待验证');
-      const openVerify = button('打开验证页', {
+      const codeBox = deviceCode(targetHost, code, remainText, authText.copyDeviceCode);
+      const progress = waiting(authText.verifying);
+      const openVerify = button(authText.verify, {
         variant: 'primary',
         icon: 'externalLink',
-        onClick: () => complete('账号授权', openVerify),
+        onClick: () => complete('oauth', openVerify),
       });
       renderStage([box('login-form', codeBox, progress, openVerify)], onBack);
       countdown = setInterval(() => {
         remain -= 1;
         if (remain <= 0) {
           stop();
-          const err = errorStatus('设备码已过期');
-          const retryBtn = button('重新获取', { variant: 'primary', icon: 'refresh', onClick: () => showDeviceAuth(onBack, enterpriseDomain) });
+          const err = errorStatus(authText.expired);
+          const retryBtn = button(authText.refresh, { variant: 'primary', icon: 'refresh', onClick: () => showDeviceAuth(onBack, enterpriseDomain) });
           renderStage([box('login-form', err, retryBtn)], onBack);
           return;
         }
@@ -343,13 +343,13 @@
     }
 
     function showCopilotDomain(onBack) {
-      const domain = singleField('GitHub Enterprise 域名（选填）');
-      const nextBtn = button('获取设备码', {
+      const domain = singleField(authText.enterpriseDomain);
+      const nextBtn = button(authText.getDeviceCode, {
         variant: 'primary',
         onClick() {
           const raw = domain.value();
           const cleaned = raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-          if (raw && !/^[\w-]+(\.[\w-]+)+$/.test(cleaned)) return domain.fail('域名格式不正确');
+          if (raw && !/^[\w-]+(\.[\w-]+)+$/.test(cleaned)) return domain.fail(authText.invalidDomain);
           showDeviceAuth(() => showCopilotDomain(onBack), cleaned);
         },
       });
@@ -361,14 +361,14 @@
       const again = () => startOAuth(onBack);
       if (p.id === 'anthropic') {
         return renderStage([box('login-choices',
-          choiceButton('globe', '浏览器登录', () => showBrowserAuth(again, true), true),
-          choiceButton('code', '授权码登录', () => showCopyCodeAuth(again)),
+          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true), true),
+          choiceButton('code', authText.codeLogin, () => showCopyCodeAuth(again)),
         )], onBack);
       }
       if (['openai-codex', 'radius'].includes(p.id)) {
         return renderStage([box('login-choices',
-          choiceButton('globe', '浏览器登录', () => showBrowserAuth(again, true), true),
-          choiceButton('monitor', '设备码登录', () => showDeviceAuth(again)),
+          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true), true),
+          choiceButton('monitor', authText.device, () => showDeviceAuth(again)),
         )], onBack);
       }
       if (p.id === 'github-copilot') return showCopilotDomain(onBack);
@@ -376,20 +376,20 @@
       return showBrowserAuth(onBack, !!onBack);
     }
 
-    // ── Level 1 Entry (Unconnected) ────────────────────────────────────────
+    // Level 1 Entry (Unconnected)
     function showConnect() {
       if (p.custom) {
-        const reconnectBtn = button('重新连接', { variant: 'primary', onClick: () => editProvider(p, true) });
+        const reconnectBtn = button(catalogText.reconnect, { variant: 'primary', onClick: () => editProvider(p, true) });
         renderStage([box('login-form',
-          el('p', 't-caption pv-note', [p.protocol, p.endpoint].filter(Boolean).join(' · ')),
+          el('p', 't-caption pv-note', [p.protocol, p.endpoint].filter(Boolean).join(i18n.ui.separator)),
           reconnectBtn,
         )]);
         return;
       }
 
       if (hasOAuth && hasKey) {
-        const accountText = p.id === 'anthropic' ? '使用 Claude 账号登录' : '使用 ' + accountLabel + ' 登录';
-        const keyText = keyName === 'API Key' ? '使用 API Key 连接' : '使用' + keyName + '连接';
+        const accountText = p.id === 'anthropic' ? authText.claude : authText.signIn(accountLabel);
+        const keyText = authText.connectWith(keyName);
         renderStage([box('login-choices',
           choiceButton('user', accountText, () => startOAuth(showConnect), true),
           choiceButton('key', keyText, () => startCredentials(showConnect)),
@@ -401,24 +401,22 @@
       else startCredentials(null);
     }
 
-    // ── Connected Management ───────────────────────────────────────────────
+    // Connected Management
     function showManagement() {
-      const isOAuth = p.connection === '账号授权';
+      const isOAuth = p.connection === 'oauth';
       const rows = [];
       if (p.custom) {
         rows.push(
-          row('接口协议', el('span', 't-value', p.protocol || '—')),
-          row('接口地址', el('span', 't-value', p.endpoint || '—')),
+          row(i18n.custom.protocol, el('span', 't-value', p.protocol || i18n.ui.missing)),
+          row(i18n.custom.endpoint, el('span', 't-value', p.endpoint || i18n.ui.missing)),
         );
       }
 
       const updateLabel = p.custom
-        ? '编辑配置'
+        ? authText.editConfiguration
         : isOAuth
-          ? '重新授权'
-          : keyName === 'API Key'
-            ? '更换 API Key'
-            : '更换' + keyName;
+          ? i18n.providers.relogin
+          : authText.replace(keyName);
       const updateBtn = button(updateLabel, {
         icon: p.custom ? 'edit' : isOAuth ? 'refresh' : 'key',
         onClick() {
@@ -428,20 +426,20 @@
           } else if (isOAuth) {
             startOAuth(showManagement);
           } else {
-            startCredentials(showManagement, '保存');
+            startCredentials(showManagement, i18n.prompts.save);
           }
         },
       });
-      rows.push(row(p.custom ? '服务商配置' : '认证方式', updateBtn));
+      rows.push(row(p.custom ? authText.configuration : i18n.providers.authMethod, updateBtn));
 
       if (!p.custom && hasOAuth && hasKey) {
         const switchToOAuth = !isOAuth;
-        rows.push(row('其他登录方式', button(switchToOAuth ? '改用账号登录' : '改用 ' + keyName, {
-          onClick: () => (switchToOAuth ? startOAuth(showManagement) : startCredentials(showManagement, '保存')),
+        rows.push(row(authText.otherMethods, button(switchToOAuth ? authText.useAccount : authText.switchTo(keyName), {
+          onClick: () => (switchToOAuth ? startOAuth(showManagement) : startCredentials(showManagement, i18n.prompts.save)),
         })));
       }
 
-      rows.push(row('连接', button('断开连接', {
+      rows.push(row(i18n.providers.connect, button(i18n.providers.disconnect, {
         icon: 'logout',
         variant: 'destructive',
         onClick: disconnect,
