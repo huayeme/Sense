@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-// Exercise the same local browser distributions as the HTTP client, without a CDN.
 test('Markdown renders GFM, CJK, formulas, highlighted code and footnotes, not arbitrary HTML', async () => {
   const globals = {};
   const pi = '../node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor';
@@ -20,7 +19,7 @@ test('Markdown renders GFM, CJK, formulas, highlighted code and footnotes, not a
   for (const key of ['hljs', 'marked', 'markedCjkFriendly', 'markedFootnote', 'katex'])
     globalThis[key] = globals[key];
   globalThis.ResizeObserver = class {};
-  const { renderMarkdown } = await import('../source/interface/components/markdown.js');
+  const { renderMarkdown } = await import('../source/interface/components/markdown.ts');
   const output = renderMarkdown(
     '正文**强调**。[^n]\n\n| a | b |\n|---|---|\n|1|2|\n\n$x^2$\n\n```js\nconst a=42;\n```\n\n[^n]: note',
     1

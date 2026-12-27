@@ -1,0 +1,33 @@
+import type { Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
+
+export interface Attachment { token: string; name: string; type: string; size: number }
+export type Message = { timestamp: number; attachments?: Attachment[] } & (Part | { role: 'user'; text: string });
+export interface History {
+  messages: Message[];
+  paging: { ids: string[]; before: string | null; after: string | null };
+  model: ModelRef | null; thinking: Thinking;
+}
+export type Activity = { type: 'delta'; text: string } | { type: 'thinking'; text: string } | ({ type: 'tool'; text: string } & Tool)
+  | ({ type: 'result'; text: string } & Pick<Tool, 'id' | 'status'>);
+export interface End extends History { type: 'end'; status: 'done' | 'stopped' | 'truncated' }
+export interface ChatList { workspace: string; name: string; chats: { id: string; title: string; updatedAt: number; busy?: boolean }[] }
+export interface Routes {
+  me: [undefined, SessionState];
+  setup: [{password: string; code: string}, {ok: true}];
+  login: [{password: string}, {ok: true}];
+  logout: [Record<string, never>, {ok: true}];
+  settings: [undefined | {profile?: {displayName: string}; appearance?: Partial<Preferences['appearance']>}, Pick<Preferences, 'appearance' | 'profile'> & {avatar?: string | null}];
+  avatar: [{avatar: string | null}, {avatar: string | null}];
+  models: [undefined, Catalog];
+  'provider-login': [{provider: string; method: AuthMethod}, void];
+  'provider-answer': [{id: string; value: string}, {accepted: boolean}];
+  'provider-logout': [{provider: string}, Catalog];
+  'provider-catalog': [ProviderChange, Catalog];
+  'default-model': [ModelRef, Catalog];
+  chats: [undefined, ChatList];
+  [path: `chat?${string}`]: [undefined, History & {busy: boolean}];
+  [path: `prompt?${string}`]: [undefined | Prompt, Prompt];
+  [path: `upload?${string}`]: [File, Attachment & {chat: string}];
+  send: [{id: string | null; text: string; model: ModelRef; initialPrompt?: Prompt; attachments: string[]; thinking?: Thinking}, End];
+  stop: [{id: string}, {id: string; busy: boolean}];
+}

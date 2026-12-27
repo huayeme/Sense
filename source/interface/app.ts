@@ -1,0 +1,522 @@
+import type { ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
+import { errorText } from './errors.ts';
+import { createTimeline } from './features/timeline.ts';
+import { i18n } from './i18n/index.ts';
+import { setupMarkdown, enhanceMarkdown } from './components/markdown.ts';
+import { renderAnswer, updateAnswer, syncAnswerAppearance } from './components/answer.ts';
+import { createComposer } from './components/composer.ts';
+import { createSessionRow, setSessionTitle } from './components/session-row.ts';
+import { unavailable } from './unavailable.ts';
+import {
+  createActionBar,
+  createAttachmentBar,
+  createAvatar,
+  createCopyButton,
+  createGroup,
+  createQuoteBar,
+  createTopbar,
+  hasOpenModal,
+  createButton,
+  createIconButton,
+  createInlineEditor,
+  createTimelinePlaceholder,
+  createSettingRow,
+  el,
+  openConfirmDialog,
+  openPopoverMenu,
+  showToast,
+} from './components/index.ts';
+import { openHistory } from './features/history.ts';
+import { openSessionSettings } from './features/prompts.ts';
+import { createWorkspaceView } from './features/workspace.ts';
+import { mountSearch } from './features/search.ts';
+import { createSettings } from './features/settings.ts';
+import { archiveEntry, importEntry } from './features/settings-index.ts';
+
+const root = document.documentElement;
+
+export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryList, state: ViewState, actions: Actions): View {
+  const { preferences } = state;
+  const { selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, logoutSite } = actions;
+  const mobile = root.hasAttribute('data-mobile') ? layout : null;
+  let sidebar: ReturnType<Layout['mountSidebar']>;
+  const { profile: profileState, appearance } = preferences;
+  let syncModel: () => void, syncComposer: () => void, focusInput: () => void;
+
+  const frame = el('div', 'sense-app-frame');
+
+  const side = el('aside', 'sense-side');
+  const collapseSideBtn = createIconButton('sidebar', {
+    label: i18n.chat.collapseSidebar,
+  });
+  function confirmDiscardChanges() {
+    return new Promise<boolean>(resolve => {
+      openConfirmDialog({
+        title: i18n.chat.discardTitle,
+        description: i18n.chat.discardWarning,
+        tone: 'danger',
+        onConfirm: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+  }
+
+  const workspaceName = el('span', 'sense-side-name t-heading');
+  const workspaces = createWorkspaceView(state.workspace, actions);
+  function syncWorkspaceName() {
+    workspaceName.title = workspaceName.textContent = workspaces.current.name;
+  }
+  syncWorkspaceName();
+  const sideHead = createTopbar([workspaceName], [collapseSideBtn], 'sidebar');
+
+  const newBtn = createButton(i18n.chat.create, { icon: 'newChat', onClick: startBlankChat });
+  const newAction = el('div', 'sense-side-new');
+  newAction.append(newBtn);
+  function startBlankChat() {
+    selectSession(null);
+  }
+
+  const sideList = el('div', 'sense-side-list');
+  const sessionViews = new Map<Conversation, () => void>();
+  let historyView: ReturnType<typeof openHistory> | null;
+  function sessionMeta(item: Conversation) {
+    if (item.compaction) return i18n.chat.compacting;
+    if (item.generation === 'running') return i18n.chat.generating;
+    if (item.generation === 'stopped') return i18n.chat.stopped;
+    return item.time ?? '';
+  }
+
+  function renderSessions() {
+    sessionViews.clear();
+    sideList.replaceChildren();
+    const visible = workspaces.current.sessions.filter(item => !item.archived);
+    const favorites = visible.filter(item => item.starred);
+    const recent = visible.filter(item => !item.starred);
+    function group(label: string, items: Conversation[]) {
+      sideList.append(el('div', 'sense-side-group t-group', label));
+      items.forEach(appendSession);
+    }
+    if (favorites.length) group(i18n.chat.favorite, favorites);
+    if (recent.length || !favorites.length) group(i18n.chat.recent, recent);
+  }
+
+  function renderPrivacy(content: HTMLElement) {
+    const importRow = createSettingRow(importEntry.title, createButton(i18n.chat.chooseFile, { onClick: unavailable }));
+    const rows = [
+      createSettingRow(archiveEntry.title, createButton(i18n.chat.manage, { onClick: showHistory })),
+      importRow,
+    ];
+    if (mobile) content.append(createGroup(...rows));
+    else content.append(...rows);
+  }
+
+  function showHistory() {
+    historyView = openHistory(settingsModal, {
+      title: archiveEntry.title,
+      workspace: workspaces.current,
+      createRow: (item, mode, onOpen) => sessionRow(item, mode, onOpen),
+      onLeave() { historyView = null; },
+      async onOpen(item) {
+        await settingsModal.requestClose();
+        if (!settingsModal.isOpen()) selectSession(item);
+      },
+      onRestore: unavailable,
+      onDelete: deleteSessions,
+      onExport: (trigger, items) => openPopoverMenu({
+        trigger, above: true, groups: [{ items: exportOptions }],
+        onSelect: unavailable,
+      }),
+    });
+  }
+
+  function deleteSessions(items: Conversation[]) {
+    const single = items.length === 1;
+    openConfirmDialog({
+      title: single ? i18n.chat.deleteTitle : i18n.chat.deleteManyTitle(items.length),
+      description: single ? i18n.chat.deleteWarning(items[0].title ?? '') : i18n.chat.deleteManyWarning,
+      onConfirm: unavailable,
+    });
+  }
+
+  const exportOptions = Object.entries(i18n.chat.formats).map(([value, format]) => ({
+    value, label: i18n.chat.exportFormat(format), icon: 'download',
+  }));
+
+  function openSessionMenu(item: Conversation, trigger: HTMLElement, rename: () => void) {
+    openPopoverMenu({
+      trigger,
+      groups: [
+        { items: [
+          { value: 'rename', label: i18n.chat.rename, icon: 'edit' },
+          { value: 'star', label: item.starred ? i18n.chat.unfavorite : i18n.chat.favorite, icon: 'star' },
+          { value: 'settings', label: i18n.chat.settings, icon: 'settings' },
+          ...mobile ? [] : [
+            { value: 'compact', label: i18n.chat.compact, icon: 'minimize' },
+          ],
+        ] },
+        ...mobile ? [] : [{ dividerBefore: true, items: exportOptions }],
+        { dividerBefore: true, items: [
+          ...mobile ? [] : [{ value: 'archive', label: i18n.chat.archive, icon: 'archive' }],
+          { value: 'delete', label: i18n.chat.deleteChat, icon: 'trash', variant: 'destructive' },
+        ] },
+      ],
+      onSelect(option) {
+        const { value } = option;
+        if (value === 'rename') return queueMicrotask(rename);
+        if (value === 'settings') return openSessionSettings(app, item, confirmDiscardChanges, actions);
+        if (value === 'compact') return unavailable();
+        if (value === 'delete') return deleteSessions([item]);
+        if (value === 'archive') return unavailable();
+        unavailable();
+      },
+    });
+  }
+
+  function sessionRow(item: Conversation, mode: 'sidebar' | 'select' | 'open', onOpen?: () => void,
+    onOpenIntent?: (event: PointerEvent) => void) {
+    const row = createSessionRow({
+      mode, mobile: !!mobile, onOpen, onOpenIntent,
+      onMenu: mode === 'sidebar' ? trigger => openSessionMenu(item, trigger, row.rename) : undefined,
+      onRename(text: string) {
+        actions.rename(item, text);
+        if (state.active === item) setSessionTitle(chatTitle, item.title);
+        return item.title;
+      },
+    });
+    const sync = () => row.sync({
+      name: item.title, meta: item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
+      active: state.active === item, unread: item.unread,
+      busyLabel: item.compaction ? i18n.chat.compacting : item.generation === 'running' ? i18n.chat.running : undefined,
+    });
+    return { root: row.root, sync, select: row.select };
+  }
+
+  function appendSession(item: Conversation) {
+    let hover: ReturnType<typeof setTimeout>;
+    const { root: row, sync } = sessionRow(item, 'sidebar', () => {
+      if (item === state.active && (mobile || sidebar.open)) return sidebar.close();
+      selectSession(item);
+    }, event => {
+      clearTimeout(hover);
+      if (event.button === 0 && item !== state.active) loadHistory(item);
+    });
+    row.onpointerenter = event => {
+      if (event.pointerType !== 'mouse' || navigator.connection?.saveData || item.turns || item === state.active) return;
+      hover = setTimeout(() => { if (item !== state.active && row.isConnected && row.matches(':hover')) loadHistory(item); }, 150);
+    };
+    row.onpointerleave = () => clearTimeout(hover);
+    sessionViews.set(item, sync);
+    sync();
+    sideList.append(row);
+  }
+
+  renderSessions();
+
+  function confirmLogout() {
+    openConfirmDialog({
+      title: i18n.security.logoutTitle,
+      description: i18n.security.logoutText,
+      tone: 'danger',
+      onConfirm() {
+        logoutSite().catch(() => showToast(i18n.security.logoutFailed, 'error'));
+      },
+    });
+  }
+
+  const sideFoot = el('div', 'sense-side-foot');
+  const sideAvatar = createAvatar(profileState);
+  const sideUser = el('span', 'sense-side-user');
+  function syncProfile() {
+    sideUser.title = sideUser.textContent = profileState.displayName;
+    sideAvatar.update(profileState);
+  }
+  syncProfile();
+  sideFoot.append(sideAvatar.root, sideUser);
+  sideFoot.append(createIconButton('settings', {
+    label: i18n.chat.systemSettings, onClick: () => openSettingsCategory(),
+  }));
+  sideFoot.append(createIconButton('logout', { label: i18n.security.logout, variant: 'destructive', onClick: confirmLogout }));
+  side.append(sideHead, newAction, sideList, sideFoot);
+
+  const pane = el('div', 'sense-chat-pane');
+  const expandSideBtn = createIconButton('sidebar', {
+    label: i18n.chat.expandSidebar,
+  });
+  expandSideBtn.hidden = true;
+  const chatTitle = el('span', 't-heading', i18n.chat.newTitle);
+
+  const globalSearchBtn = createIconButton('search', {
+    label: mobile ? i18n.chat.search : i18n.chat.shortcut,
+    onClick: () => triggerGlobalSearch(), popup: 'dialog', shortcut: 'Control+K Meta+K',
+  });
+  const chatTop = createTopbar([expandSideBtn, chatTitle], [globalSearchBtn], 'chat');
+  const chatBody = el('div', 'sense-chat-body');
+  setupMarkdown(chatBody);
+  const chatFoot = el('div', 'sense-chat-foot');
+  let chatHeight = 0;
+  new ResizeObserver(() => {
+    const height = chatBody.clientHeight;
+    if (height < chatHeight && chatBody.scrollHeight - chatBody.scrollTop <= chatHeight + 1) {
+      chatBody.scrollTop = chatBody.scrollHeight;
+    }
+    chatHeight = height;
+  }).observe(chatBody);
+
+  const quoteBar = createQuoteBar('', () => setQuote(''));
+  function syncQuote() {
+    quoteBar.setText(state.active.quoteDraft ?? '');
+  }
+  function setQuote(text: string) {
+    if (state.active.archived) return;
+    actions.quote(state.active, text);
+    syncQuote();
+    if (state.active.mode === 'chat') focusInput();
+  }
+  const writableActions: HTMLButtonElement[] = [];
+  const idleActions: HTMLButtonElement[] = [];
+  let closePromptEditor: (() => void) | null;
+
+  function openPromptEditor(message: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
+    closePromptEditor?.();
+    const previousScroll = chatBody.scrollTop;
+    const atBottom = chatBody.scrollHeight - chatBody.clientHeight - previousScroll <= 1;
+    const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: text.textContent,
+      onSave: unavailable, onClose: () => close(true) });
+    const wrapper = el('div', 'sense-edit-question');
+    wrapper.append(editor.root);
+    function close(restoreFocus = false) {
+      wrapper.replaceWith(message);
+      closePromptEditor = null;
+      chatBody.scrollTop = atBottom ? chatBody.scrollHeight : previousScroll;
+      if (restoreFocus) trigger.focus({ preventScroll: true });
+    }
+
+    closePromptEditor = close;
+    message.replaceWith(wrapper);
+    editor.focus();
+    if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
+    wrapper.scrollIntoView({ block: 'nearest', container: 'nearest', behavior: 'instant' });
+  }
+
+  function buildTurn(turn: Turn) {
+    const content = renderAnswer(turn, appearance);
+    const user = el('div', 'sense-msg-user t-body');
+    const promptText = el('span', '', turn.question);
+    const promptActions = el('div', 'sense-msg-actions');
+    const quotePrompt = createIconButton('quote', {
+      label: i18n.chat.quoteQuestion, onClick: () => setQuote(promptText.textContent),
+    });
+    const editPrompt = createIconButton('edit', {
+      label: i18n.chat.editQuestion, onClick: () => openPromptEditor(user, promptText, editPrompt),
+    });
+    const forkPrompt = createIconButton('fork', {
+      label: i18n.chat.branchQuestion, onClick: unavailable,
+    });
+    promptActions.append(createCopyButton(() => promptText.textContent, { label: i18n.chat.copyQuestion }), quotePrompt, editPrompt, forkPrompt);
+    if (turn.attachments?.length) {
+      user.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
+    }
+    if (turn.question) user.append(promptText, promptActions);
+
+    const reply = el('div', 'sense-msg-ai');
+    const replyActions = el('div', 'sense-msg-actions');
+    const quoteReply = createIconButton('quote', {
+      label: i18n.chat.quoteReply,
+      onClick: () => setQuote(turn.answer),
+    });
+    const regenerateReply = createIconButton('refresh', {
+      label: i18n.chat.regenerate, onClick: unavailable,
+    });
+    const forkReply = createIconButton('fork', { label: i18n.chat.branchReply, onClick: unavailable });
+    replyActions.append(
+      createCopyButton(() => turn.answer, { label: i18n.chat.copyReply }),
+      quoteReply, regenerateReply, forkReply,
+    );
+    reply.append(...content, replyActions);
+    if (turn.quote) user.prepend(createQuoteBar(turn.quote).root);
+    user.hidden = !turn.question && !turn.attachments?.length;
+    replyActions.hidden = !!turn.pending || !turn.answer;
+    return { user, reply,
+      writable: [quotePrompt, editPrompt, forkPrompt, quoteReply, regenerateReply, forkReply],
+      idle: [editPrompt, forkPrompt, regenerateReply, forkReply] };
+  }
+
+  function syncReadOnly() {
+    if (state.active.archived) closePromptEditor?.();
+    chatFoot.hidden = state.active.mode === 'empty' || !!state.active.archived;
+    for (const button of writableActions) button.hidden = !!state.active.archived;
+  }
+  pane.append(chatTop, chatBody, chatFoot);
+  frame.append(side, pane);
+  sidebar = layout.mountSidebar({ compact, frame, side, pane, expand: expandSideBtn, collapse: collapseSideBtn, warmRecent });
+  app.append(frame);
+
+  function syncAppearance() {
+    const greeting = chatBody.querySelector('.sense-greeting');
+    if (greeting instanceof HTMLElement) greeting.hidden = !appearance.greeting;
+    timeline.clearInactive();
+    syncAnswerAppearance(chatBody, appearance);
+  }
+
+  const attachmentDrafts = new WeakMap<Conversation, ReturnType<typeof createAttachmentBar<File>>>();
+
+  function buildComposer() {
+    const item = state.active;
+    const draft = item.mode === 'empty';
+    const placeholder = draft ? i18n.chat.placeholder : i18n.chat.followUp;
+    let attachments = attachmentDrafts.get(item);
+    if (!attachments) {
+      attachments = createAttachmentBar({ above: true });
+      attachmentDrafts.set(item, attachments);
+    }
+    type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
+    const composer = createComposer<ModelChoice, {value: Thinking; label: string}>({
+      dropTarget: pane, attachments, mobile: !!mobile, empty: draft,
+      onDraft: text => actions.draft(item, text),
+      onSend: (text, files) => { void sendMessage(item, text, files); },
+      onStop: () => { void stopReply(item); },
+      onConfigureModel: () => { void openSettingsCategory('models'); },
+      onUnavailable: hint => showToast(hint),
+    });
+    focusInput = composer.focus;
+    const automatic = { value: 'auto' as const, label: i18n.chat.auto };
+    syncModel = () => {
+      const availability = composerModel(item.selection ?? item.model);
+      composer.setModel({ ...availability, onChange(choice) {
+        actions.selectModel(item, choice.ref);
+        syncModel();
+      } });
+      const levels = availability.choice?.levels;
+      const selected = levels?.find(option => option.value === item.thinking);
+      if (item.thinking && levels && !selected) actions.setThinking(item, 'auto');
+      const unconfigured = draft && state.catalog.status === 'ready' && !availability.groups;
+      const preference = unconfigured ? draftThinking() : undefined;
+      const options = preference ? preference.levels.filter(option => option.value !== 'auto') : levels ?? [];
+      const items = [automatic, ...options];
+      const current = preference ? item.thinking ?? preference.value : selected?.value;
+      composer.setThinking({ items, current: items.find(option => option.value === current) ?? automatic,
+        unconfigured, onChange({ value }) {
+          actions.setThinking(item, value);
+          syncModel();
+        },
+      });
+      const missingHistory = item.mode === 'chat' && !item.turns;
+      const waiting = missingHistory ? !!item.loading : !!availability.loading;
+      composer.update({ draft: item.messageDraft ?? '', placeholder: draft ? placeholder : availability.hint || placeholder,
+        archived: !!item.archived, loading: !!item.loading, waiting, blocked: missingHistory || waiting,
+        running: item.generation === 'running' || !!item.compaction, compacting: !!item.compaction,
+        canStop: item.generation === 'running' || !!item.compaction,
+      });
+    };
+    syncComposer = () => {
+      const running = item.generation === 'running' || !!item.compaction;
+      if (running) closePromptEditor?.();
+      for (const button of idleActions) button.disabled = running;
+      syncModel();
+    };
+    syncComposer();
+    return composer.root;
+  }
+
+  const timeline = createTimeline(chatBody, () => state.active, scope, loadPage, buildTurn);
+  let mounted: Conversation | undefined, mountedMode: Conversation['mode'] | undefined;
+  function renderAppFrame(preserve = false, follow = false) {
+    const item = state.active;
+    const { mode } = item;
+    const same = mounted === item && mountedMode === mode;
+    const position = follow ? null : (same && preserve && timeline.capture()) || timeline.saved(item);
+    if (!same) {
+      closePromptEditor = null;
+      chatFoot.replaceChildren(quoteBar.root);
+      mounted = item;
+      mountedMode = mode;
+    }
+    writableActions.length = 0;
+    idleActions.length = 0;
+    syncQuote();
+    if (mode === 'empty') {
+      setSessionTitle(chatTitle, i18n.chat.newTitle);
+      chatBody.className = 'sense-chat-body empty-mode';
+      timeline.render(null);
+      const greeting = el('h2', 'sense-greeting t-title', i18n.chat.greeting(new Date().getHours()));
+      greeting.hidden = !appearance.greeting;
+      chatBody.replaceChildren(greeting, buildComposer());
+    } else {
+      setSessionTitle(chatTitle, item.title || i18n.chat.conversation);
+      chatBody.className = 'sense-chat-body';
+      const rows = timeline.render(item, item.turns ? null : createTimelinePlaceholder(!!item.loading, () => {
+        loadHistory(item);
+        renderAppFrame(true);
+      }));
+      for (const row of rows) {
+        writableActions.push(...row.writable);
+        idleActions.push(...row.idle);
+      }
+      if (same) syncComposer();
+      else chatFoot.append(buildComposer());
+    }
+    enhanceMarkdown(chatBody);
+    syncReadOnly();
+    chatHeight = chatBody.clientHeight;
+    if (mode === 'chat') timeline.restore(position);
+  }
+
+  const settings = createSettings({
+    app, mobile, workspaces, actions, catalog: state.catalog, syncModel: () => syncModel?.(), preferences,
+    syncProfile, syncAppearance, confirmDiscardChanges, renderPrivacy, showHistory, confirmLogout,
+  });
+  const { settingsModal, openSettingsCategory, composerModel, draftThinking } = settings;
+  const triggerGlobalSearch = mountSearch({
+    mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings,
+  });
+  renderAppFrame();
+  return {
+    syncWorkspaceName, renderSessions, renderAppFrame, syncModel: () => syncModel(),
+    reloadModels: settings.loadCatalog,
+    syncSession(item) { sessionViews.get(item)?.(); },
+    sidebarOpen: () => sidebar.open,
+    canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
+    editing: () => Boolean(closePromptEditor),
+    pageLoading: timeline.loading,
+    savedAnchor: item => timeline.saved(item)?.anchor?.split(':')[0],
+    beforeSelection() {
+      sidebar.close();
+      closePromptEditor?.();
+      timeline.save();
+    },
+    afterSelection(previous) {
+      sessionViews.get(previous)?.();
+      sessionViews.get(state.active)?.();
+      historyView?.syncCurrent();
+      renderAppFrame();
+    },
+    prepareSend(item, model) {
+      closePromptEditor?.();
+      if (model) attachmentDrafts.get(item)!.clear();
+      else {
+        const { hint } = composerModel(item.selection ?? item.model);
+        if (hint) showToast(hint);
+      }
+    },
+    restoreFiles(item, files) {
+      const draft = attachmentDrafts.get(item)!;
+      const pending = draft.files;
+      draft.clear();
+      draft.addFiles([...files, ...pending]);
+    },
+    focusComposer() {
+      if (!mobile && state.active.mode === 'chat') focusInput();
+    },
+    updateAnswer(turn, part) {
+      const atBottom = chatBody.scrollHeight - chatBody.scrollTop - chatBody.clientHeight < 48;
+      updateAnswer(turn, part, appearance);
+      if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
+    },
+    showError: error => showToast(errorText(error), 'error'),
+    showLengthLimit: () => showToast(i18n.chat.lengthLimit),
+    resume() {
+      if (closePromptEditor || hasOpenModal()) return;
+      loadHistory(state.active);
+    },
+  };
+}

@@ -5,16 +5,22 @@
     "noEmit": true,
     "target": "ES2024",
     "module": "NodeNext",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "strict": true,
-    "noImplicitAny": false,
-    "useUnknownInCatchVariables": false,
+    "noImplicitAny": true,
     "skipLibCheck": true,
-    "paths": {
-      "/ui.js": ["./source/interface/index.d.ts"],
-      "/i18n.js": ["./source/interface/i18n/index.js"]
-    }
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
   },
-  "include": ["source/**/*.js", "source/interface/components/vendor.d.ts", "tests/contracts.ts"],
-  "exclude": ["**/*.test.js"]
+  "include": [
+    "source/**/*.js",
+    "source/**/*.ts",
+    "tests/contracts.ts"
+  ],
+  "exclude": [
+    "**/*.test.js"
+  ]
 }

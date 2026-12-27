@@ -1,0 +1,65 @@
+import { lock, readSession, traceStartup } from './session.ts';
+import * as ui from '../interface/index.ts';
+import { authenticate } from './access.ts';
+
+let resumeApp: (() => void) | undefined, setupRequired: boolean;
+type Restore = {controller: AbortController; delay: number; pending?: boolean; retry?: ReturnType<typeof setTimeout>};
+async function start(state: ui.SessionState) {
+  if (!state.authenticated) {
+    setupRequired = state.setupRequired;
+    return ui.showLogin(setupRequired, authenticate);
+  }
+  if (location.pathname === '/interface/login') return location.replace('./');
+  const { loadPreferences } = await import('./preferences.ts');
+  const preferences = await loadPreferences();
+  const { startApp } = await import('./app.ts');
+  resumeApp = await startApp(preferences, () => traceStartup());
+}
+
+const ready = readSession().then(start).catch(() => { traceStartup(true); ui.showFailure(); });
+let restoring: Restore | null;
+
+async function verify() {
+  if (!restoring || restoring.pending) return;
+  const check = restoring;
+  check.pending = true;
+  clearTimeout(check.retry);
+  await ready;
+  if (check !== restoring) return;
+  let state;
+  try {
+    const timeout = setTimeout(() => check.controller.abort(), 10000);
+    try { state = await readSession(check.controller.signal); }
+    finally { clearTimeout(timeout); }
+  } catch {
+    if (check !== restoring) return;
+    check.pending = false;
+    ui.showReconnect();
+    check.controller = new AbortController();
+    check.retry = setTimeout(verify, check.delay);
+    check.delay = Math.min(10000, check.delay * 2);
+    return;
+  }
+  if (check !== restoring) return;
+  restoring = null;
+  if (resumeApp && !state.authenticated) return lock();
+  ui.hideShield();
+  if (resumeApp) resumeApp();
+  else if (state.authenticated || state.setupRequired !== setupRequired) {
+    start(state).catch(() => ui.showFailure());
+  }
+}
+
+addEventListener('pagehide', event => {
+  clearTimeout(restoring?.retry);
+  restoring?.controller.abort();
+  restoring = null;
+  if (!event.persisted) return;
+  ui.showShield();
+});
+addEventListener('pageshow', event => {
+  if (!event.persisted || restoring) return;
+  restoring = { controller: new AbortController(), delay: 1500 };
+  verify();
+});
+addEventListener('online', verify);

@@ -1,0 +1,1790 @@
+import type { Turn } from '../index.ts';
+import { i18n } from '../i18n/index.ts';
+import { ICONS } from '../icons/index.ts';
+
+type Attachment = NonNullable<Turn['attachments']>[number];
+
+interface ButtonOptions {
+  variant?: 'primary' | 'danger' | 'destructive' | 'ghost'; icon?: string; disabled?: boolean; loading?: boolean;
+  type?: 'button' | 'submit' | 'reset'; onClick?: (event: MouseEvent) => void;
+  popup?: 'listbox' | 'dialog';
+}
+interface IconOptions {
+  variant?: 'destructive';
+  label?: string; disabled?: boolean; onClick?: (event: MouseEvent) => void;
+  popup?: ButtonOptions['popup']; shortcut?: string;
+}
+interface SwitchOptions {
+  checked?: boolean; disabled?: boolean; label?: string; onChange?: (checked: boolean) => void; inLabel?: boolean;
+}
+interface ChoiceOptions<V extends string = string> {
+  options: { value: V; label: string; providerId?: string; icon?: string; disabled?: boolean }[];
+  value: V; label?: string; onChange?: (value: V) => void;
+}
+interface RowOptions {
+  description?: string; badges?: string[]; badgesBelow?: boolean; fullWidth?: boolean; providerId?: string;
+  onClick?: (event: MouseEvent) => void; compact?: boolean;
+}
+interface ConfirmOptions {
+  title: string; description?: string; tone?: 'danger' | 'primary'; onConfirm?: () => void; onCancel?: () => void;
+}
+interface FormActions {
+  submit?: HTMLButtonElement; left?: HTMLElement | null; secondary?: HTMLElement; isDirty?: () => boolean; syncSecondary?: () => void;
+}
+export interface SearchOptions<T extends SearchItem = SearchItem> {
+  title?: string; placeholder?: string; initialQuery?: string;
+  search: (query: string) => { label: string; icon?: string; items: T[] }[];
+  onSelect: (item: T) => void; onClose?: () => void;
+}
+export interface SearchItem { title: string; detail?: string; meta?: string; icon?: string }
+interface Page {
+  title: string; providerId?: string; refreshParent?: boolean; compact?: boolean; scroll?: boolean;
+  render(container: HTMLElement, page: PageContext): void;
+  onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
+}
+export interface PageContext {
+  back(): Promise<boolean>;
+  rerender(): void;
+}
+
+type Buttons = HTMLElement | (HTMLElement | null | undefined)[];
+
+type MenuItem = { meta?: string; value: string; label: string; icon?: string; providerId?: string; variant?: 'destructive' };
+
+interface Category {
+  id: string; label: string; icon?: string; dividerBefore?: boolean;
+  matches?(query: string): boolean; onSearch?(query: string): void; profile?: () => Avatar;
+}
+interface SplitPane {
+  categories: Category[]; active?: string; searchPlaceholder?: string;
+  renderContent(content: HTMLElement, id: string): void; onNavigate?(id: string): Promise<boolean>;
+}
+interface Navigation extends SplitPane {
+  title: string; background: HTMLElement; isDirty(): boolean; confirmDiscard(): Promise<boolean>;
+}
+export type Modal = ReturnType<typeof createNavigationModal>;
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string | number) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = String(text);
+  return node;
+}
+
+export function createTopbar(left: HTMLElement[], right: HTMLElement[], kind?: 'sidebar' | 'chat') {
+  const bar = el('header', 'ui-topbar');
+  if (kind) bar.classList.add('ui-topbar-' + kind);
+  const start = el('div', 'ui-topbar-start');
+  const end = el('div', 'ui-topbar-end');
+  start.append(...left);
+  end.append(...right);
+  bar.append(start, end);
+  return bar;
+}
+
+export function createSpinner(label?: string) {
+  const spinner = el('span', 'ui-spinner');
+  if (label) {
+    spinner.setAttribute('role', 'img');
+    spinner.ariaLabel = label;
+  } else spinner.ariaHidden = 'true';
+  return spinner;
+}
+
+export function createStatus(message: string, error = false) {
+  const status = el('p', error ? 'ui-field-error' : 't-caption', message);
+  status.setAttribute('role', error ? 'alert' : 'status');
+  return status;
+}
+
+interface Avatar { displayName: string; avatar?: string | null }
+export function createAvatar(profile: Avatar) {
+  const root = el('span', 'ui-avatar');
+  root.ariaHidden = 'true';
+  function update({ displayName, avatar }: Avatar) {
+    root.textContent = avatar ? '' : Array.from(displayName)[0]?.toUpperCase() ?? '';
+    root.style.backgroundImage = avatar ? 'url("' + avatar + '")' : '';
+    root.classList.toggle('photo', !!avatar);
+  }
+  update(profile);
+  return { root, update };
+}
+
+function setPopup(button: HTMLButtonElement, popup?: ButtonOptions['popup']) {
+  if (!popup) return;
+  button.setAttribute('aria-haspopup', popup);
+  if (popup === 'listbox') button.setAttribute('aria-expanded', 'false');
+}
+
+export function iconEl(name: string, className = '') {
+  const span = el('span', className ? `ui-icon ${className}` : 'ui-icon');
+  span.innerHTML = ICONS[name] || '';
+  return span;
+}
+
+const providerIcons = new Set(`amazon-bedrock ant-ling anthropic azure baseten cerebras
+  cloudflare-workers-ai deepseek fireworks github-copilot google google-ai-ultra
+  google-vertex groq huggingface kimi-coding meta minimax
+  mistral moonshotai nvidia openai openai-codex opencode
+  openrouter qwen-token-plan together typesafe vercel-ai-gateway xai
+  xiaomi zai`.split(/\s+/));
+
+export function providerIcon(id: string, className = '') {
+  let name = id.replace(/-cn$/, '');
+  if (name.startsWith('qwen-')) name = 'qwen-token-plan';
+  if (name.startsWith('xiaomi-')) name = 'xiaomi';
+  if (name === 'opencode-go') name = 'opencode';
+  if (name === 'zai-coding') name = 'zai';
+  if (name === 'cloudflare-ai-gateway') name = 'cloudflare-workers-ai';
+  const classes = `ui-provider-icon ${className}`.trimEnd();
+  if (!providerIcons.has(name)) return iconEl('server', classes);
+  const logo = el('span', `ui-icon ${classes}`);
+  const image = el('img', name);
+  image.alt = '';
+  image.src = new URL(`../icons/providers/${name}.svg`, import.meta.url).href;
+  logo.append(image);
+  return logo;
+}
+
+export function createButton(label: string, config?: ButtonOptions) {
+  const { variant, ...options } = config ?? {};
+  return makeButton(label, variant ? `ui-btn ${variant}` : 'ui-btn', options);
+}
+
+export function createAccessSubmit(label: string) {
+  return makeButton(label, 'ui-btn ui-access-submit', { type: 'submit' });
+}
+
+function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 'variant'>) {
+  const { icon = '', disabled = false, loading = false, type = 'button', onClick, popup } = config;
+  const btn = el('button', classes);
+  const caption = el('span', 'ui-btn-label', label);
+  btn.type = type;
+  setPopup(btn, popup);
+
+  function renderContent(isLoading: boolean) {
+    btn.replaceChildren();
+    if (isLoading) btn.append(createSpinner());
+    else if (icon) btn.append(iconEl(icon));
+    if (caption.textContent) btn.append(caption);
+    btn.dataset.loading = isLoading ? 'true' : 'false';
+    btn.disabled = disabled || isLoading;
+  }
+
+  renderContent(loading);
+  if (onClick) btn.onclick = onClick;
+  return Object.assign(btn, {
+    setLoading: renderContent,
+    setLabel(next: string) { caption.textContent = next; },
+  });
+}
+
+export function createIconButton(icon: string, config?: IconOptions) {
+  return makeIconButton(icon, config?.variant ? `ui-icon-btn ${config.variant}` : 'ui-icon-btn', config);
+}
+
+function makeIconButton(icon: string, classes: string, config?: IconOptions) {
+  const { label = '', disabled = false, onClick, popup, shortcut } = config ?? {};
+  const btn = el('button', classes);
+  btn.type = 'button';
+  btn.disabled = disabled;
+  setPopup(btn, popup);
+  if (shortcut) btn.setAttribute('aria-keyshortcuts', shortcut);
+  if (label) btn.title = btn.ariaLabel = label;
+  btn.append(iconEl(icon));
+  if (onClick) btn.onclick = onClick;
+  return btn;
+}
+
+function showCopyFeedback(button: HTMLButtonElement) {
+  const check = iconEl('check');
+  button.querySelector('.ui-icon')!.replaceWith(check);
+  button.setAttribute('data-copied', '');
+  setTimeout(() => {
+    if (!button.contains(check)) return;
+    button.removeAttribute('data-copied');
+    check.replaceWith(iconEl('copy'));
+  }, 2000);
+}
+
+export function createInput(options: { commitOnEnter?: boolean; escapeValue?: () => string } = {}) {
+  const input = el('input', 'ui-input');
+  const { commitOnEnter, escapeValue } = options;
+  if (commitOnEnter || escapeValue) input.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'Enter' && commitOnEnter) input.blur();
+    if (event.key === 'Escape' && escapeValue) {
+      const value = escapeValue();
+      if (value !== input.value) event.preventDefault();
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+  };
+  return input;
+}
+
+export function createTextarea() {
+  return el('textarea', 'ui-textarea');
+}
+
+function createCheckbox({ label, onChange }: Required<Pick<SwitchOptions, 'label' | 'onChange'>>) {
+  const input = el('input', 'ui-checkbox');
+  input.type = 'checkbox';
+  input.title = input.ariaLabel = label;
+  input.onchange = () => onChange?.(input.checked);
+  return input;
+}
+
+export function createSwitch(config?: SwitchOptions) {
+  const { checked = false, disabled = false, label = '', onChange, inLabel = false } = config ?? {};
+  const wrap = el(inLabel ? 'span' : 'label', 'ui-switch');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  input.disabled = disabled;
+  if (label) input.ariaLabel = label;
+  input.onchange = () => onChange?.(input.checked);
+  input.setAttribute('role', 'switch');
+  const track = el('span', 'ui-switch-track');
+  wrap.append(input, track);
+  return { root: wrap, input };
+}
+
+export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
+  const { options, value, label = '', onChange } = config;
+  const group = el('div', 'ui-segmented');
+  group.setAttribute('role', 'radiogroup');
+  if (label) group.ariaLabel = label;
+  let current = value;
+  const buttons = options.map(opt => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.disabled = opt.disabled ?? false;
+    btn.setAttribute('role', 'radio');
+    if (opt.icon) btn.append(iconEl(opt.icon));
+    btn.append(el('span', '', opt.label));
+    btn.onclick = () => {
+      if (current === opt.value) return;
+      current = opt.value;
+      sync();
+      onChange?.(current);
+    };
+    group.append(btn);
+    return { btn, value: opt.value };
+  });
+  function sync() {
+    const selected = buttons.find(item => item.value === current);
+    const tabStop = selected && !selected.btn.disabled ? selected : buttons.find(item => !item.btn.disabled);
+    for (const item of buttons) {
+      item.btn.setAttribute('aria-checked', String(item === selected));
+      item.btn.tabIndex = item === tabStop ? 0 : -1;
+    }
+  }
+  group.onkeydown = event => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[event.key];
+    if (!step) return;
+    const enabled = buttons.filter(item => !item.btn.disabled);
+    const index = enabled.findIndex(item => item.btn === event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = enabled[(index + step + enabled.length) % enabled.length].btn;
+    next.focus();
+    next.click();
+  };
+  sync();
+  return {
+    root: group,
+    setValue(next: V) { current = next; sync(); },
+  };
+}
+
+function withInputTarget(control: HTMLElement) {
+  if (!isMobile() || !control.matches?.('input.ui-input')) return control;
+  const target = el('label', 'ui-input-target');
+  target.append(control);
+  return target;
+}
+
+let fieldSequence = 0;
+export function createField(control: HTMLElement, { label, showLabel = false }: {label?: string; showLabel?: boolean} = {}) {
+  const wrap = el('div', 'ui-field');
+  const errEl = el('div', 'ui-field-error');
+  errEl.setAttribute('role', 'alert');
+  const inputTarget = control.matches?.('input, textarea') ? control : control.querySelector<HTMLElement>('input, textarea');
+
+  errEl.id = 'field-error-' + ++fieldSequence;
+  if (inputTarget) {
+    inputTarget.setAttribute('aria-describedby', errEl.id);
+    if (label && showLabel) {
+      inputTarget.id ||= 'field-' + fieldSequence;
+      const caption = el('label', 't-body ui-field-label', label);
+      caption.htmlFor = inputTarget.id;
+      wrap.append(caption);
+    } else if (label) inputTarget.ariaLabel = label;
+  }
+
+  inputTarget?.addEventListener('input', () => setError(''));
+
+  function setError(msg: string) {
+    errEl.replaceChildren();
+    if (msg) {
+      errEl.append(iconEl('alert'), el('span', '', msg));
+      errEl.hidden = false;
+      inputTarget?.setAttribute('aria-invalid', 'true');
+    } else {
+      errEl.hidden = true;
+      inputTarget?.removeAttribute('aria-invalid');
+    }
+  }
+
+  wrap.append(withInputTarget(control), errEl);
+  setError('');
+  function fail(message: string) {
+    setError(message);
+    inputTarget?.focus({ preventScroll: true });
+    wrap.scrollIntoView({ block: 'nearest', container: 'nearest' });
+  }
+  return { root: wrap, setError, fail };
+}
+
+function createReadOnlyText({ label = '', text = '' } = {}) {
+  const root = el('div', 'ui-readonly-text t-body', text);
+  if (label) {
+    root.setAttribute('role', 'region');
+    root.ariaLabel = label;
+  }
+  return root;
+}
+
+export function createCopyButton(text: () => string, options: {label: string; fallback?: () => void; disabled?: boolean; textButton?: boolean}) {
+  const { label, fallback, disabled, textButton } = options;
+  async function onClick() {
+    try {
+      await navigator.clipboard.writeText(text());
+      if (button.isConnected) showCopyFeedback(button);
+    } catch {
+      if (!button.isConnected) return;
+      if (fallback) fallback();
+      else showToast(i18n.errors.copyFailed, 'error');
+    }
+  }
+  const button = textButton ? createButton(label, { icon: 'copy', disabled, onClick })
+    : createIconButton('copy', { label, disabled, onClick });
+  return button;
+}
+
+export function createCopyableText({ label, text, copyLabel, fallbackMessage }:
+  {label: string; text: string; copyLabel: string; fallbackMessage: string}) {
+  const root = el('div', 'ui-input-wrap');
+  const content = createReadOnlyText({ label, text });
+  const copy = createCopyButton(() => text, { label: copyLabel, disabled: !text, fallback() {
+    document.getSelection()?.selectAllChildren(content);
+    showToast(fallbackMessage);
+  } });
+  copy.classList.add('ui-input-action');
+  root.append(content, copy);
+  return root;
+}
+
+export function createPageControl(label: string, onClick: () => void) {
+  const button = createButton(label, { variant: 'ghost', onClick });
+  const root = el('div', 'ui-page-control');
+  root.append(button);
+  return { root, setLoading: button.setLoading, get loading() { return button.disabled; } };
+}
+
+export function createTimelinePlaceholder(loading: boolean, retry: () => void) {
+  if (!loading) {
+    const root = el('div', 'ui-timeline-failure');
+    root.append(createStatus(i18n.chat.loadFailed), createButton(i18n.chat.retry, { onClick: retry }));
+    return root;
+  }
+  const root = el('div', 'ui-timeline-skeleton');
+  root.setAttribute('role', 'status');
+  root.ariaLabel = i18n.chat.loading;
+  for (const count of [3, 2]) {
+    const lines = el('div', 'ui-timeline-lines');
+    for (let i = 0; i < count; i++) lines.append(el('span'));
+    root.append(el('div', 'ui-timeline-bubble'), lines);
+  }
+  return root;
+}
+
+export function createInlineEditor({ label, text, onSave, onClose }: {
+  label: string; text: string; onSave(text: string): void; onClose(): void;
+}) {
+  const root = createGroup();
+  const input = createTextarea();
+  input.ariaLabel = label;
+  input.rows = 3;
+  input.value = text;
+  const cancel = createButton(i18n.chat.cancel, { onClick: onClose });
+  const send = createButton(i18n.chat.send, { variant: 'primary', disabled: true,
+    onClick: () => onSave(input.value.trim()) });
+  input.oninput = () => { send.disabled = !input.value.trim() || input.value.trim() === text; };
+  root.onkeydown = event => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault();
+    onClose();
+  };
+  root.append(input, createActionBar({ right: [cancel, send] }));
+  return { root, focus() {
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  } };
+}
+
+export function createSectionForm(field: HTMLElement, actions: HTMLElement[], onSubmit: () => void) {
+  const form = el('form', 'ui-section');
+  const line = el('div', 'ui-section-head');
+  const footer = el('div', 'ui-section-actions');
+  footer.append(...actions);
+  line.append(withInputTarget(field), footer);
+  form.onsubmit = event => {
+    event.preventDefault();
+    onSubmit();
+  };
+  form.append(line);
+  return form;
+}
+
+export function createKeyValueRow(key: HTMLElement, value: HTMLElement, remove: HTMLElement) {
+  const row = el('div', 'ui-kv-row');
+  row.append(key, value, remove);
+  return row;
+}
+
+function attachmentSize(bytes: number) {
+  const units = i18n.ui.units;
+  let unit = 0;
+  while (bytes >= 1024 && unit < units.length - 1) {
+    bytes /= 1024;
+    unit++;
+  }
+  return i18n.ui.fileSize(Number(bytes.toFixed(1)), units[unit]);
+}
+
+function openAttachment(file: File) {
+  const dialog = el('dialog', 'ui-attachment-dialog');
+  dialog.ariaLabel = file.name;
+  const image = el('img');
+  image.alt = file.name;
+  image.src = URL.createObjectURL(file);
+  const close = createIconButton('close', { label: i18n.ui.closeImage, onClick: () => dialog.close() });
+  const toolbar = el('div', 'ui-media-tools ui-media-surface');
+  toolbar.append(close);
+  dialog.append(image, toolbar);
+  dialog.onkeydown = event => event.stopPropagation();
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  dialog.onclose = () => {
+    URL.revokeObjectURL(image.src);
+    dialog.remove();
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+export function createAttachmentBar<F extends Attachment = File>(config?: {files?: F[]; above?: boolean; readOnly?: boolean}) {
+  const { files = [], above = false, readOnly = false } = config ?? {};
+  const entries = new Map<HTMLElement, File | F>();
+  const root = el('div', 'ui-attachments');
+  root.setAttribute('role', 'group');
+  root.ariaLabel = i18n.ui.attachment;
+  root.toggleAttribute('data-readonly', readOnly);
+  const picker = el('input');
+  picker.type = 'file';
+  picker.multiple = true;
+  picker.onchange = () => {
+    if (picker.files) addFiles(picker.files);
+    picker.value = '';
+  };
+  const addButton = createIconButton('plus', {
+    label: i18n.ui.addAttachment,
+    onClick: () => openPopoverMenu({
+      trigger: addButton,
+      above,
+      groups: [{ items: [
+        { value: 'image', label: i18n.settings.image, icon: 'image' },
+        { value: 'file', label: i18n.ui.file, icon: 'file' },
+      ] }],
+      onSelect({ value }) {
+        picker.accept = value === 'image' ? 'image/*' : '';
+        picker.click();
+      },
+    }),
+  });
+  addButton.setAttribute('aria-haspopup', 'listbox');
+
+  function addFiles(items: (File | F)[] | FileList) {
+    for (const file of items) {
+      const item = el('div', 'ui-attachment');
+      entries.set(item, file);
+      const info = el('div', 'ui-attachment-info');
+      info.title = file.name;
+      const name = el('span', 'ui-attachment-name t-body');
+      const dot = file.name.lastIndexOf('.');
+      const split = dot > 0 ? dot : file.name.length;
+      name.append(el('span', '', file.name.slice(0, split)), file.name.slice(split));
+      info.append(name, el('span', 't-caption', attachmentSize(file.size)));
+      const icon = iconEl('fileText', 'ui-attachment-icon');
+      item.append(icon, info);
+      if (file.type?.startsWith('image/')) {
+        const local = file instanceof Blob;
+        const thumb = el(readOnly ? 'span' : 'button', 'ui-attachment-thumb');
+        if (thumb instanceof HTMLButtonElement && file instanceof File) {
+          thumb.type = 'button';
+          thumb.title = thumb.ariaLabel = i18n.ui.zoom(file.name);
+          thumb.onclick = () => openAttachment(file);
+        }
+        const image = el('img');
+        image.alt = '';
+        if (!local) image.loading = 'lazy';
+        image.onload = () => { if (local) URL.revokeObjectURL(image.src); };
+        image.onerror = () => {
+          if (local) URL.revokeObjectURL(image.src);
+          thumb.replaceWith(icon);
+        };
+        thumb.append(image);
+        icon.replaceWith(thumb);
+        image.src = local ? URL.createObjectURL(file) : file.previewUrl;
+      }
+      if (!readOnly) item.append(createIconButton('close', {
+        label: i18n.ui.remove(file.name),
+        onClick() {
+          const next = item.nextElementSibling || item.previousElementSibling;
+          entries.delete(item);
+          item.remove();
+          root.hidden = !root.childElementCount;
+          root.dispatchEvent(new Event('input'));
+          (next?.lastElementChild as HTMLElement || addButton).focus({ preventScroll: true });
+        },
+      }));
+      root.append(item);
+    }
+    root.hidden = !root.childElementCount;
+    root.scrollTop = root.scrollHeight;
+    if (isMobile()) root.scrollLeft = root.scrollWidth;
+    if (items.length) root.dispatchEvent(new Event('input'));
+  }
+
+  function clear() {
+    entries.clear();
+    root.replaceChildren();
+    root.hidden = true;
+  }
+
+  addFiles(files);
+  return { root, addButton, addFiles, clear, get files() { return [...entries.values()]; } };
+}
+
+interface PasswordOptions {
+  placeholder?: string; showLabel?: string; hideLabel?: string; disabled?: boolean;
+}
+
+export function createPasswordInput(options?: PasswordOptions) {
+  return makePasswordInput(options, false);
+}
+
+export function createAccessPasswordInput(options?: PasswordOptions) {
+  return makePasswordInput(options, true);
+}
+
+function makePasswordInput(options: PasswordOptions = {}, forAccess: boolean) {
+  const { placeholder = '', showLabel = i18n.ui.showPassword, hideLabel = i18n.ui.hidePassword, disabled = false } = options;
+  const wrap = el('div', 'ui-input-wrap');
+  const input = createInput();
+  if (forAccess) input.classList.add('ui-access-input');
+  input.type = 'password';
+  input.placeholder = placeholder;
+  input.disabled = disabled;
+  let visible = false;
+  const toggle = createIconButton('eye', {
+    label: showLabel, disabled,
+    onClick() {
+      visible = !visible;
+      input.type = visible ? 'text' : 'password';
+      toggle.replaceChildren(iconEl(visible ? 'eyeOff' : 'eye'));
+      toggle.title = toggle.ariaLabel = visible ? hideLabel : showLabel;
+    },
+  });
+  toggle.classList.add('ui-input-action');
+  wrap.append(withInputTarget(input), toggle);
+  return { root: wrap, input };
+}
+
+export function createSearchInput(config?: {placeholder?: string; label?: string; value?: string; clearable?: boolean; onChange?: (value: string) => void}) {
+  const { placeholder = i18n.settings.search, label, value = '', clearable = true, onChange } = config ?? {};
+  const wrap = el('div', 'ui-search');
+  const icon = iconEl('search', 'ui-search-icon');
+  const input = createInput();
+  input.type = 'search';
+  input.placeholder = placeholder;
+  input.value = value;
+  if (label) input.ariaLabel = label;
+  const clear = clearable ? createIconButton('close', {
+    label: i18n.ui.clear,
+    onClick() {
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    },
+  }) : null;
+  wrap.append(icon, withInputTarget(input));
+  if (clear) {
+    clear.classList.add('ui-search-clear');
+    clear.hidden = !value;
+    wrap.append(clear);
+  }
+  input.oninput = () => {
+    if (clear) clear.hidden = !input.value;
+    onChange?.(input.value);
+  };
+  return { root: wrap, input };
+}
+
+export function createSelectionCheckbox({ label, caption, onChange }: {
+  label: string; caption?: string; onChange(checked: boolean): void;
+}) {
+  const input = createCheckbox({ label, onChange });
+  const root = caption ? el('label', 'ui-selection-control') : input;
+  if (caption) root.append(input, el('span', '', caption));
+  return {
+    root,
+    get checked() { return input.checked; },
+    set checked(value: boolean) { input.checked = value; },
+    update({ disabled, checked, indeterminate }: {disabled: boolean; checked: boolean; indeterminate: boolean}) {
+      input.disabled = disabled;
+      input.checked = checked;
+      input.indeterminate = indeterminate;
+    },
+  };
+}
+
+export function createGroup(...children: HTMLElement[]) {
+  const root = el('div', 'ui-section');
+  root.append(...children);
+  return root;
+}
+
+export function createQuoteBar(text: string, onClear?: () => void) {
+  const root = el('div', 'ui-alert-bar');
+  const copy = el('span', 'ui-alert-bar-text t-caption');
+  root.append(iconEl('quote'), copy);
+  if (onClear) {
+    root.classList.add('ui-quote-draft');
+    root.setAttribute('role', 'group');
+    root.ariaLabel = i18n.chat.quote;
+    copy.setAttribute('aria-live', 'polite');
+    root.append(createIconButton('close', { label: i18n.chat.clearQuote, onClick: onClear }));
+  }
+  function setText(value: string) {
+    copy.textContent = value;
+    if (onClear) {
+      copy.title = value;
+      root.hidden = !value;
+    }
+  }
+  setText(text);
+  return { root, setText };
+}
+
+export function createDisclosure(title: string, children: HTMLElement[]) {
+  const root = el('details', 'ui-disclosure');
+  root.append(el('summary', 't-body', title), ...children);
+  return { root, expand: () => { root.open = true; } };
+}
+
+export function pickImage(onSelect: (file: File) => void) {
+  const picker = el('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+  picker.onchange = () => { if (picker.files?.[0]) onSelect(picker.files[0]); };
+  picker.click();
+}
+
+export function createProviderEntry(options: {
+  id: string; name: string; detail?: string; status: string; connected: boolean; meta: string;
+  action: HTMLElement; onOpen(): void;
+}) {
+  const { id, name, detail, status, connected, meta, action, onOpen } = options;
+  const row = el('div', 'ui-provider-entry');
+  const identity = el('button', 'ui-provider-identity ui-option');
+  identity.type = 'button';
+  identity.onclick = onOpen;
+  const names = el('span', 'ui-provider-name');
+  names.append(el('span', 'ui-row-label', name));
+  if (detail) names.append(el('span', 't-caption', detail));
+  identity.append(providerIcon(id), names, iconEl('chevronRight'));
+  const info = el('div', 'ui-provider-status');
+  const connection = el('span', 't-caption', status);
+  if (connected) connection.prepend(iconEl('checkCircle'));
+  info.append(connection, el('span', 't-caption', meta));
+  row.append(identity, info, action);
+  return row;
+}
+
+export function createRepeatableFields<T extends {root: HTMLElement; focus(): void}>(
+  field: () => T, labels: {add: string; remove: string},
+) {
+  const rows: T[] = [];
+  const root = el('div', 'ui-list ui-repeatable-fields');
+  const add = createButton(labels.add, { icon: 'plus', onClick: () => append().focus() });
+  function append() {
+    const editor = field();
+    const remove = createButton(labels.remove, { variant: 'destructive', onClick() {
+      rows.splice(rows.indexOf(editor), 1);
+      editor.root.remove();
+      add.focus();
+    } });
+    remove.classList.add('ui-remove-field');
+    editor.root.append(remove);
+    rows.push(editor);
+    root.insertBefore(editor.root, add);
+    return editor;
+  }
+  root.append(add);
+  append();
+  return { root, rows };
+}
+
+export function createSearchToolbar(...controls: HTMLElement[]) {
+  const toolbar = el('div', 'ui-search-toolbar');
+  toolbar.append(...controls);
+  return toolbar;
+}
+
+export function createSearchDirectory(title: string, toolbar: HTMLElement) {
+  const root = el('section');
+  root.dataset.settingTitle = title;
+  const results = el('div', 'ui-list');
+  root.append(toolbar, results);
+  return { root, results };
+}
+
+function isMobile() {
+  return document.documentElement.hasAttribute('data-mobile');
+}
+let activeMenu: {menu: HTMLElement; trigger: HTMLElement; reposition: (() => void) | null; onKeyDown(event: KeyboardEvent): void} | null = null;
+export function closeMenu({ restoreFocus = false } = {}) {
+  if (!activeMenu) return;
+  const { menu, trigger } = activeMenu;
+  activeMenu = null;
+  menu.remove();
+  trigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) trigger.focus({ preventScroll: true });
+}
+
+let menuEventsBound = false;
+function bindMenuEvents() {
+  if (menuEventsBound) return;
+  menuEventsBound = true;
+  document.addEventListener('pointerdown', event => {
+    if (!activeMenu) return;
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    if (!activeMenu.menu.contains(target) && !activeMenu.trigger.contains(target)) closeMenu();
+  });
+  document.addEventListener('keydown', event => {
+    if (!activeMenu || event.defaultPrevented || event.isComposing) return;
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      closeMenu({ restoreFocus: true });
+    } else if (activeMenu.onKeyDown) {
+      activeMenu.onKeyDown(event);
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (activeMenu?.reposition) activeMenu.reposition();
+    else if (activeMenu) closeMenu();
+  });
+  for (const event of ['resize', 'scroll']) {
+    window.visualViewport?.addEventListener(event, () => activeMenu?.reposition?.());
+  }
+  document.addEventListener('scroll', event => {
+    if (!activeMenu) return;
+    if (event.target instanceof Node && activeMenu.menu.contains(event.target)) return;
+    if (activeMenu.reposition) {
+      if (event.target === document) return activeMenu.reposition();
+      if (!(event.target instanceof Node) || !event.target.contains(activeMenu.trigger)) return;
+    }
+    closeMenu();
+  }, true);
+}
+
+const MENU_MAX_WIDTH_RATIO = 1.6;
+
+export function openPopoverMenu<T extends MenuItem>(config: {
+  trigger: HTMLElement; groups: {items: T[]; label?: string; dividerBefore?: boolean}[]; value?: string;
+  searchable?: boolean; searchPlaceholder?: string; above?: boolean; onSelect(item: T): void;
+}) {
+  const mobile = isMobile();
+  bindMenuEvents();
+  const { trigger, groups, value, searchable = false, searchPlaceholder = i18n.ui.search, above = false, onSelect } = config;
+  if (activeMenu?.trigger === trigger) { closeMenu(); return; }
+  closeMenu();
+  const menu = el('div', 'ui-menu');
+  menu.setAttribute('role', 'listbox');
+  if (trigger.classList.contains('ui-thinking-btn')) menu.classList.add('ui-thinking-menu');
+  let query = '';
+  let optionBtns: HTMLButtonElement[] = [];
+  let activeIndex = -1;
+
+  const listEl = el('div', 'ui-menu-list');
+  const type = getComputedStyle(trigger);
+  for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'] as const) {
+    listEl.style[key] = type[key];
+  }
+
+  function revealOption() {
+    const option = optionBtns[activeIndex];
+    if (!mobile) return option.scrollIntoView({ block: 'nearest' });
+    const row = option.getBoundingClientRect();
+    const list = listEl.getBoundingClientRect();
+    if (row.top < list.top) listEl.scrollTop += row.top - list.top;
+    else if (row.bottom > list.bottom) listEl.scrollTop += row.bottom - list.bottom;
+  }
+  function setActive(index: number) {
+    if (!optionBtns.length) { activeIndex = -1; return; }
+    activeIndex = ((index % optionBtns.length) + optionBtns.length) % optionBtns.length;
+    optionBtns.forEach((b, i) => b.dataset.active = i === activeIndex ? 'true' : 'false');
+    revealOption();
+  }
+
+  let pending = false;
+  function schedulePosition() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      if (activeMenu?.menu === menu) positionMenu();
+    });
+  }
+  function positionMenu() {
+    const rect = trigger.getBoundingClientRect();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const gap = rem * 0.3125;
+    const margin = rem * 0.5;
+    const viewport = window.visualViewport;
+    const start = (viewport?.offsetLeft ?? 0) + margin;
+    const available = Math.max(0, (viewport?.width ?? window.innerWidth) - 2 * margin);
+    const limit = trigger.classList.contains('ui-icon-btn') ? available : Math.min(available, rect.width * MENU_MAX_WIDTH_RATIO);
+    menu.style.width = `${Math.min(limit, Math.max(rect.width, contentWidth))}px`;
+    const width = menu.getBoundingClientRect().width;
+    const centered = rect.left + (rect.width - width) / 2;
+    menu.style.left = `${Math.max(start, Math.min(centered, start + available - width))}px`;
+
+    if (mobile) {
+      const top = (viewport?.offsetTop || 0) + margin;
+      const bottom = top + (viewport?.height || window.innerHeight) - 2 * margin;
+      const up = rect.top - gap - top;
+      const down = bottom - rect.bottom - gap;
+      menu.style.maxHeight = `${Math.min(Math.max(up, down, 0), (viewport?.height ?? window.innerHeight) * 0.55)}px`;
+      const height = menu.offsetHeight;
+      const placeUp = above ? up >= height : down < height;
+      menu.style.top = `${placeUp ? rect.top - gap - height : rect.bottom + gap}px`;
+      return;
+    }
+    const h = menu.offsetHeight;
+    const fitsAbove = rect.top - gap - h >= margin;
+    const fitsBelow = rect.bottom + gap + h <= window.innerHeight - margin;
+    const placeUp = above ? (fitsAbove || !fitsBelow) : (!fitsBelow && fitsAbove);
+    const top = placeUp ? Math.max(margin, rect.top - gap - h) : Math.min(window.innerHeight - margin - h, rect.bottom + gap);
+    menu.style.top = `${top}px`;
+  }
+
+  function renderList() {
+    listEl.replaceChildren();
+    optionBtns = [];
+    activeIndex = -1;
+    const q = query.trim().toLowerCase();
+    for (const group of groups) {
+      const items = !q ? group.items : group.items.filter(item =>
+        `${group.label || ''} ${item.label} ${item.meta || ''}`.toLowerCase().includes(q));
+      if (!items.length) continue;
+      if (group.dividerBefore && optionBtns.length) listEl.append(createDivider());
+      if (group.label) listEl.append(el('div', 'ui-menu-group t-menu-group', group.label));
+      for (const item of items) {
+        const btn = el('button', 'ui-menu-item ui-option');
+        if (item.variant) btn.classList.add(item.variant);
+        btn.type = 'button';
+        btn.setAttribute('role', 'option');
+        const isSelected = item.value === value;
+        btn.setAttribute('aria-selected', String(isSelected));
+        if (item.providerId) btn.append(providerIcon(item.providerId, 'ui-menu-icon'));
+        else if (item.icon) btn.append(iconEl(item.icon, 'ui-menu-icon'));
+        const label = el('span', 'ui-menu-label', item.label);
+        btn.append(label);
+        if (item.meta) btn.append(el('span', 'ui-menu-meta t-caption', item.meta));
+        btn.title = item.meta ? i18n.ui.withMeta(item.label, item.meta) : item.label;
+        const idx = optionBtns.length;
+        btn.onmouseenter = () => setActive(idx);
+        btn.onclick = () => {
+          closeMenu({ restoreFocus: true });
+          onSelect?.(item);
+        };
+        optionBtns.push(btn);
+        if (isSelected) activeIndex = idx;
+        listEl.append(btn);
+      }
+    }
+    if (!optionBtns.length) listEl.append(el('div', 'ui-menu-group t-caption', i18n.ui.noMatches));
+  }
+
+  if (searchable) {
+    const search = createSearchInput({
+      placeholder: searchPlaceholder,
+      onChange: next => {
+        query = next;
+        renderList();
+        positionMenu();
+      },
+    });
+    const wrap = el('div', 'ui-menu-search');
+    wrap.append(search.root);
+    menu.append(wrap);
+    if (!mobile) queueMicrotask(() => search.input.focus());
+  }
+  renderList();
+  menu.append(listEl);
+  document.body.append(menu);
+  const contentWidth = menu.getBoundingClientRect().width;
+  positionMenu();
+
+  if (activeIndex >= 0) {
+    revealOption();
+  }
+
+  trigger.setAttribute('aria-expanded', 'true');
+  activeMenu = {
+    menu,
+    trigger,
+    reposition: mobile ? schedulePosition : null,
+    onKeyDown(event) {
+      if (!optionBtns.length) return;
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActive(activeIndex + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActive(activeIndex <= 0 ? optionBtns.length - 1 : activeIndex - 1);
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        setActive(0);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        setActive(optionBtns.length - 1);
+      } else if (event.key === 'Enter' && activeIndex >= 0) {
+        event.preventDefault();
+        optionBtns[activeIndex].click();
+      }
+    },
+  };
+}
+
+export function createSelect<V extends string>(config: ChoiceOptions<V> & {disabled?: boolean}) {
+  const { options, value, label = '', onChange, disabled = false } = config;
+  let current = value;
+  const trigger = el('button', 'ui-select-trigger');
+  trigger.type = 'button';
+  trigger.disabled = disabled;
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  if (label) trigger.ariaLabel = label;
+  const text = el('span', 'ui-select-label');
+  const caret = iconEl('chevronDown', 'ui-select-caret');
+  trigger.append(text, caret);
+  function sync() {
+    const hit = options.find(opt => opt.value === current);
+    text.textContent = hit ? hit.label : '';
+    trigger.querySelector('.ui-provider-icon')?.remove();
+    if (hit?.providerId) trigger.prepend(providerIcon(hit.providerId));
+  }
+  sync();
+  trigger.onclick = () => {
+    openPopoverMenu({
+      trigger,
+      groups: [{ items: options }],
+      value: current,
+      onSelect(item) {
+        current = item.value;
+        sync();
+        onChange?.(current);
+      },
+    });
+  };
+  return { root: trigger, setValue(next: V) { current = next; sync(); } };
+}
+
+export function createFormSection(title: string, config?: {subtitle?: string; actions?: Buttons}) {
+  const { subtitle = '', actions = null } = config ?? {};
+  const sec = el('div', 'ui-section');
+  const heading = el('h4', 'ui-section-title t-section', title);
+  if (actions) {
+    const head = el('div', 'ui-section-head');
+    head.append(heading);
+    const actWrap = el('div', 'ui-section-actions');
+    if (Array.isArray(actions)) actWrap.append(...actions.filter(item => !!item));
+    else actWrap.append(actions);
+    head.append(actWrap);
+    sec.append(head);
+  } else {
+    sec.append(heading);
+  }
+  if (subtitle) sec.append(el('p', 'ui-section-sub t-caption', subtitle));
+  return sec;
+}
+
+function createDivider() {
+  return el('div', 'ui-divider');
+}
+
+export function createActionRow(content: HTMLElement, action: HTMLElement) {
+  const row = el('div', 'ui-row ui-row-actions-inline');
+  row.append(content, action);
+  return row;
+}
+
+export function createSettingRow(label: string, control: HTMLElement | HTMLElement[], config?: RowOptions) {
+  const { description = '', badges = [], badgesBelow = false, fullWidth = false, providerId, onClick, compact = false } = config ?? {};
+  const row = onClick ? el('button', 'ui-row ui-row-link') : el('div', 'ui-row');
+  if (fullWidth) row.classList.add('ui-row-full');
+  if (compact) row.classList.add('ui-row-compact');
+  if (onClick && row instanceof HTMLButtonElement) {
+    row.type = 'button';
+    row.onclick = onClick;
+  }
+  const textWrap = el('div', 'ui-row-text');
+  const labelNode = el('span', 'ui-row-label', label);
+  if (providerId) labelNode.prepend(providerIcon(providerId));
+  const badgeGroup = badges.length ? el('div', 'ui-row-label-wrap') : null;
+  if (badgeGroup && !badgesBelow) {
+    badgeGroup.append(labelNode);
+    textWrap.append(badgeGroup);
+  } else {
+    textWrap.append(labelNode);
+  }
+  if (description) textWrap.append(el('span', 'ui-row-desc t-caption', description));
+  if (badgeGroup && badgesBelow) textWrap.append(badgeGroup);
+  for (const badge of badges) badgeGroup!.append(el('span', 'ui-badge', badge));
+  row.append(textWrap);
+  const right = el('div', 'ui-row-control');
+  if (Array.isArray(control)) right.append(...control);
+  else right.append(withInputTarget(control));
+  const field = right.querySelector('input, textarea, .ui-select-trigger, .ui-segmented');
+  if (field && !field.hasAttribute('aria-label') && !field.hasAttribute('aria-labelledby')) {
+    field.setAttribute('aria-label', label);
+  }
+  row.append(right);
+  return row;
+}
+
+export function createActionBar(config?: {left?: Buttons | null; right?: Buttons; wrap?: boolean}) {
+  const { left = [], right = [], wrap = false } = config ?? {};
+  const leftItems = Array.isArray(left) ? left.filter(item => !!item) : [left].filter(item => !!item);
+  const rightItems = Array.isArray(right) ? right.filter(item => !!item) : [right].filter(item => !!item);
+  const bar = el('div', leftItems.length ? 'ui-actions split' : 'ui-actions');
+  bar.classList.toggle('ui-actions-wrap', wrap);
+  if (leftItems.length) {
+    const leftGroup = el('div', 'ui-actions-group');
+    leftGroup.append(...leftItems);
+    bar.append(leftGroup);
+  }
+  if (rightItems.length) {
+    const rightGroup = el('div', 'ui-actions-group');
+    rightGroup.append(...rightItems);
+    bar.append(rightGroup);
+  }
+  return bar;
+}
+
+export function setFormActions(body: HTMLElement, config: FormActions) {
+  const { submit, left, secondary, isDirty, syncSecondary } = config;
+  const bar = createActionBar(isMobile()
+    ? { right: [left, secondary, submit] }
+    : { left, right: [secondary, submit] });
+  bar.classList.add('ui-form-actions');
+  body.after(bar);
+  function sync() {
+    syncSecondary?.();
+    if (submit && isDirty) submit.disabled = !isDirty();
+  }
+  if (isDirty && submit) {
+    body.oninput = body.onchange = body.onclick = sync;
+    sync();
+  }
+  return sync;
+}
+
+function renderPane(body: HTMLElement, render: () => void, preserveScroll = true) {
+  const top = preserveScroll ? body.scrollTop : 0;
+  body.oninput = body.onchange = body.onclick = null;
+  body.parentElement!.querySelector(':scope > .ui-form-actions')?.remove();
+  body.replaceChildren();
+  render();
+  body.scrollTop = top;
+}
+
+export function createSwitchRow(label: string, switchOpts: SwitchOptions & {description?: string} = {}) {
+  const row = el('label', 'ui-row ui-row-switch');
+  const sw = createSwitch({ ...switchOpts, label: switchOpts.label || label, inLabel: true });
+  const textWrap = el('div', 'ui-row-text');
+  textWrap.append(el('span', 'ui-row-label', label));
+  if (switchOpts.description) textWrap.append(el('span', 'ui-row-desc t-caption', switchOpts.description));
+  const right = el('div', 'ui-row-control');
+  right.append(sw.root);
+  row.append(textWrap, right);
+  return { root: row, input: sw.input };
+}
+
+function buildSplitPane(config: SplitPane) {
+  const { categories, active, searchPlaceholder = i18n.settings.search, renderContent, onNavigate } = config;
+  const drillDown = isMobile();
+  let activeId = drillDown ? null : active || categories[0]?.id;
+  const body = el('div', 'ui-modal-body');
+  const rail = el('div', 'ui-modal-rail');
+  const nav = el('nav', 'ui-settings-nav');
+
+  const main = el('div', 'ui-modal-main');
+  const content = el('div', 'ui-settings-content');
+
+  const navItems: {cat: Category; btn: HTMLButtonElement}[] = [];
+  function renderNav(filter = '') {
+    nav.replaceChildren();
+    navItems.length = 0;
+    const q = filter.trim().toLowerCase();
+    let visibleCount = 0;
+    for (const cat of categories) {
+      const hit = !q || cat.label.toLowerCase().includes(q) || cat.matches?.(q);
+      if (!hit) continue;
+      if (cat.dividerBefore && visibleCount > 0 && !q) {
+        nav.append(el('div', 'ui-nav-divider'));
+      }
+      const btn = el('button', 'ui-nav-item ui-option');
+      btn.type = 'button';
+      if (drillDown && cat.profile) {
+        const profile = cat.profile();
+        const text = el('span', 'ui-nav-profile');
+        text.append(el('span', 't-heading', profile.displayName), el('span', 't-caption', cat.label));
+        btn.append(createAvatar(profile).root, text);
+      } else {
+        if (cat.icon) btn.append(iconEl(cat.icon));
+        btn.append(el('span', '', cat.label));
+      }
+      if (drillDown) btn.append(iconEl('chevronRight', 'ui-nav-chevron'));
+      btn.setAttribute('aria-current', cat.id === activeId ? 'page' : 'false');
+      btn.onclick = async () => {
+        if (cat.id !== activeId && await (onNavigate || select)(cat.id) === false) return;
+        if (q) cat.onSearch?.(q);
+      };
+      nav.append(btn);
+      navItems.push({ cat, btn });
+      visibleCount++;
+    }
+    if (!visibleCount) {
+      nav.append(el('div', 'ui-menu-group t-caption', i18n.ui.noSettings));
+    }
+  }
+
+  const search = createSearchInput({ placeholder: searchPlaceholder, onChange: q => renderNav(q) });
+  rail.append(search.root, nav);
+
+  function revealSelection() {
+    if (nav.scrollWidth <= nav.clientWidth) return;
+    const current = navItems.find(item => item.cat.id === activeId);
+    if (!current) return;
+    const tab = current.btn.getBoundingClientRect();
+    const area = nav.getBoundingClientRect();
+    if (tab.left < area.left) nav.scrollLeft += tab.left - area.left;
+    else if (tab.right > area.right) nav.scrollLeft += tab.right - area.right;
+  }
+  new ResizeObserver(revealSelection).observe(nav);
+
+  function select(id: string | null, { preserveScroll = false, resetSearch = false } = {}) {
+    activeId = id;
+    if (drillDown) {
+      rail.hidden = !!id;
+      main.hidden = !id;
+      if (!id) {
+        if (resetSearch) {
+          search.input.value = '';
+          search.input.dispatchEvent(new Event('input'));
+          nav.scrollTop = 0;
+        } else renderNav(search.input.value);
+        renderPane(content, () => {}, false);
+        return;
+      }
+    }
+    const hit = categories.find(c => c.id === id) || categories[0];
+    if (search.input.value && !preserveScroll && !navItems.some(item => item.cat.id === id)) {
+      search.input.value = '';
+      search.input.dispatchEvent(new Event('input'));
+    }
+    for (const item of navItems) {
+      item.btn.setAttribute('aria-current', item.cat.id === activeId ? 'page' : 'false');
+    }
+    revealSelection();
+    renderPane(content, () => renderContent?.(content, hit.id), preserveScroll);
+  }
+
+  main.append(content);
+  body.append(rail, main);
+  if (!drillDown) renderNav();
+  select(activeId);
+
+  return {
+    root: body,
+    select,
+    refresh: () => select(activeId, { preserveScroll: true }),
+    getActive: () => activeId,
+  };
+}
+
+function trapModalTab(event: KeyboardEvent, modal: HTMLElement) {
+  if (event.key !== 'Tab' || event.defaultPrevented || event.isComposing) return;
+  const controls = [...modal.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], [tabindex]')]
+    .filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[inert]')
+      && node.checkVisibility({ visibilityProperty: true }));
+  const first = controls[0];
+  const last = controls.at(-1);
+  const current = document.activeElement;
+  if (!(current instanceof HTMLElement) || !controls.includes(current) || current === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    ((event.shiftKey ? last : first) || modal).focus();
+  }
+}
+
+function isTopOverlay(backdrop: HTMLElement) {
+  return !document.querySelector('dialog[open]') && [...document.querySelectorAll('.ui-backdrop')].at(-1) === backdrop;
+}
+
+export function hasOpenModal() {
+  return !!document.querySelector('.ui-backdrop, dialog[open]');
+}
+
+export function hasOpenLayer() {
+  return !!activeMenu || hasOpenModal();
+}
+
+function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
+  background?: HTMLElement; settings?: boolean; onEscape?: () => void;
+} = {}) {
+  const { background, settings = false, onEscape = requestClose } = options;
+  const backdrop = el('div', 'ui-backdrop');
+  if (settings) backdrop.classList.add('ui-settings');
+  let previousFocus: HTMLElement | null = null;
+  let wasInert = false;
+  backdrop.append(dialog);
+  backdrop.onpointerdown = event => {
+    if (event.target !== backdrop) return;
+    event.preventDefault();
+    requestClose();
+  };
+
+  function onKey(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || !isTopOverlay(backdrop)) return;
+    if (event.key === 'Tab') {
+      closeMenu({ restoreFocus: true });
+      trapModalTab(event, dialog);
+    }
+    if (event.key === 'Escape' && !activeMenu) {
+      event.preventDefault();
+      onEscape();
+    }
+  }
+
+  function open(focus: HTMLElement = dialog) {
+    if (backdrop.isConnected) return;
+    closeMenu({ restoreFocus: true });
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (background) {
+      wasInert = background.inert;
+      background.inert = true;
+    }
+    document.body.append(backdrop);
+    document.body.addEventListener('keydown', onKey);
+    focus.focus({ preventScroll: true });
+  }
+
+  function close() {
+    if (!backdrop.isConnected) return;
+    closeMenu();
+    document.body.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    if (background) background.inert = wasInert;
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  }
+  return { open, close, isOpen: () => backdrop.isConnected };
+}
+
+function modalHeading(title: string, requestClose: () => void, back?: HTMLButtonElement) {
+  const titleEl = el('h3', 't-heading', title);
+  const close = createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: requestClose });
+  const head = createTopbar(back ? [back, titleEl] : [titleEl], [close]);
+  head.classList.add('ui-modal-head');
+  return { head, titleEl, close };
+}
+
+export function openModal({ title, background, canClose, render }: {
+  title: string; background: HTMLElement; canClose(): Promise<boolean>;
+  render(body: HTMLElement, close: () => void, cancel: HTMLButtonElement): void;
+}) {
+  const dialog = el('div', 'ui-modal');
+  dialog.tabIndex = -1;
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.ariaLabel = title;
+  let checking = false;
+  async function requestClose() {
+    if (checking) return;
+    checking = true;
+    try { if (await canClose()) overlay.close(); }
+    finally { checking = false; }
+  }
+  const overlay = createOverlay(dialog, requestClose, { background });
+  const { head, close } = modalHeading(title, requestClose);
+  const body = el('div', 'ui-modal-subpage-body');
+  dialog.append(head, body);
+  overlay.open(close);
+  render(body, overlay.close, createButton(i18n.chat.cancel, { onClick: requestClose }));
+}
+
+export function createNavigationModal({ title, categories, active, searchPlaceholder = i18n.settings.searchSettings,
+  renderContent, background, isDirty, confirmDiscard }: Navigation) {
+  const mobile = isMobile();
+  const modal = el('div', 'ui-modal');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', title);
+
+  modal.tabIndex = -1;
+  const backBtn = createIconButton('arrowLeft', { label: i18n.ui.back, onClick: () => { void goBack(); } });
+  const { head, titleEl, close } = modalHeading(title, requestClose, backBtn);
+  close.hidden = mobile;
+  const overlay = createOverlay(modal, requestClose, {
+    background, settings: true,
+    onEscape() { if (!stack.at(-1)?.onEscape?.()) void goBack(); },
+  });
+  async function requestClose() {
+    if (!await canLeave()) return;
+    clearSubpages();
+    if (mobile) {
+      rootPane.select(null, { resetSearch: true });
+      syncHeader();
+    } else rootPane.refresh();
+    overlay.close();
+  }
+
+  const rootPane = buildSplitPane({
+    categories,
+    active,
+    searchPlaceholder,
+    renderContent,
+    onNavigate: select,
+  });
+
+  const stack: (Pick<Page, 'title' | 'providerId' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null})[] = [];
+
+  function syncHeader() {
+    const top = stack[stack.length - 1];
+    const hasSubpage = Boolean(top);
+    head.classList.toggle('has-back', mobile || hasSubpage);
+    backBtn.hidden = !mobile && !hasSubpage;
+    const category = mobile ? categories.find(cat => cat.id === rootPane.getActive()) : undefined;
+    const currentTitle = top?.title || category?.label || title;
+    titleEl.textContent = currentTitle;
+    if (titleEl.previousElementSibling?.matches('.ui-provider-icon')) titleEl.previousElementSibling.remove();
+    if (top?.providerId) titleEl.before(providerIcon(top.providerId));
+    modal.setAttribute('aria-label', currentTitle);
+  }
+
+  function syncBodies() {
+    rootPane.root.hidden = stack.length > 0;
+    stack.forEach((entry, index) => {
+      entry.el.hidden = index !== stack.length - 1;
+    });
+  }
+
+  function pushSubpage(config: Page): PageContext {
+    const { title, providerId, onBack, isDirty, refreshParent = true, onEscape, compact, scroll = true } = config;
+    const wrap = el('div', 'ui-modal-subpage');
+    const body = el('div', 'ui-modal-subpage-body');
+    wrap.toggleAttribute('data-compact', !!compact);
+    body.toggleAttribute('data-fixed', !scroll);
+    wrap.append(body);
+    const focused = document.activeElement;
+    const entry = { el: wrap, title, providerId, onBack, isDirty, refreshParent, onEscape,
+      trigger: focused instanceof HTMLElement && modal.contains(focused) ? focused : null };
+    const ctx: PageContext = {
+      back: () => stack.at(-1) === entry ? popSubpage({ force: true }) : Promise.resolve(false),
+      rerender: () => renderPane(body, () => config.render(body, ctx)),
+    };
+    ctx.rerender();
+
+    stack.push(entry);
+    modal.append(wrap);
+    syncBodies();
+    syncHeader();
+    modal.focus({ preventScroll: true });
+    return ctx;
+  }
+
+  let leaving = false;
+  async function canLeave(topOnly = false) {
+    if (leaving) return false;
+    const top = stack.at(-1);
+    const dirty = topOnly ? top?.isDirty?.() : (rootPane.getActive() && isDirty?.()) || stack.some(page => page.isDirty?.());
+    if (!dirty) return true;
+    leaving = true;
+    try {
+      return Boolean(await confirmDiscard?.()) && top === stack.at(-1);
+    } finally {
+      leaving = false;
+    }
+  }
+
+  async function popSubpage({ force = false } = {}) {
+    if (!stack.length || leaving) return false;
+    const top = stack[stack.length - 1];
+    if (!force && (!await canLeave(true) || stack.at(-1) !== top)) return false;
+    const popped = stack.pop()!;
+    popped.el.remove();
+    popped.onBack?.();
+    syncBodies();
+    syncHeader();
+    if (!stack.length && popped.refreshParent) rootPane.refresh();
+    if (popped.trigger?.isConnected) popped.trigger.focus({ preventScroll: true });
+    else modal.focus({ preventScroll: true });
+    return true;
+  }
+
+  function clearSubpages() {
+    if (!stack.length) return;
+    while (stack.length) {
+      const popped = stack.pop()!;
+      popped.el.remove();
+      popped.onBack?.();
+    }
+    syncBodies();
+    syncHeader();
+  }
+
+  async function select(id: string | null) {
+    if (!stack.length && id === rootPane.getActive()) return true;
+    if (!await canLeave()) return false;
+    clearSubpages();
+    rootPane.select(id);
+    syncHeader();
+    if (mobile) modal.focus({ preventScroll: true });
+    return true;
+  }
+
+  function goBack() {
+    if (stack.length) return popSubpage();
+    if (mobile && rootPane.getActive()) return select(null);
+    return requestClose();
+  }
+
+  function reveal(title: string, section?: string) {
+    const page = stack.at(-1)?.el ?? rootPane.root;
+    const direct = [...page.querySelectorAll<HTMLElement>('[data-setting-title]')]
+      .find(node => node.dataset.settingTitle === title);
+    if (direct) {
+      direct.scrollIntoView({ block: 'start', container: 'nearest' });
+      return;
+    }
+    const heading = [...page.querySelectorAll('.ui-section-title')].find(node => node.textContent === (section || title));
+    const group = heading?.closest('.ui-section') ?? page;
+    const match = [...group.querySelectorAll('.ui-row-label, .ui-btn-label')].find(node => node.textContent === title);
+    (match?.closest('.ui-row') || match || heading)?.scrollIntoView({ block: 'center', container: 'nearest' });
+  }
+
+  modal.append(head, rootPane.root);
+  syncHeader();
+
+  return {
+    open: () => overlay.open(), isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage,
+    refresh: rootPane.refresh, getActive: rootPane.getActive,
+  };
+}
+
+export function openConfirmDialog({ title, description = '', tone = 'danger', onConfirm, onCancel }: ConfirmOptions) {
+  const dialog = el('div', 'ui-dialog');
+  dialog.setAttribute('role', 'alertdialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.ariaLabel = title;
+  dialog.append(el('h3', 't-heading', title));
+  if (description) dialog.append(el('p', 'ui-dialog-desc t-caption', description));
+
+  function dismiss(confirmed = false) {
+    overlay.close();
+    if (confirmed) onConfirm?.();
+    else onCancel?.();
+  }
+  const overlay = createOverlay(dialog, () => dismiss());
+  const actions = el('div', 'ui-dialog-actions');
+  const cancel = createButton(i18n.chat.cancel, { onClick: () => dismiss() });
+  const confirm = createButton(i18n.ui.confirm, { variant: tone, onClick: () => dismiss(true) });
+  actions.append(cancel, confirm);
+  dialog.append(actions);
+  overlay.open(tone === 'danger' ? cancel : confirm);
+}
+
+export function createEmptyState(config?: {title?: string; subtitle?: string; icon?: string}) {
+  const { icon, title = '', subtitle = '' } = config ?? {};
+  const wrap = el('div', 'ui-empty');
+  if (icon) wrap.append(iconEl(icon, 'ui-empty-icon'));
+  if (title) wrap.append(el('div', 't-heading', title));
+  if (subtitle) wrap.append(el('div', 't-caption', subtitle));
+  return wrap;
+}
+
+export function createSearchItem(config: SearchItem & { current?: boolean; onClick?: () => void }) {
+  const { icon, title, detail, meta, current, onClick } = config;
+  const btn = el('button', 'ui-search-item ui-option');
+  btn.type = 'button';
+  if (icon) btn.append(iconEl(icon, 'ui-search-item-icon'));
+  const copy = el('span', 'ui-search-item-copy');
+  copy.append(el('span', 'ui-search-item-title t-body', title));
+  if (detail) copy.append(el('span', 'ui-search-item-detail t-caption', detail));
+  btn.append(copy);
+  if (meta) btn.append(el('span', 'ui-search-item-meta t-meta', meta));
+  if (current) {
+    btn.disabled = true;
+    btn.setAttribute('aria-current', 'true');
+    btn.append(iconEl('check', 'ui-search-item-icon ui-success-icon'));
+  }
+  if (onClick) btn.onclick = onClick;
+  return btn;
+}
+
+export function createSearchHighlighter(query: string) {
+  const terms = query.split(/\s+/).filter(Boolean).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!terms.length) return () => null;
+  const match = new RegExp(`(${terms.join('|')})`, 'gi');
+  return (line: Element, trimPrefix = false) => {
+    const parts = line.textContent.split(match);
+    if (parts.length === 1) return null;
+    if (trimPrefix && parts[0].length > 8) parts[0] = i18n.search.ellipsis + parts[0].slice(-8);
+    line.replaceChildren(...parts.map((text, i) => i % 2 ? el('mark', '', text) : text));
+    return line.querySelector('mark');
+  };
+}
+
+let searchListId = 0;
+
+function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>) {
+  const mobile = isMobile();
+  const {
+    title = i18n.search.global,
+    placeholder = i18n.search.globalPlaceholder,
+    initialQuery = '',
+    search,
+    onSelect,
+    onClose,
+  } = config;
+  const modal = el('div', 'ui-search-modal');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', title);
+
+  const fieldWrap = el('div', 'ui-search-modal-field');
+  const footer = el('div', 'ui-search-footer t-caption');
+  const count = el('span');
+  const hints = el('span', 'ui-search-hints');
+  hints.append(el('kbd', '', i18n.ui.up), el('kbd', '', i18n.ui.down), i18n.history.select, el('kbd', '', i18n.ui.enter), i18n.ui.open);
+  footer.append(count, hints);
+  footer.hidden = true;
+  const resultsWrap = el('div', 'ui-search-results');
+  resultsWrap.setAttribute('role', 'listbox');
+  resultsWrap.setAttribute('aria-label', title);
+  resultsWrap.hidden = true;
+
+  let options: HTMLButtonElement[] = [];
+  let activeIndex = -1;
+
+  function setActive(index: number, { scroll = true } = {}) {
+    if (!options.length) {
+      activeIndex = -1;
+      return;
+    }
+    activeIndex = ((index % options.length) + options.length) % options.length;
+    options.forEach((btn, i) => btn.setAttribute('aria-selected', String(i === activeIndex)));
+    searchField.input.setAttribute('aria-activedescendant', options[activeIndex].id);
+    if (!scroll) return;
+    if (activeIndex === 0) {
+      resultsWrap.scrollTop = 0;
+      return;
+    }
+    const item = options[activeIndex];
+    const top = item.offsetTop;
+    const bottom = top + item.offsetHeight;
+    if (top < resultsWrap.scrollTop) resultsWrap.scrollTop = top;
+    else if (bottom > resultsWrap.scrollTop + resultsWrap.clientHeight) {
+      resultsWrap.scrollTop = bottom - resultsWrap.clientHeight;
+    }
+  }
+
+  function renderResults(rawQuery: string) {
+    const q = rawQuery.trim();
+    resultsWrap.replaceChildren();
+    resultsWrap.scrollTop = 0;
+    options = [];
+    activeIndex = -1;
+    footer.hidden = true;
+    searchField.input.setAttribute('aria-expanded', String(mobile || !!q));
+    searchField.input.removeAttribute('aria-activedescendant');
+
+    if (!q && !mobile) {
+      resultsWrap.hidden = true;
+      fieldWrap.classList.remove('has-results');
+      return;
+    }
+
+    const groups = (search?.(q) || []).filter(g => g.items?.length);
+    resultsWrap.hidden = false;
+    fieldWrap.classList.add('has-results');
+
+    if (!groups.length) {
+      resultsWrap.append(createEmptyState({ title: i18n.history.noResults, subtitle: i18n.ui.searchHint }));
+      return;
+    }
+
+    const highlight = createSearchHighlighter(q);
+    for (const group of groups) {
+      const sec = el('div', 'ui-search-group');
+      sec.setAttribute('role', 'group');
+      sec.setAttribute('aria-label', group.label);
+      sec.append(el('div', 'ui-search-group-title t-group', group.label));
+
+      for (const item of group.items) {
+        const btn = createSearchItem({ ...item, icon: item.icon || group.icon });
+        if (q) {
+          for (const line of btn.querySelectorAll('.ui-search-item-copy > span')) {
+            if (!highlight(line, mobile)) continue;
+            break;
+          }
+        }
+        btn.id = `${resultsWrap.id}-${options.length}`;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', 'false');
+
+        const idx = options.length;
+        if (!mobile) btn.onmousemove = () => { if (idx !== activeIndex) setActive(idx, { scroll: false }); };
+        btn.onpointerdown = e => e.preventDefault();
+        btn.onclick = () => onSelect?.(item);
+        options.push(btn);
+        sec.append(btn);
+      }
+      resultsWrap.append(sec);
+    }
+
+    count.textContent = i18n.ui.results(title, options.length);
+    footer.hidden = mobile;
+    if (!mobile) setActive(0, { scroll: false });
+  }
+
+  const searchField = createSearchInput({
+    placeholder,
+    clearable: false,
+    onChange: q => renderResults(q),
+  });
+  resultsWrap.id = `search-results-${++searchListId}`;
+  if (mobile) searchField.input.enterKeyHint = 'search';
+  searchField.input.ariaLabel = title;
+  searchField.input.setAttribute('aria-controls', resultsWrap.id);
+  searchField.input.setAttribute('aria-expanded', 'false');
+  searchField.input.setAttribute('role', 'combobox');
+  searchField.input.setAttribute('aria-autocomplete', 'list');
+  searchField.input.addEventListener('keydown', event => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (mobile && event.key === 'Enter' && activeIndex < 0) {
+      event.preventDefault();
+      searchField.input.blur();
+    } else if (options.length && event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActive(activeIndex + 1);
+    } else if (options.length && event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive(activeIndex - 1);
+    } else if (options.length && event.key === 'Home') {
+      event.preventDefault();
+      setActive(0);
+    } else if (options.length && event.key === 'End') {
+      event.preventDefault();
+      setActive(options.length - 1);
+    } else if (options.length && event.key === 'Enter') {
+      event.preventDefault();
+      (options[activeIndex] || options[0]).click();
+    }
+  });
+
+  fieldWrap.append(searchField.root);
+  if (mobile) {
+    const cancel = createButton(i18n.chat.cancel, { variant: 'ghost', onClick: onClose });
+    cancel.ariaLabel = i18n.ui.closeTitle(title);
+    fieldWrap.append(cancel);
+  } else {
+    fieldWrap.append(createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: onClose }));
+  }
+  modal.append(fieldWrap, resultsWrap, footer);
+
+  function setQuery(next: string) {
+    searchField.input.value = next;
+    searchField.input.dispatchEvent(new Event('input'));
+  }
+
+  if (initialQuery || mobile) setQuery(initialQuery);
+
+  return {
+    root: modal,
+    input: searchField.input,
+  };
+}
+
+export function openGlobalSearchDialog<T extends SearchItem>(config: SearchOptions<T>) {
+  const dialog = createGlobalSearchModal({
+    ...config,
+    onSelect(item) {
+      close();
+      config.onSelect?.(item);
+    },
+    onClose: close,
+  });
+  const overlay = createOverlay(dialog.root, close);
+  function close() {
+    overlay.close();
+    config.onClose?.();
+  }
+  overlay.open(dialog.input);
+  dialog.input.select();
+}
+
+let toastHost: HTMLElement | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let toastRemoveTimer: ReturnType<typeof setTimeout> | undefined;
+export function showToast(message: string, tone: 'success' | 'error' | 'info' = 'info') {
+  if (!toastHost) {
+    toastHost = el('div', 'ui-toast-host');
+    document.body.append(toastHost);
+  }
+  clearTimeout(toastTimer);
+  clearTimeout(toastRemoveTimer);
+  toastHost.replaceChildren();
+
+  const icon = tone === 'success' ? 'check' : tone === 'error' ? 'alert' : 'info';
+  const toast = el('div', 'ui-toast');
+  toast.dataset.tone = tone;
+  toast.append(iconEl(icon), el('span', '', message));
+
+  function dismiss() {
+    clearTimeout(toastTimer);
+    toast.dataset.visible = 'false';
+    toastRemoveTimer = setTimeout(() => toast.remove(), 200);
+  }
+  toast.onclick = dismiss;
+  toastHost.append(toast);
+  requestAnimationFrame(() => { toast.dataset.visible = 'true'; });
+  toastTimer = setTimeout(dismiss, 2800);
+}

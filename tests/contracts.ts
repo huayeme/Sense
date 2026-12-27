@@ -1,16 +1,55 @@
-import type { AuthorizationPrompt, Provider } from '../source/adapter/index.js';
-import type { AuthorizationStep, Dispatch, ViewState } from '../source/interface/index.js';
+import type { ChatEvent, createSite } from '../source/backend/server.ts';
+import type { startApp } from '../source/frontend/app.ts';
+import type { createState, conversationActions } from '../source/frontend/state.ts';
+import type { createButton } from '../source/interface/components/index.ts';
+import type * as Adapter from '../source/adapter/index.ts';
+import type { Activity, End, History, Routes } from '../source/frontend/api.d.ts';
+import type { Actions, Authenticate, Catalog, Conversation, LoginEvent, Preferences, View, ViewState } from '../source/interface/index.ts';
+import { authenticate } from '../source/frontend/access.ts';
+import { loadPreferences } from '../source/frontend/preferences.ts';
+import { modelActions } from '../source/frontend/models.ts';
+import { mountApp } from '../source/interface/app.ts';
+import { requestJson } from '../source/frontend/session.ts';
+import { send } from '../source/frontend/chat.ts';
 
-// Every challenge and sign-in hint in the catalog must be representable by the view.
-declare const prompt: AuthorizationPrompt;
-declare const provider: Provider;
-const authorization: AuthorizationStep = { prompt };
-const hints: Pick<ViewState['providers'][number], 'credentialType' | 'notice'> = provider;
+type Check<T extends true> = T;
+type Matches<A, B> = [A, B] extends [B, A] ? true : false;
+type Reject<T, Contract> = T extends Contract ? false : true;
 
-// Type-only regression cases: widening the contract must fail this check too.
-declare const dispatch: Dispatch;
-dispatch('submit', { intent: 'addModels', fields: { models: [{ modelId: 'demo' }] } });
-// @ts-expect-error A route is not a form intent.
-dispatch('submit', { intent: 'models/add', fields: {} });
-// @ts-expect-error Arbitrary strings are not interaction events.
-dispatch('unregistered');
+type CatalogShape = Check<Matches<Adapter.Catalog, Catalog>>;
+type HistoryShape = Check<Matches<Adapter.HistoryPage, Pick<History, 'messages' | 'paging'>>>;
+type ActivityShape = Check<Matches<Adapter.Activity, Exclude<Activity, {type: 'delta'}>>>;
+type Status = Check<Matches<Awaited<ReturnType<Adapter.Chat['send']>>, End['status']>>;
+type Thinking = Check<Matches<Adapter.Thinking, NonNullable<Conversation['thinking']>>>;
+type Prompt = Check<Matches<Adapter.LoginPrompt, Omit<Extract<LoginEvent, {type: 'prompt'}>, 'type' | 'id'>>>;
+type Notice = Check<Matches<Parameters<Adapter.LoginInteraction['show']>[0], Omit<Extract<LoginEvent, {type: 'notice'}>, 'type'>>>;
+type Auth = Check<typeof authenticate extends Authenticate ? true : false>;
+type Settings = Check<Awaited<ReturnType<typeof loadPreferences>> extends Preferences ? true : false>;
+type Models = Check<ReturnType<typeof modelActions> extends Pick<Actions, keyof ReturnType<typeof modelActions>> ? true : false>;
+type Screen = Check<ReturnType<typeof mountApp> extends View ? true : false>;
+type Send = Check<Matches<Awaited<ReturnType<typeof send>>, End>>;
+type NoRoute = Check<Reject<'models/add', keyof Actions>>;
+type NoUnknownAction = Check<Reject<'unknown', keyof Actions>>;
+type NoUnknownRoute = Check<Reject<'unknown', keyof Routes>>;
+type NoInvalidPrompt = Check<Reject<['unknown'], Parameters<Actions['readPrompt']>>>;
+type NoInvalidModel = Check<Reject<{provider: string}, Routes['default-model'][0]>>;
+type NoInvalidPage = Check<Reject<'around', Parameters<Actions['loadPage']>[0]>>;
+type NoInvalidState = Check<Reject<'unknown', ViewState['active']['mode']>>;
+const models: Promise<Catalog> = requestJson('models', undefined);
+const answer: Promise<{accepted: boolean}> = requestJson('provider-answer', {id: 'step', value: 'choice'});
+
+type NoAny<T> = 0 extends (1 & T) ? false : true;
+type ParametersTyped<T extends unknown[]> = false extends { [K in keyof T]: NoAny<T[K]> }[number] ? false : true;
+type EntryParameters = Check<ParametersTyped<[
+  ...Parameters<typeof mountApp>, ...Parameters<typeof startApp>, ...Parameters<typeof createSite>,
+  ...Parameters<typeof Adapter.createChat>, ...Parameters<typeof requestJson>, ...Parameters<typeof send>,
+  ...Parameters<typeof createButton>, ...Parameters<typeof createState>
+]>>;
+type State = Check<Matches<ReturnType<typeof createState>, ViewState>>;
+type Draft = Check<Matches<ReturnType<typeof conversationActions>['draft'], Actions['draft']>>;
+type Stream = Check<Matches<ChatEvent, Activity | End | {type: 'chat'; id: string}>>;
+type Session = Check<Matches<ReturnType<typeof requestJson<'models'>>, Promise<Catalog>>>;
+type BadSetup = Check<Reject<{password: string}, Parameters<typeof requestJson<'setup'>>[1]>>;
+type BadWorkspace = Check<Reject<{dataDir: string}, Parameters<typeof createSite>[0]>>;
+type BadChat = Check<Reject<[number], Parameters<typeof Adapter.createChat>>>;
+type BadButton = Check<Reject<['', {disabled: string}], Parameters<typeof createButton>>>;

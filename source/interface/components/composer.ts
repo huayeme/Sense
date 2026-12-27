@@ -1,0 +1,162 @@
+import { i18n } from '../i18n/index.ts';
+import { createAttachmentBar, el, iconEl, openPopoverMenu, providerIcon } from './index.ts';
+
+type Choice = { value: string; label: string; providerId?: string };
+type Group<T> = { label?: string; items: T[] };
+
+interface ComposerOptions {
+  dropTarget: HTMLElement;
+  attachments: ReturnType<typeof createAttachmentBar<File>>;
+  mobile: boolean;
+  empty: boolean;
+  onDraft(text: string): void;
+  onSend(text: string, files: File[]): void;
+  onStop(): void;
+  onConfigureModel(): void;
+  onUnavailable(message: string): void;
+}
+
+function modelChoice(kind: 'model' | 'thinking') {
+  const button = el('button', kind === 'model' ? 'ui-model-btn' : 'ui-thinking-btn');
+  button.type = 'button';
+  button.setAttribute('aria-expanded', 'false');
+  const label = el('span', 'ui-message-choice-label');
+  const badge = kind === 'thinking' ? iconEl('lightbulb') : el('span');
+  button.append(badge, label, iconEl('chevronDown'));
+  return { button, label, badge };
+}
+
+function composerSkeleton() {
+  const root = el('div', 'ui-composer-skeleton');
+  root.ariaHidden = 'true';
+  const toolbar = el('div', 'ui-composer-bar');
+  const left = el('div', 'ui-composer-left');
+  const right = el('div', 'ui-composer-right');
+  left.append(el('span'), el('span', 'ui-skeleton-model'), el('span', 'ui-skeleton-thinking'));
+  right.append(el('span'));
+  toolbar.append(left, right);
+  root.append(el('div', 'ui-skeleton-input'), toolbar);
+  return root;
+}
+
+export function createComposer<M extends Choice, T extends Choice>({
+  dropTarget, attachments, mobile, empty, onDraft, onSend, onStop, onConfigureModel, onUnavailable,
+}: ComposerOptions) {
+  const root = el('div', 'ui-message-field ui-composer');
+  root.toggleAttribute('data-empty', empty);
+  const input = el('textarea', 'ui-message-input');
+  input.rows = 1;
+  input.ariaLabel = i18n.chat.message;
+
+  const model = modelChoice('model');
+  const thinking = modelChoice('thinking');
+  const pill = el('div', 'ui-model-pill');
+  pill.append(model.button, thinking.button);
+  const bar = el('div', 'ui-composer-bar');
+  const left = el('div', 'ui-composer-left');
+  left.append(attachments.addButton, pill);
+  const right = el('div', 'ui-composer-right');
+  const send = el('button', 'ui-icon-btn ui-send-button');
+  send.type = 'button';
+  right.append(send);
+  bar.append(left, right);
+  const skeleton = composerSkeleton();
+  skeleton.hidden = true;
+  root.append(attachments.root, input, bar, skeleton);
+
+  let selectedModel: M | undefined, hint = '', running = false, archived = false, loading = false;
+  let canStop = false;
+  function focus() { input.focus({ preventScroll: true }); }
+  function syncSend() {
+    send.disabled = running ? !canStop : !selectedModel || loading || (!input.value.trim() && !attachments.files.length);
+    if (!running) send.title = hint || i18n.chat.send;
+  }
+
+  input.oninput = () => { onDraft(input.value); syncSend(); };
+  input.onkeydown = event => {
+    if (mobile || event.key !== 'Enter' || event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    if (running) return;
+    if (!selectedModel && input.value.trim() && hint) return onUnavailable(hint);
+    send.click();
+  };
+  send.onclick = () => running ? onStop() : onSend(input.value.trim(), attachments.files);
+  attachments.root.oninput = () => { syncSend(); focus(); };
+  root.onpaste = event => {
+    if (archived || !event.clipboardData) return;
+    const images = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
+    if (!images.length) return;
+    event.preventDefault();
+    attachments.addFiles(images);
+  };
+  dropTarget.ondragover = event => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    const blocked = archived || root.inert;
+    event.dataTransfer.dropEffect = blocked ? 'none' : 'copy';
+    root.toggleAttribute('data-drop-active', !blocked);
+  };
+  dropTarget.ondragleave = event => {
+    if (!(event.relatedTarget instanceof Node) || !dropTarget.contains(event.relatedTarget)) root.removeAttribute('data-drop-active');
+  };
+  dropTarget.ondrop = event => {
+    root.removeAttribute('data-drop-active');
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    if (archived || root.inert) return;
+    const files = Array.from(event.dataTransfer.items)
+      .filter(entry => entry.kind === 'file' && !entry.webkitGetAsEntry?.()?.isDirectory)
+      .map(entry => entry.getAsFile()).filter(file => file !== null);
+    if (files.length) attachments.addFiles(files);
+  };
+
+  function setModel(options: { groups?: Group<M>[]; choice?: M; label: string; hint?: string; onChange(choice: M): void }) {
+    const { groups, choice, label, onChange } = options;
+    selectedModel = choice;
+    hint = options.hint ?? '';
+    model.button.setAttribute('aria-haspopup', groups ? 'listbox' : 'dialog');
+    model.button.title = hint || i18n.chat.selectModel;
+    model.label.textContent = label;
+    model.badge.remove();
+    model.badge = choice?.providerId ? providerIcon(choice.providerId) : el('span');
+    if (choice?.providerId) model.button.prepend(model.badge);
+    model.button.onclick = () => {
+      if (!groups) return onConfigureModel();
+      openPopoverMenu({ trigger: model.button, searchable: true, searchPlaceholder: i18n.chat.searchModels,
+        above: true, value: choice?.value, groups, onSelect: onChange });
+    };
+    syncSend();
+  }
+
+  function setThinking(options: { items: T[]; current: T; unconfigured: boolean; onChange(choice: T): void }) {
+    const { items, current, unconfigured, onChange } = options;
+    thinking.button.setAttribute('aria-haspopup', 'listbox');
+    thinking.button.ariaLabel = i18n.chat.thinking + '，' + current.label;
+    thinking.button.title = unconfigured ? '' : i18n.chat.thinking;
+    thinking.button.hidden = items.length <= 1;
+    thinking.badge.hidden = !unconfigured;
+    thinking.label.textContent = current.label;
+    thinking.button.onclick = () => openPopoverMenu({
+      trigger: thinking.button, above: true, value: current.value, groups: [{ items }], onSelect: onChange,
+    });
+  }
+
+  function update(state: {
+    draft: string; placeholder: string; archived: boolean; loading: boolean; waiting: boolean;
+    blocked: boolean; running: boolean; compacting: boolean; canStop: boolean;
+  }) {
+    ({ running, archived, loading, canStop } = state);
+    if (input.value !== state.draft) input.value = state.draft;
+    input.placeholder = state.placeholder;
+    root.inert = state.blocked;
+    root.ariaBusy = String(state.waiting);
+    skeleton.hidden = !state.waiting;
+    model.button.disabled = running;
+    thinking.button.disabled = loading || running;
+    send.title = send.ariaLabel = state.compacting ? i18n.chat.stopCompacting : running ? i18n.chat.stop : i18n.chat.send;
+    send.replaceChildren(iconEl(running ? 'stop' : 'arrowUp'));
+    syncSend();
+  }
+
+  return { root, focus, setModel, setThinking, update };
+}

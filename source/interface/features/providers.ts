@@ -1,0 +1,490 @@
+import type { Actions, AuthMethod, Model, ModelDraft, Provider, ProviderChange, ViewState } from '../index.ts';
+import type { Modal, PageContext } from '../components/index.ts';
+import { i18n } from '../i18n/index.ts';
+import {
+  createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
+  createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
+  createDisclosure, createKeyValueRow, createProviderEntry, createSearchDirectory, createSearchToolbar,
+  createRepeatableFields, openConfirmDialog, setFormActions, showToast,
+} from '../components/index.ts';
+import { openLogin } from './login.ts';
+
+const text = i18n.providers;
+const custom = i18n.custom;
+const modelsText = i18n.models;
+const keyLabels: Record<string, string> = {
+  'amazon-bedrock': i18n.settings.awsCredentials, 'google-vertex': i18n.settings.googleCredentials,
+  'github-copilot': text.token, huggingface: text.token,
+};
+const protocols = [
+  { value: 'openai-completions', label: text.completions },
+  { value: 'openai-responses', label: text.responses },
+  { value: 'anthropic-messages', label: text.messages },
+  { value: 'google-generative-ai', label: text.googleGemini },
+  { value: 'mistral-conversations', label: text.mistral },
+  { value: 'azure-openai-responses', label: text.azure },
+  { value: 'bedrock-converse-stream', label: text.bedrock },
+  { value: 'google-vertex', label: text.vertex },
+];
+const prices = [
+  ['input', modelsText.inputPrice], ['output', modelsText.outputPrice],
+  ['cacheRead', modelsText.cacheRead], ['cacheWrite', modelsText.cacheWrite],
+] as const;
+
+function field(label: string, value = '', placeholder = '', numeric?: 'integer' | 'decimal') {
+  const input = createInput();
+  input.value = value;
+  input.placeholder = placeholder;
+  input.ariaLabel = label;
+  if (numeric) input.inputMode = numeric === 'integer' ? 'numeric' : 'decimal';
+  const control = createField(input);
+  return { ...control, input };
+}
+
+function modelFields(model?: Model) {
+  const { id = '', name = '', contextWindow, maxTokens, image, thinking, cost } = model ?? {};
+  const root = createFormSection(modelsText.info);
+  const idField = field(modelsText.id, id, modelsText.idExample);
+  const nameField = field(text.modelName, name, modelsText.nameHint);
+  const context = field(modelsText.contextWindow, String(contextWindow ?? ''), '128000', 'integer');
+  const output = field(modelsText.maxOutput, String(maxTokens ?? ''), '8192', 'integer');
+  const vision = createSwitch({ checked: image, label: modelsText.imageInput });
+  const reasoning = createSwitch({ checked: thinking, label: modelsText.reasoning });
+  const costs = prices.map(([key, label]) => ({ key, label, ...field(label, String(cost?.[key] ?? ''), '0', 'decimal') }));
+  const pricing = createDisclosure(modelsText.pricing, costs.map(entry => createSettingRow(entry.label, entry.root)));
+  root.append(
+    createSettingRow(modelsText.id, idField.root),
+    createSettingRow(text.modelName, nameField.root),
+    createSettingRow(modelsText.contextWindow, context.root),
+    createSettingRow(modelsText.maxOutput, output.root),
+    createSettingRow(modelsText.imageInput, vision.root),
+    createSettingRow(modelsText.reasoning, reasoning.root),
+    pricing.root,
+  );
+  const values = () => [idField.input.value, nameField.input.value, context.input.value, output.input.value,
+    vision.input.checked, reasoning.input.checked, ...costs.map(entry => entry.input.value)];
+  const initial = JSON.stringify(values());
+  function read(seen: Set<string>): ModelDraft | undefined {
+    const modelId = idField.input.value.trim();
+    if (!modelId || /\s/.test(modelId)) { idField.fail(modelsText.idRequired); return; }
+    if (seen.has(modelId)) { idField.fail(modelsText.duplicateId); return; }
+    const contextSize = Number(context.input.value.trim() || 128000);
+    const outputSize = Number(output.input.value.trim() || 8192);
+    if (!Number.isSafeInteger(contextSize) || contextSize < 1) { context.fail(modelsText.positiveInteger); return; }
+    if (!Number.isSafeInteger(outputSize) || outputSize < 1) { output.fail(modelsText.positiveInteger); return; }
+    const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    for (const entry of costs) {
+      const value = Number(entry.input.value.trim());
+      if (!Number.isFinite(value) || value < 0) { pricing.expand(); entry.fail(modelsText.nonNegativeNumber); return; }
+      cost[entry.key] = value;
+    }
+    seen.add(modelId);
+    return { id: modelId, name: nameField.input.value.trim() || modelId, contextWindow: contextSize,
+      maxTokens: outputSize, image: vision.input.checked, thinking: reasoning.input.checked, cost };
+  }
+  return { root, read, isDirty: () => initial !== JSON.stringify(values()), focus: () => idField.input.focus() };
+}
+
+function batchFields(container: HTMLElement) {
+  const { root, rows } = createRepeatableFields(modelFields, { add: text.anotherModel, remove: text.removeRow });
+  container.append(root);
+  return {
+    isDirty: () => rows.some(row => row.isDirty()),
+    read(existing: string[] = []) {
+      const seen = new Set(existing), models: ModelDraft[] = [];
+      for (const row of rows) {
+        const model = row.read(seen);
+        if (!model) return;
+        models.push(model);
+      }
+      return models;
+    },
+  };
+}
+
+function formatTokens(tokens: number) {
+  if (tokens >= 1_000_000) return modelsText.millions(Number((tokens / 1_000_000).toFixed(1)));
+  if (tokens >= 1_000) return modelsText.thousands(Number((tokens / 1_000).toFixed(1)));
+  return String(tokens);
+}
+
+export function providerSettings(
+  actions: Actions, catalog: ViewState['catalog'], modal: Modal, sync: () => void, reload: () => Promise<void>,
+) {
+  const lookup = (id: string) => catalog.providers.find(provider => provider.id === id);
+  const keyLabel = (p: Provider) => keyLabels[p.id] || text.apiKey;
+  const methodLabel = (p: Provider, method: AuthMethod | 'local') =>
+    method === 'local' ? text.localConnection : method === 'oauth' ? text.oauthAccount : keyLabel(p);
+  let directoryQuery = '';
+
+  async function change(payload: ProviderChange) {
+    await actions.changeProvider(payload);
+    sync();
+  }
+
+  async function save(submit: ReturnType<typeof createButton>, body: HTMLElement, task: () => Promise<void>) {
+    submit.setLoading(true);
+    body.inert = true;
+    try { await task(); }
+    catch { showToast(text.saveFailed, 'error'); }
+    finally { submit.setLoading(false); body.inert = false; }
+  }
+
+  async function disconnect(p: Provider, onUpdate: () => void) {
+    try {
+      if (p.custom) {
+        await change({ op: 'save', provider: p.id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, key: '' });
+      } else {
+        await actions.logout(p.id);
+        sync();
+      }
+      onUpdate();
+      showToast(text.disconnected(p.name));
+    } catch { showToast(text.removeFailed, 'error'); }
+  }
+
+  function openConnection(id: string, refresh: () => void) {
+    const provider = lookup(id);
+    if (!provider) return;
+    let active: AbortController | undefined;
+    modal.pushSubpage({
+      title: text.manageConnection, providerId: id, compact: true,
+      onBack() { active?.abort(); refresh(); },
+      render(container, ctx) {
+        const p = lookup(id);
+        if (!p) return;
+        const section = createFormSection(p.name, { subtitle: status(p) });
+        const connectedMethod = p.connection ?? p.authMode;
+        const requiresDisconnect = (method: AuthMethod) => p.removable && connectedMethod !== method && connectedMethod !== 'local';
+        const canDisconnect = p.removable || (p.custom && (p.connected || p.hasKey));
+        if (canDisconnect) {
+          const button = createButton(text.disconnect, {
+            variant: 'destructive', disabled: catalog.readOnly,
+            onClick: () => openConfirmDialog({
+              title: text.disconnectTitle(p.name), description: text.disconnectText,
+              onConfirm: () => disconnect(p, () => { if (container.isConnected) ctx.rerender(); }),
+            }),
+          });
+          section.append(createSettingRow(text.connection, button));
+        }
+        if (p.supports.includes('oauth')) {
+          const button = createButton(p.connected && connectedMethod === 'oauth' ? text.relogin : text.authorize, {
+            icon: 'user', variant: 'primary',
+            disabled: catalog.readOnly || requiresDisconnect('oauth'),
+            onClick() {
+              active = openLogin(actions, modal, p, 'oauth', '', async () => {
+                if (!container.isConnected) return;
+                await reload();
+                if (container.isConnected) ctx.rerender();
+                showToast(text.connected(p.name), 'success');
+              });
+            },
+          });
+          section.append(createSettingRow(text.oauthAccount, button));
+        }
+        if (p.supports.includes('apikey') || p.custom) {
+          const secret = createPasswordInput({ placeholder: p.hasKey ? text.configuredKey : text.keyExample });
+          secret.input.autocomplete = 'new-password';
+          const control = createField(secret.root);
+          secret.input.disabled = catalog.readOnly || requiresDisconnect('apikey');
+          const submit = createButton(text.connect, {
+            icon: 'key', variant: 'primary', disabled: secret.input.disabled, onClick() {
+              const key = secret.input.value.trim();
+              if (!key) return control.fail(text.keyRequired(keyLabel(p)));
+              if (p.custom) {
+                void save(submit, container, async () => {
+                  await change({ op: 'save', provider: id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, key });
+                  if (container.isConnected) ctx.rerender();
+                });
+              } else {
+                submit.setLoading(true);
+                active = openLogin(actions, modal, p, 'apikey', key, async () => {
+                  await reload();
+                  if (container.isConnected) ctx.rerender();
+                  showToast(text.connected(p.name), 'success');
+                }, () => submit.setLoading(false));
+              }
+            },
+          });
+          secret.input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) submit.click(); };
+          const local = p.custom && !p.connected ? createButton(text.connectLocally, {
+            disabled: catalog.readOnly, onClick() {
+              if (!local) return;
+              void save(local, container, async () => {
+                await change({ op: 'save', provider: id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, local: true });
+                if (container.isConnected) ctx.rerender();
+              });
+            },
+          }) : null;
+          section.append(createSettingRow(keyLabel(p), control.root, { fullWidth: true }), createActionBar({ right: [local, submit], wrap: true }));
+        }
+        if (!p.supports.length && !p.custom) section.append(el('p', 't-caption', text.noConnectionMethod));
+        if (p.supports.some(requiresDisconnect)) section.append(el('p', 't-caption', text.switchMethod));
+        container.append(section);
+      },
+    });
+  }
+
+  function status(p: Provider) {
+    const method = p.connection ?? p.authMode ?? (p.hasKey ? 'apikey' : undefined);
+    if (p.connected) return method ? `${text.statusOnline} · ${methodLabel(p, method)}` : text.statusOnline;
+    return [text.statusOffline, p.supports.map(method => methodLabel(p, method)).join(' / ')].filter(Boolean).join(' · ');
+  }
+
+  function openModelEditor(id: string, refresh: () => void, source?: Model) {
+    let isDirty = () => false;
+    modal.pushSubpage({
+      title: source?.name || text.addModel, providerId: id, isDirty: () => isDirty(),
+      render(container, ctx) {
+        const p = lookup(id);
+        if (!p || (!p.custom && !p.canAddModels)) return;
+        const editor = source && modelFields(source);
+        if (editor) container.append(editor.root);
+        const batch = !editor && batchFields(container);
+        isDirty = () => editor ? editor.isDirty() : !!batch && batch.isDirty();
+        const dismiss = async () => { if (container.isConnected) { await ctx.back(); refresh(); } };
+        const submit = createButton(i18n.prompts.save, { variant: 'primary', onClick() {
+          const existing = p.models.filter(m => m.id !== source?.id).map(m => m.id);
+          const model = editor && editor.read(new Set(existing));
+          const next = batch ? batch.read(existing) : model && [model];
+          if (!next) return;
+          void save(submit, container, async () => {
+            await change({ op: 'models', provider: id, models: next, previousId: source?.id });
+            await dismiss();
+          });
+        } });
+        const remove = source ? createButton(modelsText.removeModel, { variant: 'destructive', onClick: () =>
+          openConfirmDialog({
+            title: modelsText.removeTitle(source.name), description: modelsText.removeDescription(p.name),
+            async onConfirm() {
+              await save(submit, container, async () => {
+                await change({ op: 'removeModel', provider: id, modelId: source.id });
+                await dismiss();
+              });
+            },
+          }),
+        }) : undefined;
+        setFormActions(container, { left: remove, submit });
+      },
+    });
+  }
+
+  function openCustom(p?: Provider, refresh?: () => void) {
+    let isDirty = () => false;
+    modal.pushSubpage({
+      title: p ? custom.configure(p.name) : custom.addProvider, providerId: p?.id, isDirty: () => isDirty(),
+      render(container, ctx) {
+        const section = createFormSection(custom.basic);
+        const name = field(custom.providerName, p?.name, custom.nameExample);
+        const url = field(custom.endpoint, p?.baseUrl, custom.endpointExample);
+        const key = createPasswordInput({ placeholder: p?.hasKey ? text.configuredKey : custom.optionalKey });
+        key.input.autocomplete = 'new-password';
+        const protocolOptions = p?.protocol && !protocols.some(option => option.value === p.protocol)
+          ? [...protocols, { value: p.protocol, label: p.protocol }] : protocols;
+        let protocol = p?.protocol ?? protocols[0].value;
+        const methods = createSelect({ value: protocol, options: protocolOptions, onChange(value) { protocol = value; } });
+        section.append(
+          createSettingRow(custom.providerName, name.root),
+          createSettingRow(custom.protocol, methods.root),
+          createSettingRow(custom.endpoint, url.root, { fullWidth: true }),
+          createSettingRow(text.apiKey, key.root, { fullWidth: true }),
+        );
+        if (p) section.append(el('p', 't-caption', text.credentialsScope));
+        const headers = el('div');
+        const replace = createSwitch({ label: text.replaceHeaders, checked: !p, onChange(value) { headers.hidden = !value; } });
+        const headerSection = createFormSection(text.headers, { actions: p ? replace.root : undefined });
+        const entries = new Set<{name: ReturnType<typeof field>; value: ReturnType<typeof field>}>();
+        headers.hidden = !!p;
+        const addHeader = createButton(text.addRow, { icon: 'plus', onClick() {
+          const header = { name: field(text.headerName, '', text.nameExample), value: field(text.headerValue, '', text.value) };
+          header.value.input.type = 'password';
+          header.value.input.autocomplete = 'new-password';
+          const remove = createIconButton('trash', { label: text.removeHeader, variant: 'destructive', onClick() {
+            entries.delete(header);
+            row.remove();
+            addHeader.focus();
+          } });
+          entries.add(header);
+          const row = createKeyValueRow(header.name.root, header.value.root, remove);
+          headers.insertBefore(row, addHeader);
+          header.name.input.focus();
+        } });
+        headers.append(addHeader);
+        if (p?.headerNames?.length) headerSection.append(el('p', 't-caption', text.keptHeaders(p.headerNames.join(' · '))));
+        headerSection.append(headers);
+        container.append(section, headerSection);
+        const batch = !p && batchFields(container);
+        isDirty = () => name.input.value !== (p?.name ?? '') || url.input.value !== (p?.baseUrl ?? '') ||
+          protocol !== (p?.protocol ?? protocols[0].value) || !!key.input.value || (p ? replace.input.checked : !!entries.size) ||
+          !!batch && batch.isDirty();
+        const dismiss = async () => { if (container.isConnected) { await ctx.back(); refresh?.(); } };
+        const submit = createButton(i18n.prompts.save, { variant: 'primary', onClick() {
+          const providerName = name.input.value.trim();
+          const baseUrl = url.input.value.trim();
+          if (!providerName) return name.fail(text.nameRequired);
+          if (!baseUrl) return url.fail(custom.endpointRequired);
+          const parsed = URL.canParse(baseUrl) ? new URL(baseUrl) : undefined;
+          if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
+              parsed.search || parsed.hash) return url.fail(custom.invalidEndpoint);
+          const models = batch ? batch.read() : undefined;
+          if (batch && !models) return;
+          let headerValues: {key: string; value: string}[] | undefined;
+          if (!p || replace.input.checked) {
+            headerValues = [];
+            for (const entry of entries) {
+              const key = entry.name.input.value.trim(), value = entry.value.input.value.trim();
+              if (!key) return entry.name.fail(text.nameRequired);
+              if (!value) return entry.value.fail(text.valueRequired);
+              headerValues.push({ key, value });
+            }
+          }
+          void save(submit, container, async () => {
+            await change({ op: 'save', provider: p?.id, name: providerName, protocol, baseUrl,
+              key: key.input.value.trim() || undefined, headers: headerValues, models });
+            await dismiss();
+          });
+        } });
+        setFormActions(container, { submit });
+      },
+    });
+  }
+
+  function openProvider(id: string, startingQuery = '') {
+    const provider = lookup(id);
+    if (!provider) return;
+    let query = startingQuery, toggling = false;
+    let filter = 'all';
+    modal.pushSubpage({
+      title: provider.name, providerId: id,
+      render(container, ctx) {
+        const p = lookup(id);
+        if (!p) return;
+        const rerender = () => { if (container.isConnected) ctx.rerender(); };
+        const manage = createButton(text.manageConnection, { disabled: catalog.readOnly, onClick: () => openConnection(id, rerender) });
+        const edit = p.custom ? createButton(custom.edit, { disabled: catalog.readOnly, onClick: () => openCustom(p, rerender) }) : null;
+        container.append(createSettingRow(status(p), edit ? [edit, manage] : manage, { description: p.baseUrl }));
+        const list = el('div');
+        const search = createSearchInput({ placeholder: i18n.chat.searchModels, value: query, onChange(value) { query = value; renderModels(); } });
+        const categories = createSelect({
+          label: text.allModels,
+          value: filter,
+          options: [
+            { value: 'all', label: text.allModels },
+            { value: 'active', label: text.connectedModels },
+            { value: 'vision', label: modelsText.imageInput },
+            { value: 'reasoning', label: modelsText.reasoning },
+            { value: 'manual', label: text.manualModel },
+          ],
+          onChange(value) { filter = value; renderModels(); },
+        });
+        const add = p.custom || p.canAddModels ? createButton(text.addModel, {
+          icon: 'plus', disabled: catalog.readOnly, onClick: () => openModelEditor(id, rerender),
+        }) : null;
+        const toolbar = createSearchToolbar(search.root, categories.root, ...(add ? [add] : []));
+        container.append(toolbar, list);
+        if (p.custom) {
+          const remove = createButton(custom.deleteProvider, { variant: 'destructive', disabled: catalog.readOnly,
+            onClick: () => openConfirmDialog({
+              title: custom.deleteTitle(p.name), description: custom.deleteWarning,
+              async onConfirm() {
+                try { await change({ op: 'remove', provider: id }); if (container.isConnected) await ctx.back(); }
+                catch { showToast(text.saveFailed, 'error'); }
+              },
+            }),
+          });
+          setFormActions(container, { left: remove });
+        }
+
+        function renderModels(focusId?: string) {
+          const provider = lookup(id);
+          if (!provider) return;
+          list.replaceChildren();
+          const q = query.trim().toLowerCase();
+          const matched = provider.models.filter(m => `${m.name} ${m.id}`.toLowerCase().includes(q) &&
+            (filter === 'all' || (filter === 'active' && m.enabled) || (filter === 'vision' && m.image) ||
+             (filter === 'reasoning' && m.thinking) || (filter === 'manual' && (m.manual || provider.custom))));
+          if (!matched.length) return list.append(createEmptyState({ title: q || filter !== 'all' ? text.noMatches : text.noModels }));
+          for (const [title, group] of [[text.connectedModels, matched.filter(m => m.enabled)],
+              [text.otherModels, matched.filter(m => !m.enabled)]] as const) {
+            if (!group.length) continue;
+            const section = createFormSection(`${title} · ${group.length}`);
+            for (const model of group) {
+              const checked = provider.connected && (model.selected ?? model.enabled);
+              const toggle = createSwitch({
+                label: `${text.enabled} ${model.name}`, checked, disabled: catalog.readOnly || !provider.connected, async onChange(enabled) {
+                  if (toggling) { toggle.input.checked = checked; return; }
+                  toggling = true;
+                  toggle.input.disabled = true;
+                  try {
+                    await change({ op: 'enable', provider: id, modelId: model.id, enabled });
+                    renderModels(model.id);
+                  } catch {
+                    toggle.input.checked = checked;
+                    toggle.input.disabled = false;
+                    showToast(text.saveFailed, 'error');
+                  } finally { toggling = false; }
+                },
+              });
+              const specs = [
+                `${modelsText.contextWindow} ${formatTokens(model.contextWindow)}`,
+                `${modelsText.maxOutput} ${formatTokens(model.maxTokens)}`,
+                model.image ? modelsText.imageInput : modelsText.textInput,
+                ...(model.thinking ? [modelsText.reasoning] : []),
+                ...(provider.custom || model.manual ? [text.manualModel] : []),
+              ];
+              const controls = provider.custom || model.manual ? [createIconButton('edit', {
+                label: custom.configureModel(model.name), disabled: catalog.readOnly,
+                onClick: () => openModelEditor(id, rerender, model),
+              }), toggle.root] : toggle.root;
+              const row = createSettingRow(model.name, controls, { description: model.id !== model.name ? model.id : '',
+                badges: specs, badgesBelow: true });
+              section.append(row);
+              if (focusId === model.id) queueMicrotask(() => toggle.input.focus({ preventScroll: true }));
+            }
+            list.append(section);
+          }
+        }
+        renderModels();
+      },
+    });
+  }
+
+  function render() {
+    const search = createSearchInput({ placeholder: text.searchCatalog, value: directoryQuery,
+      onChange(value) { directoryQuery = value; showResults(); } });
+    const add = createButton(custom.addProvider, { icon: 'plus', disabled: catalog.readOnly, onClick: () => openCustom() });
+    const { root, results } = createSearchDirectory(i18n.settings.provider, createSearchToolbar(search.root, add));
+
+    function showResults() {
+      results.replaceChildren();
+      const q = directoryQuery.trim().toLowerCase();
+      const groups: Record<'configured' | 'otherProviders', HTMLElement[]> = { configured: [], otherProviders: [] };
+      for (const p of catalog.providers) {
+        const nameMatch = !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
+        const hits = nameMatch ? [] : p.models.filter(m => `${m.name} ${m.id}`.toLowerCase().includes(q));
+        if (!nameMatch && !hits.length) continue;
+        const connected = p.connected || p.removable || p.custom;
+        const quick = createButton(connected ? i18n.chat.manage : text.connect, {
+          disabled: catalog.readOnly || (!connected && !p.supports.length),
+          onClick() { if (connected) openProvider(p.id); else openConnection(p.id, showResults); },
+        });
+        const row = createProviderEntry({
+          id: p.id, name: p.name, detail: hits.slice(0, 3).map(m => m.name).join(' · '),
+          connected: p.connected, status: status(p), meta: custom.modelCount(p.models.length), action: quick,
+          onOpen: () => openProvider(p.id, nameMatch ? '' : q),
+        });
+        groups[connected ? 'configured' : 'otherProviders'].push(row);
+      }
+      for (const kind of ['configured', 'otherProviders'] as const) {
+        if (!groups[kind].length) continue;
+        const section = createFormSection(`${text[kind]} · ${groups[kind].length}`);
+        section.append(...groups[kind]);
+        results.append(section);
+      }
+      if (!results.childElementCount) results.append(createEmptyState({ title: q ? custom.noMatches : custom.none }));
+    }
+    showResults();
+    return root;
+  }
+  return { render };
+}

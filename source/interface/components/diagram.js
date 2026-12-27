@@ -1,4 +1,3 @@
-// Only the isolated renderer sees diagram syntax. The parent receives a static image.
 mermaid.initialize({
   startOnLoad: false,
   securityLevel: 'strict',

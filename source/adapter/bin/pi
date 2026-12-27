@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${0%/*}/../../../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$@"

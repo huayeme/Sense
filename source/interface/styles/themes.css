@@ -1,0 +1,144 @@
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-subtle: #fcfcfc;
+  --bg-sidebar: #f7f7f7;
+  --bg-chat: #fefefe;
+  --bg-panel: #ffffff;
+  --bg-control: #f2f2f2;
+  --bg-button-disabled: #f4f4f4;
+  --fg-button-disabled: #888888;
+  --bg-control-focus: var(--bg-panel);
+  --bg-recessed: #f8f8f8;
+  --bg-code: #fafafa;
+
+  --bg-item-hover: #ececec;
+  --bg-item-selected: #e3e3e3;
+  --bg-item-pressed: #d5d5d5;
+  --fg-item-muted: #606060;
+
+  --fg-heading: #111111;
+  --fg: #262626;
+  --fg-secondary: #555555;
+  --fg-muted: #717171;
+  --fg-on-accent: #ffffff;
+
+  --access-blue: #0071e3;
+  --access-blue-hover: #0077ed;
+  --access-blue-pressed: #0063c8;
+  --access-action-fg: #ffffff;
+  --ink-btn: #191919;
+  --ink-btn-hover: #333333;
+  --ink-btn-pressed: color-mix(in srgb, var(--ink-btn) 76%, var(--bg-panel));
+  --ink-btn-fg: #ffffff;
+
+  --hairline: rgba(0, 0, 0, .06);
+  --border: rgba(0, 0, 0, .08);
+  --border-strong: rgba(0, 0, 0, .12);
+  --border-hover: rgba(0, 0, 0, .20);
+
+  --accent: #2277d4;
+  --accent-hover: #1e66b3;
+  --accent-soft: rgba(34, 119, 212, .10);
+  --accent-fg: #1d63b0;
+
+  --danger-solid: #d13b47;
+  --danger-solid-hover: #be2f3b;
+  --fg-on-danger-solid: #ffffff;
+  --danger: var(--danger-solid);
+  --danger-hover: var(--danger-solid-hover);
+  --danger-fg: #c93542;
+  --danger-soft: rgba(209, 59, 71, .10);
+
+  --success: #1f9d60;
+  --success-soft: rgba(31, 157, 96, .10);
+
+  --switch-track: #b4b7bc;
+  --switch-on: var(--accent);
+  --switch-thumb: #ffffff;
+
+  --seg-bg: #f4f4f4;
+  --seg-active-bg: #ffffff;
+  --seg-active-fg: #181818;
+  --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, .10), 0 0 0 1px rgba(0, 0, 0, .035);
+
+  --scrim: rgba(0, 0, 0, .24);
+  --settings-scrim: rgba(0, 0, 0, .40);
+  --focus-color: #6c6c6c;
+  --ring: 0 0 0 2px var(--focus-color);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .03);
+  --shadow-composer: 0 2px 4px rgba(0, 0, 0, .025), 0 6px 22px rgba(0, 0, 0, .055);
+  --shadow-md: 0 6px 24px -4px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .04);
+  --shadow-modal: 0 20px 56px -12px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05);
+}
+
+html[data-theme="dark"],
+.ui-media-surface {
+  color-scheme: dark;
+  --bg: #1b1c1e;
+  --bg-subtle: #151618;
+  --bg-sidebar: var(--bg-subtle);
+  --bg-chat: var(--bg);
+  --bg-panel: #242528;
+  --bg-control: #303236;
+  --bg-button-disabled: #303236;
+  --fg-button-disabled: #93969b;
+  --bg-control-focus: #34373c;
+  --bg-recessed: #111214;
+  --bg-code: var(--bg-subtle);
+
+  --bg-item-hover: #3c3f45;
+  --bg-item-selected: #484c53;
+  --bg-item-pressed: #53575f;
+  --fg-item-muted: var(--fg-secondary);
+
+  --fg-heading: var(--fg);
+  --fg: #e7e8ea;
+  --fg-secondary: #b7bbc2;
+  --fg-muted: #afb2b8;
+  --fg-on-accent: #101722;
+
+  --access-blue: #0a84ff;
+  --access-blue-hover: #2f95ff;
+  --access-blue-pressed: #0a7ae0;
+  --access-action-fg: #101722;
+  --ink-btn: #e1e3e6;
+  --ink-btn-hover: #f1f2f4;
+  --ink-btn-fg: var(--bg-subtle);
+
+  --hairline: rgba(255, 255, 255, .08);
+  --border: rgba(255, 255, 255, .11);
+  --border-strong: rgba(255, 255, 255, .16);
+  --border-hover: rgba(255, 255, 255, .42);
+
+  --accent: #77a9f9;
+  --accent-hover: #91bbfb;
+  --accent-soft: rgba(119, 169, 249, .15);
+  --accent-fg: #9ac3ff;
+
+  --danger: #f17f83;
+  --danger-hover: #fa979a;
+  --danger-fg: #ff9ca0;
+  --danger-soft: rgba(241, 127, 131, .13);
+
+  --success: #65c79a;
+  --success-soft: rgba(101, 199, 154, .14);
+
+  --switch-track: #6d717a;
+  --switch-on: #447bd6;
+  --switch-thumb: #f3f4f6;
+
+  --seg-bg: var(--bg-subtle);
+  --seg-active-bg: var(--bg-item-selected);
+  --seg-active-fg: #f0f1f3;
+  --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+
+  --scrim: rgba(0, 0, 0, .54);
+  --settings-scrim: var(--scrim);
+  --focus-color: #a2a9b5;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .20);
+  --shadow-composer: 0 2px 12px rgba(0, 0, 0, .18);
+  --shadow-md: 0 8px 28px -4px rgba(0, 0, 0, .38), 0 0 0 1px var(--hairline);
+  --shadow-modal: 0 24px 64px -12px rgba(0, 0, 0, .60), 0 0 0 1px var(--border);
+}

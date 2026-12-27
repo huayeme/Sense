@@ -1,4 +1,3 @@
-// Browser builds served by the asset allowlist; no scripts are loaded from CDNs.
 interface MarkdownRenderer {
   parser: { parseInline(tokens: unknown[]): string };
   table(token: object): string;
@@ -30,3 +29,5 @@ declare const mermaid: {
   initialize(options: object): void;
   render(id: string, data: string, slot: HTMLElement): Promise<{ svg: string }>;
 };
+interface ScrollIntoViewOptions { container?: 'nearest' | 'all' }
+interface Navigator { readonly connection?: { readonly saveData?: boolean } }

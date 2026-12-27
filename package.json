@@ -2,11 +2,14 @@
   "name": "sense",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@earendil-works/pi-ai": "1.12.0",
-    "@earendil-works/pi-coding-agent": "1.12.0"
+  "scripts": {
+    "start": "node source/backend/server.ts",
+    "test": "node --test source/adapter/*.test.js source/backend/*.test.js tests/*.test.js",
+    "check": "tsc -p tsconfig.json && npm test"
   },
-  "devDependencies": {
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
     "typescript": "6.0.3"
   }
 }

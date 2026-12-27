@@ -1,0 +1,44 @@
+import type { Preferences } from '../interface/index.ts';
+import { watchTheme, preloadAvatar } from '../interface/index.ts';
+import { request, requestJson } from './session.ts';
+
+export async function loadPreferences(): Promise<Preferences> {
+  const { profile, appearance, avatar } = await requestJson('settings', undefined, AbortSignal.timeout(15000));
+  const saved = structuredClone({ profile, appearance });
+  const writes = new Map<string, Promise<boolean>>();
+  watchTheme(appearance);
+
+  function update(...[section, key, value]: Parameters<Preferences['update']>) {
+    const target = section === 'profile' ? profile : appearance;
+    const patch = { [key]: value };
+    Object.assign(target, patch);
+    const previous = writes.get(key) ?? Promise.resolve();
+    const task: Promise<boolean> = previous.then(async () => {
+      try {
+        await request('settings', { [section]: patch }, AbortSignal.timeout(15000));
+        Object.assign(saved[section], patch);
+        return true;
+      } catch {
+        if (writes.get(key) !== task) return false;
+        Object.assign(target, { [key]: section === 'profile' ? saved.profile[key] : saved.appearance[key] });
+        return false;
+      } finally {
+        if (writes.get(key) === task) writes.delete(key);
+      }
+    });
+    writes.set(key, task);
+    return task;
+  }
+
+  function applyAvatar(version?: string | null) {
+    profile.avatar = version && `../api/avatar?v=${version}`;
+    if (profile.avatar) preloadAvatar(profile.avatar);
+  }
+
+  async function setAvatar(value: string | null) {
+    const result = await requestJson('avatar', { avatar: value }, AbortSignal.timeout(30000));
+    applyAvatar(result.avatar);
+  }
+  applyAvatar(avatar);
+  return { profile, appearance, update, setAvatar };
+}

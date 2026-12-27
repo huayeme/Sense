@@ -1,0 +1,237 @@
+import type { Preferences, PromptScope, Conversation, Direction, Turn } from '../interface/index.ts';
+import type { History } from './api.d.ts';
+import { mount, titles } from '../interface/index.ts';
+import { cache } from './cache.ts';
+import { logoutSite, requestJson, request } from './session.ts';
+import { createState, conversationActions } from './state.ts';
+import { modelActions } from './models.ts';
+import * as chats from './chat.ts';
+
+export async function startApp(preferences: Preferences, ready: () => void) {
+  const state = createState(preferences);
+  const sessions = state.workspace.sessions;
+  const models = modelActions(state.catalog);
+  const view = await mount(state, {
+    ...conversationActions(), ...models,
+    selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, logoutSite,
+    login: chats.login, answer: chats.answer,
+    readPrompt: (scope, id) => requestJson(`prompt?${promptParams(scope, id)}`, undefined, AbortSignal.timeout(15000)),
+    async savePrompt(scope, id, draft) {
+      await request(`prompt?${promptParams(scope, id)}`, draft, AbortSignal.timeout(15000));
+    },
+  }, ready);
+
+  function showError(error: unknown) {
+    view.showError(error instanceof Error ? error : new Error(String(error)));
+  }
+
+  function promptParams(scope: PromptScope, id?: string) {
+    const params = new URLSearchParams({ scope });
+    if (id) params.set('id', id);
+    return params;
+  }
+
+  let selectionKey: string;
+  function remember() {
+    if (!selectionKey) return;
+    if (state.active.id) sessionStorage.setItem(selectionKey, state.active.id);
+    else sessionStorage.removeItem(selectionKey);
+  }
+
+  async function loadWorkspace() {
+    try {
+      const { workspace, name, chats: rows } = await chats.list();
+      Object.assign(state.workspace, { dir: workspace, name });
+      view.syncWorkspaceName();
+      selectionKey = 'sense:chat:' + workspace;
+      for (const row of rows) sessions.push({
+        ...row, mode: 'chat', title: row.title || titles.newTitle,
+        time: new Date(row.updatedAt).toLocaleDateString(), generation: row.busy ? 'running' : null,
+      });
+      view.renderSessions();
+      const saved = sessions.find(item => item.id === sessionStorage.getItem(selectionKey));
+      const blank = state.active.mode === 'empty' && !state.active.messageDraft &&
+        !state.active.initialPrompt && view.canRestore();
+      if (saved && blank) selectSession(saved);
+      else if (state.active.id) remember();
+      if (view.sidebarOpen()) warmRecent();
+    } catch (error) { showError(error); }
+  }
+
+  function scope(item: Conversation) {
+    return ['history', state.workspace.dir, item.id];
+  }
+
+  function loadHistory(item: Conversation) {
+    if (!item.id || item.sending || item.loading || item.paging) return;
+    if (item.after && item.generation !== 'running') return;
+    if (item.turns && item.generation !== 'running' && item.generation !== 'error' &&
+      cache.fresh(scope(item))) return;
+    refresh(item);
+  }
+
+  function warmRecent() {
+    if (navigator.connection?.saveData) return;
+    for (const item of sessions.filter(item => !item.archived && item !== state.active).slice(0, 2)) {
+      if (!item.turns && item.generation !== 'running' && item.generation !== 'error') loadHistory(item);
+    }
+  }
+
+  function mergeHistory(item: Conversation, page: History, direction?: Direction) {
+    const incoming = chats.toTurns(page.messages, page.paging.ids);
+    return chats.mergeTurns(item, incoming, page.paging, direction);
+  }
+
+  async function loadPage(direction: Direction) {
+    const item = state.active;
+    const cursor = item[direction];
+    if (!cursor || item.loading || item.sending || item.paging || view.editing()) return;
+    item.paging = direction;
+    view.pageLoading(item, direction, true);
+    try {
+      const page = await chats.historyOf(scope(item), direction, cursor);
+      if (item[direction] !== cursor || item.sending || (item === state.active && view.editing())) return;
+      mergeHistory(item, page, direction);
+      if (direction === 'after' && !item.after) {
+        item.model = page.model;
+        item.generation = page.busy ? 'running' : 'done';
+        view.syncSession(item);
+      }
+      if (item === state.active) view.renderAppFrame(true);
+    } catch (error) {
+      if (item === state.active && !(error instanceof Error && error.name === 'AbortError')) showError(error);
+    } finally {
+      item.paging = null;
+      view.pageLoading(item, direction, false);
+      if (!item.sending && item.generation === 'running' && !item.poll) {
+        item.poll = setTimeout(() => refresh(item), 1500);
+      }
+    }
+  }
+
+  async function refresh(item: Conversation) {
+    clearTimeout(item.poll ?? undefined);
+    item.poll = null;
+    if (item.loading || item.sending || item.paging) return;
+    const previous = item.generation;
+    const anchor = item.turns ? undefined : view.savedAnchor(item);
+    let changed = false;
+    item.loading = true;
+    try {
+      const page = await chats.historyOf(scope(item), anchor ? 'around' : null, anchor, true);
+      if (anchor && !page.paging.after) cache.put(scope(item), page);
+      item.model = page.model;
+      item.thinking ??= page.thinking;
+      if (!item.after || previous === 'error') changed = mergeHistory(item, page);
+      item.generation = page.busy ? 'running' : 'done';
+      if (page.busy && (state.active === item || previous === 'running')) {
+        item.poll = setTimeout(() => refresh(item), 1500);
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      item.generation = 'error';
+      if (item === state.active && item.turns) showError(error);
+    } finally {
+      item.loading = false;
+      view.syncSession(item);
+      if (state.active === item) {
+        if (changed || !item.turns || previous !== item.generation) view.renderAppFrame(true);
+        else view.syncModel();
+      }
+    }
+  }
+
+  async function stopReply(item: Conversation) {
+    if (item.upload) return item.upload.abort();
+    if (!item.id || (!item.accepted && item.sending)) {
+      item.stopRequested = true;
+      return;
+    }
+    try { await chats.stop(item.id); }
+    catch (error) { showError(error); }
+  }
+
+  async function sendMessage(item: Conversation, text: string, files: File[]) {
+    if (item.sending || item.loading || (!text && !files.length)) return;
+    const model = models.resolveModel(item.selection ?? item.model);
+    view.prepareSend(item, model);
+    if (!model) return;
+    clearTimeout(item.poll ?? undefined);
+    item.poll = null;
+    if (item.id) cache.invalidate(...scope(item));
+    const quote = item.quoteDraft;
+    const question = quote ? `> ${quote}\n\n${text}` : text;
+    const turn: Turn = { question, attachments: files, answer: '', parts: [], pending: true };
+    item.turns ??= [];
+    item.turns.push(turn);
+    item.title ||= (text || files[0].name).slice(0, 64);
+    Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
+      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
+    const index = sessions.indexOf(item);
+    if (index >= 0) sessions.splice(index, 1);
+    sessions.unshift(item);
+    view.renderSessions();
+    view.renderAppFrame(false, true);
+    view.focusComposer();
+    try {
+      item.upload = new AbortController();
+      const tokens = await chats.upload(files, item.id, item.upload.signal);
+      item.upload.signal.throwIfAborted();
+      delete item.upload;
+      const result = await chats.send(item.id ?? null, question, model, item.initialPrompt, tokens, item.thinking, id => {
+        delete item.initialPrompt;
+        item.id = id;
+        item.accepted = true;
+        if (item === state.active) remember();
+        if (item.stopRequested) stopReply(item);
+      }, event => {
+        const part = chats.applyEvent(turn, event);
+        if (item !== state.active || !part) return;
+        view.updateAnswer(turn, part);
+      });
+      item.model = result.model;
+      item.thinking = result.thinking;
+      item.selection = null;
+      mergeHistory(item, result);
+      cache.put(scope(item), result);
+      cache.invalidate('chats');
+      item.generation = result.status;
+      item.unread = item !== state.active;
+      if (result.status === 'truncated') view.showLengthLimit();
+    } catch (error) {
+      item.generation = 'error';
+      item.turns.pop();
+      if (!item.quoteDraft) item.quoteDraft = quote;
+      item.messageDraft = [item.quoteDraft === quote ? text : question, item.messageDraft].filter(Boolean).join('\n');
+      if (files.length) view.restoreFiles(item, files);
+      if (!item.upload?.signal.aborted) showError(error);
+      if (error instanceof Error && (error.message === 'NO_MODEL' || error.message === 'MODEL_UNAVAILABLE')) view.reloadModels();
+      if (!item.id) {
+        sessions.splice(sessions.indexOf(item), 1);
+        item.mode = 'empty';
+        item.title = '';
+        view.renderSessions();
+      }
+    } finally {
+      delete item.upload;
+      item.sending = false;
+      view.syncSession(item);
+      if (item === state.active) view.renderAppFrame(true);
+    }
+    if (item.generation === 'error' && item.id) await refresh(item);
+  }
+
+  function selectSession(item: Conversation | null) {
+    const previous = state.active;
+    view.beforeSelection();
+    state.active = item ?? { mode: 'empty' };
+    state.active.unread = false;
+    remember();
+    if (item) loadHistory(item);
+    view.afterSelection(previous);
+  }
+
+  view.reloadModels(false);
+  loadWorkspace();
+  return view.resume;
+}

@@ -1,0 +1,81 @@
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { isIP } from 'node:net';
+import { join, resolve } from 'node:path';
+import { projectRoot } from './project.js';
+import { i18n } from './i18n.ts';
+
+const defaults = {
+  host: '127.0.0.1',
+  port: 5600,
+  dataDir: './data',
+  defaultWorkspace: './data/workspace',
+};
+const text = i18n.config;
+
+async function readConfig(path: string) {
+  try {
+    return await readFile(path);
+  } catch (cause) {
+    const error = cause as NodeJS.ErrnoException;
+    if (error.code !== 'ENOENT') throw new Error(text.read(path, String(error.code)));
+  }
+  const bytes = Buffer.from(JSON.stringify(defaults, null, 2) + '\n');
+  try {
+    await writeFile(path, bytes, { flag: 'wx', mode: 0o600 });
+  } catch (cause) {
+    const error = cause as NodeJS.ErrnoException;
+    throw new Error(text.create(path, String(error.code)));
+  }
+  return bytes;
+}
+
+function parse(bytes: Buffer): typeof defaults {
+  let source: string, config: Record<string, unknown>;
+  try {
+    source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    config = JSON.parse(source);
+  } catch {
+    throw new Error(text.invalidJson);
+  }
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error(text.object);
+  const fields = new Set<string>();
+  for (const [, key, colon] of source.matchAll(/("(?:[^"\\]|\\.)*")\s*(:)?/g)) {
+    if (!colon) continue;
+    const name: string = JSON.parse(key);
+    if (!Object.hasOwn(defaults, name)) throw new Error(text.unknown(key));
+    if (fields.has(name)) throw new Error(text.duplicate(key));
+    fields.add(name);
+  }
+  for (const name of Object.keys(defaults)) {
+    if (!Object.hasOwn(config, name)) throw new Error(text.missing(name));
+  }
+  if (typeof config.host !== 'string' || !isIP(config.host) || config.host.includes('%')) throw new Error(text.host);
+  if (typeof config.port !== 'number' || !Number.isInteger(config.port) || config.port < 1 || config.port > 65535) throw new Error(text.port);
+  for (const name of ['dataDir', 'defaultWorkspace']) {
+    const value = config[name];
+    if (typeof value !== 'string' || !value.trim() || /[\x00-\x1f]/.test(value) || !value.isWellFormed()) {
+      throw new Error(text.path(name));
+    }
+  }
+  return config as typeof defaults;
+}
+
+async function directory(path: string, create: boolean) {
+  try {
+    if (create) await mkdir(path, { recursive: true, mode: 0o700 });
+    if ((await stat(path)).isDirectory()) return;
+  } catch (cause) {
+    const error = cause as NodeJS.ErrnoException;
+    throw new Error(text.directory(path, String(error.code)));
+  }
+  throw new Error(text.directory(path, 'ENOTDIR'));
+}
+
+export async function loadConfig(root = projectRoot) {
+  const config = parse(await readConfig(join(root, 'config.json')));
+  const dataDir = resolve(root, config.dataDir);
+  const defaultWorkspace = resolve(root, config.defaultWorkspace);
+  await directory(defaultWorkspace, defaultWorkspace === resolve(root, defaults.defaultWorkspace));
+  await directory(dataDir, true);
+  return Object.freeze({ host: config.host, port: config.port, dataDir, defaultWorkspace });
+}
