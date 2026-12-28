@@ -3,10 +3,15 @@
 .library .pv-drilldown{border-radius:11px;gap:12px}
 .library .pv-drilldown[aria-current]{color:var(--link)}
 .library .pv-drilldown[aria-current] .ui-row-label{font-weight:600}
-.library .provider-heading{flex-wrap:nowrap}
+.library .provider-overview{flex-wrap:nowrap}
+.library .provider-overview>.line{flex:none}
+.library .provider-heading{min-width:0;flex-wrap:nowrap}
+.library .provider-heading .ui-provider-icon,.library .provider-heading .ui-icon-btn{flex:none}
+.library :is(.provider-heading h3,.ui-search-item-title){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.library .provider-heading .ui-status{flex:none}
 .library .provider-heading .pv-logo-large{--provider-icon-size:32px}
 .library .provider-identity h3{font-size:19px;line-height:28px}
-.library .provider-identity{display:grid;gap:2px}
+.library .provider-identity{display:grid;gap:2px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .library .provider-detail{container:inventory / inline-size;gap:12px}
 .library .model-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;flex:none}
 .library .model-toolbar>*{min-width:0;width:100%}
@@ -15,7 +20,7 @@
 .library .model-legend,.model-head,.model-inspect,.model-name,.model-specs,.model-features,.model-limits,.model-metric,.model-levels,.model-identity,.model-code,.model-actions,.credential-removal{display:flex;align-items:center;gap:8px;min-width:0}
 .library .model-legend,.model-head,.model-specs,.inspector .model-metric{justify-content:space-between}
 .library .model-legend{flex-wrap:wrap;min-height:20px;flex:none;gap:2px}
-.library .model-legend .ui-btn{font-size:12px;color:var(--link);min-height:20px;height:auto;padding:0 6px;background:var(--wash)}
+.library .model-legend .ui-btn{font-size:12px;color:var(--link);min-height:28px;padding:0 8px;background:var(--wash)}
 .library .model-legend .ui-btn[hidden]{display:none}
 .library .model-list{gap:12px;padding-bottom:2px}
 .model-card{cursor:pointer;border-radius:15px;border:1px solid var(--line);background:var(--bg-panel);padding:14px 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;transition:border-color .15s}
@@ -38,11 +43,12 @@
 .model-rates b{font-size:13px}
 @container inventory (max-width:560px){
   .model-card{padding:12px 14px;gap:7px}
-  .model-rates .model-metric{flex-direction:column;align-items:flex-start;gap:1px}
+  .model-rates,.model-limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px}
+  .model-card .model-metric{justify-content:space-between;font-size:13px}
+  .model-card .model-metric b{text-align:right}
   .model-specs{align-items:stretch;flex-direction:column}
   .model-name strong{font-size:15px}
   .library .model-toolbar>.ui-btn{padding-inline:10px}
-  .library .model-legend .t-caption{font-size:11px}
 }
 /* Credential and catalog sheets */
 .library .pv-login-stage{padding:26px 0;gap:24px}
@@ -71,21 +77,25 @@
 .library-editor .pv-model-prices,.library-editor .pv-model-block+.pv-model-block{padding:16px;background:#f6f8fb;border-radius:13px;border:0}
 .library-editor .pv-model-prices .ui-input{background:white}
 .library-editor .credential-note{text-align:left}
-.library-editor .ui-field>.ui-select{max-width:100%;width:100%}
+.library-editor .ui-field>.ui-select-trigger{max-width:100%;width:100%}
 @media(max-width:860px){
   .library .model-card{border-color:transparent}
   .library .model-card:has(input:checked){border-color:#d6e3f6;background:#fafdff}
   .library .provider-choices{background:white;border-radius:15px;padding:5px}
   .library .provider-detail{gap:9px}
+  .library .model-legend .ui-btn{min-height:var(--h-action)}
+  .library .model-inspect{min-height:var(--h-md)}
   .library .model-toolbar>.ui-btn{background:white}
-  .ui-backdrop:has(>.ui-modal>.inspector){padding:0;align-items:end}
-  .ui-modal:has(>.inspector),.ui-modal:has(>.library-editor){border-radius:20px 20px 0 0;max-height:94dvh;width:100%}
+  .ui-backdrop:has(>.ui-modal>:is(.inspector,.library-editor)){padding:0;align-items:end}
+  .ui-modal:has(>.inspector),.ui-modal:has(>.library-editor){border-radius:20px 20px 0 0;max-height:94dvh;width:min(100%,42rem)}
   .inspector .model-actions>.ui-btn{flex:1 auto;white-space:nowrap}
   .library-editor .pv-model-prices{padding:12px}
 }
 @container editor (max-width:490px){
   .library-editor .pv-field-section>.pv-field-grid{grid-template-columns:minmax(0,1fr)}
 }
-.library .pv-login-brand{position:relative;isolation:isolate}
-.library .pv-login-brand::before{content:'';position:absolute;inset:-8px 0 auto;height:74px;z-index:-1;background:url('horizon.svg') center / contain no-repeat;opacity:.45}
-.library .pv-login-brand .pv-logo-hero{background:white;border-radius:18px;padding:10px;box-sizing:content-box;box-shadow:0 4px 16px #273f6010}
+@container inventory (max-width:340px){
+  .model-rates,.model-limits{column-gap:12px}
+  .model-card .model-metric{flex-wrap:wrap;gap:2px 4px}
+  .model-card .model-metric b{margin-left:auto}
+}

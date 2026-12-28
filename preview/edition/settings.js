@@ -53,9 +53,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       const links=box('pv-pref-links');
       const dismiss={label:i18n.ui.closeTitle(chat.systemSettings),onClick:()=>closeSettings()};
       const {root:railBar,heading:railTitle}=settingsHeader('设置',dismiss);
-      const find=ui.createSearchInput({placeholder:s.searchSettings,label:s.searchSettings,onChange:()=>{railScroll=0;renderLinks();}});
+      const find=ui.createSearchInput({placeholder:s.searchSettings,label:s.searchSettings,value:directoryStart?query:'',onChange:()=>{railScroll=0;renderLinks();}});
       touchTargets(find.root);
-      if(directoryStart) find.input.value=query;
       find.input.onkeydown=event=>{
         if(event.isComposing)return;
         const first=links.querySelector('button');
@@ -79,6 +78,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         discardAvatar?.();
         releaseProviders();
         mobile.removeEventListener('change',resize);
+        document.body.removeEventListener('keydown',onSettingsKey,true);
         close();
       });
       function syncNavigation(){
@@ -97,13 +97,20 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         if(inRail && rail.hidden)heading.focus({preventScroll:true});
       }
       mobile.addEventListener('change',resize);
-      panel.addEventListener('keydown',event=>{
+      // A list refresh can remove the focused item. Route Escape to the active
+      // settings level even in that case, never through a nested dialog.
+      function onSettingsKey(event){
+        if(event.target===document.body && panel.closest('.ui-backdrop')===[...document.querySelectorAll('.ui-backdrop')].at(-1)) handleEscape(event);
+      }
+      document.body.addEventListener('keydown',onSettingsKey,true);
+      panel.addEventListener('keydown',handleEscape);
+      function handleEscape(event){
         if (event.key!=='Escape'||event.defaultPrevented||event.isComposing||document.querySelector('.ui-menu')) return;
         event.preventDefault();
         if (find.input.value && !rail.hidden && rail.contains(event.target)) {find.input.value='';find.input.dispatchEvent(new Event('input'));find.input.focus();}
         else if (id && !back.hidden) goBack();
         else closeSettings();
-      });
+      }
       function returnToParent(){
         const previous=history.pop();
         const from=id;
@@ -169,7 +176,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         discardAvatar=undefined;
         content.replaceChildren();
         if (id) {
-          heading.textContent=pages[id][0];
+          heading.title=heading.textContent=pages[id][0];
           renderPage();
           if(id!=='providers')touchTargets(content);
           content.scrollTop=scroll;
@@ -259,7 +266,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           discardAvatar=()=>{if(draft && draft!==profile.avatar)URL.revokeObjectURL(draft);};
           function sync(){
             const displayName=name.value.trim();
-            identity.textContent=displayName||profile.displayName;
+            identity.title=identity.textContent=displayName||profile.displayName;
             avatar.update({displayName:identity.textContent,avatar:draft});
             clear.hidden=!draft;
             submit.disabled=displayName===profile.displayName && draft===(profile.avatar||'');
@@ -323,7 +330,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           isDirty=preview.hasCredentials;
           original={parent:page.parentNode,next:page.nextSibling};
           content.append(page);
-          preview.resetNavigation(find.input.value.trim(),name=>{heading.textContent=name || pages.providers[0];});
+          preview.resetNavigation(find.input.value.trim(),name=>{heading.title=heading.textContent=name || pages.providers[0];});
         } else if(id==='compress') {
           const budget=settingsPanel('Token 预算',[count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1)]);
           group('',describe(toggle('autoCompress',budget),'上下文接近上限时，自动整理较早的消息。'));

@@ -1,3 +1,14 @@
+// Keep drafts, caret, attachments and focus intact when the viewport changes.
+function editionComposer(options) {
+  const composer=createComposer({...options,mobile:false});
+  const input=composer.root.querySelector('.ui-message-input');
+  const handleKey=input.onkeydown;
+  input.onkeydown=event=>{ if (!compactScreen.matches) handleKey(event); };
+  options.attachments.addButton.classList.add('attach-button');
+  composer.root.querySelector('.ui-thinking-btn').prepend(ui.iconEl('brain','thinking-mark'));
+  return composer;
+}
+
 // Keep the original disclosure and appearance controls; present tool output in reading order.
 function decorateTools(nodes,details=[]) {
   const symbols={done:'checkCircle',failed:'alert',stopped:'stop'};

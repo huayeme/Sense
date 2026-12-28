@@ -67,7 +67,7 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
 .atelier .profile-scene::after { position:absolute; inset:0 0 0 46%; z-index:-1; }
 .profile-scene .ui-avatar { width:68px; height:68px; font-size:26px; box-shadow:0 0 0 3px var(--bg-panel),0 3px 8px #23374b16; }
 .profile-info { flex:1; min-width:0; max-width:calc(46% - 84px); }
-.profile-name { color:var(--ink); display:block; font-size:20px; line-height:28px; overflow-wrap:anywhere; font-weight:600; }
+.profile-name { color:var(--ink); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:20px; line-height:28px; overflow-wrap:anywhere; font-weight:600; }
 .portrait-actions { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; margin-top:3px; }
 .atelier .portrait-actions .ui-btn { flex:none; font-size:13px; min-width:0; min-height:28px; padding:2px 6px; margin-left:-6px; }
 .atelier .portrait-actions .ui-btn:not(.destructive) { --interaction-rest:transparent; color:var(--link); }
@@ -166,10 +166,12 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
   .atelier .pv-pref-caption { padding-inline:16px; }
   .atelier .profile-scene,.atelier .pref-summary { background:var(--bg-panel); padding:16px; gap:12px; }
   .profile-scene .ui-avatar { width:48px; height:48px; font-size:20px; }
-  .profile-info { max-width:calc(58% - 60px); }
+  .profile-info { max-width:none; }
+  .atelier .profile-scene::after { display:none; }
   .profile-name { font-size:18px; line-height:24px; }
-  .atelier .profile-scene::after { inset-inline-start:56%; }
+  .atelier .pv-pref-bar h2 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .atelier .portrait-actions .ui-btn { min-height:44px; }
+  .atelier .portrait-actions .ui-btn:enabled::after { inset:0; }
   .atelier .profile-form { background:var(--bg-panel); border-radius:16px; padding:14px 16px; gap:8px; }
   .atelier .profile-form .primary { margin-top:34px; min-width:64px; height:40px; }
   .atelier[data-page=general] .pv-settings { margin:0; }
@@ -195,5 +197,6 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
   .atelier .theme-picker .ui-segmented > button .ui-icon { display:none; }
   .theme-sample { width:100%; }
   .atelier .pv-pref-entry { gap:8px; }
+  .atelier .pv-pref-links:not(.filtered) [data-key=general]::after { width:32%; }
   .atelier .pv-pref-entry .pv-pref-status { max-width:35%; }
 }

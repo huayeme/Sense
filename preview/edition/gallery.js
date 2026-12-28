@@ -171,8 +171,7 @@ function composer(mode) {
   const state = {draft:mode === 'ready' ? galleryText.reviewRequest : '', placeholder:i18n.chat.message,
     archived:false, loading:mode === 'busy', waiting:mode === 'busy', blocked:mode === 'busy',
     running:mode === 'stop', compacting:false, canStop:true};
-  const control = createComposer({dropTarget, attachments, empty:mode === 'empty',
-    mobile:document.documentElement.hasAttribute('data-mobile'),
+  const control = editionComposer({dropTarget, attachments, empty:mode === 'empty',
     onDraft(text) { state.draft = text; },
     onSend() { state.running = true; control.update(state); },
     onStop() { state.running = false; control.update(state); },
@@ -440,7 +439,7 @@ function syncNav() {
   });
 }
 addEventListener('scroll',syncNav,{passive:true});
-addEventListener('resize',measure);
+addEventListener('resize',()=>requestAnimationFrame(()=>{measure();syncNav();}));
 document.fonts.ready.then(measure);
 measure();
 syncNav();

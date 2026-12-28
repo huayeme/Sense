@@ -1,7 +1,7 @@
 // Standalone chat view. Sessions, drafts and attachments never leave this page.
 const { el, createIconButton: icon } = ui;
 const t = i18n.chat;
-const compact = matchMedia('(max-width: 53.75em)');
+const compact = compactScreen;
 const frame = box('home-frame pv-home');
 const side = el('aside','home-side pv-side');
 side.ariaLabel = i18n.ui.sidebar;
@@ -181,13 +181,10 @@ function renderChat() {
   body.classList.toggle('empty-mode',empty);
   body.replaceChildren(); foot.replaceChildren(); foot.hidden=empty;
   attachments=ui.createAttachmentBar({above:true,files:active.files});
-  composer=createComposer({dropTarget:pane,attachments,mobile:compact.matches,empty,
+  composer=editionComposer({dropTarget:pane,attachments,empty,
     onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:()=>openSettings('providers'),onUnavailable:ui.showToast});
   quote=composerQuote(composer,active.quote,()=>{active.quote='';});
   bindChoices();
-  const thinking=composer.root.querySelector('.ui-thinking-btn');
-  thinking.prepend(ui.iconEl('brain','thinking-mark'));
-  attachments.addButton.classList.add('attach-button');
   composer.update({draft:active.draft,placeholder:empty?'有什么想聊的？':t.followUp,archived:false,loading:false,waiting:false,blocked:false,running:false,compacting:false,canStop:false});
   if (empty) {
     if (greeting) body.append(welcome());
@@ -213,7 +210,6 @@ function renderChat() {
   foot.append(composer.root);
   body.scrollTop=body.scrollHeight;
 }
-compact.addEventListener('change',()=>{active.files=attachments.files; renderList();renderChat();});
 renderList(); renderChat();
 if (params.has('providers')) openSettings('providers');
 else if (params.has('settings')) settings();

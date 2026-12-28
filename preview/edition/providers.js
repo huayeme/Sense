@@ -72,6 +72,10 @@ function providerPreview(page,background,getSelection) {
   // Use the layout's container breakpoint, including when embedded in settings.
   const compactLayout = () => getComputedStyle(compact).display === 'flex';
   const workspace = box('provider-workspace pv-split',rail,box('provider-main pv-pane',compact,details));
+  // Once the default detail is in use, keep it open if the rail collapses.
+  details.addEventListener('focusin',()=>{
+    if (!compactLayout()) page.classList.add('show-models');
+  });
   let setHeading;
   function syncHeading(){
     setHeading?.(compactLayout() && page.classList.contains('show-models') ? current.name : '');
@@ -118,7 +122,7 @@ function providerPreview(page,background,getSelection) {
     if (!hasCredentials() || await discardChanges(i18n.chat.discardTitle)) proceed();
   }
   function backToProviders() {
-    if (cancelLogin) { cancelLogin(); details.replaceChildren(); compactRendered=undefined; }
+    if (cancelLogin) { cancelLogin(); details.replaceChildren(); syncToolbar=undefined; }
     page.classList.remove('show-models');
     syncHeading();
     choices.scrollTop = directoryScroll;
@@ -137,8 +141,8 @@ function providerPreview(page,background,getSelection) {
     const heading = box('provider-name',...(setHeading?[]:[el('h3','t-heading',p.name)]),statusBadge(status(p)));
     const manage = button(i18n.chat.manage,{variant:'ghost',icon:'settings',onClick:()=>openConnection(p)});
     manage.ariaLabel=i18n.providers.manageConnection;
-    manageAction=manage;
     compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
+    return manage;
   }
 
   function selectProvider(p,q='') {
@@ -152,14 +156,14 @@ function providerPreview(page,background,getSelection) {
     syncHeading();
     renderRail();
     renderDetail();
+    if(compact.clientWidth && page.closest('#catalog')) page.scrollIntoView({block:'start'});
     if (!keyboard) {
       details.focus({preventScroll:true});
       return;
     }
     if (compact.clientWidth) {
-      page.scrollIntoView({block:'start'});
       const first=compact.firstElementChild;
-      (first.clientWidth?first:details.querySelector('input,button'))?.focus({preventScroll:true});
+      (first.clientWidth?first:details.querySelector('input:enabled,button:enabled'))?.focus({preventScroll:true});
     } else {
       details.querySelector('input,button')?.focus({preventScroll:true});
     }
@@ -195,7 +199,7 @@ function providerPreview(page,background,getSelection) {
     selectProvider(p,search);
     if(manage && p.connection) openConnection(p);
     revealProvider();
-    if(page.closest('#catalog')) page.scrollIntoView({block:'start'});
+    if(!compact.clientWidth && page.closest('#catalog')) page.scrollIntoView({block:'start'});
   }
   function changed() {
     renderRail();
@@ -210,25 +214,24 @@ function providerPreview(page,background,getSelection) {
   }
   // Insert connection preview
 
-  let compactRendered;
+  let syncToolbar;
   function renderDetail() {
     cancelLogin?.();
     const p = current;
     if (!p.connection) return openConnection(p);
-    const mobile = compactLayout();
-    compactRendered = mobile;
-    renderCompact(p);
+    const compactManage=renderCompact(p);
     const badge = statusBadge(status(p));
-    const info = box('provider-heading',brandIcon(p.id, 'large'),box('provider-identity',el('h3','t-heading',p.name),badge));
+    const name=el('h3','t-heading',p.name);
+    name.title=p.name;
+    const info = box('provider-heading',brandIcon(p.id, 'large'),box('provider-identity',name,badge));
     const actions = line();
     const manage=connectionButton(p);
-    if (!mobile) manageAction=manage;
     actions.append(manage);
     const header = box('provider-between provider-overview',info,actions);
     details.replaceChildren(header);
 
     const search = ui.createSearchInput({
-      label:catalogText.searchModels, placeholder:mobile ? i18n.chat.searchModels : catalogText.searchModels,
+      label:catalogText.searchModels, placeholder:catalogText.searchModels,
       value:query,onChange:value=>{query=value; renderList();},
     });
     const filterNames = {all:i18n.providers.allModels, enabled:i18n.providers.connectedModels,
@@ -246,7 +249,7 @@ function providerPreview(page,background,getSelection) {
     const toolbar=box('provider-tools model-toolbar',filteredSearch(search,filterButton));
     addModelAction=undefined;
     if(p.protocol){
-      addModelAction=button(mobile?catalogText.addShort:i18n.providers.addModel,{icon:'plus',onClick:()=>editModel(p)});
+      addModelAction=button(i18n.providers.addModel,{icon:'plus',onClick:()=>editModel(p)});
       addModelAction.ariaLabel=i18n.providers.addModel;
       toolbar.append(addModelAction);
     }
@@ -259,6 +262,14 @@ function providerPreview(page,background,getSelection) {
     const list=box('model-list');
     details.append(toolbar,legend,list);
     touchTargets(toolbar);
+    // Both layouts use the same list; resizing must not destroy its focus or scroll position.
+    syncToolbar=()=>{
+      const narrow=compactLayout();
+      manageAction=narrow?compactManage:manage;
+      search.input.placeholder=narrow?i18n.chat.searchModels:catalogText.searchModels;
+      addModelAction?.setLabel(narrow?catalogText.addShort:i18n.providers.addModel);
+    };
+    syncToolbar();
     function renderList(keepPosition=false) {
       if (!keepPosition) listLimit = 24;
       const y = list.scrollTop;
@@ -589,6 +600,7 @@ function providerPreview(page,background,getSelection) {
         renderDetail();
         const target = m || values[0];
         const record = [...details.querySelectorAll('[data-model-id]')].find(node=>node.dataset.modelId===target.id);
+        record?.querySelector('.model-inspect').focus({preventScroll:true});
         record?.scrollIntoView({block:'nearest',container:'nearest'});
       }});
       const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>confirmAction('删除',{
@@ -636,14 +648,8 @@ function providerPreview(page,background,getSelection) {
     if (!entry.contentRect.width) return;
     syncHeading();
     if (cancelLogin) return;
-    if (!current.connection) {
-      if(!compactLayout()) renderDetail();
-      return;
-    }
-    if (compactRendered===compactLayout()) return;
-    const y=details.querySelector('.model-list')?.scrollTop || 0;
-    renderDetail();
-    details.querySelector('.model-list').scrollTop=y;
+    if (!details.childElementCount && !compactLayout()) renderDetail();
+    else syncToolbar?.();
   }).observe(page);
   watchLayout(workspace,root=>{
     if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return 'Provider workspace exceeds the available width';
