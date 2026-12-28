@@ -25,9 +25,10 @@ compactScreen.addEventListener('change',syncScreen);
 <script type="module">
 import { box, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
   directoryItem, providerEntry, settingsPanel, fieldSection, fieldGrid, deviceCode, waiting, iconText,
-  summaryCard, modelRow, phoneModel, phoneComparison, modelLedger, activityPanels, colorChip, spaceBar } from 'sense/preview';
+  summaryCard, modelLedger, activityPanels, colorChip, spaceBar } from 'sense/preview';
 import { authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
 import * as ui from 'sense/components/index.ts';
+import { mountSidebar } from 'sense/desktop/desktop.ts';
 import { createComposer } from 'sense/components/composer.ts';
 import { createSessionRow } from 'sense/components/session-row.ts';
 import { renderAnswer } from 'sense/components/answer.ts';
@@ -45,6 +46,8 @@ if (new URLSearchParams(location.search).has('mobile')) {
   url.searchParams.delete('mobile');
   frame.src = url.href;
   document.body.replaceChildren(frame);
+} else if (new URLSearchParams(location.search).has('home')) {
+// Insert home
 } else {
 const { el, createIconButton: icon, createSettingRow: row, showToast: toast } = ui;
 const background = document.getElementById('gallery');
@@ -356,8 +359,9 @@ function library(id, title, glyph, groups, draw) {
     measurements.push(() => {
       const glyphs = [...background.querySelectorAll('svg.ui-glyph:not(.ui-provider-icon > svg)')]
         .filter(node => node.getClientRects().length);
-      const expected = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const baseSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const invalid = glyphs.filter(node => {
+        const expected = node.closest('.pv-ledger-nav > .ui-icon-btn') ? baseSize * 1.6 : baseSize;
         const {width,height} = node.getBoundingClientRect();
         return Math.abs(width - expected) > .5 || Math.abs(height - expected) > .5;
       });

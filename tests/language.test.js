@@ -32,7 +32,7 @@ test('Chinese text and punctuation are confined to interface localization', () =
 
 test('standalone interface references existing localized messages', () => {
   const messages = { i18n, ...gallery };
-  for (const page of ['gallery.html', 'guide.js', 'providers.js', 'connection.js', 'components.js']) {
+  for (const page of ['gallery.html', 'guide.js', 'providers.js', 'connection.js', 'components.js', 'home.js']) {
     const source = readFileSync(`preview/${page}`, 'utf8');
     for (const [ref] of source.matchAll(/\b(?:i18n\.\w+|galleryText|guideText|authText|catalogText)\.\w+/g)) {
       const message = ref.split('.').reduce((value, key) => value?.[key], messages);

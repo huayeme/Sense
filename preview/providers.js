@@ -2,12 +2,7 @@
 section('models',i18n.settings.models,'settings');
 const preview = (() => {
   const page = chapter;
-  const design = new URLSearchParams(location.search).get('design');
-  const lean = design === 'b';
   const phone = matchMedia('(max-width:730px)');
-  const handheld = () => phone.matches && !lean && design !== 'a';
-  const grouped = !['a','b','c','d'].includes(design);
-  if (['c','d','e'].includes(design)) document.documentElement.classList.add('focus-models');
   const directory = window.previewProviders;
   const authLabels = {apikey:i18n.providers.apiKey, local:catalogText.noKey, oauth:i18n.providers.oauthLabel};
   const authOptions = ['apikey','local'].map(value=>({value,label:authLabels[value]}));
@@ -99,12 +94,11 @@ const preview = (() => {
   }
 
   function connectionButton(p) {
-    if (lean || handheld()) return icon('settings',{label:i18n.providers.manageConnection,onClick:()=>openConnection(p)});
     return button(i18n.providers.manageConnection,{onClick:()=>openConnection(p)});
   }
 
   function renderCompact(p) {
-    const styled = grouped && handheld();
+    const styled = phone.matches;
     const back = icon(styled ? 'chevronLeft' : 'arrowLeft',{label:catalogText.backToProviders,onClick:backToProviders});
     const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
     if (styled) {
@@ -156,13 +150,9 @@ const preview = (() => {
     cancelLogin?.();
     const p = current;
     if (!p.connection) return openConnection(p);
-    const mobile = handheld();
+    const mobile = phone.matches;
     renderCompact(p);
-    const compare = mobile && grouped;
-    compact.classList.toggle('pv-ledger-nav',compare);
-    details.classList.toggle('pv-ledger-body',compare);
-    compact.classList.toggle('pv-phone-nav',mobile);
-    details.classList.toggle('pv-phone-body',mobile);
+    compact.classList.toggle('pv-ledger-nav',mobile);
     const badge = statusBadge(status(p));
     const info = box('provider-heading',brandIcon(p.id, 'large'),el('h3','t-heading',p.name),badge);
     const actions = line();
@@ -188,30 +178,23 @@ const preview = (() => {
     }});
     filterButton.setAttribute('aria-pressed',String(filter !== 'all'));
     const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
-    if (mobile) search.root.classList.add('pv-phone-search');
-    if (compare) {
+    if (mobile) {
+      toolbar.classList.add('pv-ledger-tools','ledger-tools');
       toolbar.replaceChildren(box('pv-ledger-search',search.root,filterButton));
       if (p.protocol) {
         const create = button(catalogText.addShort,{icon:'plus',onClick:()=>editModel(p)});
         create.ariaLabel=i18n.providers.addModel;
         toolbar.append(create);
       }
-    } else if (mobile && p.protocol) toolbar.append(icon('plus',{label:i18n.providers.addModel,onClick:()=>editModel(p)}));
-    else if (p.protocol && lean) toolbar.append(icon('plus',{label:i18n.providers.addModel,onClick:()=>editModel(p)}));
-    else if (p.protocol) toolbar.append(button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
+    } else if (p.protocol) toolbar.append(button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
     const totals = caption(count(p));
     const activeFilter = button(filterNames[filter],{icon:'close',variant:'ghost',onClick:()=>setFilter('all')});
     const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
     const list = box('model-list');
     if (mobile) {
-      list.classList.add('phone-results');
-      legend.classList.add('pv-phone-section');
-      if (compare) {
-        legend.classList.add('pv-ledger-meta');
-        legend.append(caption(catalogText.priceHeading(rateUnit)));
-        list.classList.add('ledger-results');
-        toolbar.classList.add('pv-ledger-tools');
-      } else legend.prepend(el('h3','t-section',galleryText.model));
+      list.classList.add('ledger-results');
+      legend.classList.add('pv-ledger-meta');
+      legend.append(caption(catalogText.priceHeading(rateUnit)));
     }
     details.append(toolbar,legend,list);
     function renderList(keepPosition=false) {
@@ -267,33 +250,19 @@ const preview = (() => {
             if (m.manual) actions.append(button(catalogText.edit(m.name),{variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
             body.append(info,actions);
           }});
-          const label = [context.value+' '+context.label,...abilities].join(i18n.ui.separator);
-          const item = design !== 'c' ? (compare ? modelLedger : phoneComparison)({
+          const item = modelLedger({
             name:m.name,toggle:toggle.root,open,features:capabilitiesFor(m).map(capabilityIcon),
             states:[preferred===m && catalogText.defaultShort,picked===m && catalogText.current].filter(Boolean),
-            limits:[context,tokenLimit(i18n.models.maxOutput,m.maxTokens)],unit:rateUnit,
+            limits:[context,tokenLimit(i18n.models.maxOutput,m.maxTokens)],
             rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
-          }) : phoneModel({name:m.name,subtitle:label,preferred:preferred===m,current:picked===m,
-            toggle:toggle.root,open,defaultText:i18n.settings.defaultModel,currentText:catalogText.current});
+          });
           item.dataset.modelId=m.id;
           list.append(item);
           continue;
         }
         const badges = m.manual ? [i18n.providers.manualModel] : [];
         const actions = [];
-        if (enabled && lean) {
-          controls.splice(-1,0,icon('moreHorizontal',{label:i18n.chat.more,onClick:event=>{
-            ui.openPopoverMenu({trigger:event.currentTarget,groups:[{items:[
-              {value:'use',label:picked===m ? catalogText.current : catalogText.useForChat,disabled:picked===m},
-              {value:'default',label:preferred===m ? catalogText.unsetDefault : catalogText.setDefault},
-            ]}],onSelect:({value})=>{
-              if (value==='use') picked=m;
-              else preferred=preferred===m ? undefined : m;
-              changed();
-              renderList(true);
-            }});
-          }}));
-        } else if (enabled) {
+        if (enabled) {
           const use = button(picked === m ? catalogText.current : catalogText.useForChat,{disabled:picked===m,onClick:()=>{
             picked = m;
             changed();
@@ -306,7 +275,7 @@ const preview = (() => {
           }});
           actions.push(use,save);
         }
-        const record = (lean ? modelRow : summaryCard)({
+        const record = summaryCard({
           title:m.name, identifier:m.id, badges, controls, actions,
           features:capabilitiesFor(m).map(key=>capabilityIcon(key)),
           limits:[tokenLimit(catalogText.context,m.contextWindow),tokenLimit(i18n.models.maxOutput,m.maxTokens)],
@@ -601,17 +570,13 @@ const preview = (() => {
     });
   }
 
-  if (design==='a' || lean || design==='c' || design==='d' || design==='e') {
-    current = directory.find(p=>p.id==='deepseek');
-    page.classList.add('show-models');
-  }
   renderRail();
   renderDetail();
   phone.addEventListener('change',()=>{if (current.connection && !cancelLogin) renderDetail();});
   watchLayout(workspace,root=>{
     if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return 'Provider workspace exceeds the available width';
     for (const record of root.querySelectorAll('[data-model-id]')) {
-      if ((!record.classList.contains('pv-phone-item') && record.querySelectorAll('.pv-card-rate').length!==4) || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
+      if ((record.matches('.pv-ledger') ? record.querySelectorAll('.pv-ledger-cell').length!==6 : record.querySelectorAll('.pv-card-rate').length!==4) || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
     }
   });
   return {directory,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count};

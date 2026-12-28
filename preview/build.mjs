@@ -41,7 +41,7 @@ const diagram = '<!doctype html><meta charset="utf-8"><body>' +
 // file: pages cannot load sibling ES modules. Embed the same modules and point
 // the two import.meta.url asset lookups at embedded copies.
 const imports = { 'sense/preview': data('text/javascript', read('preview/components.js')) };
-for (const name of ['i18n/zh-CN.ts', 'i18n/gallery.zh-CN.ts', 'i18n/index.ts', 'icons/index.ts', 'components/index.ts',
+for (const name of ['i18n/zh-CN.ts', 'i18n/gallery.zh-CN.ts', 'i18n/index.ts', 'icons/index.ts', 'desktop/desktop.ts', 'components/index.ts',
   'components/composer.ts', 'components/session-row.ts', 'components/markdown.ts', 'components/answer.ts']) {
   const { outputText } = ts.transpileModule(read(ui + name), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
@@ -64,6 +64,7 @@ styles.splice(-1, 0, css('vendor/katex/dist/katex.min.css'));
 const commonJS = name => '(() => { const module = {};\n' + read('node_modules/highlight.js/lib/' + name + '.js') +
   '\nreturn module.exports; })()';
 const gallery = read('preview/gallery.html')
+  .replace('// Insert home', () => read('preview/home.js'))
   .replace('// Insert design guide', () => read('preview/guide.js'))
   .replace('// Insert provider preview', () => read('preview/providers.js')
     .replace('// Insert connection preview', () => read('preview/connection.js')));
