@@ -226,9 +226,19 @@ export function spaceBar(step) {
   return bar;
 }
 
+export function composerQuote(composer, text, onClear) {
+  const quote = ui.createQuoteBar(text,()=>{
+    quote.setText('');
+    onClear?.();
+    composer.focus();
+  });
+  composer.root.prepend(quote.root);
+  return quote;
+}
+
 export function messageActions({text,copyLabel,quoteLabel,onQuote}) {
   return box('pv-message-actions',ui.createCopyButton(()=>text,{label:copyLabel}),
-    ui.createIconButton('quote',{label:quoteLabel,onClick:()=>onQuote(text)}));
+    ui.createIconButton('quote',{label:quoteLabel,onClick:onQuote}));
 }
 
 export function modelLedger({name,states,toggle,open,features,limits,rates}) {

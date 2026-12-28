@@ -128,20 +128,30 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 .home-body.empty-mode,.home-foot { padding-inline:max(var(--content-inset), (100% - clamp(38rem,64cqi,48rem)) / 2); }
 .home-stream { width:min(100%,clamp(38rem,64cqi,48rem)); margin-inline:auto; gap:var(--sp-4); flex:none; }
 .home-answer + .home-question { margin-top:var(--sp-4); }
+.home-question + .home-answer { margin-top:var(--sp-2); }
 /* Aim for 45% of viewport height; gradually release the offset in short windows. */
 .home-body.empty-mode {
   gap:clamp(1.5rem,4dvh,2rem); justify-content:safe center;
   padding-block:var(--sp-3) calc(var(--sp-3) + clamp(0px,100dvh - 20rem,var(--home-bar) + 10dvh));
 }
-.home-question { align-self:flex-end; align-items:flex-end; max-width:82%; gap:var(--sp-1); }
+.home-question { align-self:flex-end; align-items:flex-end; max-width:82%; gap:var(--sp-2); }
 .home-answer { gap:var(--sp-1); }
-.home-foot { flex:none; max-height:65%; overflow:auto; gap:var(--sp-2); padding-block:var(--sp-3) max(var(--sp-6),env(safe-area-inset-bottom)); }
+/* Keep the send controls in reach when the draft outgrows a short viewport. */
+.home-foot {
+  flex:none; flex-direction:column-reverse; overflow:auto;
+  max-height:clamp(65%,15.5rem,100% - var(--home-bar) - var(--sp-4));
+  padding-block:clamp(var(--sp-2),10dvh - 2rem,var(--sp-3)) max(clamp(var(--sp-2),10dvh - 2rem,var(--sp-6)),env(safe-area-inset-bottom));
+}
 @media (max-width:53.75em) {
   .home-side { position:absolute; top:0; height:100%; z-index:2; width:min(80%,22rem); }
   .home-body.empty-mode,.home-foot { padding-inline:max(var(--content-inset),50% - 19rem); }
   .home-stream { width:min(100%,38rem); }
-  .home-foot { padding-bottom:max(var(--sp-4),env(safe-area-inset-bottom)); }
+  .home-question { max-width:90%; gap:var(--sp-1); }
+  .home-question + .home-answer { margin-top:0; }
+  .home-foot { padding-bottom:max(clamp(var(--sp-2),10dvh - 2rem,var(--sp-4)),env(safe-area-inset-bottom)); }
 }
+
+.home-body:not(.empty-mode) { padding-block:clamp(var(--sp-2),10dvh - 2rem,var(--sp-5)); }
 
 /* The directory keeps its own navigation inside settings. */
 .pref-scroll .provider-titlebar { display:none; }

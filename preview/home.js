@@ -9,7 +9,7 @@ const pane = el('main','home-pane');
 const expand = icon('sidebar',{label:t.expandSidebar});
 const collapse = icon('sidebar',{label:t.collapseSidebar});
 const title = el('span','t-heading');
-const list = box('home-history');
+const list = box('home-history pv-sessions');
 const body = box('home-body');
 const foot = box('home-foot');
 const brand = () => Object.assign(el('img'),{src:'sense.svg',alt:'',width:24,height:24});
@@ -53,7 +53,7 @@ function renderList() {
           onSelect({value}) {
             if (value==='rename') return queueMicrotask(view.rename);
             if (value==='star') { item.starred=!item.starred; return renderList(); }
-            ui.openConfirmDialog({title:t.deleteTitle,description:t.deleteWarning(item.title),onConfirm(){
+            ui.openConfirmDialog({title:t.deleteTitle,description:'删除后无法恢复。',onConfirm(){
               history.splice(history.indexOf(item),1);
               if (item===active) create(); else renderList();
             }});
@@ -68,7 +68,8 @@ function search() {
   ui.openGlobalSearchDialog({placeholder:t.search,search(query){
     const matches = text=>text?.toLowerCase().includes(query.toLowerCase());
     const items = history.flatMap(item=>{
-      const detail = item.turns.flatMap(turn=>[turn.question,turn.answer]).find(matches);
+      const detail = item.turns.flatMap(turn=>[turn.question,turn.answer && replyText(turn),turn.quote,
+        ...(turn.files || []).map(file=>file.name)]).find(text=>text && matches(text));
       return detail || matches(item.title) ? [{title:item.title,detail,item}] : [];
     });
     return [{label:t.conversation,icon:'chat',items}];
@@ -99,7 +100,7 @@ const openSettings=createSettingsPreview({background:frame,profile,preview,
     if (!active.turns.length) {
       const heading=body.querySelector('.pv-greeting');
       if (!greeting) heading?.remove();
-      else if (heading) heading.querySelector('h1').textContent=galleryText.welcome(profile.displayName);
+      else if (heading) heading.replaceWith(welcome());
       else body.prepend(welcome());
     }
   }});
@@ -108,7 +109,11 @@ function bindChoices(){
   unbind?.();
   unbind=preview.bindComposer(composer,level,value=>{level=value;});
 }
-function welcome(){return box('pv-greeting',brand(),el('h1','t-title',galleryText.welcome(profile.displayName)));}
+function welcome(){
+  const heading=el('h1','t-title',galleryText.welcome(profile.displayName));
+  heading.title=heading.textContent;
+  return box('pv-greeting',brand(),heading);
+}
 let composer, attachments, quote;
 function select(item) {
   sidebar.close();
@@ -116,13 +121,25 @@ function select(item) {
   active=item;
   renderList(); renderChat();
 }
-function actions(text,reply) {
-  return messageActions({text,copyLabel:reply?t.copyReply:t.copyQuestion,
+function replyView(turn) {
+  return renderAnswer({parts:[{role:'assistant',text:turn.answer}]},{thinking:false,tools:'expanded'})[0];
+}
+// Read the rendered message before Markdown enhancement adds tool buttons.
+function replyText(turn,view) {
+  if (turn.plain===undefined) {
+    const copy=view ? view.cloneNode(true) : replyView(turn);
+    for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
+    turn.plain=copy.textContent.trim();
+  }
+  return turn.plain;
+}
+function actions(turn,reply=false) {
+  return messageActions({text:reply?turn.answer:turn.question,copyLabel:reply?t.copyReply:t.copyQuestion,
     quoteLabel:reply?t.quoteReply:t.quoteQuestion,
-    onQuote:value=>{quote.setText(active.quote=value);composer.focus();}});
+    onQuote:()=>{quote.setText(active.quote=reply?replyText(turn):turn.question);composer.focus();}});
 }
 function send(question,files) {
-  if (!active.turns.length) active.title=(question || files[0].name).slice(0,48);
+  if (!active.turns.length) active.title=Array.from((question || files[0].name).replace(/\s+/g,' ')).slice(0,48).join('');
   const index=history.indexOf(active);
   if (index>=0) history.splice(index,1);
   history.unshift(active);
@@ -137,10 +154,10 @@ function renderChat() {
   title.textContent=active.title;
   body.classList.toggle('empty-mode',empty);
   body.replaceChildren(); foot.replaceChildren(); foot.hidden=empty;
-  quote=ui.createQuoteBar(active.quote,()=>quote.setText(active.quote=''));
   attachments=ui.createAttachmentBar({above:true,files:active.files});
   composer=createComposer({dropTarget:pane,attachments,mobile:compact.matches,empty,
     onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:settings,onUnavailable:ui.showToast});
+  quote=composerQuote(composer,active.quote,()=>{active.quote='';});
   bindChoices();
   composer.update({draft:active.draft,placeholder:empty?t.placeholder:t.followUp,archived:false,loading:false,waiting:false,blocked:false,running:false,compacting:false,canStop:false});
   if (empty) {
@@ -153,15 +170,16 @@ function renderChat() {
     const prompt=box('home-question pv-question t-body');
     if (turn.quote) prompt.append(ui.createQuoteBar(turn.quote).root);
     if (turn.files?.length) prompt.append(ui.createAttachmentBar({files:turn.files,readOnly:true}).root);
-    if (turn.question) prompt.append(el('span','',turn.question),actions(turn.question,false));
+    if (turn.question) prompt.append(el('span','',turn.question),actions(turn));
     stream.append(prompt);
     if (turn.answer) {
-      const answer=renderAnswer({parts:[{role:'assistant',text:turn.answer}]},{thinking:false,tools:'expanded'});
-      stream.append(box('home-answer pv-answer',...answer,actions(turn.answer,true)));
-    } else stream.append(el('span','pv-local-note t-caption',galleryText.localMessage));
+      const answer=replyView(turn);
+      replyText(turn,answer);
+      stream.append(box('home-answer pv-answer',answer,actions(turn,true)));
+    }
   }
   body.append(stream); enhanceMarkdown(stream);
-  foot.append(quote.root,composer.root);
+  foot.append(composer.root);
   body.scrollTop=body.scrollHeight;
 }
 compact.addEventListener('change',()=>{active.files=attachments.files; renderList();renderChat();});

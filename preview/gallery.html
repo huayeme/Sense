@@ -23,7 +23,7 @@ compactScreen.addEventListener('change',syncScreen);
   <div class="wrap layout"><nav id="toc" class="pv-nav"></nav><main id="catalog"></main></div>
 </div>
 <script type="module">
-import { box, filteredSearch, messageActions, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
+import { box, filteredSearch, messageActions, composerQuote, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
   directoryItem, providerEntry, customProviderButton, settingsHeader, settingsPanel, numberSetting, fieldSection, fieldGrid, deviceCode, waiting, iconText,
   summaryCard, modelLedger, activityPanels, colorChip, spaceBar } from 'sense/preview';
 import { authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
@@ -207,6 +207,7 @@ sample(galleryText.sidebarTitle, ui.createTopbar([el('span','t-heading','Sense')
 sample(galleryText.chatTitle, ui.createTopbar([icon('sidebar',{label:i18n.chat.expandSidebar,onClick:demo}), el('span','t-heading',i18n.chat.newTitle)],
   [icon('search',{label:i18n.settings.search,onClick:search})], 'chat'));
 const sessions = ui.createGroup();
+sessions.classList.add('pv-sessions');
 const titles = [galleryText.layoutTitle,galleryText.dimensionsTitle,galleryText.lightingTitle,galleryText.inventoryTitle];
 let active = 0;
 const rows = titles.map((name, i) => {
@@ -221,7 +222,8 @@ function syncSessions() {
     active:active === i, unread:i === 1 && active !== i, busyLabel:i === 2 ? i18n.chat.generating : undefined}));
 }
 syncSessions();
-const hits = ui.createGroup(...titles.map((title,i) => ui.createSearchItem({icon:'chat',title,detail:[galleryText.yesterday,galleryText.tuesday,galleryText.monday,galleryText.friday][i],current:i === 0,onClick:search})));
+const hits = ui.createGroup(...titles.map((title,i) => ui.createSearchItem({icon:'chat',title,meta:[galleryText.yesterday,galleryText.tuesday,galleryText.monday,galleryText.friday][i],current:i === 0,onClick:search})));
+hits.classList.add('pv-sessions');
 const lists = box('gallery-columns',stack(el('span','t-label',galleryText.sessions),sessions), stack(el('span','t-label',galleryText.hits),hits));
 chapter.append(lists);
 watchLayout(lists,checkLists);
@@ -266,6 +268,7 @@ function composer(mode) {
     onSend() { state.running = true; control.update(state); },
     onStop() { state.running = false; control.update(state); },
     onConfigureModel:()=>preview.show(),onUnavailable:toast});
+  if (mode==='ready') composerQuote(control,galleryText.doorwayQuery);
   preview.bindComposer(control);
   control.update(state);
   dropTarget.append(control.root);
