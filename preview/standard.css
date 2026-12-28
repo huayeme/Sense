@@ -45,13 +45,18 @@
   --dur: 150ms;
 }
 html[data-mobile] {
+  /* Keep the touch target independent from the visible control. */
   --h-md: 2.75rem;
+  --h-action: 2.25rem;
+  --h-primary: 2.5rem;
+  --h-input: 2.375rem;
+  --h-number: 2rem;
+  --h-session: 3rem;
   --search-inset: var(--sp-3);
   --r-group: var(--r-card);
   --inset-detail: var(--pad-panel-x);
   --pad-panel-x: var(--sp-4);
   --pad-panel-y: var(--sp-4);
-  --h-settings-row: 3.75rem;
 }
 /* Neutral surfaces and navigation; reserve blue for actions and feedback. */
 html[data-theme="light"] {
@@ -312,14 +317,28 @@ html[data-mobile] :is(.ui-field-label, .ui-row:has(.ui-input,.ui-textarea) .ui-r
 :is(.ui-switch,.ui-row-switch):active input:checked:enabled + .ui-switch-track { background:var(--switch-pressed); }
 html[data-mobile] {
   & .ui-input, & .ui-textarea { line-height: var(--lh-heading); }
-  & .ui-input-target { padding: 0; margin: 0; }
-  & :is(.ui-btn,.ui-select-trigger,.ui-segmented > button,.ui-model-pill > button,.ui-menu-item,.ui-icon-btn):enabled::after { inset: 0; }
-  & .ui-segmented > button:enabled::after { inset:calc(-1 * var(--sp-half)) 0; }
-  & .ui-switch, & .ui-selection-control { min-height: 44px; align-items: center; }
-  & .ui-switch-track { width:38px; height:22px; }
-  & .ui-row { row-gap: var(--sp-2); }
-  & .ui-selection-control { min-width: 44px; }
-  & .ui-switch { width: 44px; justify-content: center; }
+  & .ui-input-target {
+    min-height:var(--h-md); align-items:center; padding:0; margin:0;
+    & > .ui-input { height:var(--h-input); }
+  }
+  & .pv-pref-number .ui-input-target > .ui-input { height:var(--h-number); }
+  & .ui-btn:not(.pv-choice), & .ui-select-trigger, & .ui-segmented {
+    --surface-height:var(--h-action);
+    min-height:var(--surface-height);
+  }
+  & .ui-btn:is(.primary,.danger,.ui-access-submit) { --surface-height:var(--h-primary); }
+  & .ui-select-trigger, & .ui-segmented { height:var(--surface-height); }
+  & :is(.ui-btn,.ui-select-trigger,.ui-segmented > button,.ui-model-pill > button,.ui-menu-item,.ui-icon-btn):enabled::after { inset:0; }
+  & :is(.ui-btn:not(.pv-choice),.ui-select-trigger):enabled::after {
+    inset-block:calc((var(--surface-height) - var(--h-md)) / 2 - 1px);
+  }
+  & .ui-segmented > button:enabled::after { inset-block:calc((var(--h-action) - var(--h-md)) / 2 - var(--sp-half)); }
+  & .ui-switch, & .ui-selection-control { min-height:var(--h-md); min-width:var(--h-md); align-items:center; }
+  & .ui-switch { width:var(--h-md); justify-content:center; }
+  & .ui-switch-track { width:34px; height:20px; }
+  & .ui-switch-track::after { width:16px; height:16px; }
+  & .ui-switch input:checked + .ui-switch-track::after { transform:translateX(14px); }
+  & .ui-row { row-gap:var(--sp-2); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-switch-track, .ui-switch-track::after, .ui-select-caret { transition:none; }
@@ -667,7 +686,7 @@ html .pv-sessions .ui-session-row { flex:none; padding-inline:var(--sp-3) 0; }
 .pv-sessions .ui-session-main > .ui-input { flex:1; min-width:0; width:100%; }
 .pv-sessions .ui-session-row:has(.ui-input) :is(.t-meta,.ui-session-actions) { display:none; }
 html .pv-sessions .ui-session-row:has(.ui-input) { padding-inline:var(--sp-1); }
-html[data-mobile] .pv-sessions :is(.ui-session-row,.ui-search-item) { min-height:3.5rem; padding-block:var(--sp-1); }
+html[data-mobile] .pv-sessions :is(.ui-session-row,.ui-search-item) { min-height:var(--h-session); padding-block:var(--sp-half); }
 html[data-mobile] .pv-sessions .ui-session-title { font-size:var(--fs-heading); line-height:var(--lh-heading); }
 .pv-home .sense-side-shade { position:absolute; inset:0; z-index:1; background:var(--scrim); }
 /* Keep the time's slot in flow while the menu occupies it. Touch keeps a visible menu. */
@@ -745,6 +764,11 @@ html[data-mobile] .pv-home {
 html[data-mobile] .ui-topbar.ui-topbar-chat { padding-inline:calc(var(--content-inset,var(--sp-4)) - var(--sp-compact)); }
 html[data-mobile] .pv-side {
   background:var(--bg-panel); box-shadow:var(--shadow-md);
+}
+html[data-mobile] .ui-composer.ui-message-field {
+  padding-block:clamp(var(--sp-2),10dvh - 1.5rem,var(--sp-3)) var(--sp-2);
+  gap:var(--sp-tight);
+  & .ui-send-button { --icon-surface:var(--h-action); }
 }
 html[data-mobile] .ui-composer {
   & .ui-composer-bar { gap:var(--sp-1); }
@@ -899,7 +923,7 @@ html[data-mobile] {
   & .pv-preferences { grid-template-columns:minmax(0,1fr); background:var(--bg-grouped); }
   & .pv-pref-rail { background:none; padding:0 var(--pad-panel-x) max(var(--sp-6),env(safe-area-inset-bottom)); border:none; }
   & .pv-pref-rail { --search-inset:var(--inset-group); --icon-size:var(--icon-nav); --search-surface:var(--bg-search); }
-  & .pv-pref-heading { min-height:4.5rem; padding:env(safe-area-inset-top) 0 0 var(--inset-group); }
+  & .pv-pref-heading { min-height:3.75rem; padding:env(safe-area-inset-top) 0 0 var(--inset-group); }
   & .pv-pref-heading .ui-icon-btn { display:inline-grid; }
 
   & .pv-pref-rail .pv-pref-arrow { display:inline-grid; }
@@ -907,7 +931,11 @@ html[data-mobile] {
   & .pv-pref-links { margin-top:var(--sp-3); }
   & .pv-pref-group { border:none; border-radius:var(--r-group); background:var(--bg-panel); }
   & .pv-pref-links .pv-pref-group { gap:0; }
-  & .pv-pref-entry { min-height:3.5rem; padding:var(--sp-3) var(--inset-group); gap:var(--sp-3); font-size:var(--fs-heading); line-height:var(--lh-heading); }
+  & .pv-settings .pv-pref-group > :is(.ui-row,.pv-pref-entry) { min-height:var(--h-settings-row); }
+  & .pv-settings .pv-pref-group > .ui-row:not(:has(.ui-row-desc,.pv-pref-location,.ui-segmented,.ui-input:not([inputmode=numeric]))) {
+    padding-block:var(--sp-half);
+  }
+  & .pv-pref-entry { min-height:var(--h-settings-row); padding:var(--sp-2) var(--inset-group); gap:var(--sp-3); font-size:var(--fs-heading); line-height:var(--lh-heading); }
   & .pv-pref-entry:has(.pv-pref-identity) { padding-block:var(--sp-4); }
   & .pv-pref-entry > .ui-icon:first-child { --icon-size:var(--icon-nav); color:var(--fg); }
   & .pv-pref-entry > .ui-avatar { width:44px; height:44px; font-size:var(--fs-nav); }

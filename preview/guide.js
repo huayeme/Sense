@@ -1,6 +1,10 @@
 // Embedded in gallery.html. Measurements come from the rendered specimens.
 const mobile = () => document.documentElement.hasAttribute('data-mobile');
-const controlHeight = () => mobile() ? 44 : 32;
+const controlHeight = target => {
+  if (!mobile()) return 32;
+  if (target.matches('.ui-input')) return 38;
+  return target.matches('.primary,.ui-access-submit') ? 40 : 36;
+};
 const measure = () => measurements.forEach(update => update());
 const subhead = text => el('h3','t-heading rule-title',text);
 const mono = text => el('span','pv-measure',text);
@@ -76,7 +80,7 @@ const board = sheet('control',guideText.usage,guideText.control,guideText.dimens
 function specimen(name,node,target = node,fill = false,expected = controlHeight) {
   const size = metric(output => {
     const rect = target.getBoundingClientRect();
-    output.classList.toggle('pv-delta', Math.abs(rect.height - expected()) > .5);
+    output.classList.toggle('pv-delta', Math.abs(rect.height - expected(target)) > .5);
     return guideText.size(px(rect.width), px(rect.height));
   });
   board.append(record('control', name,box('demo-slot' + (fill ? ' fill' : ''),node),size));
@@ -93,7 +97,7 @@ specimen(guideText.saving,saveBusy);
 specimen(galleryText.loginButton,login);
 password.input.ariaLabel = i18n.access.password;
 specimen(i18n.access.password,password.root,password.input);
-specimen(guideText.input,regularInput);
+specimen(guideText.input,ui.createField(regularInput).root,regularInput);
 const searchDemo = ui.createSearchInput({label:i18n.settings.search,value:'DeepSeek'});
 specimen(i18n.settings.search,searchDemo.root,searchDemo.input,true);
 const switchDemo = ui.createSwitch({label:galleryText.toggle,checked:true});
