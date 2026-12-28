@@ -32,6 +32,12 @@ export function button(label, {compactIcon, ...options} = {}) {
   return btn;
 }
 
+export function newChatButton(label,onClick) {
+  const node = button(label,{icon:'newChat',onClick});
+  node.classList.add('pv-new-chat');
+  return node;
+}
+
 // Attach to the shared search input so clear, filter and text share one focus boundary.
 export function filteredSearch(search, filter) {
   filter.classList.add('pv-search-filter');

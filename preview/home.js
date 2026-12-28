@@ -33,7 +33,7 @@ function create() {
   select(pending);
 }
 side.append(ui.createTopbar([brand(),el('span','t-heading','Sense')],[collapse],'sidebar'),
-  box('home-create',button(t.create,{icon:'newChat',onClick:create})),list,
+  box('home-create',newChatButton(t.create,create)),list,
   box('home-profile pv-profile',avatar.root,user,icon('settings',{label:t.systemSettings,onClick:settings})));
 pane.append(ui.createTopbar([expand,title],[icon('search',{label:t.search,onClick:search})],'chat'),body,foot);
 frame.append(side,pane);
