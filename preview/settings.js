@@ -11,17 +11,27 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   const spaces=['书房设计','阅读笔记','日常计划'].map(name=>({name,path:'~/Documents/'+name,trust:'trust',prompt:'',skills:{'文档检索':true,'图片处理':false}}));
   let space=spaces[0];
   const archives=['书桌选购清单','装修预算'];
+  const durations=['1','7','30','90','0'].map(n=>[n,n==='0'?sec.forever:sec.days(n)]);
+  const transports=[['auto',chat.auto],['sse','SSE'],['websocket','WebSocket']];
+  const warmups=[['off',chat.close],['streaming',i18n.advanced.stream],['idle',i18n.advanced.idle]];
+  const budgets=['minimal','low','medium','high'];
   const pages={
     general:[s.profile,'user',labels.general,s.avatar,s.displayName],
-    appearance:['外观与阅读','palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails],
-    models:[s.models,'cpu','默认设置',s.defaultProvider,s.defaultModel,s.defaultThinking],
-    workspace:[s.workspace,'folder',w.current,w.name,w.directory,w.trustPolicy],
+    appearance:['外观与阅读','palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
+    models:[s.models,'cpu','默认设置',s.defaultProvider,s.defaultModel,s.defaultThinking,s.modelDefault],
+    workspace:[s.workspace,'folder',w.current,w.name,w.directory,w.trustPolicy,w.trusted,w.blocked],
     privacy:[s.privacy,'database',s.importChat],
-    security:[sec.title,'shield',sec.sessions,sec.duration,sec.current,sec.logout,'退出登录','重新登录'],
-    advanced:[s.advanced,'wrench',s.thinkingBudget,s.transport,s.warmup,s.connection,s.retryTimeout,s.autoRetry,s.retries,s.retryDelay,s.idleTimeout],
-    providers:['管理服务商','cpu',s.provider,'添加模型'],system:[pr.system,'fileText'],
+    security:[sec.title,'shield',sec.sessions,sec.duration,sec.current,sec.logout,'退出登录','重新登录',...durations.map(([,text])=>text)],
+    advanced:[s.advanced,'wrench',s.thinkingBudget,s.transport,s.warmup,s.connection,s.retryTimeout,
+      s.autoRetry,s.retries,s.retryDelay,s.idleTimeout,...budgets.map(key=>levelNames[key]),
+      ...transports.map(([,text])=>text),...warmups.map(([,text])=>text)],
+    providers:['管理服务商','cpu',s.provider,i18n.providers.addModel,i18n.providers.apiKey,
+      i18n.providers.manageConnection,catalogText.custom,i18n.custom.protocol,i18n.custom.endpoint,
+      i18n.providers.headers,i18n.providers.authMethod,i18n.models.id,i18n.models.maxOutput,
+      catalogText.contextLimit,catalogText.price,'授权'],
+    system:[pr.system,'fileText'],
     compress:[s.compression,'layers','Token 预算',labels.reserveTokens,s.autoCompress,s.reserveTokens,s.keepTokens],
-    switcher:[w.switchWorkspace,'folder',w.favorites,w.path],project:[pr.project,'fileText'],skills:[w.extensions,'plug'],
+    switcher:[w.switchWorkspace,'folder',w.favorites,w.path],project:[pr.project,'fileText'],skills:[w.extensions,'plug',w.resources],
     archive:[s.archived,'archive'],password:[sec.change,'lock',sec.oldPassword,sec.newPassword,sec.confirm],
   };
   const parents={providers:'models',system:'models',compress:'models',switcher:'workspace',project:'workspace',skills:'workspace',archive:'privacy',password:'security'};
@@ -30,8 +40,11 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   return function openSettings() {
     const history=[];
     let id=mobile.matches ? '' : 'general', railScroll=0, original;
-    let closeSettings,discardAvatar;
-    ui.openModal({title:chat.systemSettings,background,canClose:async()=>{closeSettings();return false;},render(body,close){
+    let closeSettings,discardAvatar,isDirty;
+    async function leave(proceed){
+      if (!isDirty?.() || await confirmDiscard(chat.discardTitle)) proceed();
+    }
+    ui.openModal({title:chat.systemSettings,background,canClose:async()=>{await closeSettings();return false;},render(body,close){
       const panel=box('pv-preferences');
       const rail=el('nav','pv-pref-rail');
       rail.ariaLabel=chat.systemSettings;
@@ -39,6 +52,12 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       const dismiss={label:i18n.ui.closeTitle(chat.systemSettings),onClick:()=>closeSettings()};
       const {root:railBar,heading:railTitle}=settingsHeader('设置',dismiss);
       const find=ui.createSearchInput({placeholder:s.searchSettings,label:s.searchSettings,onChange:()=>{railScroll=0;renderLinks();}});
+      find.input.onkeydown=event=>{
+        if(event.isComposing)return;
+        const first=links.querySelector('button');
+        if(event.key==='ArrowDown' && first){event.preventDefault();first.focus();}
+        if(event.key==='Enter' && first && find.input.value.trim()){event.preventDefault();first.click();}
+      };
       rail.append(railBar,find.root,links);
       const {root:bar,heading,back}=settingsHeader('',dismiss,{label:i18n.ui.back,onClick:goBack});
       const content=box('pref-scroll pv-pref-content');
@@ -52,48 +71,62 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         else page.remove();
         original=null;
       }
-      closeSettings=()=>{
+      closeSettings=()=>leave(()=>{
         discardAvatar?.();
         releaseProviders();
         mobile.removeEventListener('change',resize);
         close();
-      };
+      });
+      function syncNavigation(){
+        const directory=id==='providers';
+        panel.classList.toggle('pv-pref-directory',directory);
+        rail.hidden=directory || (mobile.matches && !!id);
+        detail.hidden=!id;
+        back.hidden=!mobile.matches&&!parents[id];
+      }
       function resize(){
         if (!mobile.matches && !id) { id='general';draw();return; }
-        rail.hidden=mobile.matches && !!id;
-        back.hidden=!mobile.matches&&!parents[id];
-        rail.scrollTop=railScroll;
+        const inRail=rail.contains(document.activeElement);
+        syncNavigation();
+        if(!rail.hidden)rail.scrollTop=railScroll;
+        if(inRail && rail.hidden)heading.focus({preventScroll:true});
       }
       mobile.addEventListener('change',resize);
       panel.addEventListener('keydown',event=>{
         if (event.key!=='Escape'||event.defaultPrevented||event.isComposing||document.querySelector('.ui-menu')) return;
         event.preventDefault();
-        if (id && (mobile.matches||parents[id])) goBack();
-        else if (find.input.value) {find.input.value='';find.input.dispatchEvent(new Event('input'));find.input.focus();}
+        if (find.input.value && !rail.hidden && rail.contains(event.target)) {find.input.value='';find.input.dispatchEvent(new Event('input'));find.input.focus();}
+        else if (id && (mobile.matches||parents[id])) goBack();
         else closeSettings();
       });
-      function goBack(){
-        if (id==='providers' && preview.back()) return;
+      function returnToParent(){
         const previous=history.pop();
         const from=id;
         id=previous?.id || (!mobile.matches && parents[id]) || '';
         draw(previous?.scroll,from);
       }
+      function goBack(){
+        if (id==='providers' && preview.back()) return;
+        leave(returnToParent);
+      }
       function open(next,fromRail=false){
-        if (fromRail) {
-          railScroll=rail.scrollTop;
-          history.length=0;
-          if (mobile.matches) history.push({id:'',scroll:railScroll});
-        } else history.push({id,scroll:content.scrollTop});
-        id=next;
-        draw();
+        if(next===id){locate();return;}
+        leave(()=>{
+          if (fromRail) {
+            railScroll=rail.scrollTop;
+            history.length=0;
+            if (mobile.matches) history.push({id:'',scroll:railScroll});
+          } else history.push({id,scroll:content.scrollTop});
+          id=next;
+          draw();
+        });
       }
       function entry(key,status='',fromRail=false){
         const [label,glyph]=pages[key];
         const account=key==='general';
         const node=el('button','pv-pref-entry');
         node.type='button'; node.dataset.key=key;
-        if (fromRail && (parents[id]||id)===key) node.ariaCurrent='page';
+        if (fromRail && (find.input.value.trim()?id:parents[id]||id)===key) node.ariaCurrent='page';
         node.onclick=()=>open(key,fromRail);
         if (account || fromRail) node.append(account?ui.createAvatar(profile).root:ui.iconEl(glyph));
         node.append(account?box('pv-pref-identity',el('strong','',profile.displayName),caption(label)):el('span','pv-pref-label',label));
@@ -106,18 +139,21 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         const status={appearance:s[getTheme()],models:preview.preferred?.name,workspace:space.name,security:prefs.signedIn?'已登录':'未登录'};
         links.replaceChildren();
         if (query) {
-          const hits=Object.keys(pages).filter(key=>[...pages[key].slice(2),pages[key][0],key==='general'?profile.displayName:status[key]].some(text=>text?.toLowerCase().includes(query)));
+          const values={general:[profile.displayName],workspace:[space.path],skills:Object.keys(space.skills),
+            switcher:spaces.flatMap(item=>[item.name,item.path]),archive:archives};
+          const hits=Object.entries(pages).filter(([key,[title,,...fields]])=>{
+            if(key==='password' && !prefs.signedIn)return false;
+            if(key==='providers' && preview.matches(query).length)return true;
+            return [title,...fields,status[key],...(values[key]||[])].some(text=>text?.toLowerCase().includes(query));
+          }).map(([key])=>key);
           if (!hits.length) links.append(ui.createEmptyState({title:'未找到相关设置'}));
           else links.append(box('pv-pref-group',...hits.map(key=>entry(key,parents[key]?pages[parents[key]][0]:'',true))));
         } else for (const group of groups) links.append(box('pv-pref-group',...group.map(key=>entry(key,status[key],true))));
       }
       function draw(scroll=0,focusKey){
         if (id!=='providers') releaseProviders();
-        const listOnly=!id;
-        rail.hidden=mobile.matches&&!listOnly;
-        panel.classList.toggle('pv-pref-directory',id==='providers');
-        detail.hidden=listOnly;
-        back.hidden=!mobile.matches&&!parents[id];
+        syncNavigation();
+        isDirty=undefined;
         renderLinks();rail.scrollTop=railScroll;
         discardAvatar?.();
         discardAvatar=undefined;
@@ -130,12 +166,15 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         const target=id?content:rail;
         const focus=focusKey && target.querySelector(`[data-key="${focusKey}"]`);
         (focus || (id?heading:railTitle)).focus({preventScroll:true});
-        const query=find.input.value.trim();
-        if (query && !focusKey && id) {
-          const labels=[...content.querySelectorAll('.ui-row-label,.pv-pref-caption')];
-          const hit=labels.find(node=>node.innerText===query) || labels.find(node=>node.innerText.toLowerCase().includes(query.toLowerCase()));
-          hit?.scrollIntoView({block:'center',container:'nearest'});
-        }
+        if(!focusKey && id)locate();
+      }
+      function locate(){
+        const query=find.input.value.trim().toLowerCase();
+        if(!query || id==='providers')return;
+        const labels=[...content.querySelectorAll('.ui-row-label,.ui-field-label,.pv-pref-caption,.pv-pref-label,.pv-pref-value,.ui-row-desc')]
+          .filter(node=>node.getClientRects().length);
+        const hit=labels.find(node=>node.innerText.toLowerCase()===query) || labels.find(node=>node.innerText.toLowerCase().includes(query));
+        hit?.scrollIntoView({block:'center',container:'nearest'});
       }
       function group(label,...items){
         content.append(settingsPanel(label,items));
@@ -144,8 +183,11 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       const location=text=>el('span','pv-pref-value pv-pref-location',text);
       const action=(label,run,variant='')=>button(label,{variant,onClick:run});
       function update(key,val){prefs[key]=val;onChange(prefs,key);renderLinks();}
-      function toggle(key,label=s[key],after){
-        return ui.createSwitchRow(label,{checked:prefs[key],onChange:next=>{update(key,next);after?.(next);}}).root;
+      // Keep the switch, scroll position and unrelated edits intact when revealing fields.
+      function toggle(key,...dependent){
+        function reveal(checked){for(const node of dependent)node.hidden=!checked;}
+        reveal(prefs[key]);
+        return ui.createSwitchRow(s[key],{checked:prefs[key],onChange:next=>{update(key,next);reveal(next);}}).root;
       }
       function choose(label,selected,items,onChange,segmented=false){
         const options=items.map(([value,label])=>({value,label}));
@@ -191,6 +233,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             profile.displayName=name.value=name.value.trim();
             sync();onChange(prefs,'profile');renderLinks();
           }
+          isDirty=()=>!submit.disabled;
           name.oninput=sync;
           name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save();};
           sync();
@@ -211,27 +254,35 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           }),row('模型',preview.defaultPicker(refresh)),choose('思考等级',prefs.thinking,levels,v=>update('thinking',v)));
           group('',entry('system'),entry('compress',prefs.autoCompress?'已开启':'已关闭'));
         } else if(id==='providers') {
-          if(!original){original={parent:page.parentNode,next:page.nextSibling};preview.resetNavigation();}
+          original={parent:page.parentNode,next:page.nextSibling};
           content.append(page);
+          preview.resetNavigation(find.input.value.trim());
         } else if(id==='compress') {
-          group('',toggle('autoCompress',s.autoCompress,refresh));
-          if(prefs.autoCompress)group('Token 预算',count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1));
+          const budget=settingsPanel('Token 预算',[count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1)]);
+          group('',toggle('autoCompress',budget));
+          content.append(budget);
         } else if(id==='project'||id==='system') {
           const target=id==='project'?space:prefs,key=id==='project'?'prompt':'system';
           const editor=Object.assign(ui.createTextarea(),{rows:9,value:target[key],ariaLabel:pages[id][0]});
-          content.append(settingsPanel('',[editor],action(pr.save,()=>{target[key]=editor.value;goBack();},'primary')));
+          const submit=action(pr.save,()=>{target[key]=editor.value;returnToParent();},'primary');
+          isDirty=()=>editor.value!==target[key];
+          submit.disabled=true;
+          editor.oninput=()=>{submit.disabled=!isDirty();};
+          content.append(settingsPanel('',[editor],submit));
         } else if(id==='workspace') {
           group('',row(w.name,location(space.name)),row(w.directory,location(space.path)),
             choose(w.trustPolicy,space.trust,[['trust',w.trusted],['block',w.blocked]],v=>{space.trust=v;},true));
           group('',entry('switcher'),entry('project'),entry('skills'));
         } else if(id==='switcher') {
-          group('已收藏',...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>{space=item;goBack();}})));
+          group('已收藏',...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>leave(()=>{space=item;returnToParent();})})));
           const path=input('');
           const field=ui.createField(path,{label:w.path});
+          isDirty=()=>!!path.value.trim();
           content.append(settingsPanel(w.path,[field.root],action(w.switch,()=>{
             const dir=path.value.trim();if(!dir)return field.fail('请输入工作区路径');
             space=spaces.find(item=>item.path===dir) || {name:dir.split(/[\\/]/).filter(Boolean).pop()||dir,path:dir,trust:'block',prompt:'',skills:{}};
-            if(!spaces.includes(space))spaces.push(space);goBack();
+            if(!spaces.includes(space))spaces.push(space);
+            returnToParent();
           },'primary')));
         } else if(id==='skills') {
           if(space.trust==='block'||!Object.keys(space.skills).length)content.append(ui.createEmptyState({icon:'plug',title:space.trust==='block'?w.untrusted:w.empty}));
@@ -248,7 +299,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           else group('',...archives.map((name,index)=>row(name,action('删除',()=>ui.openConfirmDialog({title:'删除对话？',description:'删除后无法恢复。',onConfirm:()=>{archives.splice(index,1);refresh();}}),'destructive'))));
         } else if(id==='security') {
           if(prefs.signedIn){
-            group('',choose(sec.duration,prefs.duration,['1','7','30','90','0'].map(n=>[n,n==='0'?sec.forever:sec.days(n)]),v=>update('duration',v)),
+            group('',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),
               row(sec.current,value('此设备')),entry('password'));
             const logout=row('退出登录',[],{onClick:()=>ui.openConfirmDialog({title:'退出登录？',onConfirm:()=>{prefs.signedIn=false;refresh();}})});
             logout.classList.add('pv-pref-danger');
@@ -260,6 +311,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             const field=ui.createField(control,{label,showLabel:true});
             return {control,field};
           });
+          isDirty=()=>fields.some(item=>item.control.value);
           content.append(settingsPanel('',fields.map(item=>item.field.root),action(pr.save,()=>{
             const [old,next,repeat]=fields;
             if(!old.control.value)return old.field.fail('请输入当前密码');
@@ -267,13 +319,14 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             if(!/^[!-~]+$/.test(next.control.value))return next.field.fail('仅限英文字母、数字和半角符号');
             if(!repeat.control.value)return repeat.field.fail('请再次输入新密码');
             if(next.control.value!==repeat.control.value)return repeat.field.fail('两次输入的密码不一致');
-            goBack();
+            returnToParent();
           },'primary')));
         } else if(id==='advanced') {
-          group(s.thinkingBudget,...['minimal','low','medium','high'].map(key=>count(key,levelNames[key])));
-          group(s.connection,choose(s.transport,prefs.transport,[['auto',chat.auto],['sse','SSE'],['websocket','WebSocket']],v=>update('transport',v)),
-            choose(s.warmup,prefs.warmup,[['off',chat.close],['streaming',i18n.advanced.stream],['idle',i18n.advanced.idle]],v=>update('warmup',v)));
-          group(s.retryTimeout,toggle('autoRetry',s.autoRetry,refresh),...(prefs.autoRetry?[count('retries'),count('retryDelay')]:[]),count('idleTimeout'));
+          group(s.thinkingBudget,...budgets.map(key=>count(key,levelNames[key])));
+          group(s.connection,choose(s.transport,prefs.transport,transports,v=>update('transport',v)),
+            choose(s.warmup,prefs.warmup,warmups,v=>update('warmup',v)));
+          const retries=[count('retries'),count('retryDelay')];
+          group(s.retryTimeout,toggle('autoRetry',...retries),...retries,count('idleTimeout'));
         }
       }
       draw();

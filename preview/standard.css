@@ -697,10 +697,10 @@ html[data-mobile] .ui-composer {
 }
 
 /* Settings uses the shared modal's focus trap and a single, responsive navigation tree. */
-.ui-modal:has(.pv-preferences) { width:min(100%,68rem); height:min(100%,45rem); }
+.ui-modal:has(.pv-preferences) { width:min(100%,60rem); height:min(100%,43rem); }
 .ui-modal:has(.pv-preferences) > .ui-modal-head { display:none; }
 .ui-modal-subpage-body:has(> .pv-preferences) { padding:0; overflow:hidden; }
-.pv-preferences { height:100%; display:grid; grid-template-columns:16rem minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.pv-preferences { height:100%; display:grid; grid-template-columns:15rem minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
 .pv-pref-rail,.pv-pref-content { overflow:auto; overscroll-behavior:contain; min-width:0; }
 .pv-pref-rail { padding:0 var(--sp-4) var(--sp-6); background:var(--bg-subtle); border-inline-end:1px solid var(--border); }
 .pv-pref-heading,.pv-pref-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); min-height:72px; }
@@ -847,7 +847,9 @@ html[data-mobile] {
   & .pv-pref-directory .pv-pref-detail { background:var(--bg-panel); }
 }
 
-.pv-pref-directory .pv-provider-compact > .ui-icon-btn:first-child { display:none; }
+.pv-pref-directory { grid-template-columns:minmax(0,1fr); }
+.pv-pref-directory .pv-provider-compact > .ui-icon-btn:first-child,
+.pv-pref-directory .pv-ruled-head .ui-icon-btn:first-child { display:none; }
 .pv-pref-directory .pv-provider-compact { margin-inline:0; }
 .pv-pref-directory .pv-section { border:none; padding-block:0; }
 .pv-pref-group .pv-pref-entry:focus-visible { box-shadow:none; }

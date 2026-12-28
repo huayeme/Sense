@@ -25,6 +25,7 @@
   }
 
   function openConnection(p) {
+    if (p.connection) page.classList.add('show-models');
     const position = details.querySelector('.model-list')?.scrollTop || 0;
     const flow = box('connection-flow');
     const keyName = credentialLabel(p);
@@ -67,7 +68,7 @@
     }
     cancelLogin = () => {
       stop();
-      cancelLogin = undefined;
+      cancelLogin = connectionBack = undefined;
     };
 
     function finish() {
@@ -75,13 +76,8 @@
       renderDetail();
       const list = details.querySelector('.model-list');
       if (list) list.scrollTop = position;
-      (compact.clientWidth ? compact : details).querySelector('button,input')?.focus({ preventScroll: true });
-    }
-
-    function leave() {
-      stop();
-      renderDetail();
-      backToProviders();
+      const target=compact.clientWidth && compact.querySelector('.ui-btn');
+      (target || details.querySelector('button,input'))?.focus({preventScroll:true});
     }
 
     function bindEnter(entry, submit, next) {
@@ -128,7 +124,8 @@
     function renderStage(contentNodes, onBack) {
       stop();
       const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
-      const backFn = onBack || leave;
+      const backFn = onBack || backToProviders;
+      connectionBack = onBack;
       const backLabel = onBack === showManagement ? authText.backManagement : onBack ? authText.previous : catalogText.backToProviders;
       compact.replaceChildren(
         icon('chevronLeft', { label: backLabel, onClick: backFn }),
@@ -153,7 +150,7 @@
         if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
           if (onBack || compact.clientWidth) event.preventDefault();
           if (onBack) onBack();
-          else if (compact.clientWidth) leave();
+          else if (compact.clientWidth) backToProviders();
         }
       };
       if (wasActive) stage.querySelector('input,button')?.focus({ preventScroll: true });
@@ -163,6 +160,7 @@
       stop();
       const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
       const backFn = onBack || finish;
+      connectionBack = backFn;
       compact.replaceChildren(
         icon('chevronLeft', { label: authText.backModels, onClick: backFn }),
         brandIcon(p.id, 'large'),

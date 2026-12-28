@@ -20,7 +20,7 @@ function providerPreview(page,background) {
 
   let current = directory.find(p=>p.connection) || directory[0];
   let preferred = directory.find(p=>p.id==='deepseek')?.models.find(m=>m.enabled), picked;
-  let cancelLogin, listLimit = 24;
+  let cancelLogin, connectionBack, listLimit = 24;
   let query = '', filter = 'all';
   const listeners = [];
   const subscribe = update => { listeners.push(update); update(); };
@@ -96,6 +96,7 @@ function providerPreview(page,background) {
 
   let directoryScroll = 0;
   function backToProviders() {
+    cancelLogin?.();
     page.classList.remove('show-models');
     choices.scrollTop = directoryScroll;
     const item = choices.querySelector('[aria-current]');
@@ -376,9 +377,7 @@ function providerPreview(page,background) {
   function editorModal(title,render) {
     let dirty = false;
     const mark = ()=>{ dirty = true; };
-    ui.openModal({title,background,canClose:async()=>!dirty || new Promise(resolve=>ui.openConfirmDialog({
-      title:i18n.chat.discardTitle,onConfirm:()=>resolve(true),onCancel:()=>resolve(false),
-    })),render(body,close,cancel) {
+    ui.openModal({title,background,canClose:async()=>!dirty || confirmDiscard(i18n.chat.discardTitle),render(body,close,cancel) {
       body.classList.add('pv-editor');
       body.addEventListener('input',mark);
       render(body,close,cancel,mark);
@@ -589,7 +588,12 @@ function providerPreview(page,background) {
   renderRail();
   renderDetail();
   new ResizeObserver(([entry])=>{
-    if (!entry.contentRect.width || !current.connection || cancelLogin || ledger===compactLayout()) return;
+    if (!entry.contentRect.width || cancelLogin) return;
+    if (!current.connection) {
+      if(!compactLayout()) renderDetail();
+      return;
+    }
+    if (ledger===compactLayout()) return;
     const y=details.querySelector('.model-list')?.scrollTop || 0;
     renderDetail();
     details.querySelector('.model-list').scrollTop=y;
@@ -604,12 +608,21 @@ function providerPreview(page,background) {
     get preferred(){return directory.some(p=>p.connection && p.models.includes(preferred)) ? preferred : undefined;},
     setDefault(model){preferred=model;changed();renderDetail();},
     back(){
-      if (!compact.clientWidth || !page.classList.contains('show-models')) return false;
-      compact.firstElementChild.click();
+      if (connectionBack && details.clientWidth) connectionBack();
+      else if (compact.clientWidth) backToProviders();
+      else return false;
       return true;
     },
-    resetNavigation(){
+    resetNavigation(search=''){
       page.classList.remove('show-models');
-      if (cancelLogin) renderDetail();
+      const first=search && matches(search)[0];
+      if(first)current=first.provider;
+      else current=directory.find(p=>p.connection && p.models.includes(preferred)) || directory.find(p=>p.connection) || directory[0];
+      query=first?.hit ? search : '';
+      filter='all';listLimit=24;
+      searchProviders.input.value=first ? search : '';
+      searchProviders.input.dispatchEvent(new Event('input'));
+      choices.scrollTop=0;
+      renderDetail();
     }};
 }

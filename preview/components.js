@@ -106,6 +106,12 @@ export function providerEntry(options) {
   return entry;
 }
 
+export function confirmDiscard(title) {
+  return new Promise(resolve=>ui.openConfirmDialog({
+    title, onConfirm:()=>resolve(true), onCancel:()=>resolve(false),
+  }));
+}
+
 export function settingsHeader(title, dismiss, backAction) {
   const heading = el('h2', 't-title', title);
   heading.tabIndex = -1;
