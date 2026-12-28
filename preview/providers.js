@@ -26,8 +26,11 @@ function providerPreview(page,background) {
   const listeners = [];
   const subscribe = update => { listeners.push(update); update(); };
   function defaultPicker(onSelect) {
-    const items = directory.filter(p=>p.connection).flatMap(p=>p.models.filter(m=>m.enabled)
-      .map(model=>({label:p.name+i18n.ui.separator+model.name,value:JSON.stringify([p.id,model.id]),model})));
+    const connected = directory.filter(p=>p.connection);
+    const selected = connected.find(p=>p.models.includes(preferred));
+    const items = connected.flatMap(p=>p.models.filter(m=>m.enabled)
+      .map(model=>({label:p===selected || model.name.toLowerCase().startsWith(p.name.toLowerCase())
+        ? model.name : p.name+i18n.ui.separator+model.name,value:JSON.stringify([p.id,model.id]),model})));
     const value = items.find(item=>item.model===preferred)?.value ?? '';
     return ui.createSelect({label:i18n.settings.defaultModel,value,disabled:!items.length,
       options:[{label:catalogText.notSet,value:''},...items],

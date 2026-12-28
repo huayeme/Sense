@@ -653,7 +653,8 @@ html[data-mobile] .ui-composer {
 .pv-pref-entry { width:100%; min-width:0; background:none; display:flex; align-items:center; gap:var(--sp-3); padding:10px var(--sp-3); text-align:start; color:var(--fg); font-size:var(--fs-body); line-height:var(--lh-body); border-radius:var(--r-control); }
 .pv-pref-label { flex:1 0 auto; }
 .pv-pref-identity { flex:1; min-width:0; overflow-wrap:anywhere; display:grid; gap:2px; }
-.pv-pref-identity strong { font-weight:var(--fw-medium); }
+.pv-pref-identity strong { font-weight:var(--fw-medium); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pv-pref-entry > .ui-avatar { flex:none; }
 .pv-pref-entry .ui-icon { flex:none; color:var(--fg-secondary); }
 .pv-pref-entry .pv-pref-arrow { color:var(--fg-muted); }
 .pv-pref-status,.pv-pref-value { color:var(--fg-muted); font-size:var(--fs-body); text-align:end; }
@@ -684,10 +685,19 @@ html[data-mobile] .ui-composer {
 .pv-settings .ui-row-control > * { max-width:100%; }
 .pv-settings .ui-row-label { text-wrap:pretty; }
 .pv-settings .pv-pref-unit { margin-inline-start:0.25em; display:inline-block; white-space:nowrap; color:var(--fg-secondary); font-size:var(--fs-body); }
-.pv-settings .ui-row-control:has(.ui-avatar) { width:max-content; max-width:calc(100% - 3rem); }
+.pv-settings .ui-row-control:has(.ui-avatar) {
+  width:auto; max-width:calc(100% - 3rem); flex-wrap:nowrap;
+  & > .ui-btn { width:auto; min-width:var(--w-button); max-width:none; }
+}
 .pv-settings .ui-row-control > .ui-btn { min-width:var(--w-button); }
 .pv-settings .ui-avatar { width:40px; height:40px; }
-.pv-settings .pv-pref-group:has(> .ui-row) > .pv-pref-entry > .ui-icon:first-child { display:none; }
+.pv-settings .pv-pref-danger .ui-row-label { color:var(--danger-fg); }
+.pv-settings .ui-row-control:empty { display:none; }
+.pv-settings .ui-row:has(.ui-row-desc) { padding-block:var(--sp-3); }
+.pv-settings .ui-row-desc { line-height:var(--lh-body); }
+.pv-settings .ui-row-link:focus-visible { outline-offset:-2px; }
+.pv-settings .ui-row:has(.pv-pref-location) { align-items:flex-start; padding-block:var(--sp-4); }
+.pv-pref-location { user-select:text; }
 .pv-settings .ui-row-control > :is(.ui-input-target,.ui-input,.ui-field,.ui-select-trigger,.ui-segmented) { width:var(--w-setting-control); }
 .pv-settings .ui-input-target { display:flex; min-width:0; }
 .pv-settings .ui-input-target > .ui-input { width:100%; }
@@ -709,6 +719,7 @@ html[data-mobile] .ui-composer {
 .pv-pref-end { display:flex; justify-content:flex-end; gap:var(--sp-2); }
 .pv-settings > .pv-pref-end { margin-top:var(--sp-4); }
 .pv-pref-end .ui-btn { min-width:5rem; }
+.pv-pref-end .ui-btn.primary:disabled { background:var(--bg-button-disabled); border:1px solid var(--border); }
 /* A single inset rule belongs to the following row, never to the outside edge. */
 .pv-settings .pv-pref-group > :is(.ui-row,.pv-pref-entry) + :is(.ui-row,.pv-pref-entry),
 html[data-mobile] .pv-pref-links .pv-pref-entry + .pv-pref-entry { position:relative; }
@@ -731,6 +742,11 @@ html[data-mobile] .pv-pref-links .pv-pref-entry + .pv-pref-entry::before {
     & > .ui-row-control, & > .ui-row-control > * { width:100%; max-width:100%; }
   }
   .pv-settings .pv-pref-group > .ui-field:has(.ui-field-label) { display:flex; align-items:stretch; gap:var(--sp-2); }
+  .pv-settings .pv-pref-group > .ui-row:has(.pv-pref-location) {
+    flex-direction:column; align-items:stretch; gap:var(--sp-1); padding-block:var(--sp-3);
+    & .ui-row-control { max-width:100%; justify-content:flex-start; }
+    & .pv-pref-location { text-align:start; }
+  }
   .pv-pref-end .ui-btn:only-child { width:100%; }
 }
 @media (hover:hover) {
@@ -755,6 +771,8 @@ html[data-mobile] {
   & .pv-pref-entry { min-height:3.5rem; padding:var(--sp-3) var(--inset-group); gap:var(--sp-3); font-size:var(--fs-heading); line-height:var(--lh-heading); }
   & .pv-pref-entry:has(.pv-pref-identity) { padding-block:var(--sp-4); }
   & .pv-pref-entry > .ui-icon:first-child { --icon-size:var(--icon-nav); color:var(--fg); }
+  & .pv-pref-entry > .ui-avatar { width:44px; height:44px; font-size:var(--fs-nav); }
+  & .pv-settings .pv-pref-entry { font-weight:var(--fw-regular); }
   & .pv-pref-identity strong { font-size:var(--fs-nav); }
   & .pv-pref-identity .t-caption { font-size:var(--fs-detail); line-height:var(--lh-body); }
   & .pv-pref-bar,& .pv-pref-bar:has(> button:first-child:not([hidden])) {

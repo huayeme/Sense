@@ -311,15 +311,13 @@ enhanceMarkdown(chapter);
 
 section('forms',galleryText.forms,'settings');
 function preferences() {
-  return settingsPanel(i18n.settings.reading, [row(i18n.settings.theme,ui.createSegmented({value:'light',options:themes}).root),
+  return settingsPanel('外观与阅读', [row('主题',ui.createSegmented({value:'light',options:themes}).root),
     ui.createSwitchRow(i18n.settings.greeting,{checked:true}).root,
-    ui.createSwitchRow(i18n.settings.showThinking,{checked:false}).root,
-    numberSetting(i18n.settings.reserveTokens,16384,1,()=>{}),
-    numberSetting(i18n.settings.keepTokens,20000,1,()=>{}),
-    row(i18n.settings.displayName,input('',galleryText.displayName),{compact:true}),
-    row(i18n.prompts.system,button(i18n.custom.edit,{onClick:editor}))]);
+    ui.createSwitchRow(i18n.settings.showThinking,{checked:false}).root]);
 }
-chapter.append(preferences());
+chapter.append(preferences(),settingsPanel('Token 预算',[
+  numberSetting('预留量',16384,1,()=>{}),numberSetting('近期消息保留量',20000,1,()=>{})]),
+  settingsPanel(i18n.settings.profile,[row(i18n.settings.displayName,input('',galleryText.displayName))]));
 
 section('providers',galleryText.directory,'cpu');
 const field = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderProviders});

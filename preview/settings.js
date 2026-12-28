@@ -1,6 +1,8 @@
 // The settings session belongs to the current preview document, never to the server.
 function createSettingsPreview({background,profile,preview,getTheme,setTheme,onChange=()=>{}}) {
-  const {settings:s,workspace:w,security:sec,prompts:pr,chat}=i18n;
+  const {settings:labels,workspace:w,security:sec,prompts:pr,chat}=i18n;
+  const s={...labels,theme:'主题',toolDetails:'工具详情',
+    reserveTokens:'预留量',keepTokens:'近期消息保留量'};
   const mobile=matchMedia('(max-width:53.75em)');
   const prefs={greeting:true,showThinking:false,toolDetails:'expanded',thinking:'auto',system:'',
     autoCompress:true,reserveTokens:16384,keepTokens:20000,transport:'auto',warmup:'off',
@@ -10,17 +12,17 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   let space=spaces[0];
   const archives=['书桌选购清单','装修预算'];
   const pages={
-    general:[s.general,'user',s.profile,s.avatar,s.displayName],
-    appearance:['外观与阅读','palette',s.theme,s.greeting,s.showThinking,s.toolDetails],
-    models:[s.models,'cpu',s.defaultProvider,s.defaultModel,s.defaultThinking],
-    workspace:[s.workspace,'folder',w.current,w.directory,w.trustPolicy],
+    general:[s.profile,'user',labels.general,s.avatar,s.displayName],
+    appearance:['外观与阅读','palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails],
+    models:[s.models,'cpu','默认设置',s.defaultProvider,s.defaultModel,s.defaultThinking],
+    workspace:[s.workspace,'folder',w.current,w.name,w.directory,w.trustPolicy],
     privacy:[s.privacy,'database',s.importChat],
-    security:[sec.title,'shield',sec.sessions,sec.duration,sec.current,sec.logout],
+    security:[sec.title,'shield',sec.sessions,sec.duration,sec.current,sec.logout,'退出登录','重新登录'],
     advanced:[s.advanced,'wrench',s.thinkingBudget,s.transport,s.warmup,s.connection,s.retryTimeout,s.autoRetry,s.retries,s.retryDelay,s.idleTimeout],
     providers:['管理服务商','cpu',s.provider,'添加模型'],system:[pr.system,'fileText'],
-    compress:[s.compression,'layers',s.autoCompress,s.reserveTokens,s.keepTokens],
-    switcher:[w.switchWorkspace,'folder',w.favorites],project:[pr.project,'fileText'],skills:[w.extensions,'plug'],
-    archive:[s.archived,'archive'],password:[sec.change,'lock',sec.newPassword],
+    compress:[s.compression,'layers','Token 预算',labels.reserveTokens,s.autoCompress,s.reserveTokens,s.keepTokens],
+    switcher:[w.switchWorkspace,'folder',w.favorites,w.path],project:[pr.project,'fileText'],skills:[w.extensions,'plug'],
+    archive:[s.archived,'archive'],password:[sec.change,'lock',sec.oldPassword,sec.newPassword,sec.confirm],
   };
   const parents={providers:'models',system:'models',compress:'models',switcher:'workspace',project:'workspace',skills:'workspace',archive:'privacy',password:'security'};
   const groups=[['general'],['appearance','models','workspace'],['privacy','security'],['advanced']];
@@ -28,7 +30,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   return function openSettings() {
     const history=[];
     let id=mobile.matches ? '' : 'general', railScroll=0, original;
-    let closeSettings;
+    let closeSettings,discardAvatar;
     ui.openModal({title:chat.systemSettings,background,canClose:async()=>{closeSettings();return false;},render(body,close){
       const panel=box('pv-preferences');
       const rail=el('nav','pv-pref-rail');
@@ -51,6 +53,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         original=null;
       }
       closeSettings=()=>{
+        discardAvatar?.();
         releaseProviders();
         mobile.removeEventListener('change',resize);
         close();
@@ -92,8 +95,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         node.type='button'; node.dataset.key=key;
         if (fromRail && (parents[id]||id)===key) node.ariaCurrent='page';
         node.onclick=()=>open(key,fromRail);
-        node.append(account?ui.createAvatar(profile).root:ui.iconEl(glyph),
-          account?box('pv-pref-identity',el('strong','',profile.displayName),caption(label)):el('span','pv-pref-label',label));
+        if (account || fromRail) node.append(account?ui.createAvatar(profile).root:ui.iconEl(glyph));
+        node.append(account?box('pv-pref-identity',el('strong','',profile.displayName),caption(label)):el('span','pv-pref-label',label));
         if (status) node.append(el('span','pv-pref-status',status));
         node.append(ui.iconEl('chevronRight','pv-pref-arrow'));
         return node;
@@ -116,6 +119,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         detail.hidden=listOnly;
         back.hidden=!mobile.matches&&!parents[id];
         renderLinks();rail.scrollTop=railScroll;
+        discardAvatar?.();
+        discardAvatar=undefined;
         content.replaceChildren();
         if (id) {
           heading.textContent=pages[id][0];
@@ -136,6 +141,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         content.append(settingsPanel(label,items));
       }
       const value=text=>el('span','pv-pref-value',text);
+      const location=text=>el('span','pv-pref-value pv-pref-location',text);
       const action=(label,run,variant='')=>button(label,{variant,onClick:run});
       function update(key,val){prefs[key]=val;onChange(prefs,key);renderLinks();}
       function toggle(key,label=s[key],after){
@@ -152,71 +158,86 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       function refresh(){draw(content.scrollTop);}
       function renderPage(){
         if (id==='general') {
+          const name=input('',profile.displayName);name.maxLength=48;
+          const field=ui.createField(name,{label:s.displayName});
+          const avatar=ui.createAvatar(profile);
           const file=Object.assign(el('input'),{type:'file',accept:'image/png,image/jpeg,image/webp',hidden:true});
+          const clear=action(s.clear,()=>setAvatar(''),'destructive');
+          const submit=action(pr.save,save,'primary');
+          let draft=profile.avatar || '';
+          discardAvatar=()=>{if(draft && draft!==profile.avatar)URL.revokeObjectURL(draft);};
+          function sync(){
+            const displayName=name.value.trim();
+            avatar.update({displayName:displayName||profile.displayName,avatar:draft});
+            clear.hidden=!draft;
+            submit.disabled=displayName===profile.displayName && draft===(profile.avatar||'');
+          }
+          function setAvatar(url){discardAvatar();draft=url;sync();}
           file.onchange=async()=>{
-            const image=file.files[0];if (!image) return;
-            if(!['image/png','image/jpeg','image/webp'].includes(image.type)) return toast(s.invalidAvatar,'error');
+            const image=file.files[0];if(!image)return;
+            file.value='';
+            if(!['image/png','image/jpeg','image/webp'].includes(image.type))return toast(s.invalidAvatar,'error');
             const url=URL.createObjectURL(image);
             const check=new Image();check.src=url;
             try {await check.decode();} catch {URL.revokeObjectURL(url);return toast(s.invalidAvatar,'error');}
-            if (!panel.isConnected){URL.revokeObjectURL(url);return;}
+            if(!file.isConnected){URL.revokeObjectURL(url);return;}
             setAvatar(url);
           };
-          function setAvatar(url){if(profile.avatar) URL.revokeObjectURL(profile.avatar);profile.avatar=url;onChange(prefs,'profile');refresh();}
-          const avatarActions=[ui.createAvatar(profile).root,file,action(s.change,()=>file.click())];
-          if(profile.avatar) avatarActions.push(action(s.clear,()=>ui.openConfirmDialog({title:s.avatarTitle,description:s.avatarText,onConfirm:()=>setAvatar('')}),'destructive'));
-          const name=input(s.displayName,profile.displayName);name.maxLength=48;
-          const field=ui.createField(name);
           function save(){
+            if(submit.disabled)return;
             if(!name.value.trim())return field.fail('请输入显示名称');
-            profile.displayName=name.value.trim();name.value=profile.displayName;
-            onChange(prefs,'profile');renderLinks();toast(s.nameUpdated);
+            if(profile.avatar && profile.avatar!==draft)URL.revokeObjectURL(profile.avatar);
+            profile.avatar=draft;
+            profile.displayName=name.value=name.value.trim();
+            sync();onChange(prefs,'profile');renderLinks();
           }
+          name.oninput=sync;
           name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save();};
-          content.append(settingsPanel(s.profile,[row(s.avatar,avatarActions),row(s.displayName,field.root)],
-            action(pr.save,save,'primary')));
+          sync();
+          content.append(settingsPanel('',[row(s.avatar,[avatar.root,file,action(s.change,()=>file.click()),clear]),
+            row(s.displayName,field.root)],submit));
         } else if(id==='appearance') {
-          group(s.reading,choose(s.theme,getTheme(),['system','light','dark'].map(key=>[key,s[key]]),next=>{setTheme(next);renderLinks();},true),
-            toggle('greeting'),toggle('showThinking'),choose(s.toolDetails,prefs.toolDetails,[['expanded',s.expanded],['collapsed',s.collapsed]],v=>update('toolDetails',v),true));
+          group('',choose(s.theme,getTheme(),['system','light','dark'].map(key=>[key,s[key]]),next=>{setTheme(next);renderLinks();},true));
+          group('',toggle('greeting'),toggle('showThinking'),choose(s.toolDetails,prefs.toolDetails,[['expanded',s.expanded],['collapsed',s.collapsed]],v=>update('toolDetails',v),true));
         } else if(id==='models') {
           const active=preview.directory.filter(p=>p.connection && p.models.some(m=>m.enabled));
           const model=preview.preferred;
           const provider=active.find(p=>p.models.includes(model));
           const levels=[['auto',s.modelDefault],...(model?levelOptions(model).map(item=>[item.value,item.label]):[])];
           if(!levels.some(([key])=>prefs.thinking===key)) prefs.thinking='auto';
-          group('',entry('providers',`${preview.directory.filter(p=>p.connection).length} 个已连接`));
-          group(s.defaultModel,choose(s.defaultProvider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
+          group('',entry('providers',`已连接 ${preview.directory.filter(p=>p.connection).length} 个`));
+          group('默认设置',choose(s.provider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
             preview.setDefault(active.find(p=>p.id===key)?.models.find(m=>m.enabled));refresh();
-          }),row(s.defaultModel,preview.defaultPicker(refresh)),choose(s.defaultThinking,prefs.thinking,levels,v=>update('thinking',v)));
+          }),row('模型',preview.defaultPicker(refresh)),choose('思考等级',prefs.thinking,levels,v=>update('thinking',v)));
           group('',entry('system'),entry('compress',prefs.autoCompress?'已开启':'已关闭'));
         } else if(id==='providers') {
           if(!original){original={parent:page.parentNode,next:page.nextSibling};preview.resetNavigation();}
           content.append(page);
         } else if(id==='compress') {
           group('',toggle('autoCompress',s.autoCompress,refresh));
-          if(prefs.autoCompress)group('',count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1));
+          if(prefs.autoCompress)group('Token 预算',count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1));
         } else if(id==='project'||id==='system') {
           const target=id==='project'?space:prefs,key=id==='project'?'prompt':'system';
-          const editor=Object.assign(ui.createTextarea(),{rows:9,value:target[key],ariaLabel:pages[id][0],placeholder:'输入提示词'});
+          const editor=Object.assign(ui.createTextarea(),{rows:9,value:target[key],ariaLabel:pages[id][0]});
           content.append(settingsPanel('',[editor],action(pr.save,()=>{target[key]=editor.value;goBack();},'primary')));
         } else if(id==='workspace') {
-          group(w.current,row(w.name,value(space.name)),row(w.directory,value(space.path)),
+          group('',row(w.name,location(space.name)),row(w.directory,location(space.path)),
             choose(w.trustPolicy,space.trust,[['trust',w.trusted],['block',w.blocked]],v=>{space.trust=v;},true));
           group('',entry('switcher'),entry('project'),entry('skills'));
         } else if(id==='switcher') {
-          group(w.favorites,...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>{space=item;goBack();}})));
-          const path=input(w.enterPath);
-          const field=ui.createField(path);
+          group('已收藏',...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>{space=item;goBack();}})));
+          const path=input('');
+          const field=ui.createField(path,{label:w.path});
           content.append(settingsPanel(w.path,[field.root],action(w.switch,()=>{
-            const dir=path.value.trim();if(!dir)return field.fail(w.enterPath);
-            space=spaces.find(item=>item.path===dir) || {name:dir.split('/').filter(Boolean).pop()||dir,path:dir,trust:'block',prompt:'',skills:{}};
+            const dir=path.value.trim();if(!dir)return field.fail('请输入工作区路径');
+            space=spaces.find(item=>item.path===dir) || {name:dir.split(/[\\/]/).filter(Boolean).pop()||dir,path:dir,trust:'block',prompt:'',skills:{}};
             if(!spaces.includes(space))spaces.push(space);goBack();
           },'primary')));
         } else if(id==='skills') {
           if(space.trust==='block'||!Object.keys(space.skills).length)content.append(ui.createEmptyState({icon:'plug',title:space.trust==='block'?w.untrusted:w.empty}));
-          else group(w.resources,...Object.keys(space.skills).map(label=>ui.createSwitchRow(label,{checked:space.skills[label],onChange:v=>{space.skills[label]=v;}}).root));
+          else group('',...Object.keys(space.skills).map(label=>ui.createSwitchRow(label,{checked:space.skills[label],onChange:v=>{space.skills[label]=v;}}).root));
         } else if(id==='privacy') {
-          group('对话记录',entry('archive',String(archives.length)),row(s.importChat,ui.iconEl('upload'),{onClick:()=>{
+          group('',entry('archive',String(archives.length)),row(s.importChat,ui.iconEl('upload'),{onClick:()=>{
             const file=Object.assign(el('input'),{type:'file',accept:'.json,.jsonl'});
             file.onchange=()=>{const selected=file.files[0];if(!selected)return;
               if(!/\.jsonl?$/i.test(selected.name))return toast('请选择 JSON 或 JSONL 文件','error');
@@ -224,23 +245,29 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           }}));
         } else if(id==='archive') {
           if(!archives.length) content.append(ui.createEmptyState({icon:'archive',title:'暂无已归档对话'}));
-          else group('',...archives.map((name,index)=>row(name,action('删除',()=>ui.openConfirmDialog({title:'删除对话？',description:`将移除「${name}」，此操作无法撤销。`,onConfirm:()=>{archives.splice(index,1);refresh();}}),'destructive'))));
+          else group('',...archives.map((name,index)=>row(name,action('删除',()=>ui.openConfirmDialog({title:'删除对话？',description:'删除后无法恢复。',onConfirm:()=>{archives.splice(index,1);refresh();}}),'destructive'))));
         } else if(id==='security') {
-          group(sec.sessions,choose(sec.duration,prefs.duration,['1','7','30','90','0'].map(n=>[n,n==='0'?sec.forever:sec.days(n)]),v=>update('duration',v)),row(sec.current,value(prefs.signedIn?'此设备 · 已登录':'已退出')));
-          if(prefs.signedIn)group('',entry('password'),row(sec.logout,action('退出',()=>ui.openConfirmDialog({title:sec.logoutTitle,description:'仅结束当前预览会话，不影响实际登录状态。',onConfirm:()=>{prefs.signedIn=false;refresh();}}),'destructive')));
-          else content.append(box('pv-pref-end',action('重新登录',()=>{prefs.signedIn=true;refresh();})));
+          if(prefs.signedIn){
+            group('',choose(sec.duration,prefs.duration,['1','7','30','90','0'].map(n=>[n,n==='0'?sec.forever:sec.days(n)]),v=>update('duration',v)),
+              row(sec.current,value('此设备')),entry('password'));
+            const logout=row('退出登录',[],{onClick:()=>ui.openConfirmDialog({title:'退出登录？',onConfirm:()=>{prefs.signedIn=false;refresh();}})});
+            logout.classList.add('pv-pref-danger');
+            group('',logout);
+          } else group('',row('重新登录',[],{onClick:()=>{prefs.signedIn=true;refresh();}}));
         } else if(id==='password') {
           const fields=[sec.oldPassword,sec.newPassword,sec.confirm].map(label=>{
             const control=Object.assign(input(''),{type:'password',autocomplete:'off',maxLength:128});
             const field=ui.createField(control,{label,showLabel:true});
             return {control,field};
           });
-          content.append(settingsPanel('仅模拟校验，请勿输入真实密码。',fields.map(item=>item.field.root),action(sec.update,()=>{
+          content.append(settingsPanel('',fields.map(item=>item.field.root),action(pr.save,()=>{
             const [old,next,repeat]=fields;
             if(!old.control.value)return old.field.fail('请输入当前密码');
-            if(!/^[!-~]{8,128}$/.test(next.control.value))return next.field.fail(i18n.access.requirements);
-            if(next.control.value!==repeat.control.value)return repeat.field.fail('两次输入不一致');
-            goBack();toast('校验通过，未修改实际密码');
+            if(next.control.value.length<8)return next.field.fail('新密码至少需要 8 个字符');
+            if(!/^[!-~]+$/.test(next.control.value))return next.field.fail('仅限英文字母、数字和半角符号');
+            if(!repeat.control.value)return repeat.field.fail('请再次输入新密码');
+            if(next.control.value!==repeat.control.value)return repeat.field.fail('两次输入的密码不一致');
+            goBack();
           },'primary')));
         } else if(id==='advanced') {
           group(s.thinkingBudget,...['minimal','low','medium','high'].map(key=>count(key,levelNames[key])));
