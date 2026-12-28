@@ -181,6 +181,11 @@ export function spaceBar(step) {
   return bar;
 }
 
+export function messageActions({text,copyLabel,quoteLabel,onQuote}) {
+  return box('pv-message-actions',ui.createCopyButton(()=>text,{label:copyLabel}),
+    ui.createIconButton('quote',{label:quoteLabel,onClick:()=>onQuote(text)}));
+}
+
 export function modelLedger({name,states,toggle,open,features,limits,rates}) {
   const heading = box('pv-ledger-name',el('strong','t-heading',name),
     ...states.map(text=>el('span','pv-ledger-state',text)));
@@ -189,6 +194,7 @@ export function modelLedger({name,states,toggle,open,features,limits,rates}) {
   link.setAttribute('aria-haspopup','dialog');
   link.onclick=open;
   link.append(heading,box('pv-ledger-features',...features),
-    box('pv-ledger-grid',...[...limits,...rates].map(item=>fact('pv-ledger-cell',item))));
+    box('pv-ledger-grid',...limits.map(item=>fact('pv-ledger-cell',item))),
+    box('pv-ledger-grid',...rates.map(item=>fact('pv-ledger-cell',item))));
   return box('pv-ledger',link,box('pv-ledger-toggle',toggle));
 }

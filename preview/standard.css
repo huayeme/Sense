@@ -490,7 +490,7 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 .pv-phone-actions:empty { display:none; }
 
 .pv-ledger-state { font-weight:500; font-size:var(--fs-caption); line-height:20px; color:var(--accent-fg); background:var(--accent-soft); padding-inline:6px; border-radius:5px; }
-/* One comparison grid, with the switch outside the disclosure target. */
+/* Capacity and price share column tracks, with a separate toggle target. */
 .pv-ledger-meta { padding:2px 2px 0; min-height:20px; }
 .pv-ledger {
   display:block; position:relative; background:var(--bg-panel);
@@ -509,8 +509,11 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 .pv-ledger-features .t-value { font-size:13px; }
 .pv-ledger-toggle { position:absolute; top:6px; right:12px; display:flex; align-items:center; min-height:44px; }
 .pv-ledger-grid {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:28px; row-gap:10px;
-  padding-top:12px; margin-top:7px; border-top:1px solid var(--hairline);
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:28px; row-gap:8px;
+  margin-top:6px;
+}
+.pv-ledger-grid + .pv-ledger-grid {
+  padding-top:12px; border-top:1px solid var(--border);
 }
 .pv-ledger-cell { display:flex; align-items:baseline; justify-content:space-between; gap:4px; flex-wrap:wrap; }
 .pv-ledger-cell .t-label { color:var(--fg-muted); font-weight:400; font-size:13px; }
@@ -535,22 +538,49 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 
 /* Preview chat surfaces. Geometry lives in the page layout. */
 .pv-home {
-  --content-inset:var(--sp-8);
+  --content-inset:clamp(1.5rem,2.5vw,2rem);
   --home-bar:clamp(3.5rem,7dvh,4rem);
   isolation:isolate;
 }
 .pv-home .ui-topbar { min-height:var(--home-bar); box-shadow:none; }
-.pv-home .ui-topbar-chat { padding-inline:var(--content-inset); }
+.pv-home .ui-topbar-chat { padding-inline:var(--content-inset) calc(var(--content-inset) - var(--sp-2)); }
+.pv-home .ui-topbar-chat:where(:has(.ui-topbar-start > .ui-icon-btn:not([hidden]))) { padding-inline-start:calc(var(--content-inset) - var(--sp-2)); }
+.pv-side .ui-topbar-sidebar { padding-inline:var(--sp-2) var(--sp-1); }
 .pv-home .ui-topbar-chat .t-heading { font-weight:var(--fw-medium); }
 .pv-side { background:var(--bg-subtle); border-right:1px solid var(--hairline); }
-.pv-side .ui-btn { justify-content:start; gap:var(--sp-3); }
+.pv-side .ui-btn { justify-content:start; gap:var(--sp-3); padding-inline:var(--sp-3); }
 .pv-profile { border-top:1px solid var(--hairline); }
 .pv-user-name { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pv-session-group { padding:var(--sp-3) var(--sp-3) var(--sp-1); color:var(--fg-muted); font-size:var(--fs-caption); }
 .pv-side .ui-session-row { flex:none; }
 .pv-home .sense-side-shade { position:absolute; inset:0; z-index:1; background:var(--scrim); }
-.pv-home .ui-composer { max-width:none; border-radius:var(--r-xl); }
-.pv-home .ui-message-field:focus-within { border-color:var(--border-hover); }
+/* Keep the time's slot in flow while the menu occupies it. Touch keeps a visible menu. */
+@media (hover:hover) and (pointer:fine) {
+  html:not([data-mobile]) .pv-side .ui-session-row {
+    position:relative; min-height:2.5rem; padding:var(--sp-1) var(--sp-3);
+  }
+  html:not([data-mobile]) .pv-side .ui-session-main { flex-direction:row; align-items:center; gap:var(--sp-2); }
+  html:not([data-mobile]) .pv-side .ui-session-title { flex:1; min-width:0; }
+  html:not([data-mobile]) .pv-side .t-meta { min-width:var(--h-md); text-align:end; white-space:nowrap; }
+  html:not([data-mobile]) .pv-side .ui-session-actions { position:absolute; right:var(--sp-1); top:50%; transform:translateY(-50%); }
+  html:not([data-mobile]) .pv-side .ui-session-row:is(:hover,:focus-within,:has([aria-expanded=true])) .t-meta { opacity:0; }
+}
+.ui-composer.ui-message-field { border-radius:var(--r-xl); gap:var(--sp-3); box-shadow:var(--shadow-sm); }
+.ui-composer .ui-message-input { padding-inline:var(--sp-1); min-height:1lh; font-size:1rem; }
+html .ui-composer.ui-message-field .ui-composer-bar { margin-inline:calc(var(--sp-3) - var(--h-md) / 2) 0; }
+.ui-composer.ui-message-field:focus-within { border-color:var(--focus-color); box-shadow:var(--shadow-composer); }
+.ui-composer.ui-message-field[data-drop-active] { box-shadow:var(--ring); }
+.pv-home .ui-composer { max-width:none; }
+.pv-message-actions { display:flex; align-items:center; gap:var(--sp-1); }
+.pv-answer .pv-message-actions { margin-inline-start:calc(8px - var(--h-md) / 2); }
+.pv-question .pv-message-actions { margin-inline-end:calc(8px - var(--h-md) / 2); }
+@media (hover:hover) and (pointer:fine) {
+  html:not([data-mobile]) :is(.pv-question,.pv-answer:has(~ .pv-answer)):not(:hover,:focus-within) > .pv-message-actions {
+    opacity:0; pointer-events:none;
+  }
+}
+.pv-question > span, .pv-answer .markdown { font-size:1rem; line-height:1.625; }
+.pv-answer .markdown p + p { margin-top:var(--sp-3); }
 .pv-greeting { display:flex; flex:none; align-items:center; justify-content:center; gap:var(--sp-3); }
 .pv-greeting img { width:1em; height:1em; }
 .pv-greeting, .pv-greeting h1 { margin:0; color:var(--fg-heading); font:var(--fw-regular) clamp(1.5rem,2.2vw,2rem)/1.4 var(--font-sans); overflow-wrap:anywhere; }
@@ -561,6 +591,8 @@ html[data-mobile] .pv-home {
   --content-inset:clamp(1rem,5vw,1.5rem);
   & .ui-topbar-chat { padding-inline:calc(var(--content-inset) - 10px); }
   & .pv-side { background:var(--bg-panel); box-shadow:var(--shadow-md); }
+}
+html[data-mobile] .ui-composer {
   & .ui-composer-bar { gap:var(--sp-1); }
   & .ui-composer-left { gap:var(--sp-1); flex:1; }
   & .ui-model-pill { min-width:0; }

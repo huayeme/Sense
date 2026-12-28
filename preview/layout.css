@@ -115,32 +115,33 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 }
 .ledger-results { max-height:none; gap:12px; overflow:visible; }
 
-/* Chat shell: 1:4 rail/pane, 64% reading column in the pane. */
+/* The reading column follows available pane width, including with the rail closed. */
 .home-frame { display:flex; position:relative; height:100dvh; overflow:hidden; }
 .home-side,.home-pane,.home-body,.home-history,.home-foot,.home-stream,.home-question,.home-answer {
   display:flex; flex-direction:column; min-width:0; min-height:0;
 }
-.home-side { flex:none; width:clamp(14rem,20%,19rem); padding-inline:var(--sp-4); }
+.home-side { flex:none; width:clamp(14rem,19%,17rem); padding-inline:var(--sp-4); }
 .side-collapsed .home-side { display:none; }
 .home-create { display:grid; margin:var(--sp-2) 0; }
 .home-history { flex:1; overflow:auto; gap:var(--sp-1); padding-bottom:var(--sp-4); }
-.home-profile,.home-actions { display:flex; align-items:center; gap:var(--sp-2); }
+.home-profile { display:flex; align-items:center; gap:var(--sp-2); }
 .home-profile { padding:var(--sp-3) var(--sp-1) max(var(--sp-3),env(safe-area-inset-bottom)); }
 .home-pane { flex:1; container:chat / inline-size; }
 .home-body { flex:1; overflow:auto; padding:var(--sp-5) var(--content-inset); }
-.home-body.empty-mode,.home-foot { padding-inline:calc((100% - clamp(34rem,64cqi,48rem)) / 2); }
-.home-stream { width:min(100%,clamp(34rem,64cqi,48rem)); margin-inline:auto; }
-.home-body.empty-mode { gap:var(--sp-6); justify-content:safe center; padding-bottom:calc(var(--sp-5) + var(--home-bar) + 10dvh); }
-.home-stream { gap:var(--sp-6); flex:none; }
+.home-body.empty-mode,.home-foot { padding-inline:max(var(--content-inset), (100% - clamp(38rem,64cqi,48rem)) / 2); }
+.home-stream { width:min(100%,clamp(38rem,64cqi,48rem)); margin-inline:auto; gap:var(--sp-4); flex:none; }
+.home-answer + .home-question { margin-top:var(--sp-4); }
+/* Aim for 45% of viewport height; gradually release the offset in short windows. */
+.home-body.empty-mode {
+  gap:clamp(1.5rem,4dvh,2rem); justify-content:safe center;
+  padding-block:var(--sp-3) calc(var(--sp-3) + clamp(0px,100dvh - 20rem,var(--home-bar) + 10dvh));
+}
 .home-question { align-self:flex-end; align-items:flex-end; max-width:82%; gap:var(--sp-1); }
-.home-answer { gap:var(--sp-2); }
+.home-answer { gap:var(--sp-1); }
 .home-foot { flex:none; max-height:65%; overflow:auto; gap:var(--sp-2); padding-block:var(--sp-3) max(var(--sp-6),env(safe-area-inset-bottom)); }
 @media (max-width:53.75em) {
   .home-side { position:absolute; top:0; height:100%; z-index:2; width:min(80%,22rem); }
   .home-body.empty-mode,.home-foot { padding-inline:max(var(--content-inset),50% - 19rem); }
   .home-stream { width:min(100%,38rem); }
   .home-foot { padding-bottom:max(var(--sp-4),env(safe-area-inset-bottom)); }
-}
-@media (max-height:32rem) {
-  .home-body.empty-mode { padding-block:var(--sp-3); gap:var(--sp-3); }
 }

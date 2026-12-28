@@ -102,7 +102,7 @@ const preview = (() => {
     const back = icon(styled ? 'chevronLeft' : 'arrowLeft',{label:catalogText.backToProviders,onClick:backToProviders});
     const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
     if (styled) {
-      const manage = button(i18n.chat.manage,{icon:'settings',onClick:()=>openConnection(p)});
+      const manage = button(i18n.chat.manage,{variant:'ghost',icon:'settings',onClick:()=>openConnection(p)});
       manage.ariaLabel=i18n.providers.manageConnection;
       compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
     } else compact.replaceChildren(back,brandIcon(p.id, 'large'),heading,connectionButton(p));

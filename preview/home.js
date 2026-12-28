@@ -118,10 +118,9 @@ function select(item) {
   renderList(); renderChat();
 }
 function actions(text,reply) {
-  return box('home-actions',ui.createCopyButton(()=>text,{label:reply?t.copyReply:t.copyQuestion}),
-    icon('quote',{label:reply?t.quoteReply:t.quoteQuestion,onClick:()=>{
-      quote.setText(active.quote=text);composer.focus();
-    }}));
+  return messageActions({text,copyLabel:reply?t.copyReply:t.copyQuestion,
+    quoteLabel:reply?t.quoteReply:t.quoteQuestion,
+    onQuote:value=>{quote.setText(active.quote=value);composer.focus();}});
 }
 function send(question,files) {
   if (!active.turns.length) active.title=(question || files[0].name).slice(0,48);
@@ -159,7 +158,7 @@ function renderChat() {
     stream.append(prompt);
     if (turn.answer) {
       const answer=renderAnswer({parts:[{role:'assistant',text:turn.answer}]},{thinking:false,tools:'expanded'});
-      stream.append(box('home-answer',...answer,actions(turn.answer,true)));
+      stream.append(box('home-answer pv-answer',...answer,actions(turn.answer,true)));
     } else stream.append(el('span','pv-local-note t-caption',galleryText.localMessage));
   }
   body.append(stream); enhanceMarkdown(stream);
