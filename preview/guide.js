@@ -73,10 +73,10 @@ const preview = providerPreview(chapter,background);
 
 section('guide',guideText.sizes,'layers');
 const board = sheet('control',guideText.usage,guideText.control,guideText.dimensions);
-function specimen(name,node,target = node,fill = false) {
+function specimen(name,node,target = node,fill = false,expected = controlHeight) {
   const size = metric(output => {
     const rect = target.getBoundingClientRect();
-    output.classList.toggle('pv-delta', Math.abs(rect.height - controlHeight()) > .5);
+    output.classList.toggle('pv-delta', Math.abs(rect.height - expected()) > .5);
     return guideText.size(px(rect.width), px(rect.height));
   });
   board.append(record('control', name,box('demo-slot' + (fill ? ' fill' : ''),node),size));
@@ -94,6 +94,10 @@ specimen(galleryText.loginButton,login);
 password.input.ariaLabel = i18n.access.password;
 specimen(i18n.access.password,password.root,password.input);
 specimen(guideText.input,regularInput);
+const searchDemo = ui.createSearchInput({label:i18n.settings.search,value:'DeepSeek'});
+specimen(i18n.settings.search,searchDemo.root,searchDemo.input,true);
+const switchDemo = ui.createSwitch({label:galleryText.toggle,checked:true});
+specimen(galleryText.toggle,switchDemo.root,switchDemo.input,false,()=>mobile()?44:22);
 specimen(galleryText.select,selectDemo,selectDemo,true);
 specimen(galleryText.segmented,segmented,segmented,true);
 const deltaLabel = mono('');
@@ -152,6 +156,7 @@ function swatch(key) {
 for (const [label,fg,bg,limit = 4.5] of [
   [guideText.title,'fg-heading','bg'],[guideText.body,'fg','bg'],[guideText.caption,'fg-secondary','bg-panel'],
   ['分组说明','fg-secondary','bg-grouped'],['设置搜索','fg-muted','bg-search'],
+  [galleryText.toggle,'switch-on','bg-panel',3],['开关滑块','switch-thumb','switch-on',3],
   [guideText.helper,'fg-muted','bg'],[guideText.primary,'ink-btn-fg','ink-btn'],[guideText.primaryHover,'ink-btn-fg','ink-btn-hover'],
   [i18n.access.login,'access-action-fg','access-blue'],[guideText.destructive,'fg-on-accent','danger'],
   [galleryText.errorMessage,'danger-fg','bg-panel'],[guideText.success,'success','bg-panel',3],[guideText.focus,'focus-color','bg-panel',3],

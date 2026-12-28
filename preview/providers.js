@@ -163,7 +163,10 @@ function providerPreview(page,background) {
     if (p.custom) details.append(box('provider-between',caption(p.protocol+i18n.ui.separator+p.endpoint),
       button(catalogText.editProvider,{variant:'ghost',onClick:()=>editProvider(p)})));
 
-    const search = ui.createSearchInput({placeholder:catalogText.searchModels,value:query,onChange:value=>{query=value; renderList();}});
+    const search = ui.createSearchInput({
+      label:catalogText.searchModels, placeholder:mobile ? i18n.chat.searchModels : catalogText.searchModels,
+      value:query,onChange:value=>{query=value; renderList();},
+    });
     const filterNames = {all:i18n.providers.allModels, enabled:i18n.providers.connectedModels,
       image:i18n.settings.image, reasoning:catalogText.supportsThinking, manual:i18n.providers.manualModel};
     const filters = Object.entries(filterNames).map(([value,label])=>({label,value}));
@@ -181,7 +184,7 @@ function providerPreview(page,background) {
     const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
     if (mobile) {
       toolbar.classList.add('pv-ledger-tools','ledger-tools');
-      toolbar.replaceChildren(box('pv-ledger-search',search.root,filterButton));
+      toolbar.replaceChildren(filteredSearch(search,filterButton));
       if (p.protocol) {
         const create = button(catalogText.addShort,{icon:'plus',onClick:()=>editModel(p)});
         create.ariaLabel=i18n.providers.addModel;

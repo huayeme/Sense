@@ -32,6 +32,14 @@ export function button(label, {compactIcon, ...options} = {}) {
   return btn;
 }
 
+// Attach to the shared search input so clear, filter and text share one focus boundary.
+export function filteredSearch(search, filter) {
+  filter.classList.add('pv-search-filter');
+  filter.setAttribute('aria-haspopup', 'listbox');
+  search.root.append(filter);
+  return search.root;
+}
+
 export function accessSubmit(label) {
   return withBusyState(ui.createAccessSubmit(label));
 }
