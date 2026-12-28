@@ -1,5 +1,12 @@
 // All changes live only in this document. No credentials or network requests.
-function providerPreview(page,background) {
+function providerPreview(page,background,getSelection) {
+  const sharedSelection={};
+  const selection=()=>getSelection ? getSelection() : sharedSelection;
+  function pick(model) {
+    const state=selection();
+    if (state.model!==model) delete state.level;
+    state.model=model;
+  }
   const directory = window.previewProviders;
   const authLabels = {apikey:i18n.providers.apiKey, local:catalogText.noKey, oauth:i18n.providers.oauthLabel};
   const authOptions = ['apikey','local'].map(value=>({value,label:authLabels[value]}));
@@ -19,7 +26,8 @@ function providerPreview(page,background) {
   }
 
   let current = directory.find(p=>p.connection) || directory[0];
-  let preferred = directory.find(p=>p.id==='deepseek')?.models.find(m=>m.enabled), picked;
+  let preferred = directory.find(p=>p.id==='deepseek')?.models.find(m=>m.enabled);
+  let defaultThinking='auto';
   let cancelLogin, connectionBack, listLimit = 24;
   let query = '', filter = 'all';
   const listeners = [];
@@ -226,7 +234,7 @@ function providerPreview(page,background) {
         const toggle = ui.createSwitch({label:catalogText.enable(m.name),checked:enabled,onChange:next=>{
           const apply = () => {
             if (!next && preferred === m) preferred = undefined;
-            if (!next && picked === m) picked = undefined;
+            if (!next && selection().model === m) pick(undefined);
             m.enabled = next;
             changed();
             renderList(true);
@@ -257,14 +265,14 @@ function providerPreview(page,background) {
             const actions = box('pv-phone-actions');
             const apply = change => { change(); close(); changed(); renderList(true); };
             if (enabled) actions.append(
-              button(picked===m ? catalogText.current : catalogText.useForChat,{variant:'primary',disabled:picked===m,onClick:()=>apply(()=>{picked=m;})}),
+              button(selection().model===m ? catalogText.current : catalogText.useForChat,{variant:'primary',disabled:selection().model===m,onClick:()=>apply(()=>{pick(m);})}),
               button(preferred===m ? catalogText.unsetDefault : catalogText.setDefault,{onClick:()=>apply(()=>{preferred=preferred===m ? undefined : m;})}));
             if (m.manual) actions.append(button(catalogText.editModel,{variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
             body.append(info,actions);
           }});
           const item = modelLedger({
             name:m.name,toggle:toggle.root,open,features:capabilitiesFor(m).map(capabilityIcon),
-            states:[m.manual && i18n.providers.manualModel,preferred===m && catalogText.defaultShort,picked===m && catalogText.current].filter(Boolean),
+            states:[m.manual && i18n.providers.manualModel,preferred===m && catalogText.defaultShort,selection().model===m && catalogText.current].filter(Boolean),
             limits:[context,tokenLimit(i18n.models.maxOutput,m.maxTokens)],
             rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
           });
@@ -275,8 +283,8 @@ function providerPreview(page,background) {
         const badges = m.manual ? [i18n.providers.manualModel] : [];
         const actions = [];
         if (enabled) {
-          const use = button(picked === m ? catalogText.current : catalogText.useForChat,{disabled:picked===m,onClick:()=>{
-            picked = m;
+          const use = button(selection().model === m ? catalogText.current : catalogText.useForChat,{disabled:selection().model===m,onClick:()=>{
+            pick(m);
             changed();
             renderList(true);
           }});
@@ -516,7 +524,7 @@ function providerPreview(page,background) {
       const remove = provider && button(i18n.custom.deleteProvider,{variant:'destructive',onClick:()=>ui.openConfirmDialog({
         title:i18n.custom.deleteTitle(provider.name),description:catalogText.removeProvider(provider.models.length, provider.models.includes(preferred)),onConfirm() {
           if (provider.models.includes(preferred)) preferred = undefined;
-          if (provider.models.includes(picked)) picked = undefined;
+          if (provider.models.includes(selection().model)) pick(undefined);
           directory.splice(directory.indexOf(provider),1);
           close();
           show(directory[0]);
@@ -548,7 +556,7 @@ function providerPreview(page,background) {
       const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>ui.openConfirmDialog({
         title:catalogText.removeModel(p.name, m.name),description:preferred===m ? catalogText.defaultRemoved : '',onConfirm() {
           if (preferred===m) preferred = undefined;
-          if (picked===m) picked = undefined;
+          if (selection().model===m) pick(undefined);
           p.models.splice(p.models.indexOf(m),1);
           close();
           selectProvider(p);
@@ -559,27 +567,26 @@ function providerPreview(page,background) {
     });
   }
 
-  function bindComposer(control, initial='auto', onLevel=()=>{}) {
-    let level=initial;
+  function bindComposer(control) {
     function refresh() {
       const groups = directory.filter(p=>p.connection).map(p=>({label:p.name,
         items:p.models.filter(m=>m.enabled).map(model=>({providerId:p.id,model,label:model.name,value:JSON.stringify([p.id,model.id])})),
       })).filter(g=>g.items.length);
       const items = groups.flatMap(group=>group.items);
-      const choice = items.find(item=>item.model===(picked ?? preferred));
-      function choose(item) {
-        control.setModel({groups:items.length ? groups : undefined,choice:item,label:item?.label ||
-          (items.length ? i18n.chat.selectModel : directory.some(p=>p.connection) ? catalogText.enableModels : catalogText.connectProvider),
-          onChange:next=>{picked=next.model; level='auto'; changed(); renderDetail();}});
-        const levels = [{value:'auto',label:i18n.chat.auto},...(item ? levelOptions(item.model) : [])];
-        function think(current) {
-          level=current.value;
-          onLevel(level);
-          control.setThinking({items:levels,current,unconfigured:!item,onChange:think});
-        }
-        think(levels.find(v=>v.value===level) || levels[0]);
+      const state=selection();
+      if (state.model && !items.some(item=>item.model===state.model)) pick(undefined);
+      const choice = items.find(item=>item.model===(state.model ?? preferred));
+      control.setModel({groups:items.length ? groups : undefined,choice,label:choice?.label ||
+        (items.length ? i18n.chat.selectModel : directory.some(p=>p.connection) ? catalogText.enableModels : catalogText.connectProvider),
+        onChange:next=>{pick(next.model); changed(); renderDetail();}});
+      const levels = [{value:'auto',label:i18n.chat.auto},...(choice ? levelOptions(choice.model) : [])];
+      function display(current) {
+        control.setThinking({items:levels,current,unconfigured:!choice,onChange:next=>{
+          state.level=next.value;
+          display(next);
+        }});
       }
-      choose(choice);
+      display(levels.find(v=>v.value===(state.level ?? defaultThinking)) || levels[0]);
     }
     subscribe(refresh);
     return ()=>listeners.splice(listeners.indexOf(refresh),1);
@@ -606,6 +613,7 @@ function providerPreview(page,background) {
   });
   return {directory,page,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count,
     get preferred(){return directory.some(p=>p.connection && p.models.includes(preferred)) ? preferred : undefined;},
+    setThinking(value){defaultThinking=value;changed();},
     setDefault(model){preferred=model;changed();renderDetail();},
     back(){
       if (connectionBack && details.clientWidth) connectionBack();

@@ -111,7 +111,7 @@
         description: description + impact,
         onConfirm() {
           p.connection = '';
-          if (p.models.includes(picked)) picked = undefined;
+          if (p.models.includes(selection().model)) pick(undefined);
           query = '';
           filter = 'all';
           changed();

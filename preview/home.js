@@ -16,13 +16,22 @@ const brand = () => Object.assign(el('img'),{src:'sense.svg',alt:'',width:24,hei
 const profile = {displayName:galleryText.displayName};
 const user = el('span','pv-user-name t-body',profile.displayName);
 const avatar = ui.createAvatar(profile);
-const fresh = () => ({starred:false,title:t.newTitle,turns:[],draft:'',files:[],quote:''});
+const fresh = () => ({starred:false,title:t.newTitle,turns:[],selection:{},draft:'',files:[],quote:''});
 const history = galleryText.homeThreads.map(([title,question,answer],index)=>({
   ...fresh(), title, turns:[{question,answer}], starred:index===0,
   meta:[galleryText.minutesAgo,galleryText.yesterday,galleryText.tuesday,galleryText.monday][index],
 }));
-let active = fresh(), greeting = true, theme = 'light';
-const create = () => select(fresh());
+// The shelf calculation uses the room dimensions already present in the document.
+history[1].turns[0].details=[
+  {role:'thinking',text:galleryText.verification},
+  {role:'tool',name:'read',args:{file:galleryText.dimensionsFile},status:'done',text:galleryText.roomHeight},
+];
+let pending = fresh(), active = pending, greeting = true, theme = 'light';
+function create() {
+  if (active===pending) pending.files=attachments.files;
+  if (!pending.draft && !pending.files.length) pending=fresh();
+  select(pending);
+}
 side.append(ui.createTopbar([brand(),el('span','t-heading','Sense')],[collapse],'sidebar'),
   box('home-create',button(t.create,{icon:'newChat',onClick:create})),list,
   box('home-profile pv-profile',avatar.root,user,icon('settings',{label:t.systemSettings,onClick:settings})));
@@ -53,7 +62,7 @@ function renderList() {
           onSelect({value}) {
             if (value==='rename') return queueMicrotask(view.rename);
             if (value==='star') { item.starred=!item.starred; return renderList(); }
-            ui.openConfirmDialog({title:t.deleteTitle,description:'删除后无法恢复。',onConfirm(){
+            ui.openConfirmDialog({title:t.deleteTitle,description:t.deleteWarning(item.title),onConfirm(){
               history.splice(history.indexOf(item),1);
               if (item===active) create(); else renderList();
             }});
@@ -88,15 +97,20 @@ system.addEventListener('change',applyTheme);
 const providerPage=el('section','');
 providerPage.id='models';
 providerPage.append(el('h2','t-title',i18n.settings.models));
-const preview=providerPreview(providerPage,frame);
-let level='auto',unbind;
+const preview=providerPreview(providerPage,frame,()=>active.selection);
+const appearance={thinking:false,tools:'expanded'};
+let unbind;
 const openSettings=createSettingsPreview({background:frame,profile,preview,
   getTheme:()=>theme,setTheme:value=>{theme=value;applyTheme();},
   onChange:(prefs,key)=>{
     greeting=prefs.greeting;
     user.textContent=profile.displayName;
     avatar.update(profile);
-    if (key==='thinking' && prefs.thinking!==level) { level=prefs.thinking; bindChoices(); }
+    if (key==='showThinking' || key==='toolDetails') {
+      appearance.thinking=prefs.showThinking;
+      appearance.tools=prefs.toolDetails;
+      syncAnswerAppearance(body,appearance);
+    }
     if (!active.turns.length) {
       const heading=body.querySelector('.pv-greeting');
       if (!greeting) heading?.remove();
@@ -107,7 +121,7 @@ const openSettings=createSettingsPreview({background:frame,profile,preview,
 function settings(){ sidebar.close(); openSettings(); }
 function bindChoices(){
   unbind?.();
-  unbind=preview.bindComposer(composer,level,value=>{level=value;});
+  unbind=preview.bindComposer(composer);
 }
 function welcome(){
   const heading=el('h1','t-title',galleryText.welcome(profile.displayName));
@@ -122,12 +136,12 @@ function select(item) {
   renderList(); renderChat();
 }
 function replyView(turn) {
-  return renderAnswer({parts:[{role:'assistant',text:turn.answer}]},{thinking:false,tools:'expanded'})[0];
+  return renderAnswer({parts:[...(turn.details || []),{role:'assistant',text:turn.answer}]},appearance);
 }
 // Read the rendered message before Markdown enhancement adds tool buttons.
 function replyText(turn,view) {
   if (turn.plain===undefined) {
-    const copy=view ? view.cloneNode(true) : replyView(turn);
+    const copy=view ? view.cloneNode(true) : replyView(turn).at(-1);
     for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
     turn.plain=copy.textContent.trim();
   }
@@ -139,6 +153,7 @@ function actions(turn,reply=false) {
     onQuote:()=>{quote.setText(active.quote=reply?replyText(turn):turn.question);composer.focus();}});
 }
 function send(question,files) {
+  if (active===pending) pending=fresh();
   if (!active.turns.length) active.title=Array.from((question || files[0].name).replace(/\s+/g,' ')).slice(0,48).join('');
   const index=history.indexOf(active);
   if (index>=0) history.splice(index,1);
@@ -174,8 +189,8 @@ function renderChat() {
     stream.append(prompt);
     if (turn.answer) {
       const answer=replyView(turn);
-      replyText(turn,answer);
-      stream.append(box('home-answer pv-answer',answer,actions(turn,true)));
+      replyText(turn,answer.at(-1));
+      stream.append(box('home-answer pv-answer',...answer,actions(turn,true)));
     }
   }
   body.append(stream); enhanceMarkdown(stream);

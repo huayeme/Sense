@@ -247,11 +247,11 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           const model=preview.preferred;
           const provider=active.find(p=>p.models.includes(model));
           const levels=[['auto',s.modelDefault],...(model?levelOptions(model).map(item=>[item.value,item.label]):[])];
-          if(!levels.some(([key])=>prefs.thinking===key)) prefs.thinking='auto';
+          if(!levels.some(([key])=>prefs.thinking===key)) {prefs.thinking='auto';preview.setThinking('auto');}
           group('',entry('providers',`已连接 ${preview.directory.filter(p=>p.connection).length} 个`));
           group('默认设置',choose(s.provider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
             preview.setDefault(active.find(p=>p.id===key)?.models.find(m=>m.enabled));refresh();
-          }),row('模型',preview.defaultPicker(refresh)),choose('思考等级',prefs.thinking,levels,v=>update('thinking',v)));
+          }),row('模型',preview.defaultPicker(refresh)),choose('思考等级',prefs.thinking,levels,v=>{update('thinking',v);preview.setThinking(v);}));
           group('',entry('system'),entry('compress',prefs.autoCompress?'已开启':'已关闭'));
         } else if(id==='providers') {
           original={parent:page.parentNode,next:page.nextSibling};
