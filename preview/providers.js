@@ -274,6 +274,7 @@ function providerPreview(page,background,getSelection) {
               button(selection().model===m ? catalogText.current : catalogText.useForChat,{variant:'primary',disabled:selection().model===m,onClick:()=>apply(()=>{pick(m);})}),
               button(preferred===m ? catalogText.unsetDefault : catalogText.setDefault,{onClick:()=>apply(()=>{preferred=preferred===m ? undefined : m;})}));
             if (m.manual) actions.append(button(catalogText.editModel,{variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
+            body.classList.add('pv-action-panel');
             body.append(info,actions);
           }});
           const item = modelLedger({
@@ -392,9 +393,12 @@ function providerPreview(page,background,getSelection) {
     let dirty = false;
     const mark = ()=>{ dirty = true; };
     ui.openModal({title,background,canClose:async()=>!dirty || confirmDiscard(i18n.chat.discardTitle),render(body,close,cancel) {
-      body.classList.add('pv-editor');
+      body.classList.add('pv-editor','pv-action-panel');
+      const fields=box('pv-editor-fields');
+      body.append(fields);
       body.addEventListener('input',mark);
-      render(body,close,cancel,mark);
+      const actions=render(fields,close,cancel,mark);
+      body.append(actions);
     }});
   }
 
@@ -536,8 +540,8 @@ function providerPreview(page,background,getSelection) {
           show(directory[0]);
           changed();
         }})});
-      body.append(ui.createActionBar({left:remove,right:[cancel,submit],wrap:true}));
       (reconnect && auth==='apikey' ? key.control : name.control).focus();
+      return ui.createActionBar({left:remove,right:[cancel,submit],wrap:true});
     });
   }
 
@@ -568,8 +572,8 @@ function providerPreview(page,background,getSelection) {
           selectProvider(p);
           changed();
         }})});
-      body.append(ui.createActionBar({left:remove,right:[cancel,submit],wrap:true}));
       body.querySelector('input').focus();
+      return ui.createActionBar({left:remove,right:[cancel,submit],wrap:true});
     });
   }
 

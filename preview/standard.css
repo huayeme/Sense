@@ -393,12 +393,24 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 }
 /* Provider and model editors share the same content width and field rhythm. */
 .ui-modal:has(> .pv-editor) { width:min(100%,42rem); height:auto; max-height:100%; }
-.pv-editor { container:editor / inline-size; overscroll-behavior:contain; }
+/* Keep controls outside the scrollport so validation and focus are never covered. */
+.ui-modal-subpage-body.pv-action-panel {
+  --action-inset:var(--pad-panel-x);
+  display:flex; flex-direction:column; flex:0 1 auto; overflow:hidden; padding:0;
+}
+.pv-action-panel > :first-child {
+  min-height:0; overflow:auto; overscroll-behavior:contain; padding:var(--sp-4) var(--action-inset);
+}
+.pv-action-panel > :last-child {
+  flex:none; margin:0; border-top:1px solid var(--border);
+  padding:var(--sp-3) var(--action-inset) max(var(--sp-3),env(safe-area-inset-bottom));
+}
+.pv-editor { container:editor / inline-size; }
 .ui-field .ui-input-wrap .ui-input { width:100%; }
 .pv-editor .pv-field-section { display:grid; gap:var(--sp-4); margin:0 0 var(--sp-5); }
 .pv-field-section > :empty { display:none; }
 .pv-field-section > .ui-row { border:0; padding:0; }
-.pv-editor > .pv-model-batch { margin-bottom:var(--sp-4); }
+.pv-editor-fields > .pv-model-batch { margin-bottom:var(--sp-4); }
 .pv-model-block + .pv-model-block { padding-top:var(--sp-4); border-top:1px solid var(--border); }
 .pv-model-fields { display:grid; gap:var(--sp-4); }
 .pv-model-prices { padding-top:var(--sp-4); border-top:1px solid var(--hairline); }
@@ -406,7 +418,6 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 .pv-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-4); }
 .pv-field-grid > .ui-row { border:0; padding:0; gap:var(--sp-1); }
 .pv-field-grid.pv-dense { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.pv-editor > .ui-actions { padding-top:var(--sp-4); border-top:1px solid var(--border); }
 @container editor (width < 32rem) {
   .pv-model-fields > .pv-field-grid:first-child { grid-template-columns:minmax(0,1fr); }
   .pv-field-grid { gap:var(--sp-3); }
@@ -422,7 +433,7 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 @media (width <= 600px) {
   .ui-backdrop:has(.pv-editor) { padding:0; align-items:end; }
   .ui-modal:has(> .pv-editor) { max-height:94dvh; border:0; border-radius:var(--r-card) var(--r-card) 0 0; }
-  .pv-editor { padding:var(--sp-4) var(--inset-group) max(var(--sp-4),env(safe-area-inset-bottom)); }
+  .ui-modal-subpage-body.pv-action-panel { --action-inset:var(--inset-group); }
 }
 
 /* Summary cards adapt to their own slot, not a specific page. */
@@ -545,13 +556,12 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 .pv-phone-fact > :last-child { text-align:end; overflow-wrap:anywhere; }
 .pv-phone-sheet h3 { margin-block:var(--sp-5) var(--sp-1); }
 .pv-phone-fact:last-child { border:0; }
-.pv-phone-actions { display:grid; gap:var(--sp-2); margin-top:var(--sp-3); }
+.pv-phone-actions { display:grid; gap:var(--sp-2); }
 .ui-backdrop:has(.pv-phone-sheet) { padding:0; align-items:end; }
 .ui-modal:has(.pv-phone-sheet) {
   width:min(100%,36rem); height:auto; max-height:94dvh; border:0;
-  border-radius:var(--r-card) var(--r-card) 0 0; padding-bottom:env(safe-area-inset-bottom);
+  border-radius:var(--r-card) var(--r-card) 0 0;
 }
-.ui-modal-subpage-body:has(.pv-phone-sheet) { flex:0 1 auto; overscroll-behavior:contain; }
 .pv-phone-actions:empty { display:none; }
 
 .pv-ledger-state { font-weight:var(--fw-medium); font-size:var(--fs-caption); line-height:var(--lh-body); color:var(--accent-fg); background:var(--accent-soft); padding-inline:6px; border-radius:var(--r-sm); }
