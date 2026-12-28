@@ -49,6 +49,7 @@ html[data-mobile] {
   --h-input: 2.375rem;
   --h-number: 2rem;
   --h-session: 3rem;
+  --fs-list-label: .9375rem;
   --search-inset: var(--sp-3);
   --r-group: var(--r-card);
   --inset-detail: var(--pad-panel-x);
@@ -684,7 +685,7 @@ html .pv-sessions .ui-session-row { flex:none; padding-inline:var(--sp-3) 0; }
 .pv-sessions .ui-session-row:has(.ui-input) :is(.t-meta,.ui-session-actions) { display:none; }
 html .pv-sessions .ui-session-row:has(.ui-input) { padding-inline:var(--sp-1); }
 html[data-mobile] .pv-sessions :is(.ui-session-row,.ui-search-item) { min-height:var(--h-session); padding-block:var(--sp-half); }
-html[data-mobile] .pv-sessions .ui-session-title { font-size:var(--fs-heading); line-height:var(--lh-heading); }
+html[data-mobile] .pv-sessions .ui-session-title { font-size:var(--fs-list-label); line-height:var(--lh-heading); }
 .pv-home .sense-side-shade { position:absolute; inset:0; z-index:1; background:var(--scrim); }
 /* Keep the time's slot in flow while the menu occupies it. Touch keeps a visible menu. */
 @media (hover:hover) and (pointer:fine) {
@@ -932,7 +933,7 @@ html[data-mobile] {
   & .pv-settings .pv-pref-group > .ui-row:not(:has(.ui-row-desc,.pv-pref-location,.ui-segmented,.ui-input:not([inputmode=numeric]))) {
     padding-block:var(--sp-half);
   }
-  & .pv-pref-entry { min-height:var(--h-settings-row); padding:var(--sp-2) var(--inset-group); gap:var(--sp-3); font-size:var(--fs-heading); line-height:var(--lh-heading); }
+  & .pv-pref-entry { min-height:var(--h-settings-row); padding:var(--sp-2) var(--inset-group); gap:var(--sp-3); font-size:var(--fs-list-label); line-height:var(--lh-heading); }
   & .pv-pref-entry:has(.pv-pref-identity) { padding-block:var(--sp-4); }
   & .pv-pref-entry > .ui-icon:first-child { color:var(--fg); }
   & .pv-pref-entry > .ui-avatar { width:44px; height:44px; font-size:var(--fs-nav); }
@@ -945,7 +946,7 @@ html[data-mobile] {
   }
   & .pv-pref-bar h2 { text-align:center; overflow-wrap:anywhere; }
   & .pv-pref-content { padding:var(--sp-2) var(--inset-detail) max(var(--sp-6),env(safe-area-inset-bottom)); gap:var(--sp-3); }
-  & .pv-settings .ui-row-label { font-size:var(--fs-heading); line-height:var(--lh-heading); }
+  & .pv-settings .ui-row-label { font-size:var(--fs-list-label); line-height:var(--lh-heading); }
   & .pv-settings { --panel-edge:0px; }
 
 }
