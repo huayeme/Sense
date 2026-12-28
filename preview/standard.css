@@ -36,6 +36,7 @@
   --w-button: 4rem;
   --gap-actions: var(--sp-4);
   --pad-panel-x: var(--sp-6);
+  --h-session:2.5rem;
   --h-settings-row: 3rem;
   --dur: 150ms;
 }
@@ -617,14 +618,17 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 .pv-home .ui-topbar { min-height:var(--home-bar); box-shadow:none; }
 .pv-home .ui-topbar-chat { padding-inline:var(--content-inset) calc(var(--content-inset) - var(--sp-2)); }
 .pv-home .ui-topbar-chat:where(:has(.ui-topbar-start > .ui-icon-btn:not([hidden]))) { padding-inline-start:calc(var(--content-inset) - var(--sp-2)); }
-.pv-side .ui-topbar-sidebar { padding-inline:var(--sp-3) var(--sp-1); }
+html .pv-side .ui-topbar-sidebar { padding-inline:var(--sp-3) var(--sp-1); }
 .pv-home .ui-topbar-chat .t-heading { font-weight:var(--fw-medium); }
 .pv-side { background:var(--bg-subtle); border-right:1px solid var(--hairline); }
-.pv-side .ui-btn { justify-content:start; gap:var(--sp-3); padding-inline:var(--sp-3); }
+.pv-side .ui-btn { min-height:max(var(--h-md),var(--h-session)); justify-content:start; gap:var(--sp-3); padding-inline:var(--sp-3); }
 .pv-profile { border-top:1px solid var(--hairline); }
 .pv-user-name { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pv-session-group { padding:var(--sp-3) var(--sp-3) var(--sp-1); color:var(--fg-muted); font-size:var(--fs-caption); }
-.pv-sessions .ui-session-row { flex:none; padding-inline:var(--sp-3) 0; }
+html .pv-sessions .ui-session-row { flex:none; padding-inline:var(--sp-3) 0; }
+.pv-sessions .ui-session-main { flex-direction:row; align-items:center; gap:var(--sp-2); }
+.pv-sessions .ui-session-title { flex:1; min-width:0; }
+.pv-sessions .t-meta { flex:none; white-space:nowrap; }
 .pv-sessions .ui-session-main > .ui-input { flex:1; min-width:0; width:100%; }
 .pv-sessions .ui-session-row:has(.ui-input) :is(.t-meta,.ui-session-actions) { display:none; }
 html .pv-sessions .ui-session-row:has(.ui-input) { padding-inline:var(--sp-1); }
@@ -634,11 +638,9 @@ html[data-mobile] .pv-sessions .ui-session-title { font-size:var(--fs-heading); 
 /* Keep the time's slot in flow while the menu occupies it. Touch keeps a visible menu. */
 @media (hover:hover) and (pointer:fine) {
   html:not([data-mobile]) .pv-sessions :is(.ui-session-row,.ui-search-item) {
-    position:relative; min-height:2.5rem; padding-block:var(--sp-1); padding-inline-end:var(--sp-3);
+    position:relative; min-height:var(--h-session); padding-block:var(--sp-1); padding-inline-end:var(--sp-3);
   }
   html:not([data-mobile]) .pv-sessions .ui-session-row.ui-action-row > .ui-session-actions:has(.ui-spinner) { opacity:1; }
-  html:not([data-mobile]) .pv-sessions .ui-session-main { flex-direction:row; align-items:center; gap:var(--sp-2); }
-  html:not([data-mobile]) .pv-sessions .ui-session-title { flex:1; min-width:0; }
   html:not([data-mobile]) .pv-sessions .t-meta { min-width:var(--h-md); text-align:end; white-space:nowrap; }
   html:not([data-mobile]) .pv-sessions .ui-session-actions { position:absolute; right:var(--sp-1); top:50%; transform:translateY(-50%); }
   html:not([data-mobile]) .pv-sessions .ui-session-row:is(:hover,:focus-within,:has([aria-expanded=true],.ui-dot,.ui-spinner)) .t-meta { opacity:0; }
@@ -667,8 +669,16 @@ html .ui-composer.ui-message-field .ui-composer-bar { margin-inline:calc(var(--s
   border-radius:0; background:none; color:var(--fg-secondary); padding:var(--sp-1) var(--sp-3);
 }
 .pv-question .ui-alert-bar-text { display:block; font-size:var(--fs-detail); line-height:var(--lh-body); }
-.pv-question > .ui-attachments[data-readonly] { width:100%; flex-wrap:wrap; max-height:none; overflow:visible; }
-.pv-question > .ui-attachments[data-readonly] .ui-attachment { flex:0 1 14rem; max-width:100%; min-width:0; }
+/* Whole rows, including after adding or removing a file. */
+html .ui-attachments:not([hidden]) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));
+  overflow-x:hidden; overflow-y:auto; scroll-snap-type:y mandatory; overscroll-behavior:contain;
+}
+html .ui-attachments .ui-attachment { width:100%; min-width:0; max-width:100%; scroll-snap-align:start; }
+.ui-attachments[data-readonly] { width:100%; max-height:none; }
+.ui-attachments .ui-attachment:only-child { width:fit-content; }
+.ui-attachments[data-readonly] .ui-attachment:only-child { justify-self:end; }
+.ui-attachment-name > span { min-width:0; }
 .pv-message-actions { display:flex; align-items:center; gap:var(--sp-1); }
 .pv-answer .pv-message-actions { margin-inline-start:calc(8px - var(--h-md) / 2); }
 @media (hover:hover) and (pointer:fine) {
@@ -691,8 +701,7 @@ html .ui-composer.ui-message-field .ui-composer-bar { margin-inline:calc(var(--s
 .pv-greeting h1 { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .pv-question > span { background:var(--bg-control); border-radius:var(--r-xl); padding:var(--sp-3) var(--sp-4); max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; }
 @media (max-height:460px) {
-  .ui-composer .ui-attachments { flex-wrap:nowrap; overflow-x:auto; }
-  .ui-composer .ui-attachment { flex:none; }
+  .ui-attachments:not([data-readonly]) { max-height:calc(var(--thumb-size) + 2 * var(--sp-2)); }
 }
 html[data-mobile] .pv-home {
   --home-bar:3.5rem;
