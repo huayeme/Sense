@@ -124,7 +124,7 @@ chapter.append(board,subhead(guideText.loadingSize),compare);
 section('type',guideText.typography,'fileCode');
 const typeSheet = sheet('font',guideText.usage,guideText.text,guideText.fontSize,guideText.fontWeight);
 for (const [label,name,example] of [
-  ['移动大标题','display','设置'],['移动导航','nav','外观与阅读'],['聊天正文','reading','你好，林予'],
+  ['移动导航','nav','设置'],['聊天正文','reading','你好，林予'],
   [guideText.pageTitle,'title',i18n.settings.general],[guideText.panelTitle,'heading',i18n.chat.settings],[guideText.sectionTitle,'section',i18n.settings.reading],
   [guideText.fieldName,'label',catalogText.context],[guideText.fieldValue,'value','1M'],[guideText.body,'body',i18n.settings.showThinking],
   [guideText.action,'button',guideText.saveChanges],[guideText.secondary,'caption',guideText.newOnly],

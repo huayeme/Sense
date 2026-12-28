@@ -15,8 +15,6 @@
   --fs-mono: .8125rem;
   --fs-detail: .8125rem;
   --fs-nav: 1.125rem;
-  --fs-display: 1.75rem;
-  --lh-display: 2.25rem;
   --lh-reading: 1.625rem;
   --r-control: var(--r-md);
   --r-group: var(--r-lg);
@@ -141,8 +139,7 @@ html[data-theme="dark"] .ui-switch input:not(:checked) + .ui-switch-track {
   outline-offset: -1px;
 }
 .t-title { letter-spacing: normal; }
-.t-display, html[data-mobile] .pv-pref-heading h2 { font-size:var(--fs-display); line-height:var(--lh-display); font-weight:var(--fw-medium); color:var(--fg-heading); }
-.t-nav, .pv-ledger-nav h3, html[data-mobile] .pv-pref-bar h2 { font-size:var(--fs-nav); line-height:var(--lh-heading); font-weight:var(--fw-semibold); color:var(--fg-heading); }
+.t-nav, .pv-ledger-nav h3, html[data-mobile] :is(.pv-pref-heading,.pv-pref-bar) h2 { font-size:var(--fs-nav); line-height:var(--lh-heading); font-weight:var(--fw-semibold); color:var(--fg-heading); }
 .t-reading, .pv-question > span, .pv-answer .markdown { font-size:var(--fs-heading); line-height:var(--lh-reading); }
 /* Field names and values share a baseline. Only the label takes emphasis. */
 .t-label, .t-value, .ui-row-label, .ui-field-label, .ui-table th, .t-group, .t-menu-group,
@@ -925,7 +922,6 @@ html[data-mobile] {
   & .pv-preferences { grid-template-columns:minmax(0,1fr); background:var(--bg-grouped); }
   & .pv-pref-rail { background:none; padding:0 var(--pad-panel-x) max(var(--sp-6),env(safe-area-inset-bottom)); border:none; }
   & .pv-pref-rail { --search-inset:var(--inset-group); --search-surface:var(--bg-search); }
-  & .pv-pref-heading { min-height:3.75rem; padding:env(safe-area-inset-top) calc(var(--inset-group) - var(--icon-overhang)) 0 var(--inset-group); }
   & .pv-pref-heading .ui-icon-btn { display:inline-grid; }
 
   & .pv-pref-rail .pv-pref-arrow { display:inline-grid; }
@@ -944,12 +940,14 @@ html[data-mobile] {
   & .pv-settings .pv-pref-entry { font-weight:var(--fw-regular); }
   & .pv-pref-identity strong { font-size:var(--fs-nav); }
   & .pv-pref-identity .t-caption { font-size:var(--fs-detail); line-height:var(--lh-body); }
-  & .pv-pref-bar,& .pv-pref-bar:has(> button:first-child:not([hidden])) {
+  & .pv-pref-heading, & .pv-pref-bar, & .pv-pref-bar:has(> button:first-child:not([hidden])) {
     display:grid; grid-template-columns:var(--h-md) minmax(0,1fr) var(--h-md);
-    padding:env(safe-area-inset-top) calc(var(--pad-panel-x) + var(--inset-group) - var(--icon-overhang)) 0;
+    padding:env(safe-area-inset-top) calc(var(--inset-group) - var(--icon-overhang) + var(--header-inset, 0px)) 0;
     gap:var(--sp-1); min-height:3.5rem;
   }
-  & .pv-pref-bar h2 { text-align:center; overflow-wrap:anywhere; }
+  /* The overview already inherits the rail’s horizontal padding. */
+  & .pv-pref-bar { --header-inset:var(--pad-panel-x); }
+  & :is(.pv-pref-heading,.pv-pref-bar) h2 { grid-column:2; text-align:center; overflow-wrap:anywhere; }
   & .pv-pref-content { padding:var(--sp-2) var(--inset-detail) max(var(--sp-6),env(safe-area-inset-bottom)); gap:var(--sp-3); }
   & .pv-settings .ui-row-label { font-size:var(--fs-list-label); line-height:var(--lh-heading); }
   & .pv-settings { --panel-edge:0px; }
