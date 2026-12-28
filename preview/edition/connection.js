@@ -1,0 +1,403 @@
+  // All state lives in this document.
+  function secretField(label) {
+    const password = ui.createPasswordInput({
+      showLabel: authText.show(label),
+      hideLabel: authText.hide(label),
+    });
+    const control = password.input;
+    control.autocomplete = 'off';
+    return { ...ui.createField(password.root, { label, showLabel:true }), label, control, value: () => control.value.trim() };
+  }
+
+  function singleField(label, placeholder = label) {
+    const control = Object.assign(input(placeholder), { autocomplete: 'off', ariaLabel: label });
+    return { ...ui.createField(control), label, control, value: () => control.value.trim() };
+  }
+
+  function credentialLabel(p) {
+    if (p.custom) return authLabels[p.auth];
+    if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return authText.cloud;
+    return ['github-copilot', 'huggingface'].includes(p.id) ? authText.token : i18n.providers.apiKey;
+  }
+
+  function loginMethods(p) {
+    return p.custom ? authLabels[p.auth] : p.supports.map(mode => (mode === 'oauth' ? authText.account : credentialLabel(p))).join(' / ');
+  }
+
+  function openConnection(p) {
+    if (p.connection) page.classList.add('show-models');
+    const position = details.querySelector('.model-list')?.scrollTop || 0;
+    const flow = box('connection-flow');
+    const keyName = credentialLabel(p);
+    const hasOAuth = p.supports.includes('oauth');
+    const hasKey = p.supports.includes('apikey');
+    const accountLabel = ({
+      openai: 'ChatGPT',
+      'openai-codex': 'ChatGPT',
+      anthropic: 'Claude',
+      'google-ai-ultra': 'Google',
+      'github-copilot': 'GitHub',
+      'kimi-coding': 'Kimi Code',
+      meta: 'Meta',
+      openrouter: 'OpenRouter',
+      radius: 'Radius',
+      xai: 'SuperGrok / X Premium',
+    })[p.id] || p.name;
+    const verifyHost = ({
+      'openai-codex': 'auth.openai.com/codex/device',
+      'github-copilot': 'github.com/login/device',
+      'kimi-coding': 'auth.kimi.com',
+      meta: 'auth.meta.com',
+      radius: 'radius.pi.dev/device',
+      xai: 'auth.x.ai',
+    })[p.id] || p.name;
+    // Local display codes only. randomUUID is unavailable on non-HTTPS previews.
+    const displayCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+
+    let timer;
+    let countdown;
+    function stop() {
+      clearTimeout(timer);
+      clearInterval(countdown);
+    }
+    cancelLogin = () => {
+      stop();
+      cancelLogin = connectionBack = undefined;
+    };
+
+    function finish() {
+      stop();
+      renderDetail();
+      const list = details.querySelector('.model-list');
+      if (list) list.scrollTop = position;
+      const target=compact.clientWidth && compact.querySelector('.ui-btn');
+      (target || details.querySelector('button,input'))?.focus({preventScroll:true});
+    }
+
+    function bindEnter(entry, submit, next) {
+      entry.control.onkeydown = event => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        if (next) next.control.focus();
+        else submit.click();
+      };
+    }
+
+    function complete(method, triggerButton) {
+      stop();
+      triggerButton?.setLoading?.(true);
+      flow.querySelectorAll('input,button').forEach(control => { control.disabled = true; });
+      timer = setTimeout(() => {
+        p.connection = method;
+        changed();
+        revealProvider();
+        finish();
+      }, 650);
+    }
+
+    const removal = i18n.providers.removal(p.name, p.connection, keyName);
+    function removeCredential() {
+      const impact = p.models.includes(preferred) ? authText.defaultUnavailable : '';
+      const description = p.connection==='oauth' ? '保留模型设置，不撤销服务商授权。'
+        : p.connection==='local' ? '保留服务商和模型设置。' : '仅移除本机凭据，保留模型设置。';
+      ui.openConfirmDialog({
+        title: removal.title,
+        description: description + impact,
+        onConfirm() {
+          p.connection = '';
+          if (p.models.includes(selection().model)) pick(undefined);
+          query = '';
+          filter = 'all';
+          changed();
+          revealProvider();
+          finish();
+        },
+      });
+    }
+
+    function renderStage(contentNodes, onBack) {
+      stop();
+      const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
+      const backFn = () => leaveConnection(onBack || backToProviders);
+      connectionBack = onBack && backFn;
+      const backLabel = onBack === showManagement ? authText.backManagement : onBack ? authText.previous : catalogText.backToProviders;
+      compact.replaceChildren(
+        icon('chevronLeft', { label: backLabel, onClick: backFn }),
+        brandIcon(p.id, 'large'),
+        box('provider-name', el('h3', 't-heading', p.name)),
+      );
+
+      const topbar = box('login-stage-nav');
+      if (onBack) {
+        topbar.append(icon('arrowLeft', { label: backLabel, onClick: backFn }));
+      }
+      const brand = box('login-brand pv-login-brand',
+        brandIcon(p.id, 'hero'),
+        el('h3', 't-title',p.name),
+      );
+      const stage = box('login-stage pv-login-stage', brand, ...contentNodes);
+      if(stage.querySelector('input[type=password]')) stage.append(el('p','credential-note','仅在当前页面演示，请勿输入真实凭据。'));
+      flow.className = 'connection-flow is-stage';
+      flow.replaceChildren(topbar, stage);
+      details.replaceChildren(flow);
+      flow.scrollTop = 0;
+      flow.onkeydown = event => {
+        if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
+          if (onBack || compact.clientWidth) {event.preventDefault();backFn();}
+        }
+      };
+      if (wasActive) stage.querySelector('input,button')?.focus({ preventScroll: true });
+    }
+
+    function renderPanel(contentNode, onBack) {
+      stop();
+      const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
+      const backFn = onBack || finish;
+      connectionBack = backFn;
+      compact.replaceChildren(
+        icon('chevronLeft', { label: authText.backModels, onClick: backFn }),
+        brandIcon(p.id, 'large'),
+        box('provider-name', el('h3', 't-heading', setHeading ? i18n.providers.manageConnection : p.name), caption(status(p))),
+      );
+
+      const badge = statusBadge(status(p));
+      const heading = box('provider-heading',
+        icon('arrowLeft', { label: authText.backModels, onClick: backFn }),
+        brandIcon(p.id, 'large'),
+        el('h3', 't-heading', p.name),
+        badge,
+      );
+      const header = box('provider-between provider-overview pv-ruled-head', heading);
+      flow.className = 'connection-flow is-panel';
+      flow.replaceChildren(contentNode);
+      details.replaceChildren(header, flow);
+      flow.scrollTop = 0;
+      flow.onkeydown = event => {
+        if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {event.preventDefault();backFn();}
+      };
+      if (wasActive) flow.querySelector('input,button')?.focus({ preventScroll: true });
+    }
+
+    // Credential / Cloud Steps
+    function showKeyForm(methodName, secret, extraFields, onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
+      const entries = extraFields.map(label => field(label));
+      if (secret) entries.unshift(secretField(methodName));
+      const submit = button(submitLabel, {
+        variant: 'primary',
+        onClick() {
+          const missing = entries.find(entry => !entry.value());
+          if (missing) return missing.fail(i18n.providers.keyRequired(missing.label));
+          if (secret) {
+            const value = entries[0].value();
+            if (/^[!$]/.test(value)) return entries[0].fail(authText.invalidPrefix);
+            if (/\s/.test(value)) return entries[0].fail(authText.whitespace);
+            if (value === 'error') return entries[0].fail(authText.invalid(methodName));
+          }
+          complete(methodName===keyName ? 'apikey' : methodName, submit);
+        },
+      });
+      entries.forEach((entry, i) => bindEnter(entry, submit, entries[i + 1]));
+      renderStage([box('login-form', ...entries.map(entry => entry.root), submit)], onBack);
+    }
+
+    function showCloudChoice(onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
+      const again = () => showCloudChoice(onBack, submitLabel);
+      const choices = p.id === 'amazon-bedrock'
+        ? [
+            choiceButton('key', 'Bearer Token', () => showKeyForm('Bearer Token', true, [], again, submitLabel), true),
+            choiceButton('user', 'AWS Profile', () => showKeyForm('AWS Profile', false, [authText.profile], again, submitLabel)),
+            choiceButton('link', authText.awsChain, event => complete(authText.awsChain, event.currentTarget)),
+          ]
+        : [
+            choiceButton('key', 'Google Cloud API Key', () => showKeyForm('Google Cloud API Key', true, [], again, submitLabel), true),
+            choiceButton('user', authText.defaultCredentials, () => showKeyForm(authText.defaultCredentials, false, [authText.project, authText.region], again, submitLabel)),
+            choiceButton('file', authText.serviceFile, () => showKeyForm(authText.serviceFile, false, [authText.project, authText.region, authText.filePath], again, submitLabel)),
+          ];
+      renderStage([box('login-choices', ...choices)], onBack);
+    }
+
+    function startCredentials(onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
+      if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return showCloudChoice(onBack, submitLabel);
+      const extra = [];
+      if (p.id.startsWith('cloudflare-')) extra.push(authText.accountId);
+      if (p.id === 'cloudflare-ai-gateway') extra.push(authText.gatewayId);
+      const label = ({ google: 'Gemini API Key', azure: 'Azure OpenAI API Key' })[p.id] || keyName;
+      showKeyForm(label, true, extra, onBack, submitLabel);
+    }
+
+    // OAuth Steps
+    function showBrowserAuth(onBack, directWaiting = false) {
+      function showReady() {
+        const startBtn = button(authText.signIn(accountLabel), {
+          variant: 'primary',
+          icon: 'externalLink',
+          onClick: () => showWaiting(showReady),
+        });
+        const nodes = [startBtn];
+        if (p.id === 'google-ai-ultra') {
+          const terms = el('a', 'pv-link', authText.googleTerms);
+          terms.href = 'https://ai.google.dev/gemini-api/terms#unpaid-services';
+          terms.target = '_blank';
+          terms.rel = 'noopener noreferrer';
+          nodes.push(box('pv-note t-caption', terms));
+        }
+        renderStage([box('login-form', ...nodes)], onBack);
+      }
+
+      function showWaiting(backTarget) {
+        renderStage([waiting(authText.waiting)], backTarget);
+        complete('oauth');
+      }
+
+      if (directWaiting && p.id !== 'google-ai-ultra') showWaiting(onBack);
+      else showReady();
+    }
+
+    function showCopyCodeAuth(onBack) {
+      const code=displayCode();
+      const localCode=el('code','local-code',code);
+      const copy=copyValue(localCode,'复制授权码',true);
+      const codeEntry = secretField(authText.code);
+      const submitBtn = button(authText.submit, {
+        variant: 'primary',
+        onClick() {
+          const val = codeEntry.value();
+          if (!val) return codeEntry.fail(authText.codeRequired);
+          if (val.length < 6) return codeEntry.fail(authText.codeLength);
+          complete('oauth', submitBtn);
+        },
+      });
+      bindEnter(codeEntry, submitBtn);
+      renderStage([box('login-form',localCode,codeEntry.root,box('login-action-pair',copy,submitBtn))],onBack);
+    }
+
+    function showDeviceAuth(onBack, enterpriseDomain = '') {
+      const raw = displayCode();
+      const code = raw.slice(0, 4) + '-' + raw.slice(4);
+      const targetHost = enterpriseDomain ? enterpriseDomain + '/login/device' : verifyHost;
+      const durationSec = ['openai-codex', 'kimi-coding'].includes(p.id) ? 900 : 600;
+      let remain = durationSec;
+      const remainText = el('span', 't-caption', Math.floor(remain / 60) + ':00');
+      const device=el('strong','pv-code',code);
+      const codeBox=box('pv-code-panel',box('pv-code-head',caption(targetHost),remainText),
+        box('pv-code-row',device,copyValue(device,authText.copyDeviceCode)));
+      const progress = waiting(authText.verifying);
+      const openVerify = button('完成验证', {
+        variant: 'primary',
+        icon: 'check',
+        onClick: () => complete('oauth', openVerify),
+      });
+      renderStage([box('login-form', codeBox, progress, openVerify)], onBack);
+      countdown = setInterval(() => {
+        remain -= 1;
+        if (remain <= 0) {
+          stop();
+          const err = errorStatus(authText.expired);
+          const retryBtn = button(authText.refresh, { variant: 'primary', icon: 'refresh', onClick: () => showDeviceAuth(onBack, enterpriseDomain) });
+          renderStage([box('login-form', err, retryBtn)], onBack);
+          return;
+        }
+        const mins = Math.floor(remain / 60);
+        const secs = String(remain % 60).padStart(2, '0');
+        remainText.textContent = mins + ':' + secs;
+      }, 1000);
+    }
+
+    function showCopilotDomain(onBack) {
+      const domain = singleField(authText.enterpriseDomain);
+      const nextBtn = button(authText.getDeviceCode, {
+        variant: 'primary',
+        onClick() {
+          const raw = domain.value();
+          const cleaned = raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+          if (raw && !/^[\w-]+(\.[\w-]+)+$/.test(cleaned)) return domain.fail(authText.invalidDomain);
+          showDeviceAuth(() => showCopilotDomain(onBack), cleaned);
+        },
+      });
+      bindEnter(domain, nextBtn);
+      renderStage([box('login-form', domain.root, nextBtn)], onBack);
+    }
+
+    function startOAuth(onBack) {
+      const again = () => startOAuth(onBack);
+      if (p.id === 'anthropic') {
+        return renderStage([box('login-choices',
+          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true), true),
+          choiceButton('code', authText.codeLogin, () => showCopyCodeAuth(again)),
+        )], onBack);
+      }
+      if (['openai-codex', 'radius'].includes(p.id)) {
+        return renderStage([box('login-choices',
+          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true), true),
+          choiceButton('monitor', authText.device, () => showDeviceAuth(again)),
+        )], onBack);
+      }
+      if (p.id === 'github-copilot') return showCopilotDomain(onBack);
+      if (['kimi-coding', 'meta', 'xai'].includes(p.id)) return showDeviceAuth(onBack);
+      return showBrowserAuth(onBack, !!onBack);
+    }
+
+    // Level 1 Entry (Unconnected)
+    function showConnect() {
+      if (p.custom) {
+        const reconnectBtn = button(catalogText.reconnect, { variant: 'primary', onClick: () => editProvider(p, true) });
+        renderStage([box('login-form',
+          el('p', 't-caption pv-note', [protocolLabel(p), p.endpoint].filter(Boolean).join(i18n.ui.separator)),
+          reconnectBtn,
+        )]);
+        return;
+      }
+
+      if (hasOAuth && hasKey) {
+        const accountText = p.id === 'anthropic' ? authText.claude : authText.signIn(accountLabel);
+        const keyText = authText.connectWith(keyName);
+        renderStage([box('login-choices',
+          choiceButton('user', accountText, () => startOAuth(showConnect), true),
+          choiceButton('key', keyText, () => startCredentials(showConnect)),
+        )]);
+        return;
+      }
+
+      if (hasOAuth) startOAuth(null);
+      else startCredentials(null);
+    }
+
+    // Connected Management
+    function showManagement() {
+      const isOAuth = p.connection === 'oauth';
+      const rows = [];
+      if (p.custom) {
+        rows.push(
+          row(i18n.custom.protocol, el('span', 'pv-pref-value', protocolLabel(p) || i18n.ui.missing)),
+          row(i18n.custom.endpoint, el('span', 'pv-pref-value pv-pref-location', p.endpoint || i18n.ui.missing)),
+        );
+      }
+
+      const updateLabel = p.custom
+        ? authText.editConfiguration
+        : isOAuth
+          ? i18n.providers.relogin
+          : i18n.providers.replaceCredential(keyName);
+      rows.push(row(updateLabel,ui.iconEl('chevronRight'),{onClick(){
+        if (p.custom) {
+          finish();
+          editProvider(p);
+        } else if (isOAuth) startOAuth(showManagement);
+        else startCredentials(showManagement, i18n.prompts.save);
+      }}));
+      if (!p.custom && hasOAuth && hasKey) {
+        rows.push(row(isOAuth ? authText.switchTo(keyName) : authText.useAccount,ui.iconEl('chevronRight'),{
+          onClick:()=>isOAuth ? startCredentials(showManagement, i18n.prompts.save) : startOAuth(showManagement),
+        }));
+      }
+      const remove=button(removal.action,{variant:'destructive',icon:isOAuth||p.connection==='local'?'logout':'trash',onClick:removeCredential});
+      const summary=box('connection-overview',metric({label:'可用模型',value:String(p.models.length)}),
+        metric({label:'已启用',value:String(p.models.filter(m=>m.enabled).length)}));
+      const list=box('pv-connection-actions',summary,settingsPanel('连接设置',rows),
+        box('credential-removal',remove,caption('仅清除本机连接，保留模型设置。')));
+      renderPanel(list, finish);
+    }
+
+    if (p.connection) showManagement();
+    else showConnect();
+  }

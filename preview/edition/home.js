@@ -202,7 +202,7 @@ function renderChat() {
   body.replaceChildren(); foot.replaceChildren(); foot.hidden=empty;
   attachments=ui.createAttachmentBar({above:true,files:active.files});
   composer=createComposer({dropTarget:pane,attachments,mobile:compact.matches,empty,
-    onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:settings,onUnavailable:ui.showToast});
+    onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:()=>openSettings('providers'),onUnavailable:ui.showToast});
   quote=composerQuote(composer,active.quote,()=>{active.quote='';});
   bindChoices();
   const thinking=composer.root.querySelector('.ui-thinking-btn');
@@ -235,4 +235,5 @@ function renderChat() {
 }
 compact.addEventListener('change',()=>{active.files=attachments.files; renderList();renderChat();});
 renderList(); renderChat();
-if (params.has('settings')) settings();
+if (params.has('providers')) openSettings('providers');
+else if (params.has('settings')) settings();

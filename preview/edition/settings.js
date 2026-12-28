@@ -37,9 +37,11 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   const parents={providers:'models',system:'models',compress:'models',switcher:'workspace',project:'workspace',skills:'workspace',archive:'privacy',password:'security'};
   const groups=[['general'],['appearance','models','workspace'],['privacy','security'],['advanced']];
   const {page}=preview;
-  return function openSettings() {
+  return function openSettings(start) {
     const history=[];
-    let id=mobile.matches ? '' : 'general', railScroll=0, original;
+    const directoryStart=start==='providers';
+    let id=directoryStart?'providers':mobile.matches?'':'general', railScroll=0, original;
+    if(directoryStart) history.push({id:'models',scroll:0});
     let closeSettings,discardAvatar,isDirty;
     async function leave(proceed){
       if (!isDirty?.() || await confirmDiscard(chat.discardTitle)) proceed();
