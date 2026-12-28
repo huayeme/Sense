@@ -9,10 +9,11 @@ const gallery = read('../gallery.html');
 const shell = gallery.slice(gallery.indexOf('<script type="module">'),gallery.indexOf("if (params.has('home')"))
   .replace('// Insert provider preview',()=>read('../providers.js')
     .replace('// Insert connection preview',()=>read('../connection.js')))
-  .replace('// Insert settings preview',()=>read('../settings.js'));
+  .replace('// Insert settings preview',()=>read('settings.js'));
 const image = name=>'data:image/svg+xml;base64,'+Buffer.from(read(name)).toString('base64');
 const view = read('home.js').replaceAll('sense.svg',image('../../sense.svg')).replaceAll('horizon.svg',image('horizon.svg'));
-const page = `${assets}<style>${read('home.css')}</style></head><body>
+const page = `${assets}<style>${read('home.css')}
+${read('settings.css').replaceAll('horizon.svg',image('horizon.svg'))}</style></head><body>
 ${shell}
 {
 ${view}
