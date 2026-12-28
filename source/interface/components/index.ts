@@ -817,6 +817,8 @@ const MENU_MAX_WIDTH_RATIO = 1.6;
 
 export function openPopoverMenu<T extends MenuItem>(config: {
   trigger: HTMLElement; groups: {items: T[]; label?: string; dividerBefore?: boolean}[]; value?: string;
+  // Keep horizontal alignment on the trigger while clearing a larger control vertically.
+  verticalAnchor?: HTMLElement;
   searchable?: boolean; searchPlaceholder?: string; above?: boolean; onSelect(item: T): void;
 }) {
   const mobile = isMobile();
@@ -875,15 +877,17 @@ export function openPopoverMenu<T extends MenuItem>(config: {
     const centered = rect.left + (rect.width - width) / 2;
     menu.style.left = `${Math.max(start, Math.min(centered, start + available - width))}px`;
 
-    if (mobile) {
-      const top = (viewport?.offsetTop || 0) + margin;
-      const bottom = top + (viewport?.height || window.innerHeight) - 2 * margin;
-      const up = rect.top - gap - top;
-      const down = bottom - rect.bottom - gap;
-      menu.style.maxHeight = `${Math.min(Math.max(up, down, 0), (viewport?.height ?? window.innerHeight) * 0.55)}px`;
-      const height = menu.offsetHeight;
-      const placeUp = above ? up >= height : down < height;
-      menu.style.top = `${placeUp ? rect.top - gap - height : rect.bottom + gap}px`;
+    if (mobile || config.verticalAnchor) {
+      const anchor = config.verticalAnchor?.getBoundingClientRect() ?? rect;
+      const top = viewport?.offsetTop ?? 0;
+      const height = viewport?.height ?? window.innerHeight;
+      const up = anchor.top - gap - top - margin;
+      const down = top + height - margin - anchor.bottom - gap;
+      const space = Math.min(Math.max(up, down, 0), height * 0.55);
+      menu.style.maxHeight = mobile ? `${space}px` : `min(20rem, ${space}px)`;
+      const placedHeight = menu.getBoundingClientRect().height;
+      const placeUp = above ? up >= placedHeight : down < placedHeight;
+      menu.style.top = `${placeUp ? anchor.top - gap - placedHeight : anchor.bottom + gap}px`;
       return;
     }
     const h = menu.offsetHeight;

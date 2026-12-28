@@ -123,7 +123,7 @@ export function createComposer<M extends Choice, T extends Choice>({
     model.button.onclick = () => {
       if (!groups) return onConfigureModel();
       openPopoverMenu({ trigger: model.button, searchable: true, searchPlaceholder: i18n.chat.searchModels,
-        above: true, value: choice?.value, groups, onSelect: onChange });
+        verticalAnchor: root, above: true, value: choice?.value, groups, onSelect: onChange });
     };
     syncSend();
   }
@@ -137,7 +137,7 @@ export function createComposer<M extends Choice, T extends Choice>({
     thinking.badge.hidden = !unconfigured;
     thinking.label.textContent = current.label;
     thinking.button.onclick = () => openPopoverMenu({
-      trigger: thinking.button, above: true, value: current.value, groups: [{ items }], onSelect: onChange,
+      trigger: thinking.button, verticalAnchor: root, above: true, value: current.value, groups: [{ items }], onSelect: onChange,
     });
   }
 
