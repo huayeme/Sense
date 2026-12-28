@@ -180,3 +180,62 @@ export function spaceBar(step) {
   bar.style.width = `var(--sp-${step})`;
   return bar;
 }
+
+export function modelRow({title, identifier, badges, controls, features, limits, detail, unit, rates}) {
+  const name = box('pv-model-name', el('strong','t-heading',title));
+  if (identifier && identifier !== title) name.append(el('code','t-caption',identifier));
+  for (const badge of badges) name.append(el('span','ui-badge',badge));
+  const row = box('pv-model-row',
+    box('pv-card-head',name,box('pv-card-controls',...controls)),
+    box('pv-model-info',box('pv-model-features',...features),
+      box('pv-model-limits',...limits.map(item=>fact('pv-card-limit',item))),fact('pv-card-detail',detail)),
+    box('pv-model-pricing',el('span','t-caption',unit.label+' · '+unit.value),
+      box('pv-model-rates',...rates.map(item=>fact('pv-card-rate',item)))));
+  return box('pv-card-container',row);
+}
+
+export function phoneModel({name,subtitle,preferred,current,toggle,open,defaultText,currentText}) {
+  const title = box('pv-phone-title',el('span','t-heading',name));
+  for (const [active,glyph,label] of [[preferred,'star',defaultText],[current,'check',currentText]]) {
+    if (!active) continue;
+    const marker = el('span','pv-phone-mark');
+    marker.setAttribute('role','img');
+    marker.ariaLabel = marker.title = label;
+    marker.append(ui.iconEl(glyph));
+    title.append(marker);
+  }
+  const link = el('button','pv-phone-link');
+  link.type='button';
+  link.setAttribute('aria-haspopup','dialog');
+  link.append(box('pv-phone-copy',title,el('span','t-caption',subtitle)),ui.iconEl('chevronRight'));
+  link.onclick=open;
+  return box('pv-phone-item',link,toggle);
+}
+
+export function phoneComparison({name,states,toggle,open,features,limits,rates,unit}) {
+  const heading = box('pv-compare-heading',el('strong','t-heading',name),
+    ...states.map(text=>el('span','pv-compare-state',text)));
+  const link = el('button','pv-compare-link');
+  link.type='button';
+  link.setAttribute('aria-haspopup','dialog');
+  link.onclick=open;
+  link.append(heading,ui.iconEl('chevronRight'));
+  const info = box('pv-compare-info',box('pv-compare-abilities',...features),
+    box('pv-compare-limits',...limits.map(item=>fact('pv-compare-limit',item))),
+    box('pv-compare-cost',el('span','t-caption',unit),
+      box('pv-compare-prices',...rates.map(item=>fact('pv-compare-rate',item)))));
+  info.onclick=()=>{if(!window.getSelection()?.toString()) open();};
+  return box('pv-phone-item pv-compare',box('pv-compare-header',link,toggle),info);
+}
+
+export function modelLedger({name,states,toggle,open,features,limits,rates}) {
+  const heading = box('pv-ledger-name',el('strong','t-heading',name),
+    ...states.map(text=>el('span','pv-compare-state',text)));
+  const link = el('button','pv-ledger-open');
+  link.type='button';
+  link.setAttribute('aria-haspopup','dialog');
+  link.onclick=open;
+  link.append(heading,box('pv-ledger-features',...features),
+    box('pv-ledger-grid',...[...limits,...rates].map(item=>fact('pv-ledger-cell',item))));
+  return box('pv-phone-item pv-ledger',link,box('pv-ledger-toggle',toggle));
+}

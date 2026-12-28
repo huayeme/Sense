@@ -87,6 +87,8 @@ export const catalogText = {
   clearDefault: '停用后将清除默认模型设置。',
   providerDefined: '服务商默认',
   unsupported: '不支持',
+  addShort: '添加',
+  defaultShort: '默认',
   current: '当前模型',
   useForChat: '用于当前对话',
   unsetDefault: '取消默认',

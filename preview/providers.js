@@ -2,6 +2,12 @@
 section('models',i18n.settings.models,'settings');
 const preview = (() => {
   const page = chapter;
+  const design = new URLSearchParams(location.search).get('design');
+  const lean = design === 'b';
+  const phone = matchMedia('(max-width:730px)');
+  const handheld = () => phone.matches && !lean && design !== 'a';
+  const grouped = !['a','b','c','d'].includes(design);
+  if (['c','d','e'].includes(design)) document.documentElement.classList.add('focus-models');
   const directory = window.previewProviders;
   const authLabels = {apikey:i18n.providers.apiKey, local:catalogText.noKey, oauth:i18n.providers.oauthLabel};
   const authOptions = ['apikey','local'].map(value=>({value,label:authLabels[value]}));
@@ -93,13 +99,19 @@ const preview = (() => {
   }
 
   function connectionButton(p) {
+    if (lean || handheld()) return icon('settings',{label:i18n.providers.manageConnection,onClick:()=>openConnection(p)});
     return button(i18n.providers.manageConnection,{onClick:()=>openConnection(p)});
   }
 
   function renderCompact(p) {
-    const back = icon('arrowLeft',{label:catalogText.backToProviders,onClick:backToProviders});
+    const styled = grouped && handheld();
+    const back = icon(styled ? 'chevronLeft' : 'arrowLeft',{label:catalogText.backToProviders,onClick:backToProviders});
     const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
-    compact.replaceChildren(back,brandIcon(p.id, 'large'),heading,connectionButton(p));
+    if (styled) {
+      const manage = button(i18n.chat.manage,{icon:'settings',onClick:()=>openConnection(p)});
+      manage.ariaLabel=i18n.providers.manageConnection;
+      compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
+    } else compact.replaceChildren(back,brandIcon(p.id, 'large'),heading,connectionButton(p));
   }
 
   function selectProvider(p,q='') {
@@ -144,7 +156,13 @@ const preview = (() => {
     cancelLogin?.();
     const p = current;
     if (!p.connection) return openConnection(p);
+    const mobile = handheld();
     renderCompact(p);
+    const compare = mobile && grouped;
+    compact.classList.toggle('pv-ledger-nav',compare);
+    details.classList.toggle('pv-ledger-body',compare);
+    compact.classList.toggle('pv-phone-nav',mobile);
+    details.classList.toggle('pv-phone-body',mobile);
     const badge = statusBadge(status(p));
     const info = box('provider-heading',brandIcon(p.id, 'large'),el('h3','t-heading',p.name),badge);
     const actions = line();
@@ -170,11 +188,31 @@ const preview = (() => {
     }});
     filterButton.setAttribute('aria-pressed',String(filter !== 'all'));
     const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
-    if (p.protocol) toolbar.append(button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
+    if (mobile) search.root.classList.add('pv-phone-search');
+    if (compare) {
+      toolbar.replaceChildren(box('pv-ledger-search',search.root,filterButton));
+      if (p.protocol) {
+        const create = button(catalogText.addShort,{icon:'plus',onClick:()=>editModel(p)});
+        create.ariaLabel=i18n.providers.addModel;
+        toolbar.append(create);
+      }
+    } else if (mobile && p.protocol) toolbar.append(icon('plus',{label:i18n.providers.addModel,onClick:()=>editModel(p)}));
+    else if (p.protocol && lean) toolbar.append(icon('plus',{label:i18n.providers.addModel,onClick:()=>editModel(p)}));
+    else if (p.protocol) toolbar.append(button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
     const totals = caption(count(p));
     const activeFilter = button(filterNames[filter],{icon:'close',variant:'ghost',onClick:()=>setFilter('all')});
     const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
     const list = box('model-list');
+    if (mobile) {
+      list.classList.add('phone-results');
+      legend.classList.add('pv-phone-section');
+      if (compare) {
+        legend.classList.add('pv-ledger-meta');
+        legend.append(caption(catalogText.priceHeading(rateUnit)));
+        list.classList.add('ledger-results');
+        toolbar.classList.add('pv-ledger-tools');
+      } else legend.prepend(el('h3','t-section',galleryText.model));
+    }
     details.append(toolbar,legend,list);
     function renderList(keepPosition=false) {
       if (!keepPosition) listLimit = 24;
@@ -210,9 +248,52 @@ const preview = (() => {
         if (m.manual) controls.push(icon('edit',{label:catalogText.edit(m.name),onClick:()=>editModel(p,m)}));
         controls.push(toggle.root);
         const levels = m.thinking ? levelOptions(m).map(item=>item.label).join(i18n.ui.listSeparator) || catalogText.providerDefined : catalogText.unsupported;
+        if (mobile) {
+          const context = tokenLimit(catalogText.context,m.contextWindow);
+          const abilities = capabilitiesFor(m).map(key=>capabilityTypes[key][1]);
+          const open = () => ui.openModal({title:m.name,background,canClose:async()=>true,render(body,close){
+            const info = box('pv-phone-sheet');
+            const field = (label,value) => box('pv-phone-fact',el('span','t-body',label),el('span','t-value',value));
+            const max = tokenLimit(i18n.models.maxOutput,m.maxTokens);
+            info.append(el('code','pv-phone-id',m.id),field(i18n.models.capabilities,abilities.join(i18n.ui.listSeparator)),
+              field(context.label,context.value),field(max.label,max.value),field(i18n.chat.thinking,levels),
+              el('h3','t-section',catalogText.priceHeading(rateUnit)),
+              ...Object.entries(rateLabels).map(([key,label])=>field(label,String(m.cost[key] ?? i18n.ui.missing))));
+            const actions = box('pv-phone-actions');
+            const apply = change => { change(); close(); changed(); renderList(true); };
+            if (enabled) actions.append(
+              button(picked===m ? catalogText.current : catalogText.useForChat,{variant:'primary',disabled:picked===m,onClick:()=>apply(()=>{picked=m;})}),
+              button(preferred===m ? catalogText.unsetDefault : catalogText.setDefault,{onClick:()=>apply(()=>{preferred=preferred===m ? undefined : m;})}));
+            if (m.manual) actions.append(button(catalogText.edit(m.name),{variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
+            body.append(info,actions);
+          }});
+          const label = [context.value+' '+context.label,...abilities].join(i18n.ui.separator);
+          const item = design !== 'c' ? (compare ? modelLedger : phoneComparison)({
+            name:m.name,toggle:toggle.root,open,features:capabilitiesFor(m).map(capabilityIcon),
+            states:[preferred===m && catalogText.defaultShort,picked===m && catalogText.current].filter(Boolean),
+            limits:[context,tokenLimit(i18n.models.maxOutput,m.maxTokens)],unit:rateUnit,
+            rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
+          }) : phoneModel({name:m.name,subtitle:label,preferred:preferred===m,current:picked===m,
+            toggle:toggle.root,open,defaultText:i18n.settings.defaultModel,currentText:catalogText.current});
+          item.dataset.modelId=m.id;
+          list.append(item);
+          continue;
+        }
         const badges = m.manual ? [i18n.providers.manualModel] : [];
         const actions = [];
-        if (enabled) {
+        if (enabled && lean) {
+          controls.splice(-1,0,icon('moreHorizontal',{label:i18n.chat.more,onClick:event=>{
+            ui.openPopoverMenu({trigger:event.currentTarget,groups:[{items:[
+              {value:'use',label:picked===m ? catalogText.current : catalogText.useForChat,disabled:picked===m},
+              {value:'default',label:preferred===m ? catalogText.unsetDefault : catalogText.setDefault},
+            ]}],onSelect:({value})=>{
+              if (value==='use') picked=m;
+              else preferred=preferred===m ? undefined : m;
+              changed();
+              renderList(true);
+            }});
+          }}));
+        } else if (enabled) {
           const use = button(picked === m ? catalogText.current : catalogText.useForChat,{disabled:picked===m,onClick:()=>{
             picked = m;
             changed();
@@ -225,7 +306,7 @@ const preview = (() => {
           }});
           actions.push(use,save);
         }
-        const record = summaryCard({
+        const record = (lean ? modelRow : summaryCard)({
           title:m.name, identifier:m.id, badges, controls, actions,
           features:capabilitiesFor(m).map(key=>capabilityIcon(key)),
           limits:[tokenLimit(catalogText.context,m.contextWindow),tokenLimit(i18n.models.maxOutput,m.maxTokens)],
@@ -520,12 +601,17 @@ const preview = (() => {
     });
   }
 
+  if (design==='a' || lean || design==='c' || design==='d' || design==='e') {
+    current = directory.find(p=>p.id==='deepseek');
+    page.classList.add('show-models');
+  }
   renderRail();
   renderDetail();
+  phone.addEventListener('change',()=>{if (current.connection && !cancelLogin) renderDetail();});
   watchLayout(workspace,root=>{
     if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return 'Provider workspace exceeds the available width';
     for (const record of root.querySelectorAll('[data-model-id]')) {
-      if (record.querySelectorAll('.pv-card-rate').length!==4 || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
+      if ((!record.classList.contains('pv-phone-item') && record.querySelectorAll('.pv-card-rate').length!==4) || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
     }
   });
   return {directory,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count};
