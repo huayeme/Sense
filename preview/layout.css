@@ -102,17 +102,14 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
   .login-brand, .login-stage-nav { display:none; }
   .connection-flow.is-stage { padding:var(--sp-3) 0 var(--sp-4); overflow:visible; align-items:stretch; }
   .connection-flow.is-panel { padding:0 0 var(--sp-4); overflow:visible; }
-  .login-stage { max-width:none; }
+  .login-stage { max-width:26rem; margin-inline:auto; }
   .provider-name { flex:1; min-width:0; }
   .model-toolbar { flex-wrap:nowrap; gap:var(--sp-1); }
   .model-toolbar.ledger-tools { gap:var(--sp-2); }
   .model-toolbar > .search-slot { flex:1; }
   .model-list { flex:auto; max-height:max(18rem,calc(100dvh - var(--mast) - 12rem)); }
 }
-@container workspace (max-width:340px) {
-  .connection-callback-row { grid-template-columns:minmax(0,1fr); }
-  .callback-action { justify-self:end; }
-}
+
 .ledger-results { max-height:none; gap:var(--sp-3); overflow:visible; }
 
 /* The reading column follows available pane width, including with the rail closed. */
@@ -147,10 +144,11 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 }
 
 /* The directory keeps its own navigation inside settings. */
-.pref-scroll .provider-titlebar { justify-content:flex-end; margin:0; }
+.pref-scroll .provider-titlebar { display:none; }
 .pref-scroll #models { height:100%; }
 .pref-scroll .provider-workspace { height:max(26rem,100%); }
 @container workspace (max-width:730px) {
-  .pref-scroll .provider-titlebar { margin-bottom:8px; }
-  .pref-scroll .provider-workspace { height:auto; }
+  .pref-scroll .provider-workspace { height:100%; }
+  .pref-scroll .provider-choices,.pref-scroll .model-list { flex:1; max-height:none; overflow:auto; }
+  .pref-scroll .connection-flow { overflow:auto; }
 }

@@ -1,13 +1,12 @@
   // All state lives in this document.
-  function secretField(label, showLabel = true, placeholder = '') {
+  function secretField(label) {
     const password = ui.createPasswordInput({
-      placeholder,
       showLabel: authText.show(label),
       hideLabel: authText.hide(label),
     });
     const control = password.input;
     control.autocomplete = 'off';
-    return { ...ui.createField(password.root, { label, showLabel }), label, control, value: () => control.value.trim() };
+    return { ...ui.createField(password.root, { label, showLabel:true }), label, control, value: () => control.value.trim() };
   }
 
   function singleField(label, placeholder = label) {
@@ -109,9 +108,11 @@
     const removal = i18n.providers.removal(p.name, p.connection, keyName);
     function removeCredential() {
       const impact = p.models.includes(preferred) ? authText.defaultUnavailable : '';
+      const description = p.connection==='oauth' ? '保留模型设置，不撤销服务商授权。'
+        : p.connection==='local' ? '保留服务商和模型设置。' : '仅移除本机凭据，保留模型设置。';
       ui.openConfirmDialog({
         title: removal.title,
-        description: removal.description + impact,
+        description: description + impact,
         onConfirm() {
           p.connection = '';
           if (p.models.includes(picked)) picked = undefined;
@@ -130,7 +131,7 @@
       const backFn = onBack || leave;
       const backLabel = onBack === showManagement ? authText.backManagement : onBack ? authText.previous : catalogText.backToProviders;
       compact.replaceChildren(
-        icon('arrowLeft', { label: backLabel, onClick: backFn }),
+        icon('chevronLeft', { label: backLabel, onClick: backFn }),
         brandIcon(p.id, 'large'),
         box('provider-name', el('h3', 't-heading', p.name)),
       );
@@ -163,7 +164,7 @@
       const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
       const backFn = onBack || finish;
       compact.replaceChildren(
-        icon('arrowLeft', { label: authText.backModels, onClick: backFn }),
+        icon('chevronLeft', { label: authText.backModels, onClick: backFn }),
         brandIcon(p.id, 'large'),
         box('provider-name', el('h3', 't-heading', p.name), caption(status(p))),
       );
@@ -188,22 +189,20 @@
 
     // Credential / Cloud Steps
     function showKeyForm(methodName, secret, extraFields, onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
-      const total = (secret ? 1 : 0) + extraFields.length;
-      const multi = total > 1;
-      const entries = extraFields.map(label => (multi ? field(label) : singleField(label)));
-      if (secret) entries.unshift(secretField(methodName, multi, multi ? '' : methodName));
+      const entries = extraFields.map(label => field(label));
+      if (secret) entries.unshift(secretField(methodName));
       const submit = button(submitLabel, {
         variant: 'primary',
         onClick() {
           const missing = entries.find(entry => !entry.value());
-          if (missing) return missing.fail(authText.required(missing.label));
+          if (missing) return missing.fail(i18n.providers.keyRequired(missing.label));
           if (secret) {
             const value = entries[0].value();
             if (/^[!$]/.test(value)) return entries[0].fail(authText.invalidPrefix);
             if (/\s/.test(value)) return entries[0].fail(authText.whitespace);
             if (value === 'error') return entries[0].fail(authText.invalid(methodName));
           }
-          complete(methodName, submit);
+          complete(methodName===keyName ? 'apikey' : methodName, submit);
         },
       });
       entries.forEach((entry, i) => bindEnter(entry, submit, entries[i + 1]));
@@ -289,11 +288,8 @@
 
     function showCopyCodeAuth(onBack) {
       const authUrl = 'https://claude.ai/oauth/authorize?response_type=code&state=' + crypto.randomUUID().slice(0, 8);
-      const actionPair = box('login-action-pair',
-        button(authText.enterCode, { icon: 'edit', onClick: () => codeEntry.control.focus() }),
-        ui.createCopyButton(() => authUrl, { label: authText.copyLink, textButton: true }),
-      );
-      const codeEntry = secretField(authText.code, false, authText.code);
+      const copy = ui.createCopyButton(() => authUrl, { label: authText.copyLink, textButton: true });
+      const codeEntry = secretField(authText.code);
       const submitBtn = button(authText.submit, {
         variant: 'primary',
         onClick() {
@@ -304,7 +300,7 @@
         },
       });
       bindEnter(codeEntry, submitBtn);
-      renderStage([box('login-form', actionPair, codeEntry.root, submitBtn)], onBack);
+      renderStage([box('login-form', codeEntry.root, box('login-action-pair', copy, submitBtn))], onBack);
     }
 
     function showDeviceAuth(onBack, enterpriseDomain = '') {
@@ -376,7 +372,7 @@
       if (p.custom) {
         const reconnectBtn = button(catalogText.reconnect, { variant: 'primary', onClick: () => editProvider(p, true) });
         renderStage([box('login-form',
-          el('p', 't-caption pv-note', [p.protocol, p.endpoint].filter(Boolean).join(i18n.ui.separator)),
+          el('p', 't-caption pv-note', [protocolLabel(p), p.endpoint].filter(Boolean).join(i18n.ui.separator)),
           reconnectBtn,
         )]);
         return;
@@ -402,8 +398,8 @@
       const rows = [];
       if (p.custom) {
         rows.push(
-          row(i18n.custom.protocol, el('span', 't-value', p.protocol || i18n.ui.missing)),
-          row(i18n.custom.endpoint, el('span', 't-value', p.endpoint || i18n.ui.missing)),
+          row(i18n.custom.protocol, el('span', 'pv-pref-value', protocolLabel(p) || i18n.ui.missing)),
+          row(i18n.custom.endpoint, el('span', 'pv-pref-value pv-pref-location', p.endpoint || i18n.ui.missing)),
         );
       }
 
@@ -412,35 +408,21 @@
         : isOAuth
           ? i18n.providers.relogin
           : i18n.providers.replaceCredential(keyName);
-      const updateBtn = button(updateLabel, {
-        icon: p.custom ? 'edit' : isOAuth ? 'refresh' : 'key',
-        onClick() {
-          if (p.custom) {
-            finish();
-            editProvider(p);
-          } else if (isOAuth) {
-            startOAuth(showManagement);
-          } else {
-            startCredentials(showManagement, i18n.prompts.save);
-          }
-        },
-      });
-      rows.push(row(p.custom ? authText.configuration : i18n.providers.authMethod, updateBtn));
-
+      rows.push(row(updateLabel,ui.iconEl('chevronRight'),{onClick(){
+        if (p.custom) {
+          finish();
+          editProvider(p);
+        } else if (isOAuth) startOAuth(showManagement);
+        else startCredentials(showManagement, i18n.prompts.save);
+      }}));
       if (!p.custom && hasOAuth && hasKey) {
-        const switchToOAuth = !isOAuth;
-        rows.push(row(authText.otherMethods, button(switchToOAuth ? authText.useAccount : authText.switchTo(keyName), {
-          onClick: () => (switchToOAuth ? startOAuth(showManagement) : startCredentials(showManagement, i18n.prompts.save)),
-        })));
+        rows.push(row(isOAuth ? authText.switchTo(keyName) : authText.useAccount,ui.iconEl('chevronRight'),{
+          onClick:()=>isOAuth ? startCredentials(showManagement, i18n.prompts.save) : startOAuth(showManagement),
+        }));
       }
-
-      rows.push(row(i18n.providers.connection, button(removal.action, {
-        icon: isOAuth || p.connection === 'local' ? 'logout' : 'trash',
-        variant: 'destructive',
-        onClick: removeCredential,
-      })));
-
-      const list = box('pv-row-list', ...rows);
+      const remove = row(removal.action,ui.iconEl(isOAuth || p.connection==='local' ? 'logout' : 'trash'),{onClick:removeCredential});
+      remove.classList.add('pv-pref-danger');
+      const list = box('pv-connection-actions',settingsPanel('',rows),settingsPanel('',[remove]));
       renderPanel(list, finish);
     }
 

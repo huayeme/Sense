@@ -24,7 +24,7 @@ compactScreen.addEventListener('change',syncScreen);
 </div>
 <script type="module">
 import { box, filteredSearch, messageActions, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
-  directoryItem, providerEntry, settingsHeader, settingsPanel, numberSetting, fieldSection, fieldGrid, deviceCode, waiting, iconText,
+  directoryItem, providerEntry, customProviderButton, settingsHeader, settingsPanel, numberSetting, fieldSection, fieldGrid, deviceCode, waiting, iconText,
   summaryCard, modelLedger, activityPanels, colorChip, spaceBar } from 'sense/preview';
 import { authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
 import * as ui from 'sense/components/index.ts';
@@ -321,7 +321,7 @@ chapter.append(preferences(),settingsPanel('Token 预算',[
 
 section('providers',galleryText.directory,'cpu');
 const field = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderProviders});
-const directory = ui.createSearchDirectory(i18n.settings.provider,ui.createSearchToolbar(field.root,button(catalogText.custom,{icon:'plus',onClick:()=>preview.editProvider()})));
+const directory = ui.createSearchDirectory(i18n.settings.provider,ui.createSearchToolbar(field.root,customProviderButton(catalogText.custom,()=>preview.editProvider())));
 function renderProviders() {
   const list = preview.matches(field.input.value);
   directory.results.replaceChildren(...list.slice(0,6).map(({provider:p,hit}) => {

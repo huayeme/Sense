@@ -1,6 +1,5 @@
 // All changes live only in this document. No credentials or network requests.
 function providerPreview(page,background) {
-  const phone = matchMedia('(max-width:730px)');
   const directory = window.previewProviders;
   const authLabels = {apikey:i18n.providers.apiKey, local:catalogText.noKey, oauth:i18n.providers.oauthLabel};
   const authOptions = ['apikey','local'].map(value=>({value,label:authLabels[value]}));
@@ -19,7 +18,7 @@ function providerPreview(page,background) {
     if (id === 'deepseek') provider.connection = 'apikey';
   }
 
-  let current = directory[0];
+  let current = directory.find(p=>p.connection) || directory[0];
   let preferred = directory.find(p=>p.id==='deepseek')?.models.find(m=>m.enabled), picked;
   let cancelLogin, listLimit = 24;
   let query = '', filter = 'all';
@@ -41,7 +40,7 @@ function providerPreview(page,background) {
         renderDetail();
       }}).root;
   }
-  const status = p => p.connection ? i18n.ui.withMeta(i18n.providers.statusOnline, authLabels[p.connection] ?? p.connection) : i18n.providers.statusOffline;
+  const status = p => p.connection ? i18n.ui.withMeta(i18n.providers.statusOnline, p.connection==='apikey' ? credentialLabel(p) : authLabels[p.connection] ?? p.connection) : i18n.providers.statusOffline;
   const count = p => p.connection ? catalogText.enabledCount(p.models.filter(m=>m.enabled).length, p.models.length) : loginMethods(p);
   const match = (item,q) => (item.name + ' ' + item.id).toLowerCase().includes(q.trim().toLowerCase());
   function matches(q) {
@@ -57,22 +56,30 @@ function providerPreview(page,background) {
   const details = box('provider-detail');
   const searchProviders = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderRail});
   const add = button(catalogText.custom,{icon:'plus',onClick:()=>editProvider()});
-  rail.append(searchProviders.root,choices,box('wide-only stretch',add));
-  const compact = box('provider-compact pv-provider-compact');
+
+  const compact = box('provider-compact pv-provider-compact pv-ledger-nav');
+  // Use the layout's container breakpoint, including when embedded in settings.
+  const compactLayout = () => getComputedStyle(compact).display === 'flex';
   const workspace = box('provider-workspace pv-split',rail,box('provider-main pv-pane',compact,details));
   const title = page.querySelector('h2');
-  title.classList.add('pv-provider-title');
-  const addCompact = button(catalogText.custom,{icon:'plus',variant:'ghost',onClick:()=>editProvider()});
-  page.append(box('provider-titlebar',title,box('narrow-only',addCompact)),workspace);
+  const addCompact = customProviderButton(catalogText.custom,()=>editProvider());
+  rail.append(box('provider-tools',box('search-slot',searchProviders.root),box('narrow-only',addCompact)),
+    choices,box('wide-only stretch',add));
+  page.append(box('provider-titlebar',title),workspace);
   const rateLabels = {input:catalogText.input,output:catalogText.output,cacheRead:i18n.models.cacheRead,cacheWrite:i18n.models.cacheWrite};
   const rateUnit = catalogText.unit;
-  const protocols = ['openai-completions','openai-responses','anthropic-messages','google-generative-ai',
-    'mistral-conversations','azure-openai-responses','bedrock-converse-stream','google-vertex'];
-
+  const protocolOptions = [
+    ['openai-completions','completions'],['openai-responses','responses'],['anthropic-messages','messages'],
+    ['google-generative-ai','googleGemini'],['mistral-conversations','mistral'],['azure-openai-responses','azure'],
+    ['bedrock-converse-stream','bedrock'],['google-vertex','vertex'],
+  ].map(([value,key])=>({value,label:i18n.providers[key]}));
+  const protocolLabel = p=>protocolOptions.find(item=>item.value===p.protocol)?.label || p.protocol;
+  let lastSearch;
   function renderRail() {
-    const q = searchProviders.input.value;
+    const q = searchProviders.input.value.trim();
     const list = matches(q);
-    const y = choices.scrollTop;
+    const y = q===lastSearch ? choices.scrollTop : 0;
+    lastSearch=q;
     choices.replaceChildren();
     for (const connected of [true,false]) {
       const group = list.filter(({provider})=>!!provider.connection === connected);
@@ -101,14 +108,11 @@ function providerPreview(page,background) {
   }
 
   function renderCompact(p) {
-    const styled = phone.matches;
-    const back = icon(styled ? 'chevronLeft' : 'arrowLeft',{label:catalogText.backToProviders,onClick:backToProviders});
+    const back = icon('chevronLeft',{label:catalogText.backToProviders,onClick:backToProviders});
     const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
-    if (styled) {
-      const manage = button(i18n.chat.manage,{variant:'ghost',icon:'settings',onClick:()=>openConnection(p)});
-      manage.ariaLabel=i18n.providers.manageConnection;
-      compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
-    } else compact.replaceChildren(back,brandIcon(p.id, 'large'),heading,connectionButton(p));
+    const manage = button(i18n.chat.manage,{variant:'ghost',icon:'settings',onClick:()=>openConnection(p)});
+    manage.ariaLabel=i18n.providers.manageConnection;
+    compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
   }
 
   function selectProvider(p,q='') {
@@ -150,21 +154,20 @@ function providerPreview(page,background) {
   }
   // Insert connection preview
 
+  let ledger;
   function renderDetail() {
     cancelLogin?.();
     const p = current;
     if (!p.connection) return openConnection(p);
-    const mobile = phone.matches;
+    const mobile = compactLayout();
+    ledger = mobile;
     renderCompact(p);
-    compact.classList.toggle('pv-ledger-nav',mobile);
     const badge = statusBadge(status(p));
     const info = box('provider-heading',brandIcon(p.id, 'large'),el('h3','t-heading',p.name),badge);
     const actions = line();
     actions.append(connectionButton(p));
     const header = box('provider-between provider-overview',info,actions);
     details.replaceChildren(header);
-    if (p.custom) details.append(box('provider-between',caption(p.protocol+i18n.ui.separator+p.endpoint),
-      button(catalogText.editProvider,{variant:'ghost',onClick:()=>editProvider(p)})));
 
     const search = ui.createSearchInput({
       label:catalogText.searchModels, placeholder:mobile ? i18n.chat.searchModels : catalogText.searchModels,
@@ -201,7 +204,7 @@ function providerPreview(page,background) {
     if (mobile) {
       list.classList.add('ledger-results');
       legend.classList.add('pv-ledger-meta');
-      legend.append(caption(catalogText.priceHeading(rateUnit)));
+      legend.append(caption(rateUnit));
     }
     details.append(toolbar,legend,list);
     function renderList(keepPosition=false) {
@@ -245,8 +248,9 @@ function providerPreview(page,background) {
             const info = box('pv-phone-sheet');
             const field = (label,value) => box('pv-phone-fact',el('span','t-body',label),el('span','t-value',value));
             const max = tokenLimit(i18n.models.maxOutput,m.maxTokens);
-            info.append(el('code','pv-phone-id',m.id),field(i18n.models.capabilities,abilities.join(i18n.ui.listSeparator)),
-              field(context.label,context.value),field(max.label,max.value),field(i18n.chat.thinking,levels),
+            if(m.id!==m.name) info.append(el('code','pv-phone-id',m.id));
+            info.append(field(i18n.models.capabilities,abilities.join(i18n.ui.listSeparator)),
+              field(context.label,context.hint),field(max.label,max.hint),field(i18n.chat.thinking,levels),
               el('h3','t-section',catalogText.priceHeading(rateUnit)),
               ...Object.entries(rateLabels).map(([key,label])=>field(label,String(m.cost[key] ?? i18n.ui.missing))));
             const actions = box('pv-phone-actions');
@@ -254,12 +258,12 @@ function providerPreview(page,background) {
             if (enabled) actions.append(
               button(picked===m ? catalogText.current : catalogText.useForChat,{variant:'primary',disabled:picked===m,onClick:()=>apply(()=>{picked=m;})}),
               button(preferred===m ? catalogText.unsetDefault : catalogText.setDefault,{onClick:()=>apply(()=>{preferred=preferred===m ? undefined : m;})}));
-            if (m.manual) actions.append(button(catalogText.edit(m.name),{variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
+            if (m.manual) actions.append(button(catalogText.editModel,{variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
             body.append(info,actions);
           }});
           const item = modelLedger({
             name:m.name,toggle:toggle.root,open,features:capabilitiesFor(m).map(capabilityIcon),
-            states:[preferred===m && catalogText.defaultShort,picked===m && catalogText.current].filter(Boolean),
+            states:[m.manual && i18n.providers.manualModel,preferred===m && catalogText.defaultShort,picked===m && catalogText.current].filter(Boolean),
             limits:[context,tokenLimit(i18n.models.maxOutput,m.maxTokens)],
             rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
           });
@@ -304,7 +308,7 @@ function providerPreview(page,background) {
   function tokenLimit(label,value) {
     const short = value >= 1_000_000 ? Number((value / 1_000_000).toFixed(2)) + 'M'
       : value >= 1000 ? Number((value / 1000).toFixed(1)) + 'K' : String(value);
-    return {label,value:short,hint:value.toLocaleString('en-US') + ' Tokens'};
+    return {label,value:short,hint:value.toLocaleString('en-US') + ' Token'};
   }
 
   function showDirectory(q='') {
@@ -340,27 +344,28 @@ function providerPreview(page,background) {
   }
   function modelForm(parent,provider,model,prefill=false) {
     const id = field(i18n.models.id,model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''));
-    const name = field(i18n.settings.displayName,model?.name,i18n.models.nameHint);
+    const name = field(i18n.settings.displayName,model?.name,'默认使用模型 ID');
     const context = field(catalogText.contextLimit,model?.contextWindow ?? 128000,'','numeric');
     const output = field(i18n.models.maxOutput,model?.maxTokens ?? 8192,'','numeric');
-    const image = ui.createSwitchRow(i18n.settings.image,{checked:model?.image});
+    const image = ui.createSwitchRow('支持图片',{checked:model?.image});
     const thinking = ui.createSwitchRow(catalogText.supportsThinking,{checked:model?.thinking});
     const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','','decimal')]);
-    parent.append(fieldGrid([id.root,name.root,context.root,output.root]),
-      fieldGrid([image.root,thinking.root]),el('span','t-label',catalogText.priceHeading(rateUnit)),
-      fieldGrid(rates.map(([,field])=>field.root),true));
+    parent.append(box('pv-model-fields',fieldGrid([id.root,name.root]),
+      fieldGrid([context.root,output.root]),fieldGrid([image.root,thinking.root]),
+      box('pv-model-prices',el('h4','t-section',catalogText.priceHeading(rateUnit)),
+        fieldGrid(rates.map(([,field])=>field.root),true))));
     return (batch=[]) => {
       if (batch.some(item=>item.id===id.value())) return id.fail(catalogText.duplicateModel);
       if (!id.value()) return id.fail(i18n.models.idRequired);
       if (/\s/.test(id.value())) return id.fail(catalogText.idWhitespace);
       if (provider?.models.some(m=>m!==model && m.id === id.value())) return id.fail(i18n.models.duplicateId);
       for (const f of [context,output]) {
-        if (!Number.isSafeInteger(Number(f.value())) || Number(f.value())<=0) return f.fail(i18n.models.positiveInteger);
+        if (!/^\d+$/.test(f.value()) || !Number.isSafeInteger(Number(f.value())) || Number(f.value())<=0) return f.fail(i18n.models.positiveInteger);
       }
       const cost = {};
       for (const [key,f] of rates) {
         if (!f.value()) continue;
-        if (!Number.isFinite(Number(f.value())) || Number(f.value())<0) return f.fail(i18n.models.nonNegativeNumber);
+        if (!/^(?:\d+\.?\d*|\.\d+)$/.test(f.value()) || !Number.isFinite(Number(f.value()))) return f.fail(i18n.models.nonNegativeNumber);
         cost[key] = Number(f.value());
       }
       return {id:id.value(),name:name.value() || id.value(),manual:true,image:image.input.checked,
@@ -374,6 +379,7 @@ function providerPreview(page,background) {
     ui.openModal({title,background,canClose:async()=>!dirty || new Promise(resolve=>ui.openConfirmDialog({
       title:i18n.chat.discardTitle,onConfirm:()=>resolve(true),onCancel:()=>resolve(false),
     })),render(body,close,cancel) {
+      body.classList.add('pv-editor');
       body.addEventListener('input',mark);
       render(body,close,cancel,mark);
     }});
@@ -381,13 +387,14 @@ function providerPreview(page,background) {
 
   function modelBatch(body,p,mark) {
     const entries = new Map();
-    const list = box('stack');
+    const list = box('stack pv-model-batch');
     const add = button(i18n.providers.anotherModel,{icon:'plus',onClick(){ append(); mark(); }});
     function update() {
       add.disabled = entries.size >= 100;
       let index = 1;
       for (const {title,remove} of entries.values()) {
-        title.textContent = catalogText.numberedModel(index++);
+        title.textContent = entries.size===1 ? '模型' : catalogText.numberedModel(index++);
+        title.parentElement.hidden = entries.size === 1 && !!p;
         remove.hidden = entries.size === 1;
       }
     }
@@ -400,7 +407,7 @@ function providerPreview(page,background) {
         mark();
         add.focus();
       }});
-      const section = box('stack',box('provider-between',title,remove));
+      const section = box('stack pv-model-block',box('provider-between',title,remove));
       const read = modelForm(section,p,undefined,!entries.size);
       entries.set(section,{title,remove,read});
       list.append(section);
@@ -424,10 +431,9 @@ function providerPreview(page,background) {
     editorModal(reconnect ? catalogText.reconnect : provider ? catalogText.editProvider : catalogText.custom,(body,close,cancel,mark)=>{
       const name = field(i18n.custom.providerName,provider?.name);
       const endpoint = field(i18n.custom.endpoint,provider?.endpoint,'','url');
-      let protocol = provider?.protocol || protocols[0];
+      let protocol = provider?.protocol || protocolOptions[0].value;
       let auth = provider?.auth || 'apikey';
       const config = fieldSection(catalogText.connection);
-      const labels = ['completions','responses','messages','googleGemini','mistral','azure','bedrock','vertex'];
       const key = secretField(i18n.providers.apiKey);
       const keyArea = box('stack');
       const warning = ui.createStatus('');
@@ -469,12 +475,12 @@ function providerPreview(page,background) {
         warning.textContent = connect && moved() && reset.length
           ? catalogText.resetCredentials(reset) : '';
         const editable = !keepHeaders || replace;
-        headers.replaceChildren(box('provider-between',el('span','t-label',i18n.providers.headers),...(editable ? [add] : [])),
+        headers.replaceChildren(...(editable ? [line(add)] : []),
           ...(keepHeaders ? [replaceSwitch.root] : []),...(editable ? [headerList] : []));
       }
       endpoint.control.addEventListener('input',sync);
       config.append(name.root,
-        row(i18n.custom.protocol,ui.createSelect({label:i18n.custom.protocol,options:protocols.map((value,i)=>({value,label:i18n.providers[labels[i]]})),
+        row(i18n.custom.protocol,ui.createSelect({label:i18n.custom.protocol,options:protocolOptions,
           value:protocol,onChange:v=>{protocol=v;mark();sync();}}).root),
         endpoint.root,warning,
         row(i18n.providers.authMethod,ui.createSegmented({label:i18n.providers.authMethod,options:authOptions,value:auth,
@@ -582,7 +588,12 @@ function providerPreview(page,background) {
 
   renderRail();
   renderDetail();
-  phone.addEventListener('change',()=>{if (current.connection && !cancelLogin) renderDetail();});
+  new ResizeObserver(([entry])=>{
+    if (!entry.contentRect.width || !current.connection || cancelLogin || ledger===compactLayout()) return;
+    const y=details.querySelector('.model-list')?.scrollTop || 0;
+    renderDetail();
+    details.querySelector('.model-list').scrollTop=y;
+  }).observe(page);
   watchLayout(workspace,root=>{
     if (root.scrollWidth>root.clientWidth || details.scrollWidth>details.clientWidth) return 'Provider workspace exceeds the available width';
     for (const record of root.querySelectorAll('[data-model-id]')) {
@@ -590,7 +601,7 @@ function providerPreview(page,background) {
     }
   });
   return {directory,page,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count,
-    get preferred(){return preferred;},
+    get preferred(){return directory.some(p=>p.connection && p.models.includes(preferred)) ? preferred : undefined;},
     setDefault(model){preferred=model;changed();renderDetail();},
     back(){
       if (!compact.clientWidth || !page.classList.contains('show-models')) return false;

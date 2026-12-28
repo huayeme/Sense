@@ -93,6 +93,12 @@ export function directoryItem({id, name, detail, onClick, selected, drilldown}) 
   return item;
 }
 
+export function customProviderButton(label, onClick) {
+  const add = button('自定义',{icon:'plus',onClick});
+  add.ariaLabel = label;
+  return add;
+}
+
 export function providerEntry(options) {
   const entry = ui.createProviderEntry(options);
   const [identity, status] = entry.children;
