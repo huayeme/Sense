@@ -405,9 +405,8 @@ function library(id, title, glyph, groups, draw) {
         .filter(node => node.getClientRects().length);
       const baseSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const invalid = glyphs.filter(node => {
-        const expected = node.closest('.pv-ledger-nav > .ui-icon-btn') ? baseSize * 1.5 : baseSize;
         const {width,height} = node.getBoundingClientRect();
-        return Math.abs(width - expected) > .5 || Math.abs(height - expected) > .5;
+        return Math.abs(width - baseSize) > .5 || Math.abs(height - baseSize) > .5;
       });
       if (invalid.length) console.warn('Unexpected icon size',invalid);
     });

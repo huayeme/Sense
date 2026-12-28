@@ -44,7 +44,7 @@
   --r-pill: 999px;
   --r-control: var(--r-md);
 
-  --icon-size: 16px;
+  --icon-size: 1rem;
   --provider-icon-size: 16px;
   --provider-icon-lg: 24px;
   --icon-surface: 28px;

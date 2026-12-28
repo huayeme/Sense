@@ -23,9 +23,6 @@
   --r-card: var(--r-xl);
   --inset-detail: var(--sp-8);
   --inset-group: var(--sp-4);
-  --icon-size: 1rem;
-  --icon-nav: 1.25rem;
-  --icon-back: 1.5rem;
   --h-md: 2rem;
   --h-access: var(--h-md);
   --icon-surface: var(--h-md);
@@ -177,7 +174,7 @@ html[data-mobile] :is(.ui-field-label, .ui-row:has(.ui-input,.ui-textarea) .ui-r
 .ui-btn[data-loading="true"] .ui-spinner { position: absolute; inset: 0; margin: auto; }
 .ui-btn[data-loading="true"][data-leading]::before,
 .ui-btn[data-loading="true"][data-trailing]::after { content: ''; flex: none; width: var(--icon-size); }
-.ui-spinner { width: var(--icon-size); height: var(--icon-size); border-width: 2px; }
+.ui-spinner { border-width: 2px; }
 /* Inputs created on a phone keep their label wrapper after resizing to desktop. */
 :is(.ui-search,.ui-input-wrap) > .ui-input-target { display:flex; flex:1; min-width:0; }
 /* One search surface: clear and filter own separate trailing hit areas. */
@@ -655,7 +652,7 @@ html[data-mobile] .pv-choice { min-height:3.25rem; }
 }
 .pv-ledger-nav { padding-block:var(--sp-1); margin-inline:calc(-1 * var(--sp-edge)) 0; gap:var(--sp-compact); }
 .pv-ledger-nav > .ui-icon-btn { margin-right:calc(var(--sp-edge) / -2); }
-.pv-ledger-nav > .ui-icon-btn .ui-icon { --icon-size:var(--icon-back); color:var(--fg-heading); }
+.pv-ledger-nav > .ui-icon-btn .ui-icon { color:var(--fg-heading); }
 .pv-ledger-nav .pv-logo-large { --provider-icon-size:1.875rem; }
 .pv-ledger-nav h3 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
 .pv-ledger-nav .t-caption, .pv-note, .pv-code-head > :first-child { overflow-wrap:anywhere; }
@@ -882,7 +879,7 @@ html[data-mobile] .pv-pref-links .pv-pref-entry + .pv-pref-entry::before {
 }
 .pv-settings .pv-pref-group > :is(.ui-row,.pv-pref-entry) + :is(.ui-row-link,.pv-pref-entry)::before { inset-inline:var(--inset-group); }
 html[data-mobile] .pv-pref-links .pv-pref-entry + .pv-pref-entry::before {
-  inset-inline:calc(var(--inset-group) + var(--icon-nav) + var(--sp-3)) var(--inset-group);
+  inset-inline:calc(var(--inset-group) + var(--icon-size) + var(--sp-3)) var(--inset-group);
 }
 :is(.pv-settings,html[data-mobile] .pv-pref-links) .pv-pref-group > :is(.pv-pref-entry,.ui-row-link) {
   border-radius:0;
@@ -922,7 +919,7 @@ html[data-mobile] {
   & .ui-modal:has(.pv-preferences) { width:100%; height:100%; border:none; border-radius:0; }
   & .pv-preferences { grid-template-columns:minmax(0,1fr); background:var(--bg-grouped); }
   & .pv-pref-rail { background:none; padding:0 var(--pad-panel-x) max(var(--sp-6),env(safe-area-inset-bottom)); border:none; }
-  & .pv-pref-rail { --search-inset:var(--inset-group); --icon-size:var(--icon-nav); --search-surface:var(--bg-search); }
+  & .pv-pref-rail { --search-inset:var(--inset-group); --search-surface:var(--bg-search); }
   & .pv-pref-heading { min-height:3.75rem; padding:env(safe-area-inset-top) 0 0 var(--inset-group); }
   & .pv-pref-heading .ui-icon-btn { display:inline-grid; }
 
@@ -937,7 +934,7 @@ html[data-mobile] {
   }
   & .pv-pref-entry { min-height:var(--h-settings-row); padding:var(--sp-2) var(--inset-group); gap:var(--sp-3); font-size:var(--fs-heading); line-height:var(--lh-heading); }
   & .pv-pref-entry:has(.pv-pref-identity) { padding-block:var(--sp-4); }
-  & .pv-pref-entry > .ui-icon:first-child { --icon-size:var(--icon-nav); color:var(--fg); }
+  & .pv-pref-entry > .ui-icon:first-child { color:var(--fg); }
   & .pv-pref-entry > .ui-avatar { width:44px; height:44px; font-size:var(--fs-nav); }
   & .pv-settings .pv-pref-entry { font-weight:var(--fw-regular); }
   & .pv-pref-identity strong { font-size:var(--fs-nav); }
@@ -947,8 +944,6 @@ html[data-mobile] {
     padding:env(safe-area-inset-top) var(--pad-panel-x) 0; gap:var(--sp-1); min-height:3.5rem;
   }
   & .pv-pref-bar h2 { text-align:center; overflow-wrap:anywhere; }
-  & :is(.pv-pref-heading,.pv-pref-bar) > .ui-icon-btn { --icon-size:var(--icon-nav); }
-  & .pv-pref-bar > .ui-icon-btn:first-child { --icon-size:var(--icon-back); }
   & .pv-pref-content { padding:var(--sp-2) var(--inset-detail) max(var(--sp-6),env(safe-area-inset-bottom)); gap:var(--sp-3); }
   & .pv-settings .ui-row-label { font-size:var(--fs-heading); line-height:var(--lh-heading); }
   & .pv-settings { --panel-edge:0px; }

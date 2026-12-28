@@ -96,8 +96,8 @@
   opacity: .86;
 }
 .ui-spinner {
-  width: 13px;
-  height: 13px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   flex: none;
   border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent);

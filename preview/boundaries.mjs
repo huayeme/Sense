@@ -19,6 +19,8 @@ export function checkBoundaries(page, layout, components) {
   if (/<style\b|\bstyle\s*=|\.style\b|setAttribute\(\s*['"]style['"]|<link[^>]+stylesheet/i.test(page)) {
     throw new Error('Inline page styles are not allowed');
   }
+  const sizes = components.replace(/\/\*[\s\S]*?\*\//g, '').match(/--icon-size\s*:/g);
+  if (sizes && sizes.length > 1) throw new Error('Components cannot override the global icon size');
   const selectors = components.split('{').slice(0,-1).map(block => block.slice(block.lastIndexOf('}') + 1));
   const reserved = new Set(selectors.join(' ').match(/[.#][a-zA-Z_][\w-]*/g));
   const css = layout.replace(/\/\*[\s\S]*?\*\//g, '');
