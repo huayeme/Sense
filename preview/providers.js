@@ -63,7 +63,7 @@ function providerPreview(page,background,getSelection) {
   const choices = box('provider-choices');
   const details = box('provider-detail');
   const searchProviders = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderRail});
-  const add = button(catalogText.custom,{icon:'plus',onClick:()=>editProvider()});
+  const add = button(catalogText.custom,{icon:'plus',onClick:()=>leaveConnection(()=>editProvider())});
 
   const compact = box('provider-compact pv-provider-compact pv-ledger-nav');
   // Use the layout's container breakpoint, including when embedded in settings.
@@ -95,7 +95,7 @@ function providerPreview(page,background,getSelection) {
       choices.append(el('span','t-label group-heading',(connected ? i18n.providers.statusOnline : i18n.providers.statusOffline) + i18n.ui.separator + group.length));
       for (const {provider:p,hit} of group) {
         choices.append(directoryItem({id:p.id,name:p.name,detail:hit?.name || count(p),
-          onClick:()=>selectProvider(p,hit ? q : ''),selected:p === current,drilldown:true}));
+          onClick:()=>leaveConnection(()=>selectProvider(p,hit ? q : '')),selected:p === current,drilldown:true}));
       }
     }
     if (!list.length) choices.append(ui.createEmptyState({title:catalogText.noResults}));
@@ -103,8 +103,14 @@ function providerPreview(page,background,getSelection) {
   }
 
   let directoryScroll = 0;
+  function hasCredentials() {
+    return !!cancelLogin && [...details.querySelectorAll('.connection-flow input')].some(input=>input.value);
+  }
+  async function leaveConnection(proceed) {
+    if (!hasCredentials() || await confirmDiscard(i18n.chat.discardTitle)) proceed();
+  }
   function backToProviders() {
-    cancelLogin?.();
+    if (cancelLogin) { cancelLogin(); details.replaceChildren(); ledger=undefined; }
     page.classList.remove('show-models');
     choices.scrollTop = directoryScroll;
     const item = choices.querySelector('[aria-current]');
@@ -615,9 +621,10 @@ function providerPreview(page,background,getSelection) {
     get preferred(){return directory.some(p=>p.connection && p.models.includes(preferred)) ? preferred : undefined;},
     setThinking(value){defaultThinking=value;changed();},
     setDefault(model){preferred=model;changed();renderDetail();},
+    hasCredentials,
     back(){
       if (connectionBack && details.clientWidth) connectionBack();
-      else if (compact.clientWidth) backToProviders();
+      else if (compact.clientWidth) leaveConnection(backToProviders);
       else return false;
       return true;
     },

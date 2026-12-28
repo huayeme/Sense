@@ -254,6 +254,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           }),row('模型',preview.defaultPicker(refresh)),choose('思考等级',prefs.thinking,levels,v=>{update('thinking',v);preview.setThinking(v);}));
           group('',entry('system'),entry('compress',prefs.autoCompress?'已开启':'已关闭'));
         } else if(id==='providers') {
+          isDirty=preview.hasCredentials;
           original={parent:page.parentNode,next:page.nextSibling};
           content.append(page);
           preview.resetNavigation(find.input.value.trim());
@@ -278,12 +279,15 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           const path=input('');
           const field=ui.createField(path,{label:w.path});
           isDirty=()=>!!path.value.trim();
-          content.append(settingsPanel(w.path,[field.root],action(w.switch,()=>{
+          const submit=action(w.switch,()=>{
             const dir=path.value.trim();if(!dir)return field.fail('请输入工作区路径');
             space=spaces.find(item=>item.path===dir) || {name:dir.split(/[\\/]/).filter(Boolean).pop()||dir,path:dir,trust:'block',prompt:'',skills:{}};
             if(!spaces.includes(space))spaces.push(space);
             returnToParent();
-          },'primary')));
+          },'primary');
+          submit.disabled=true;
+          path.oninput=()=>{submit.disabled=!isDirty();};
+          content.append(settingsPanel(w.path,[field.root],submit));
         } else if(id==='skills') {
           if(space.trust==='block'||!Object.keys(space.skills).length)content.append(ui.createEmptyState({icon:'plug',title:space.trust==='block'?w.untrusted:w.empty}));
           else group('',...Object.keys(space.skills).map(label=>ui.createSwitchRow(label,{checked:space.skills[label],onChange:v=>{space.skills[label]=v;}}).root));
@@ -296,7 +300,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           }}));
         } else if(id==='archive') {
           if(!archives.length) content.append(ui.createEmptyState({icon:'archive',title:'暂无已归档对话'}));
-          else group('',...archives.map((name,index)=>row(name,action('删除',()=>ui.openConfirmDialog({title:'删除对话？',description:'删除后无法恢复。',onConfirm:()=>{archives.splice(index,1);refresh();}}),'destructive'))));
+          else group('',...archives.map((name,index)=>row(name,action('删除',()=>ui.openConfirmDialog({title:'删除对话？',description:chat.deleteWarning(name),onConfirm:()=>{archives.splice(index,1);refresh();}}),'destructive'))));
         } else if(id==='security') {
           if(prefs.signedIn){
             group('',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),
@@ -312,7 +316,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             return {control,field};
           });
           isDirty=()=>fields.some(item=>item.control.value);
-          content.append(settingsPanel('',fields.map(item=>item.field.root),action(pr.save,()=>{
+          const submit=action(pr.save,()=>{
             const [old,next,repeat]=fields;
             if(!old.control.value)return old.field.fail('请输入当前密码');
             if(next.control.value.length<8)return next.field.fail('新密码至少需要 8 个字符');
@@ -320,7 +324,10 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             if(!repeat.control.value)return repeat.field.fail('请再次输入新密码');
             if(next.control.value!==repeat.control.value)return repeat.field.fail('两次输入的密码不一致');
             returnToParent();
-          },'primary')));
+          },'primary');
+          submit.disabled=true;
+          for(const {control} of fields) control.oninput=()=>{submit.disabled=fields.some(item=>!item.control.value);};
+          content.append(settingsPanel('',fields.map(item=>item.field.root),submit));
         } else if(id==='advanced') {
           group(s.thinkingBudget,...budgets.map(key=>count(key,levelNames[key])));
           group(s.connection,choose(s.transport,prefs.transport,transports,v=>update('transport',v)),

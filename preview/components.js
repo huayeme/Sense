@@ -133,16 +133,23 @@ export function settingsPanel(title, rows, submit) {
 export function numberSetting(label, value, minimum, onChange) {
   const control = Object.assign(ui.createInput(), {inputMode:'numeric', value:String(value)});
   const field = ui.createField(control, {label});
-  control.oninput = () => {
+  function validate() {
     const next = Number(control.value);
     if (!/^\d+$/.test(control.value) || !Number.isSafeInteger(next) || next < minimum) {
       field.setError(`请输入不小于 ${minimum} 的整数`);
       return;
     }
-    onChange(next);
+    return next;
+  }
+  control.oninput = validate;
+  control.onkeydown = event => {
+    if (event.key==='Enter' && !event.isComposing) control.blur();
   };
   control.onblur = () => {
-    if (!control.hasAttribute('aria-invalid')) control.value = String(Number(control.value));
+    const next=validate();
+    if (next===undefined) return;
+    control.value=String(next);
+    if (next!==value) {value=next;onChange(next);}
   };
   field.root.classList.add('pv-pref-number');
   const item = ui.createSettingRow(label, field.root);

@@ -124,8 +124,8 @@
     function renderStage(contentNodes, onBack) {
       stop();
       const wasActive = details.contains(document.activeElement) || compact.contains(document.activeElement);
-      const backFn = onBack || backToProviders;
-      connectionBack = onBack;
+      const backFn = () => leaveConnection(onBack || backToProviders);
+      connectionBack = onBack && backFn;
       const backLabel = onBack === showManagement ? authText.backManagement : onBack ? authText.previous : catalogText.backToProviders;
       compact.replaceChildren(
         icon('chevronLeft', { label: backLabel, onClick: backFn }),
@@ -135,7 +135,7 @@
 
       const topbar = box('login-stage-nav');
       if (onBack) {
-        topbar.append(icon('arrowLeft', { label: backLabel, onClick: onBack }));
+        topbar.append(icon('arrowLeft', { label: backLabel, onClick: backFn }));
       }
       const brand = box('login-brand',
         brandIcon(p.id, 'hero'),
@@ -148,9 +148,7 @@
       flow.scrollTop = 0;
       flow.onkeydown = event => {
         if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
-          if (onBack || compact.clientWidth) event.preventDefault();
-          if (onBack) onBack();
-          else if (compact.clientWidth) backToProviders();
+          if (onBack || compact.clientWidth) {event.preventDefault();backFn();}
         }
       };
       if (wasActive) stage.querySelector('input,button')?.focus({ preventScroll: true });
