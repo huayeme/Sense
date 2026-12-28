@@ -24,7 +24,7 @@ compactScreen.addEventListener('change',syncScreen);
 </div>
 <script type="module">
 import { box, filteredSearch, messageActions, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
-  directoryItem, providerEntry, settingsPanel, fieldSection, fieldGrid, deviceCode, waiting, iconText,
+  directoryItem, providerEntry, settingsHeader, settingsPanel, numberSetting, fieldSection, fieldGrid, deviceCode, waiting, iconText,
   summaryCard, modelLedger, activityPanels, colorChip, spaceBar } from 'sense/preview';
 import { authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
 import * as ui from 'sense/components/index.ts';
@@ -314,10 +314,12 @@ function preferences() {
   return settingsPanel(i18n.settings.reading, [row(i18n.settings.theme,ui.createSegmented({value:'light',options:themes}).root),
     ui.createSwitchRow(i18n.settings.greeting,{checked:true}).root,
     ui.createSwitchRow(i18n.settings.showThinking,{checked:false}).root,
+    numberSetting(i18n.settings.reserveTokens,16384,1,()=>{}),
+    numberSetting(i18n.settings.keepTokens,20000,1,()=>{}),
     row(i18n.settings.displayName,input('',galleryText.displayName),{compact:true}),
     row(i18n.prompts.system,button(i18n.custom.edit,{onClick:editor}))]);
 }
-chapter.append(box('pv-frame',preferences()));
+chapter.append(preferences());
 
 section('providers',galleryText.directory,'cpu');
 const field = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderProviders});

@@ -34,16 +34,13 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       const rail=el('nav','pv-pref-rail');
       rail.ariaLabel=chat.systemSettings;
       const links=box('pv-pref-links');
-      const railTitle=el('h2','','设置');railTitle.tabIndex=-1;
+      const dismiss={label:i18n.ui.closeTitle(chat.systemSettings),onClick:()=>closeSettings()};
+      const {root:railBar,heading:railTitle}=settingsHeader('设置',dismiss);
       const find=ui.createSearchInput({placeholder:s.searchSettings,label:s.searchSettings,onChange:()=>{railScroll=0;renderLinks();}});
-      const dismiss=()=>icon('close',{label:i18n.ui.closeTitle(chat.systemSettings),onClick:()=>closeSettings()});
-      rail.append(box('pv-pref-heading',railTitle,dismiss()),find.root,links);
-      const detail=box('pv-pref-detail');
+      rail.append(railBar,find.root,links);
+      const {root:bar,heading,back}=settingsHeader('',dismiss,{label:i18n.ui.back,onClick:goBack});
       const content=box('pref-scroll pv-pref-content');
-      const heading=el('h2','t-title');
-      heading.tabIndex=-1;
-      const back=icon('chevronLeft',{label:i18n.ui.back,onClick:goBack});
-      detail.append(box('pv-pref-bar',back,heading,dismiss()),content);
+      const detail=box('pv-pref-detail',bar,content);
       panel.append(rail,detail);
       body.append(panel);
       function releaseProviders(){
@@ -136,8 +133,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         }
       }
       function group(label,...items){
-        if (label) content.append(el('h3','pv-pref-caption',label));
-        content.append(box('pv-pref-group',...items));
+        content.append(settingsPanel(label,items));
       }
       const value=text=>el('span','pv-pref-value',text);
       const action=(label,run,variant='')=>button(label,{variant,onClick:run});
@@ -151,16 +147,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         return row(label,control.root);
       }
       function count(key,label=s[key],minimum=0){
-        const control=Object.assign(input('',String(prefs[key])),{inputMode:'numeric',ariaLabel:label});
-        const field=ui.createField(control);
-        control.oninput=()=>{
-          const n=Number(control.value);
-          if (!/^\d+$/.test(control.value)||!Number.isSafeInteger(n)||n<minimum) return field.setError(`请输入不小于 ${minimum} 的整数`);
-          prefs[key]=n;
-        };
-        control.onblur=()=>{control.value=String(prefs[key]);field.setError('');};
-        field.root.classList.add('pv-pref-number');
-        return row(label,field.root);
+        return numberSetting(label,prefs[key],minimum,next=>{prefs[key]=next;});
       }
       function refresh(){draw(content.scrollTop);}
       function renderPage(){
@@ -186,8 +173,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             onChange(prefs,'profile');renderLinks();toast(s.nameUpdated);
           }
           name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save();};
-          group(s.profile,row(s.avatar,avatarActions),row(s.displayName,field.root));
-          content.append(box('pv-pref-end',action(pr.save,save,'primary')));
+          content.append(settingsPanel(s.profile,[row(s.avatar,avatarActions),row(s.displayName,field.root)],
+            action(pr.save,save,'primary')));
         } else if(id==='appearance') {
           group(s.reading,choose(s.theme,getTheme(),['system','light','dark'].map(key=>[key,s[key]]),next=>{setTheme(next);renderLinks();},true),
             toggle('greeting'),toggle('showThinking'),choose(s.toolDetails,prefs.toolDetails,[['expanded',s.expanded],['collapsed',s.collapsed]],v=>update('toolDetails',v),true));
@@ -211,7 +198,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         } else if(id==='project'||id==='system') {
           const target=id==='project'?space:prefs,key=id==='project'?'prompt':'system';
           const editor=Object.assign(ui.createTextarea(),{rows:9,value:target[key],ariaLabel:pages[id][0],placeholder:'输入提示词'});
-          content.append(editor,box('pv-pref-end',action(pr.save,()=>{target[key]=editor.value;goBack();},'primary')));
+          content.append(settingsPanel('',[editor],action(pr.save,()=>{target[key]=editor.value;goBack();},'primary')));
         } else if(id==='workspace') {
           group(w.current,row(w.name,value(space.name)),row(w.directory,value(space.path)),
             choose(w.trustPolicy,space.trust,[['trust',w.trusted],['block',w.blocked]],v=>{space.trust=v;},true));
@@ -220,7 +207,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           group(w.favorites,...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>{space=item;goBack();}})));
           const path=input(w.enterPath);
           const field=ui.createField(path);
-          group(w.path,field.root,box('pv-pref-end',action(w.switch,()=>{
+          content.append(settingsPanel(w.path,[field.root],action(w.switch,()=>{
             const dir=path.value.trim();if(!dir)return field.fail(w.enterPath);
             space=spaces.find(item=>item.path===dir) || {name:dir.split('/').filter(Boolean).pop()||dir,path:dir,trust:'block',prompt:'',skills:{}};
             if(!spaces.includes(space))spaces.push(space);goBack();
@@ -241,14 +228,14 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         } else if(id==='security') {
           group(sec.sessions,choose(sec.duration,prefs.duration,['1','7','30','90','0'].map(n=>[n,n==='0'?sec.forever:sec.days(n)]),v=>update('duration',v)),row(sec.current,value(prefs.signedIn?'此设备 · 已登录':'已退出')));
           if(prefs.signedIn)group('',entry('password'),row(sec.logout,action('退出',()=>ui.openConfirmDialog({title:sec.logoutTitle,description:'仅结束当前预览会话，不影响实际登录状态。',onConfirm:()=>{prefs.signedIn=false;refresh();}}),'destructive')));
-          else group('',action('重新登录',()=>{prefs.signedIn=true;refresh();}));
+          else content.append(box('pv-pref-end',action('重新登录',()=>{prefs.signedIn=true;refresh();})));
         } else if(id==='password') {
           const fields=[sec.oldPassword,sec.newPassword,sec.confirm].map(label=>{
-            const control=Object.assign(input(label),{type:'password',autocomplete:'off',maxLength:128});
-            const field=ui.createField(control,{label,showLabel:true});content.append(field.root);return {control,field};
+            const control=Object.assign(input(''),{type:'password',autocomplete:'off',maxLength:128});
+            const field=ui.createField(control,{label,showLabel:true});
+            return {control,field};
           });
-          content.prepend(caption('仅模拟校验，请勿输入真实密码。'));
-          content.append(box('pv-pref-end',action(sec.update,()=>{
+          content.append(settingsPanel('仅模拟校验，请勿输入真实密码。',fields.map(item=>item.field.root),action(sec.update,()=>{
             const [old,next,repeat]=fields;
             if(!old.control.value)return old.field.fail('请输入当前密码');
             if(!/^[!-~]{8,128}$/.test(next.control.value))return next.field.fail(i18n.access.requirements);

@@ -100,12 +100,43 @@ export function providerEntry(options) {
   return entry;
 }
 
-export function settingsPanel(title, rows, actions) {
-  const panel = ui.createFormSection(title);
-  panel.classList.add('pv-settings');
-  panel.append(...rows);
-  if (actions) panel.append(ui.createActionBar({...actions, wrap:true}));
+export function settingsHeader(title, dismiss, backAction) {
+  const heading = el('h2', 't-title', title);
+  heading.tabIndex = -1;
+  const back = backAction && ui.createIconButton('chevronLeft', backAction);
+  const close = ui.createIconButton('close', dismiss);
+  const root = box(back ? 'pv-pref-bar' : 'pv-pref-heading', ...(back ? [back] : []), heading, close);
+  return {root, heading, back};
+}
+
+// The same group, field widths and action placement in settings and the gallery.
+export function settingsPanel(title, rows, submit) {
+  const panel = el('section', 'pv-settings');
+  if (title) panel.append(el('h3', 'pv-pref-caption', title));
+  panel.append(box('pv-pref-group', ...rows));
+  if (submit) panel.append(box('pv-pref-end', submit));
   return panel;
+}
+
+export function numberSetting(label, value, minimum, onChange) {
+  const control = Object.assign(ui.createInput(), {inputMode:'numeric', value:String(value)});
+  const field = ui.createField(control, {label});
+  control.oninput = () => {
+    const next = Number(control.value);
+    if (!/^\d+$/.test(control.value) || !Number.isSafeInteger(next) || next < minimum) {
+      field.setError(`请输入不小于 ${minimum} 的整数`);
+      return;
+    }
+    onChange(next);
+  };
+  control.onblur = () => {
+    if (!control.hasAttribute('aria-invalid')) control.value = String(Number(control.value));
+  };
+  field.root.classList.add('pv-pref-number');
+  const item = ui.createSettingRow(label, field.root);
+  const parts = label.match(/^(.+?)(（.+）| Token)$/);
+  if (parts) item.querySelector('.ui-row-label').replaceChildren(parts[1], el('span','pv-pref-unit',parts[2].trim()));
+  return item;
 }
 
 export function fieldSection(title) {
