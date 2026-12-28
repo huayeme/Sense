@@ -714,7 +714,7 @@ html[data-mobile] .ui-composer {
 .pv-pref-rail,.pv-pref-content { overflow:auto; overscroll-behavior:contain; min-width:0; }
 .pv-pref-rail { padding:0 var(--sp-4) var(--sp-6); background:var(--bg-subtle); border-inline-end:1px solid var(--border); }
 .pv-pref-heading,.pv-pref-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); min-height:72px; }
-.pv-pref-heading { padding-inline:8px 0; }
+.pv-pref-heading { padding-inline:var(--sp-2) 0; }
 .pv-pref-heading h2,.pv-pref-bar h2 { font-size:var(--fs-title); font-weight:var(--fw-semibold); line-height:var(--lh-title); margin:0; color:var(--fg-heading); outline:none; }
 .pv-pref-heading .ui-icon-btn,.pv-pref-rail .pv-pref-arrow,.pv-pref-rail .pv-pref-status { display:none; }
 .pv-pref-links { display:grid; gap:var(--sp-3); margin-top:var(--sp-4); }
@@ -735,6 +735,13 @@ html[data-mobile] .ui-composer {
 .pv-pref-bar h2 { flex:1; }
 .pv-pref-content { display:flex; flex-direction:column; gap:var(--sp-4); padding:var(--sp-1) var(--inset-detail) var(--inset-detail); flex:1; }
 .pv-pref-content > * { flex:none; min-width:0; }
+/* Keep the heading and ordinary forms on one reading column. */
+html:not([data-mobile]) .pv-preferences:not(.pv-pref-directory) {
+  --column-inset:max(var(--inset-detail), (100% - var(--w-setting-long)) / 2);
+  & .pv-pref-content { padding-inline:var(--column-inset); }
+  & .pv-pref-bar { padding-inline-start:var(--column-inset); }
+  & .pv-pref-bar:has(> button:first-child:not([hidden])) { padding-inline-start:calc(var(--column-inset) - var(--sp-3)); }
+}
 /* Panels respond to their own width, even inside the desktop dialog. */
 .pv-settings { --panel-edge:1px; container:preferences / inline-size; min-width:0; }
 .pv-pref-caption { margin:0 0 var(--sp-2); padding-inline:var(--inset-group); font-size:var(--fs-detail); line-height:var(--lh-body); font-weight:var(--fw-medium); color:var(--fg-secondary); }
@@ -778,8 +785,13 @@ html[data-mobile] .ui-composer {
 .pv-settings .ui-row-control > .pv-pref-number { display:contents; }
 .pv-settings .pv-pref-number > .ui-field-error { grid-column:1/-1; justify-self:end; }
 .pv-settings .pv-pref-number > .ui-input-target { max-width:100%; }
-.pv-settings .pv-pref-group:has(> .ui-field,> .ui-textarea) { display:grid; gap:var(--sp-3); padding-block:var(--sp-4); }
-.pv-settings .pv-pref-group > .ui-textarea { display:block; }
+.pv-settings .pv-pref-group:has(> .ui-field) { display:grid; gap:var(--sp-3); padding-block:var(--sp-4); }
+.pv-document { display:flex; flex-direction:column; min-height:10rem; }
+.pv-pref-content > .pv-document { flex:1; }
+.pv-document > .ui-textarea { flex:1; resize:none; background:var(--bg-panel); border-color:var(--border); padding:var(--inset-group); }
+.pv-document > .pv-pref-end { padding-inline:0; }
+.pv-pref-content :is(.ui-row,.pv-pref-caption):focus { outline:2px solid var(--focus-color); outline-offset:-2px; }
+.pv-settings .pv-pref-number .ui-input:enabled:not(:focus,:hover,[aria-invalid=true]) { background:transparent; border-color:var(--border); }
 .pv-settings .pv-pref-group > .ui-field:has(.ui-field-label) {
   display:grid; grid-template-columns:minmax(0,1fr) minmax(0,var(--w-setting-control));
   align-items:center; gap:var(--sp-1) var(--sp-4);
@@ -788,7 +800,9 @@ html[data-mobile] .ui-composer {
 .pv-pref-end { display:flex; justify-content:flex-end; gap:var(--sp-2); }
 .pv-settings > .pv-pref-end { margin-top:var(--sp-4); }
 .pv-pref-end .ui-btn { min-width:5rem; }
-.pv-pref-end .ui-btn.primary:disabled { background:var(--bg-button-disabled); border:1px solid var(--border); }
+.pv-pref-end .ui-btn.primary:disabled {
+  background:color-mix(in srgb,var(--fg) 9%,var(--bg-grouped)); border:1px solid var(--border); color:var(--fg-muted); opacity:1;
+}
 /* A single inset rule belongs to the following row, never to the outside edge. */
 .pv-settings .pv-pref-group > :is(.ui-row,.pv-pref-entry) + :is(.ui-row,.pv-pref-entry),
 html[data-mobile] .pv-pref-links .pv-pref-entry + .pv-pref-entry { position:relative; }
@@ -806,10 +820,20 @@ html[data-mobile] .pv-pref-links .pv-pref-entry + .pv-pref-entry::before {
   &:last-child { border-end-start-radius:var(--r-group); border-end-end-radius:var(--r-group); }
 }
 @container preferences (width >= 560px) {
-  .pv-settings > .pv-pref-end { padding-inline:calc(var(--inset-group) + var(--panel-edge)); }
+  .pv-settings:not(.pv-document) > .pv-pref-end { padding-inline:calc(var(--inset-group) + var(--panel-edge)); }
+}
+@container preferences (width < 18rem) {
+  .pv-settings .pv-pref-group > .ui-row:has(.ui-select-trigger) {
+    flex-direction:column; align-items:stretch; gap:var(--sp-2); padding-block:var(--sp-3);
+    & > .ui-row-control, & .ui-select-trigger { width:100%; max-width:100%; }
+  }
 }
 @container preferences (width < 560px) {
-  .pv-settings .pv-pref-group > .ui-row:has(.ui-select-trigger,.ui-segmented,.ui-input:not([inputmode=numeric])) {
+  .pv-settings .pv-pref-group > .ui-row:has(.ui-avatar) {
+    flex-direction:column; align-items:stretch; gap:var(--sp-2); padding-block:var(--sp-3);
+    & .ui-row-control { max-width:100%; justify-content:start; flex-wrap:wrap; }
+  }
+  .pv-settings .pv-pref-group > .ui-row:has(.ui-segmented,.ui-input:not([inputmode=numeric])) {
     flex-direction:column; align-items:stretch; gap:var(--sp-2); padding-block:var(--sp-3);
     & > .ui-row-control, & > .ui-row-control > * { width:100%; max-width:100%; }
   }
@@ -832,7 +856,8 @@ html[data-mobile] {
   & .ui-modal:has(.pv-preferences) { width:100%; height:100%; border:none; border-radius:0; }
   & .pv-preferences { grid-template-columns:minmax(0,1fr); background:var(--bg-grouped); }
   & .pv-pref-rail { background:none; padding:0 var(--pad-panel-x) max(var(--sp-6),env(safe-area-inset-bottom)); border:none; }
-  & .pv-pref-heading { min-height:4.5rem; padding:env(safe-area-inset-top) 0 0 var(--inset-group); }
+  & .pv-pref-rail { --search-inset:var(--inset-group); --icon-size:var(--icon-nav); }
+  & .pv-pref-heading { min-height:4.5rem; padding:env(safe-area-inset-top) 0 0 calc(var(--search-inset) + var(--icon-size) + var(--sp-2)); }
   & .pv-pref-heading .ui-icon-btn { display:inline-grid; }
   & .pv-pref-rail .ui-search .ui-input { background:var(--bg-search); }
   & .pv-pref-rail .pv-pref-arrow { display:inline-grid; }

@@ -125,7 +125,10 @@ export function settingsHeader(title, dismiss, backAction) {
 export function settingsPanel(title, rows, submit) {
   const panel = el('section', 'pv-settings');
   if (title) panel.append(el('h3', 'pv-pref-caption', title));
-  panel.append(box('pv-pref-group', ...rows));
+  if (rows.length===1 && rows[0].matches('textarea')) {
+    panel.classList.add('pv-document');
+    panel.append(rows[0]);
+  } else panel.append(box('pv-pref-group', ...rows));
   if (submit) panel.append(box('pv-pref-end', submit));
   return panel;
 }

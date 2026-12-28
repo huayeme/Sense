@@ -170,11 +170,41 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       }
       function locate(){
         const query=find.input.value.trim().toLowerCase();
-        if(!query || id==='providers')return;
-        const labels=[...content.querySelectorAll('.ui-row-label,.ui-field-label,.pv-pref-caption,.pv-pref-label,.pv-pref-value,.ui-row-desc')]
-          .filter(node=>node.getClientRects().length);
-        const hit=labels.find(node=>node.innerText.toLowerCase()===query) || labels.find(node=>node.innerText.toLowerCase().includes(query));
-        hit?.scrollIntoView({block:'center',container:'nearest'});
+        if(!query)return;
+        // Index aliases alongside the actual labels, without changing the user's settings.
+        const aliases={
+          [s.theme]:[labels.theme,s.light,s.dark,s.system], [s.toolDetails]:[labels.toolDetails,s.expanded,s.collapsed],
+          [s.provider]:[s.defaultProvider], '模型':[s.defaultModel,preview.preferred?.name],
+          '思考等级':[s.defaultThinking,s.modelDefault], [s.reserveTokens]:[labels.reserveTokens],
+          [s.displayName]:[profile.displayName], [w.trustPolicy]:[w.trusted,w.blocked],
+          [s.transport]:transports.map(([,name])=>name), [s.warmup]:warmups.map(([,name])=>name),
+          [sec.duration]:durations.map(([,name])=>name),
+        };
+        const rows=[...content.querySelectorAll('.ui-row,.pv-pref-entry,.pv-pref-group > .ui-field,.pv-pref-caption')];
+        const ranked=rows.map(node=>{
+          const title=node.querySelector('.ui-row-label,.ui-field-label,.pv-pref-label')?.textContent || node.textContent;
+          const terms=[title,...(aliases[title]||[]),node.innerText].filter(Boolean).map(text=>text.toLowerCase());
+          return {node,rank:terms.includes(query)?2:terms.some(text=>text.includes(query))?1:0};
+        });
+        let target=ranked.sort((a,b)=>b.rank-a.rank).find(item=>item.rank)?.node;
+        if(id==='providers') {
+          const buttons=[...page.querySelectorAll('button')].filter(node=>node.getClientRects().length);
+          target=buttons.find(node=>[node.ariaLabel,node.innerText].some(text=>text?.toLowerCase()===query))
+            || (preview.matches(query).length && page.querySelector('.provider-choices .pv-drilldown'))
+            || page.querySelector('.provider-tools input');
+        }
+        if(target?.matches('.pv-pref-caption')) target=target.nextElementSibling;
+        if(target?.matches('.pv-pref-group')) target=target.querySelector('.ui-row,.ui-field') || target;
+        if(target && !target.getClientRects().length) target=content.querySelector('.ui-row-switch');
+        if(!target) target=content.querySelector('textarea');
+        if(!target)return;
+        const focusable='button:enabled,input:enabled:not([type=file]),textarea';
+        const control=target.matches(focusable)?target:id==='archive'?null:
+          [...target.querySelectorAll(focusable)].find(node=>node.innerText.toLowerCase()===query)
+          || target.querySelector('[aria-checked=true]') || target.querySelector(focusable);
+        if(!control)target.tabIndex=-1;
+        (control||target).focus({preventScroll:true});
+        target.scrollIntoView({block:'center',container:'nearest'});
       }
       function group(label,...items){
         content.append(settingsPanel(label,items));
@@ -300,7 +330,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           }}));
         } else if(id==='archive') {
           if(!archives.length) content.append(ui.createEmptyState({icon:'archive',title:'暂无已归档对话'}));
-          else group('',...archives.map((name,index)=>row(name,action('删除',()=>ui.openConfirmDialog({title:'删除对话？',description:chat.deleteWarning(name),onConfirm:()=>{archives.splice(index,1);refresh();}}),'destructive'))));
+          else group('',...archives.map((name,index)=>row(name,icon('trash',{label:chat.deleteChat+' · '+name,onClick:()=>ui.openConfirmDialog({title:chat.deleteTitle,description:chat.deleteWarning(name),onConfirm:()=>{archives.splice(index,1);refresh();}})}))));
         } else if(id==='security') {
           if(prefs.signedIn){
             group('',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),
