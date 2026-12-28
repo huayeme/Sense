@@ -287,7 +287,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           isDirty=preview.hasCredentials;
           original={parent:page.parentNode,next:page.nextSibling};
           content.append(page);
-          preview.resetNavigation(find.input.value.trim());
+          preview.resetNavigation(find.input.value.trim(),name=>{heading.textContent=name || pages.providers[0];});
         } else if(id==='compress') {
           const budget=settingsPanel('Token 预算',[count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1)]);
           group('',toggle('autoCompress',budget));

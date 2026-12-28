@@ -69,6 +69,10 @@ function providerPreview(page,background,getSelection) {
   // Use the layout's container breakpoint, including when embedded in settings.
   const compactLayout = () => getComputedStyle(compact).display === 'flex';
   const workspace = box('provider-workspace pv-split',rail,box('provider-main pv-pane',compact,details));
+  let setHeading;
+  function syncHeading(){
+    setHeading?.(compactLayout() && page.classList.contains('show-models') ? current.name : '');
+  }
   const title = page.querySelector('h2');
   const addCompact = customProviderButton(catalogText.custom,()=>editProvider());
   rail.append(box('provider-tools',box('search-slot',searchProviders.root),box('narrow-only',addCompact)),
@@ -112,6 +116,7 @@ function providerPreview(page,background,getSelection) {
   function backToProviders() {
     if (cancelLogin) { cancelLogin(); details.replaceChildren(); ledger=undefined; }
     page.classList.remove('show-models');
+    syncHeading();
     choices.scrollTop = directoryScroll;
     const item = choices.querySelector('[aria-current]');
     (item || searchProviders.input).focus({preventScroll:true});
@@ -124,7 +129,7 @@ function providerPreview(page,background,getSelection) {
 
   function renderCompact(p) {
     const back = icon('chevronLeft',{label:catalogText.backToProviders,onClick:backToProviders});
-    const heading = box('provider-name',el('h3','t-heading',p.name),caption(status(p)));
+    const heading = box('provider-name',...(setHeading?[]:[el('h3','t-heading',p.name)]),caption(status(p)));
     const manage = button(i18n.chat.manage,{variant:'ghost',icon:'settings',onClick:()=>openConnection(p)});
     manage.ariaLabel=i18n.providers.manageConnection;
     compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
@@ -137,6 +142,7 @@ function providerPreview(page,background,getSelection) {
     query = q;
     filter = 'all';
     page.classList.add('show-models');
+    syncHeading();
     renderRail();
     renderDetail();
     if (compact.clientWidth) {
@@ -605,7 +611,9 @@ function providerPreview(page,background,getSelection) {
   renderRail();
   renderDetail();
   new ResizeObserver(([entry])=>{
-    if (!entry.contentRect.width || cancelLogin) return;
+    if (!entry.contentRect.width) return;
+    syncHeading();
+    if (cancelLogin) return;
     if (!current.connection) {
       if(!compactLayout()) renderDetail();
       return;
@@ -632,7 +640,9 @@ function providerPreview(page,background,getSelection) {
       else return false;
       return true;
     },
-    resetNavigation(search=''){
+    resetNavigation(search='',onTitle){
+      setHeading=onTitle;
+      workspace.classList.toggle('pv-embedded',!!setHeading);
       page.classList.remove('show-models');
       const first=search && matches(search)[0];
       if(first)current=first.provider;

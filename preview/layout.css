@@ -154,12 +154,13 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
 .home-body:not(.empty-mode) { padding-block:clamp(var(--sp-2),10dvh - 2rem,var(--sp-5)); }
 
 /* The directory keeps its own navigation inside settings. */
+.pref-scroll .login-stage { margin-top:auto; margin-bottom:auto; flex:none; }
 .pref-scroll .provider-titlebar, .pref-scroll .login-stage-nav { display:none; }
 .pref-scroll #models { height:100%; }
 .pref-scroll .provider-workspace { height:100%; }
 .pref-scroll .provider-rail, .pref-scroll .provider-main { overflow:auto; }
 @container workspace (width > 730px) {
-  .pref-scroll .connection-flow.is-stage { padding-block:clamp(1rem,7dvh,4rem) var(--sp-5); }
+  .pref-scroll .connection-flow.is-stage { padding-block:var(--sp-5); }
 }
 @container workspace (max-width:730px) {
   .pref-scroll .provider-choices,.pref-scroll .model-list { flex:1; max-height:none; overflow:auto; }

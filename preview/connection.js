@@ -137,11 +137,11 @@
       if (onBack) {
         topbar.append(icon('arrowLeft', { label: backLabel, onClick: backFn }));
       }
-      const brand = box('login-brand',
+      const brand = box('login-brand pv-login-brand',
         brandIcon(p.id, 'hero'),
         el('h3', 't-title', p.name),
       );
-      const stage = box('login-stage', brand, ...contentNodes);
+      const stage = box('login-stage pv-login-stage', brand, ...contentNodes);
       flow.className = 'connection-flow is-stage';
       flow.replaceChildren(topbar, stage);
       details.replaceChildren(flow);
@@ -162,7 +162,7 @@
       compact.replaceChildren(
         icon('chevronLeft', { label: authText.backModels, onClick: backFn }),
         brandIcon(p.id, 'large'),
-        box('provider-name', el('h3', 't-heading', p.name), caption(status(p))),
+        box('provider-name', el('h3', 't-heading', setHeading ? i18n.providers.manageConnection : p.name), caption(status(p))),
       );
 
       const badge = statusBadge(status(p));
