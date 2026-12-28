@@ -181,6 +181,7 @@ html[data-mobile] :is(.ui-field-label, .ui-row:has(.ui-input,.ui-textarea) .ui-r
 /* One search surface: clear and filter own separate trailing hit areas. */
 .ui-search { min-width:0; --search-tail:0px; }
 .ui-search-icon { left:var(--search-inset); }
+.ui-search-modal :is(.ui-search-group-title,.ui-search-item) { padding-inline-start:var(--search-inset); }
 .ui-search .ui-input {
   background:var(--search-surface,var(--bg-control));
   padding-inline:calc(var(--search-inset) + var(--icon-size) + var(--sp-2) - 1px)
@@ -395,7 +396,7 @@ html[data-mobile] .pv-embedded {
   .pv-embedded .pv-login-brand h3 { display:none; }
   .pv-split { border:none; border-radius:0; background:transparent; }
   .pv-rail, .pv-pane { padding:0; border:0; }
-  .pv-drilldown { min-height:3.5rem; gap:var(--sp-3); }
+  .pv-drilldown { min-height:3.5rem; gap:var(--sp-3); padding-inline-end:var(--inset-group); }
   .pv-drilldown .ui-provider-icon { --provider-icon-size:1.5rem; }
   .pv-drilldown .ui-search-item-title { font-size:var(--fs-heading); line-height:var(--lh-heading); }
   .pv-drilldown .pv-trailing { display:inline-grid; }
@@ -677,7 +678,7 @@ html .ui-topbar.ui-topbar-chat .t-heading { font-weight:var(--fw-medium); }
 .pv-profile { border-top:1px solid var(--hairline); }
 .pv-user-name { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pv-session-group { padding:var(--sp-3) var(--sp-3) var(--sp-1); color:var(--fg-muted); font-size:var(--fs-caption); }
-html .pv-sessions .ui-session-row { flex:none; padding-inline:var(--sp-3) 0; }
+html .pv-sessions .ui-session-row { flex:none; padding-inline:var(--sp-3) var(--sp-1); }
 .pv-sessions .ui-session-main { flex-direction:row; align-items:center; gap:var(--sp-2); }
 .pv-sessions .ui-session-title { flex:1; min-width:0; }
 .pv-sessions .t-meta { flex:none; white-space:nowrap; }
@@ -780,7 +781,7 @@ html[data-mobile] .ui-composer {
 .ui-modal-subpage-body:has(> .pv-preferences) { padding:0; overflow:hidden; }
 .pv-preferences { height:100%; display:grid; grid-template-columns:15rem minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
 .pv-pref-rail,.pv-pref-content { overflow:auto; overscroll-behavior:contain; min-width:0; }
-.pv-pref-rail { padding:0 var(--sp-4) var(--sp-6); background:var(--bg-subtle); border-inline-end:1px solid var(--border); }
+.pv-pref-rail { --search-inset:var(--sp-3); padding:0 var(--sp-4) var(--sp-6); background:var(--bg-subtle); border-inline-end:1px solid var(--border); }
 .pv-pref-heading,.pv-pref-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); min-height:72px; }
 .pv-pref-heading { padding-inline:var(--sp-2) 0; }
 .pv-pref-heading h2,.pv-pref-bar h2 { font-size:var(--fs-title); font-weight:var(--fw-semibold); line-height:var(--lh-title); margin:0; color:var(--fg-heading); outline:none; }
@@ -827,6 +828,9 @@ html:not([data-mobile]) .pv-preferences:not(.pv-pref-directory) {
 }
 .pv-settings .ui-row-control { min-width:0; max-width:65%; flex-wrap:wrap; justify-content:flex-end; }
 .pv-settings .ui-row-control > * { max-width:100%; }
+/* Align the glyph with a bare row icon without shrinking the button. */
+.pv-preferences { --icon-overhang:calc((var(--h-md) - var(--icon-size)) / 2); }
+.pv-settings .ui-row-control:has(> .ui-icon-btn:only-child) { margin-inline-end:calc(-1 * var(--icon-overhang)); }
 .pv-settings .ui-row-label { text-wrap:pretty; }
 .pv-settings .pv-pref-unit { margin-inline-start:0.25em; display:inline-block; max-width:calc(100% - 0.25em); overflow-wrap:anywhere; color:var(--fg-secondary); font-size:var(--fs-body); }
 .pv-settings .ui-row-control:has(.ui-avatar) {
@@ -921,7 +925,7 @@ html[data-mobile] {
   & .pv-preferences { grid-template-columns:minmax(0,1fr); background:var(--bg-grouped); }
   & .pv-pref-rail { background:none; padding:0 var(--pad-panel-x) max(var(--sp-6),env(safe-area-inset-bottom)); border:none; }
   & .pv-pref-rail { --search-inset:var(--inset-group); --search-surface:var(--bg-search); }
-  & .pv-pref-heading { min-height:3.75rem; padding:env(safe-area-inset-top) 0 0 var(--inset-group); }
+  & .pv-pref-heading { min-height:3.75rem; padding:env(safe-area-inset-top) calc(var(--inset-group) - var(--icon-overhang)) 0 var(--inset-group); }
   & .pv-pref-heading .ui-icon-btn { display:inline-grid; }
 
   & .pv-pref-rail .pv-pref-arrow { display:inline-grid; }
@@ -942,7 +946,8 @@ html[data-mobile] {
   & .pv-pref-identity .t-caption { font-size:var(--fs-detail); line-height:var(--lh-body); }
   & .pv-pref-bar,& .pv-pref-bar:has(> button:first-child:not([hidden])) {
     display:grid; grid-template-columns:var(--h-md) minmax(0,1fr) var(--h-md);
-    padding:env(safe-area-inset-top) var(--pad-panel-x) 0; gap:var(--sp-1); min-height:3.5rem;
+    padding:env(safe-area-inset-top) calc(var(--pad-panel-x) + var(--inset-group) - var(--icon-overhang)) 0;
+    gap:var(--sp-1); min-height:3.5rem;
   }
   & .pv-pref-bar h2 { text-align:center; overflow-wrap:anywhere; }
   & .pv-pref-content { padding:var(--sp-2) var(--inset-detail) max(var(--sp-6),env(safe-area-inset-bottom)); gap:var(--sp-3); }
