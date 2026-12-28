@@ -127,11 +127,13 @@ function providerPreview(page,background,getSelection) {
     return button(i18n.providers.manageConnection,{onClick:()=>openConnection(p)});
   }
 
+  let manageAction, addModelAction;
   function renderCompact(p) {
     const back = icon('chevronLeft',{label:catalogText.backToProviders,onClick:backToProviders});
     const heading = box('provider-name',...(setHeading?[]:[el('h3','t-heading',p.name)]),caption(status(p)));
     const manage = button(i18n.chat.manage,{variant:'ghost',icon:'settings',onClick:()=>openConnection(p)});
     manage.ariaLabel=i18n.providers.manageConnection;
+    manageAction=manage;
     compact.replaceChildren(back,brandIcon(p.id,'large'),heading,manage);
   }
 
@@ -152,6 +154,28 @@ function providerPreview(page,background,getSelection) {
     } else {
       details.querySelector('input,button')?.focus({preventScroll:true});
     }
+  }
+  // Search may reveal an action, but never opens an editor or changes credentials.
+  function searchTarget(text) {
+    const hit=matches(text)[0];
+    if (hit) return choices.querySelector('.pv-drilldown');
+    const includes=(...labels)=>labels.some(label=>label.toLowerCase().includes(text));
+    const {providers,models,custom}=i18n;
+    if (text===i18n.settings.provider) return searchProviders.input;
+    if (includes(catalogText.custom,custom.protocol,custom.endpoint,providers.headers,providers.authMethod)) {
+      return compactLayout()?addCompact:add;
+    }
+    const model=includes(providers.addModel,models.id,models.maxOutput,catalogText.contextLimit,catalogText.price);
+    if (model || includes(providers.manageConnection,providers.apiKey,'授权')) {
+      const eligible=p=>p.connection && (!model || p.protocol);
+      const provider=eligible(current)?current:directory.find(eligible);
+      if (provider) {
+        if (provider!==current || !details.clientWidth) selectProvider(provider);
+        const action=model?addModelAction:manageAction;
+        if (action) return action;
+      }
+    }
+    return searchProviders.input;
   }
   function revealProvider() {
     choices.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',container:'nearest'});
@@ -186,7 +210,9 @@ function providerPreview(page,background,getSelection) {
     const badge = statusBadge(status(p));
     const info = box('provider-heading',brandIcon(p.id, 'large'),el('h3','t-heading',p.name),badge);
     const actions = line();
-    actions.append(connectionButton(p));
+    const manage=connectionButton(p);
+    if (!mobile) manageAction=manage;
+    actions.append(manage);
     const header = box('provider-between provider-overview',info,actions);
     details.replaceChildren(header);
 
@@ -209,15 +235,17 @@ function providerPreview(page,background,getSelection) {
     }});
     filterButton.setAttribute('aria-pressed',String(filter !== 'all'));
     const toolbar = box('provider-tools model-toolbar',box('search-slot',search.root),box('wide-only',category.root),box('narrow-only',filterButton));
+    addModelAction=undefined;
     if (mobile) {
       toolbar.classList.add('pv-ledger-tools','ledger-tools');
       toolbar.replaceChildren(filteredSearch(search,filterButton));
       if (p.protocol) {
         const create = button(catalogText.addShort,{icon:'plus',onClick:()=>editModel(p)});
         create.ariaLabel=i18n.providers.addModel;
-        toolbar.append(create);
+        addModelAction=create;
       }
-    } else if (p.protocol) toolbar.append(button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)}));
+    } else if (p.protocol) addModelAction=button(i18n.providers.addModel,{icon:'plus',compactIcon:true,onClick:()=>editModel(p)});
+    if(addModelAction) toolbar.append(addModelAction);
     const totals = caption(count(p));
     const activeFilter = button(filterNames[filter],{icon:'close',variant:'ghost',onClick:()=>setFilter('all')});
     const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
@@ -629,7 +657,7 @@ function providerPreview(page,background,getSelection) {
       if ((record.matches('.pv-ledger') ? record.querySelectorAll('.pv-ledger-cell').length!==6 : record.querySelectorAll('.pv-card-rate').length!==4) || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
     }
   });
-  return {directory,page,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count,
+  return {directory,page,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count,searchTarget,
     get preferred(){return directory.some(p=>p.connection && p.models.includes(preferred)) ? preferred : undefined;},
     setThinking(value){defaultThinking=value;changed();},
     setDefault(model){preferred=model;changed();renderDetail();},

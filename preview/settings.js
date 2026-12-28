@@ -187,12 +187,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           return {node,rank:terms.includes(query)?2:terms.some(text=>text.includes(query))?1:0};
         });
         let target=ranked.sort((a,b)=>b.rank-a.rank).find(item=>item.rank)?.node;
-        if(id==='providers') {
-          const buttons=[...page.querySelectorAll('button')].filter(node=>node.getClientRects().length);
-          target=buttons.find(node=>[node.ariaLabel,node.innerText].some(text=>text?.toLowerCase()===query))
-            || (preview.matches(query).length && page.querySelector('.provider-choices .pv-drilldown'))
-            || page.querySelector('.provider-tools input');
-        }
+        if(id==='providers') target=preview.searchTarget(query);
         if(target?.matches('.pv-pref-caption')) target=target.nextElementSibling;
         if(target?.matches('.pv-pref-group')) target=target.querySelector('.ui-row,.ui-field') || target;
         if(target && !target.getClientRects().length) target=content.querySelector('.ui-row-switch');
