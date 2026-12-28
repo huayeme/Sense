@@ -81,6 +81,7 @@ function providerPreview(page,background,getSelection) {
   rail.append(box('provider-tools',box('search-slot',searchProviders.root),box('narrow-only',addCompact)),
     choices,box('wide-only stretch',add));
   page.append(box('provider-titlebar',title),workspace);
+  touchTargets(rail);
   const rateLabels = {input:catalogText.input,output:catalogText.output,cacheRead:i18n.models.cacheRead,cacheWrite:i18n.models.cacheWrite};
   const rateUnit = catalogText.unit;
   const protocolOptions = [
@@ -114,7 +115,7 @@ function providerPreview(page,background,getSelection) {
     return !!cancelLogin && [...details.querySelectorAll('.connection-flow input')].some(input=>input.value);
   }
   async function leaveConnection(proceed) {
-    if (!hasCredentials() || await confirmDiscard(i18n.chat.discardTitle)) proceed();
+    if (!hasCredentials() || await discardChanges(i18n.chat.discardTitle)) proceed();
   }
   function backToProviders() {
     if (cancelLogin) { cancelLogin(); details.replaceChildren(); compactRendered=undefined; }
@@ -188,11 +189,13 @@ function providerPreview(page,background,getSelection) {
   function revealProvider() {
     choices.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',container:'nearest'});
   }
-  function show(p) {
+  function show(p=current,search='',manage=false) {
     searchProviders.input.value = '';
     searchProviders.input.dispatchEvent(new Event('input'));
-    selectProvider(p);
+    selectProvider(p,search);
+    if(manage && p.connection) openConnection(p);
     revealProvider();
+    if(page.closest('#catalog')) page.scrollIntoView({block:'start'});
   }
   function changed() {
     renderRail();
@@ -255,6 +258,7 @@ function providerPreview(page,background,getSelection) {
     const legend=box('model-legend',totals,activeFilter,caption('单价 · '+rateUnit));
     const list=box('model-list');
     details.append(toolbar,legend,list);
+    touchTargets(toolbar);
     function renderList(keepPosition=false) {
       if (!keepPosition) listLimit = 24;
       const y = list.scrollTop;
@@ -283,7 +287,7 @@ function providerPreview(page,background,getSelection) {
           };
           if (!next && preferred === m) {
             toggle.input.checked = true;
-            ui.openConfirmDialog({title:catalogText.disable(m.name),description:catalogText.clearDefault,onConfirm:apply});
+            confirmAction('停用',{title:catalogText.disable(m.name),description:catalogText.clearDefault,onConfirm:apply});
           } else apply();
         }
         const toggle=ui.createSwitch({label:catalogText.enable(m.name),checked:enabled,onChange:toggleModel});
@@ -412,13 +416,14 @@ function providerPreview(page,background,getSelection) {
   function editorModal(title,render) {
     let dirty = false;
     const mark = ()=>{ dirty = true; };
-    ui.openModal({title,background:page.closest('.pv-preferences')||background,canClose:async()=>!dirty || confirmDiscard(i18n.chat.discardTitle),render(body,close,cancel) {
+    ui.openModal({title,background:page.closest('.pv-preferences')||background,canClose:async()=>!dirty || discardChanges(i18n.chat.discardTitle),render(body,close,cancel) {
       body.classList.add('pv-editor','pv-action-panel','library-editor');
       const fields=box('pv-editor-fields');
       body.append(fields);
       body.addEventListener('input',mark);
       const actions=render(fields,close,cancel,mark);
       body.append(actions);
+      touchTargets(fields);
     }});
   }
 
@@ -448,6 +453,7 @@ function providerPreview(page,background,getSelection) {
       const read = modelForm(section,p,undefined,!entries.size);
       entries.set(section,{title,remove,read});
       list.append(section);
+      touchTargets(section);
       update();
       if (entries.size>1) section.querySelector('input').focus();
     }
@@ -495,6 +501,7 @@ function providerPreview(page,background,getSelection) {
         const item = ui.createKeyValueRow(name.root,value.root,remove);
         entries.set(item,{name,value});
         headerList.append(item);
+        touchTargets(item);
         mark();
         add.disabled = entries.size>=32;
         name.control.focus();
@@ -507,6 +514,7 @@ function providerPreview(page,background,getSelection) {
         const needsKey = auth==='apikey';
         key.control.placeholder = keep() ? i18n.providers.configuredKey : '';
         keyArea.replaceChildren(...(connect && needsKey ? [key.root,privacy] : []));
+        touchTargets(keyArea);
         const reset = [];
         if (needsKey && provider?.auth === 'apikey') reset.push(catalogText.key);
         if (prev.length) reset.push(catalogText.headers);
@@ -551,7 +559,7 @@ function providerPreview(page,background,getSelection) {
         show(p);
         changed();
       }});
-      const remove = provider && button(i18n.custom.deleteProvider,{variant:'destructive',onClick:()=>ui.openConfirmDialog({
+      const remove = provider && button(i18n.custom.deleteProvider,{variant:'destructive',onClick:()=>confirmAction('删除',{
         title:i18n.custom.deleteTitle(provider.name),description:catalogText.removeProvider(provider.models.length, provider.models.includes(preferred)),onConfirm() {
           if (provider.models.includes(preferred)) preferred = undefined;
           if (provider.models.includes(selection().model)) pick(undefined);
@@ -583,7 +591,7 @@ function providerPreview(page,background,getSelection) {
         const record = [...details.querySelectorAll('[data-model-id]')].find(node=>node.dataset.modelId===target.id);
         record?.scrollIntoView({block:'nearest',container:'nearest'});
       }});
-      const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>ui.openConfirmDialog({
+      const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>confirmAction('删除',{
         title:catalogText.removeModel(p.name, m.name),description:preferred===m ? catalogText.defaultRemoved : '',onConfirm() {
           if (preferred===m) preferred = undefined;
           if (selection().model===m) pick(undefined);

@@ -100,7 +100,7 @@
       const impact = p.models.includes(preferred) ? authText.defaultUnavailable : '';
       const description = p.connection==='oauth' ? '保留模型设置，不撤销服务商授权。'
         : p.connection==='local' ? '保留服务商和模型设置。' : '仅移除本机凭据，保留模型设置。';
-      ui.openConfirmDialog({
+      confirmAction(removal.action,{
         title: removal.title,
         description: description + impact,
         onConfirm() {
@@ -140,6 +140,7 @@
       flow.className = 'connection-flow is-stage';
       flow.replaceChildren(topbar, stage);
       details.replaceChildren(flow);
+      touchTargets(stage);
       flow.scrollTop = 0;
       flow.onkeydown = event => {
         if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {

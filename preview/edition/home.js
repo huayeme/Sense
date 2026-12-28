@@ -69,7 +69,7 @@ function renderList() {
           onSelect({value}) {
             if (value==='rename') return queueMicrotask(view.rename);
             if (value==='star') { item.starred=!item.starred; return renderList(); }
-            ui.openConfirmDialog({title:t.deleteTitle,description:t.deleteWarning(item.title),onConfirm(){
+            confirmAction('删除',{title:t.deleteTitle,description:t.deleteWarning(item.title),onConfirm(){
               history.splice(history.indexOf(item),1);
               if (item===active) create(); else renderList();
             }});
@@ -173,26 +173,6 @@ function send(question,files) {
   active.draft=active.quote=''; active.files=[];
   renderList();renderChat();
   if (!compact.matches) composer.focus();
-}
-// Keep the original disclosure and appearance controls; present tool output in reading order.
-function decorateTools(nodes,details=[]) {
-  const symbols={done:'checkCircle',failed:'alert',stopped:'stop'};
-  details.forEach((part,index)=>{
-    if(part.role!=='tool') return;
-    const panel=nodes[index];
-    const head=panel.querySelector('summary');
-    const status=head.querySelector('.ui-details-meta');
-    status.ariaLabel=status.title=status.textContent;
-    status.setAttribute('role','img');
-    status.dataset.status=part.status;
-    status.replaceChildren(part.status==='running'?ui.createSpinner():ui.iconEl(symbols[part.status]));
-    const file=part.args?.file;
-    head.replaceChildren(ui.iconEl('fileText'),el('span','tool-name',part.name==='read'?'读取文件':part.name),
-      el('span','tool-target',file||''),status,head.querySelector('.ui-details-chev'));
-    if(file && part.name==='read' && Object.keys(part.args).length===1) {
-      panel.querySelector('.ui-details-body').textContent=part.text;
-    }
-  });
 }
 function renderChat() {
   const empty=!active.turns.length;

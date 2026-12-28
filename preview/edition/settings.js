@@ -37,14 +37,14 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   const parents={providers:'models',system:'models',compress:'models',switcher:'workspace',project:'workspace',skills:'workspace',archive:'privacy',password:'security'};
   const groups=[['general'],['appearance','models','workspace'],['privacy','security'],['advanced']];
   const {page}=preview;
-  return function openSettings(start) {
+  return function openSettings(start,query='') {
     const history=[];
     const directoryStart=start==='providers';
     let id=directoryStart?'providers':mobile.matches?'':'general', railScroll=0, original;
     if(directoryStart) history.push({id:'models',scroll:0});
     let closeSettings,discardAvatar,isDirty;
     async function leave(proceed){
-      if (!isDirty?.() || await confirmDiscard(chat.discardTitle)) proceed();
+      if (!isDirty?.() || await discardChanges(chat.discardTitle)) proceed();
     }
     ui.openModal({title:chat.systemSettings,background,canClose:async()=>{await closeSettings();return false;},render(body,close){
       const panel=box('pv-preferences atelier');
@@ -54,15 +54,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       const dismiss={label:i18n.ui.closeTitle(chat.systemSettings),onClick:()=>closeSettings()};
       const {root:railBar,heading:railTitle}=settingsHeader('设置',dismiss);
       const find=ui.createSearchInput({placeholder:s.searchSettings,label:s.searchSettings,onChange:()=>{railScroll=0;renderLinks();}});
-      // Keep the same input structure when the settings panel crosses the touch breakpoint.
-      function touchTargets(root){
-        for(const control of root.querySelectorAll('input.ui-input:not(.ui-input-target > input)')) {
-          const area=el('label','ui-input-target');
-          control.replaceWith(area);
-          area.append(control);
-        }
-      }
       touchTargets(find.root);
+      if(directoryStart) find.input.value=query;
       find.input.onkeydown=event=>{
         if(event.isComposing)return;
         const first=links.querySelector('button');
@@ -249,7 +242,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         return item;
       }
       function archiveRow(name,index){
-        return row(name,icon('trash',{variant:'destructive',label:chat.deleteChat+' · '+name,onClick:()=>ui.openConfirmDialog({
+        return row(name,icon('trash',{variant:'destructive',label:chat.deleteChat+' · '+name,onClick:()=>confirmAction('删除',{
           title:chat.deleteTitle,description:chat.deleteWarning(name),onConfirm:()=>{archives.splice(index,1);refresh();}
         })}));
       }
@@ -398,7 +391,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           if(prefs.signedIn){
             content.append(box('pref-summary',ui.iconEl('monitor'),box('pref-summary-text',el('strong','',sec.current),caption('此设备')),statusBadge('已登录')));
             group('登录选项',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),entry('password'));
-            content.append(button('退出登录',{icon:'logout',variant:'destructive',onClick:()=>ui.openConfirmDialog({
+            content.append(button('退出登录',{icon:'logout',variant:'destructive',onClick:()=>confirmAction('退出登录',{
               title:'退出登录？',description:sec.logoutText,onConfirm:()=>{prefs.signedIn=false;refresh();}
             })}));
           } else content.append(box('pref-summary',ui.iconEl('lock'),el('strong','','未登录'),action('重新登录',()=>{prefs.signedIn=true;refresh();},'primary')));
