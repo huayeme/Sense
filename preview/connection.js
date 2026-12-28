@@ -150,6 +150,7 @@
       flow.scrollTop = 0;
       flow.onkeydown = event => {
         if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
+          if (onBack || compact.clientWidth) event.preventDefault();
           if (onBack) onBack();
           else if (compact.clientWidth) leave();
         }
@@ -180,7 +181,7 @@
       details.replaceChildren(header, flow);
       flow.scrollTop = 0;
       flow.onkeydown = event => {
-        if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) backFn();
+        if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {event.preventDefault();backFn();}
       };
       if (wasActive) flow.querySelector('input,button')?.focus({ preventScroll: true });
     }

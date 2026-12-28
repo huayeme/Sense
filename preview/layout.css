@@ -145,3 +145,12 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
   .home-stream { width:min(100%,38rem); }
   .home-foot { padding-bottom:max(var(--sp-4),env(safe-area-inset-bottom)); }
 }
+
+/* The directory keeps its own navigation inside settings. */
+.pref-scroll .provider-titlebar { justify-content:flex-end; margin:0; }
+.pref-scroll #models { height:100%; }
+.pref-scroll .provider-workspace { height:max(26rem,100%); }
+@container workspace (max-width:730px) {
+  .pref-scroll .provider-titlebar { margin-bottom:8px; }
+  .pref-scroll .provider-workspace { height:auto; }
+}

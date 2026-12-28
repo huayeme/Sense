@@ -46,19 +46,61 @@ if (new URLSearchParams(location.search).has('mobile')) {
   url.searchParams.delete('mobile');
   frame.src = url.href;
   document.body.replaceChildren(frame);
-} else if (new URLSearchParams(location.search).has('home')) {
-// Insert home
 } else {
 const { el, createIconButton: icon, createSettingRow: row, showToast: toast } = ui;
-const background = document.getElementById('gallery');
-const catalog = document.getElementById('catalog');
-const toc = document.getElementById('toc');
-toc.ariaLabel = galleryText.contents;
 const line = (...items) => box('line', ...items);
 const stack = (...items) => box('stack', ...items);
 const pair = (...items) => box('pair', ...items);
 const caption = text => el('span', 't-caption', text);
 const input = (placeholder, value = '', disabled = false) => Object.assign(ui.createInput(), { placeholder, value, disabled, ariaLabel: placeholder || null });
+const measurements = [];
+const levelNames = {
+  off:i18n.chat.close, minimal:i18n.settings.minimal, low:i18n.chat.low, medium:i18n.chat.medium,
+  high:i18n.chat.high, xhigh:i18n.chat.extraHigh, max:i18n.settings.maximum,
+};
+function levelOptions(model) {
+  return model.thinking ? model.levels.map(value=>({value,label:levelNames[value] ?? value})) : [];
+}
+const capabilityTypes = {
+  text:['fileText',i18n.settings.text,i18n.models.textInput],
+  image:['image',i18n.settings.image,i18n.models.imageInput],
+  reasoning:['brain',i18n.settings.thinking,i18n.models.reasoning],
+  classifier:['layers',guideText.classification,guideText.classifier],
+};
+function capabilityIcon(key) {
+  const [glyph,label,hint] = capabilityTypes[key];
+  return iconText(glyph,label,hint);
+}
+function capabilitiesFor(model) {
+  const keys = ['text'];
+  if (model.image) keys.push('image');
+  if (model.thinking) keys.push('reasoning');
+  return keys;
+}
+// Only surface actual regressions. Recheck after filtering and responsive changes.
+function watchLayout(root, inspect) {
+  let lastIssue;
+  function update() {
+    const issue = inspect(root);
+    if (issue && issue !== lastIssue) console.warn(issue, root);
+    lastIssue = issue;
+  }
+  measurements.push(update);
+  new ResizeObserver(update).observe(root);
+  new MutationObserver(update).observe(root,{childList:true,subtree:true});
+}
+
+
+// Insert provider preview
+// Insert settings preview
+const params = new URLSearchParams(location.search);
+if (params.has('home') || params.has('settings')) {
+// Insert home
+} else {
+const background = document.getElementById('gallery');
+const catalog = document.getElementById('catalog');
+const toc = document.getElementById('toc');
+toc.ariaLabel = galleryText.contents;
 const themes = ['system','light','dark'].map(value=>({value,label:i18n.settings[value]}));
 const system = matchMedia('(prefers-color-scheme: dark)');
 let current = 'light';
@@ -103,7 +145,7 @@ function action(label, variant, extra = {}) {
   if (extra.onClick) return button(label, { variant, ...extra });
   return simulate(button(label, { variant, ...extra }));
 }
-const settings = () => navigation.open();
+function settings() { openSettings(); }
 const remove = () => ui.openConfirmDialog({ title: i18n.chat.deleteTitle, onConfirm: demo });
 
 // Insert design guide
@@ -326,18 +368,8 @@ function editor() {
     ui.setFormActions(body,{secondary:cancel,submit:button(i18n.prompts.save,{variant:'primary',onClick() { close(); demo(); }})});
   }});
 }
-const navigation = ui.createNavigationModal({title:i18n.chat.systemSettings,background,active:'appearance',searchable:true,
-  isDirty:() => false,confirmDiscard:async () => true,
-  categories:[{id:'profile',label:i18n.settings.general,icon:'user',profile:() => profile},
-    {id:'appearance',label:i18n.settings.appearance,icon:'palette',dividerBefore:true},{id:'models',label:i18n.settings.models,icon:'cpu'}],
-  renderContent(body,id) {
-    if (id === 'appearance') return body.append(preferences());
-    if (id === 'profile') return body.append(ui.createGroup(row(i18n.settings.avatar,avatar()),row(i18n.settings.displayName,input('',galleryText.displayName))));
-    body.append(ui.createGroup(row(i18n.settings.defaultModel,preview.defaultPicker()),row(i18n.settings.models,button(i18n.chat.manage,{onClick:async () => {
-      await navigation.requestClose();
-      preview.show();
-    }}))));
-  }});
+const openSettings = createSettingsPreview({background,profile,preview,
+  getTheme:()=>current,setTheme:value=>{themeSwitch.setValue(value);setTheme(value);}});
 sample(galleryText.overlay,button(galleryText.menu,{icon:'chevronDown',onClick:menu}),button(i18n.search.global,{icon:'search',onClick:search}),
   button(i18n.chat.settings,{onClick:editor}),button(i18n.chat.systemSettings,{onClick:settings}),button(i18n.chat.deleteChat,{variant:'destructive',onClick:remove}));
 sample(galleryText.notifications,...[galleryText.info,galleryText.success,galleryText.error].map((label,i) => button(label,{onClick:() =>
@@ -438,6 +470,7 @@ addEventListener('resize',measure);
 document.fonts.ready.then(measure);
 measure();
 syncNav();
+}
 }
 </script>
 </body>

@@ -1,7 +1,6 @@
 // Embedded in gallery.html. Measurements come from the rendered specimens.
 const mobile = () => document.documentElement.hasAttribute('data-mobile');
 const controlHeight = () => mobile() ? 44 : 32;
-const measurements = [];
 const measure = () => measurements.forEach(update => update());
 const subhead = text => el('h3','t-heading rule-title',text);
 const mono = text => el('span','pv-measure',text);
@@ -27,46 +26,10 @@ function simulate(btn) {
   return btn;
 }
 
-const levelNames = {
-  off:i18n.chat.close, minimal:i18n.settings.minimal, low:i18n.chat.low, medium:i18n.chat.medium,
-  high:i18n.chat.high, xhigh:i18n.chat.extraHigh, max:i18n.settings.maximum,
-};
-function levelOptions(model) {
-  return model.thinking ? model.levels.map(value=>({value,label:levelNames[value] ?? value})) : [];
-}
-const capabilityTypes = {
-  text:['fileText',i18n.settings.text,i18n.models.textInput],
-  image:['image',i18n.settings.image,i18n.models.imageInput],
-  reasoning:['brain',i18n.settings.thinking,i18n.models.reasoning],
-  classifier:['layers',guideText.classification,guideText.classifier],
-};
-function capabilityIcon(key) {
-  const [glyph,label,hint] = capabilityTypes[key];
-  return iconText(glyph,label,hint);
-}
-function capabilitiesFor(model) {
-  const keys = ['text'];
-  if (model.image) keys.push('image');
-  if (model.thinking) keys.push('reasoning');
-  return keys;
-}
 const rect = node => node.getBoundingClientRect();
 const same = values => Math.max(...values) - Math.min(...values) < 1;
 const midY = node => rect(node).top + rect(node).height / 2;
 const onLine = nodes => same(nodes.map(midY));
-
-// Only surface actual regressions. Recheck after filtering and responsive changes.
-function watchLayout(root, inspect) {
-  let lastIssue;
-  function update() {
-    const issue = inspect(root);
-    if (issue && issue !== lastIssue) console.warn(issue, root);
-    lastIssue = issue;
-  }
-  measurements.push(update);
-  new ResizeObserver(update).observe(root);
-  new MutationObserver(update).observe(root,{childList:true,subtree:true});
-}
 
 function checkLists(root) {
   const [left,right] = root.children;
@@ -105,7 +68,8 @@ function checkProviders(root) {
   }
 }
 
-// Insert provider preview
+section('models',i18n.settings.models,'settings');
+const preview = providerPreview(chapter,background);
 
 section('guide',guideText.sizes,'layers');
 const board = sheet('control',guideText.usage,guideText.control,guideText.dimensions);

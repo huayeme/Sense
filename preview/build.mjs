@@ -64,6 +64,7 @@ styles.splice(-1, 0, css('vendor/katex/dist/katex.min.css'));
 const commonJS = name => '(() => { const module = {};\n' + read('node_modules/highlight.js/lib/' + name + '.js') +
   '\nreturn module.exports; })()';
 const gallery = read('preview/gallery.html')
+  .replace('// Insert settings preview', () => read('preview/settings.js'))
   .replace('// Insert home', () => read('preview/home.js'))
   .replace('// Insert design guide', () => read('preview/guide.js'))
   .replace('// Insert provider preview', () => read('preview/providers.js')

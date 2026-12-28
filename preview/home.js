@@ -84,32 +84,31 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme==='system' ? (system.matches?'dark':'light') : theme;
 }
 system.addEventListener('change',applyTheme);
-function settings() {
-  const labels=i18n.settings;
-  ui.openModal({title:t.systemSettings,background:frame,canClose:async()=>true,render(content,close,cancel){
-    const name=Object.assign(ui.createInput(),{value:profile.displayName,ariaLabel:labels.displayName});
-    let selected=theme;
-    const themes=ui.createSegmented({label:labels.theme,value:theme,options:['system','light','dark'].map(value=>({value,label:labels[value]})),onChange:value=>{selected=value;}});
-    const show=ui.createSwitchRow(labels.greeting,{checked:greeting});
-    content.append(settingsPanel(labels.appearance,[ui.createSettingRow(labels.displayName,name),ui.createSettingRow(labels.theme,themes.root),show.root]));
-    ui.setFormActions(content,{secondary:cancel,submit:button(i18n.prompts.save,{variant:'primary',onClick(){
-      theme=selected; applyTheme(); greeting=show.input.checked;
-      user.textContent=profile.displayName=name.value.trim() || profile.displayName;
-      avatar.update(profile); close(); renderChat();
-    }})});
+const providerPage=el('section','');
+providerPage.id='models';
+providerPage.append(el('h2','t-title',i18n.settings.models));
+const preview=providerPreview(providerPage,frame);
+let level='auto',unbind;
+const openSettings=createSettingsPreview({background:frame,profile,preview,
+  getTheme:()=>theme,setTheme:value=>{theme=value;applyTheme();},
+  onChange:(prefs,key)=>{
+    greeting=prefs.greeting;
+    user.textContent=profile.displayName;
+    avatar.update(profile);
+    if (key==='thinking' && prefs.thinking!==level) { level=prefs.thinking; bindChoices(); }
+    if (!active.turns.length) {
+      const heading=body.querySelector('.pv-greeting');
+      if (!greeting) heading?.remove();
+      else if (heading) heading.querySelector('h1').textContent=galleryText.welcome(profile.displayName);
+      else body.prepend(welcome());
+    }
   }});
+function settings(){ sidebar.close(); openSettings(); }
+function bindChoices(){
+  unbind?.();
+  unbind=preview.bindComposer(composer,level,value=>{level=value;});
 }
-const provider=window.previewProviders.find(p=>p.id==='deepseek');
-const models=provider.models.map(model=>({model,providerId:provider.id,value:model.id,label:model.name}));
-let model=models.find(item=>item.value==='deepseek-v4-pro') || models[0], level='auto';
-function choices(composer) {
-  composer.setModel({groups:[{label:provider.name,items:models}],choice:model,label:model.label,
-    onChange:next=>{model=next; level='auto'; choices(composer);}});
-  const names={off:t.close,minimal:i18n.settings.minimal,low:t.low,medium:t.medium,high:t.high,xhigh:t.extraHigh,max:i18n.settings.maximum};
-  const items=[{value:'auto',label:t.auto},...(model.model.thinking ? model.model.levels : []).map(value=>({value,label:names[value] || value}))];
-  composer.setThinking({items,current:items.find(item=>item.value===level) || items[0],unconfigured:false,
-    onChange:item=>{level=item.value;choices(composer);}});
-}
+function welcome(){return box('pv-greeting',brand(),el('h1','t-title',galleryText.welcome(profile.displayName)));}
 let composer, attachments, quote;
 function select(item) {
   sidebar.close();
@@ -142,10 +141,10 @@ function renderChat() {
   attachments=ui.createAttachmentBar({above:true,files:active.files});
   composer=createComposer({dropTarget:pane,attachments,mobile:compact.matches,empty,
     onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:settings,onUnavailable:ui.showToast});
-  choices(composer);
+  bindChoices();
   composer.update({draft:active.draft,placeholder:empty?t.placeholder:t.followUp,archived:false,loading:false,waiting:false,blocked:false,running:false,compacting:false,canStop:false});
   if (empty) {
-    if (greeting) body.append(box('pv-greeting',brand(),el('h1','t-title',galleryText.welcome(profile.displayName))));
+    if (greeting) body.append(welcome());
     body.append(composer.root);
     return;
   }
@@ -167,3 +166,4 @@ function renderChat() {
 }
 compact.addEventListener('change',()=>{active.files=attachments.files; renderList();renderChat();});
 renderList(); renderChat();
+if (params.has('settings')) settings();

@@ -1,7 +1,5 @@
 // All changes live only in this document. No credentials or network requests.
-section('models',i18n.settings.models,'settings');
-const preview = (() => {
-  const page = chapter;
+function providerPreview(page,background) {
   const phone = matchMedia('(max-width:730px)');
   const directory = window.previewProviders;
   const authLabels = {apikey:i18n.providers.apiKey, local:catalogText.noKey, oauth:i18n.providers.oauthLabel};
@@ -27,7 +25,7 @@ const preview = (() => {
   let query = '', filter = 'all';
   const listeners = [];
   const subscribe = update => { listeners.push(update); update(); };
-  function defaultPicker() {
+  function defaultPicker(onSelect) {
     const items = directory.filter(p=>p.connection).flatMap(p=>p.models.filter(m=>m.enabled)
       .map(model=>({label:p.name+i18n.ui.separator+model.name,value:JSON.stringify([p.id,model.id]),model})));
     const value = items.find(item=>item.model===preferred)?.value ?? '';
@@ -35,6 +33,7 @@ const preview = (() => {
       options:[{label:catalogText.notSet,value:''},...items],
       onChange(next) {
         preferred = items.find(item=>item.value===next)?.model;
+        onSelect?.();
         changed();
         renderDetail();
       }}).root;
@@ -56,9 +55,10 @@ const preview = (() => {
   const searchProviders = ui.createSearchInput({placeholder:i18n.providers.searchCatalog,onChange:renderRail});
   const add = button(catalogText.custom,{icon:'plus',onClick:()=>editProvider()});
   rail.append(searchProviders.root,choices,box('wide-only stretch',add));
-  const compact = box('provider-compact');
+  const compact = box('provider-compact pv-provider-compact');
   const workspace = box('provider-workspace pv-split',rail,box('provider-main pv-pane',compact,details));
   const title = page.querySelector('h2');
+  title.classList.add('pv-provider-title');
   const addCompact = button(catalogText.custom,{icon:'plus',variant:'ghost',onClick:()=>editProvider()});
   page.append(box('provider-titlebar',title,box('narrow-only',addCompact)),workspace);
   const rateLabels = {input:catalogText.input,output:catalogText.output,cacheRead:i18n.models.cacheRead,cacheWrite:i18n.models.cacheWrite};
@@ -119,7 +119,8 @@ const preview = (() => {
     renderDetail();
     if (compact.clientWidth) {
       page.scrollIntoView({block:'start'});
-      compact.firstElementChild.focus({preventScroll:true});
+      const first=compact.firstElementChild;
+      (first.clientWidth?first:details.querySelector('input,button'))?.focus({preventScroll:true});
     } else {
       details.querySelector('input,button')?.focus({preventScroll:true});
     }
@@ -136,7 +137,7 @@ const preview = (() => {
       page.classList.remove('show-models');
     }
     page.scrollIntoView({block:'start'});
-    if (location.hash !== '#' + page.id) location.hash = page.id;
+    if (!page.closest('.pv-preferences') && location.hash !== '#' + page.id) location.hash = page.id;
     revealProvider();
     if (connect && p?.connection) openConnection(p);
   }
@@ -547,9 +548,9 @@ const preview = (() => {
     });
   }
 
-  function bindComposer(control) {
-    let level='auto';
-    subscribe(()=>{
+  function bindComposer(control, initial='auto', onLevel=()=>{}) {
+    let level=initial;
+    function refresh() {
       const groups = directory.filter(p=>p.connection).map(p=>({label:p.name,
         items:p.models.filter(m=>m.enabled).map(model=>({providerId:p.id,model,label:model.name,value:JSON.stringify([p.id,model.id])})),
       })).filter(g=>g.items.length);
@@ -559,15 +560,18 @@ const preview = (() => {
         control.setModel({groups:items.length ? groups : undefined,choice:item,label:item?.label ||
           (items.length ? i18n.chat.selectModel : directory.some(p=>p.connection) ? catalogText.enableModels : catalogText.connectProvider),
           onChange:next=>{picked=next.model; level='auto'; changed(); renderDetail();}});
-        const levels = [{value:'auto',label:i18n.settings.modelDefault},...(item ? levelOptions(item.model) : [])];
+        const levels = [{value:'auto',label:i18n.chat.auto},...(item ? levelOptions(item.model) : [])];
         function think(current) {
           level=current.value;
+          onLevel(level);
           control.setThinking({items:levels,current,unconfigured:!item,onChange:think});
         }
         think(levels.find(v=>v.value===level) || levels[0]);
       }
       choose(choice);
-    });
+    }
+    subscribe(refresh);
+    return ()=>listeners.splice(listeners.indexOf(refresh),1);
   }
 
   renderRail();
@@ -579,5 +583,16 @@ const preview = (() => {
       if ((record.matches('.pv-ledger') ? record.querySelectorAll('.pv-ledger-cell').length!==6 : record.querySelectorAll('.pv-card-rate').length!==4) || record.scrollWidth>record.clientWidth) return 'Check the card width and four pricing fields';
     }
   });
-  return {directory,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count};
-})();
+  return {directory,page,show,showDirectory,editProvider,defaultPicker,subscribe,bindComposer,matches,status,count,
+    get preferred(){return preferred;},
+    setDefault(model){preferred=model;changed();renderDetail();},
+    back(){
+      if (!compact.clientWidth || !page.classList.contains('show-models')) return false;
+      compact.firstElementChild.click();
+      return true;
+    },
+    resetNavigation(){
+      page.classList.remove('show-models');
+      if (cancelLogin) renderDetail();
+    }};
+}
