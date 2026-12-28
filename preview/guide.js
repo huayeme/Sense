@@ -116,6 +116,7 @@ chapter.append(board,subhead(guideText.loadingSize),compare);
 section('type',guideText.typography,'fileCode');
 const typeSheet = sheet('font',guideText.usage,guideText.text,guideText.fontSize,guideText.fontWeight);
 for (const [label,name,example] of [
+  ['移动大标题','display','设置'],['移动导航','nav','外观与阅读'],['聊天正文','reading','你好，林予'],
   [guideText.pageTitle,'title',i18n.settings.general],[guideText.panelTitle,'heading',i18n.chat.settings],[guideText.sectionTitle,'section',i18n.settings.reading],
   [guideText.fieldName,'label',catalogText.context],[guideText.fieldValue,'value','1M'],[guideText.body,'body',i18n.settings.showThinking],
   [guideText.action,'button',guideText.saveChanges],[guideText.secondary,'caption',guideText.newOnly],
@@ -150,6 +151,7 @@ function swatch(key) {
 }
 for (const [label,fg,bg,limit = 4.5] of [
   [guideText.title,'fg-heading','bg'],[guideText.body,'fg','bg'],[guideText.caption,'fg-secondary','bg-panel'],
+  ['分组说明','fg-secondary','bg-grouped'],['设置搜索','fg-muted','bg-search'],
   [guideText.helper,'fg-muted','bg'],[guideText.primary,'ink-btn-fg','ink-btn'],[guideText.primaryHover,'ink-btn-fg','ink-btn-hover'],
   [i18n.access.login,'access-action-fg','access-blue'],[guideText.destructive,'fg-on-accent','danger'],
   [galleryText.errorMessage,'danger-fg','bg-panel'],[guideText.success,'success','bg-panel',3],[guideText.focus,'focus-color','bg-panel',3],

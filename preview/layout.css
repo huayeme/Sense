@@ -105,7 +105,7 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
   .login-stage { max-width:none; }
   .provider-name { flex:1; min-width:0; }
   .model-toolbar { flex-wrap:nowrap; gap:var(--sp-1); }
-  .model-toolbar.ledger-tools { gap:10px; }
+  .model-toolbar.ledger-tools { gap:var(--sp-2); }
   .model-toolbar > .search-slot { flex:1; }
   .model-list { flex:auto; max-height:max(18rem,calc(100dvh - var(--mast) - 12rem)); }
 }
@@ -113,7 +113,7 @@ html { --mast:72px; scroll-padding-top:var(--mast); }
   .connection-callback-row { grid-template-columns:minmax(0,1fr); }
   .callback-action { justify-self:end; }
 }
-.ledger-results { max-height:none; gap:12px; overflow:visible; }
+.ledger-results { max-height:none; gap:var(--sp-3); overflow:visible; }
 
 /* The reading column follows available pane width, including with the rail closed. */
 .home-frame { display:flex; position:relative; height:100dvh; overflow:hidden; }
