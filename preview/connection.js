@@ -106,20 +106,14 @@
       }, 650);
     }
 
-    function disconnect() {
-      const oauth = p.connection === 'oauth';
+    const removal = i18n.providers.removal(p.name, p.connection, keyName);
+    function removeCredential() {
       const impact = p.models.includes(preferred) ? authText.defaultUnavailable : '';
-      const removal = p.custom
-        ? authText.removeSecrets
-        : oauth
-          ? authText.removeOAuth
-          : authText.removeLocal;
       ui.openConfirmDialog({
-        title: i18n.providers.disconnectTitle(p.name),
-        description: removal + authText.retainModels + impact,
+        title: removal.title,
+        description: removal.description + impact,
         onConfirm() {
           p.connection = '';
-          if (p.custom) p.headers = [];
           if (p.models.includes(picked)) picked = undefined;
           query = '';
           filter = 'all';
@@ -416,7 +410,7 @@
         ? authText.editConfiguration
         : isOAuth
           ? i18n.providers.relogin
-          : authText.replace(keyName);
+          : i18n.providers.replaceCredential(keyName);
       const updateBtn = button(updateLabel, {
         icon: p.custom ? 'edit' : isOAuth ? 'refresh' : 'key',
         onClick() {
@@ -439,10 +433,10 @@
         })));
       }
 
-      rows.push(row(i18n.providers.connect, button(i18n.providers.disconnect, {
-        icon: 'logout',
+      rows.push(row(i18n.providers.connection, button(removal.action, {
+        icon: isOAuth || p.connection === 'local' ? 'logout' : 'trash',
         variant: 'destructive',
-        onClick: disconnect,
+        onClick: removeCredential,
       })));
 
       const list = box('pv-row-list', ...rows);

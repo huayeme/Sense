@@ -130,7 +130,7 @@ export function providerSettings(
     finally { submit.setLoading(false); body.inert = false; }
   }
 
-  async function disconnect(p: Provider, onUpdate: () => void) {
+  async function removeCredential(p: Provider, onUpdate: () => void) {
     try {
       if (p.custom) {
         await change({ op: 'save', provider: p.id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, key: '' });
@@ -139,7 +139,8 @@ export function providerSettings(
         sync();
       }
       onUpdate();
-      showToast(text.disconnected(p.name));
+      const method = p.connection ?? p.authMode;
+      showToast(method === 'oauth' ? text.logoutDone(p.name) : method === 'local' ? text.localDisabled(p.name) : text.removed(p.name));
     } catch { showToast(text.removeFailed, 'error'); }
   }
 
@@ -155,14 +156,15 @@ export function providerSettings(
         if (!p) return;
         const section = createFormSection(p.name, { subtitle: status(p) });
         const connectedMethod = p.connection ?? p.authMode;
+        const removal = text.removal(p.name, connectedMethod, keyLabel(p));
         const requiresDisconnect = (method: AuthMethod) => p.removable && connectedMethod !== method && connectedMethod !== 'local';
         const canDisconnect = p.removable || (p.custom && (p.connected || p.hasKey));
         if (canDisconnect) {
-          const button = createButton(text.disconnect, {
+          const button = createButton(removal.action, {
             variant: 'destructive', disabled: catalog.readOnly,
             onClick: () => openConfirmDialog({
-              title: text.disconnectTitle(p.name), description: text.disconnectText,
-              onConfirm: () => disconnect(p, () => { if (container.isConnected) ctx.rerender(); }),
+              title: removal.title, description: removal.description,
+              onConfirm: () => removeCredential(p, () => { if (container.isConnected) ctx.rerender(); }),
             }),
           });
           section.append(createSettingRow(text.connection, button));
@@ -187,7 +189,7 @@ export function providerSettings(
           secret.input.autocomplete = 'new-password';
           const control = createField(secret.root);
           secret.input.disabled = catalog.readOnly || requiresDisconnect('apikey');
-          const submit = createButton(text.connect, {
+          const submit = createButton((p.removable || p.hasKey) && connectedMethod === 'apikey' ? text.replaceCredential(keyLabel(p)) : text.connect, {
             icon: 'key', variant: 'primary', disabled: secret.input.disabled, onClick() {
               const key = secret.input.value.trim();
               if (!key) return control.fail(text.keyRequired(keyLabel(p)));
@@ -219,7 +221,7 @@ export function providerSettings(
           section.append(createSettingRow(keyLabel(p), control.root, { fullWidth: true }), createActionBar({ right: [local, submit], wrap: true }));
         }
         if (!p.supports.length && !p.custom) section.append(el('p', 't-caption', text.noConnectionMethod));
-        if (p.supports.some(requiresDisconnect)) section.append(el('p', 't-caption', text.switchMethod));
+        if (p.supports.some(requiresDisconnect)) section.append(el('p', 't-caption', text.switchMethod(removal.action)));
         container.append(section);
       },
     });
