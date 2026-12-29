@@ -156,7 +156,7 @@ html[data-theme="light"] {
   & .sense-side-new .ui-btn { --interaction-rest: var(--bg-panel); border-color: var(--border); }
   & .sense-side-new .ui-icon, & .ui-settings .ui-nav-item[aria-current="page"] .ui-icon { color: var(--desk-ink); }
   & .sense-msg-user > span { background: var(--bg-item-hover); }
-  & .ui-send-button:disabled { --interaction-rest: var(--bg-item-hover); color: var(--fg-muted); }
+  & .ui-send-button:enabled { color: var(--desk-ink); --interaction-hover: var(--desk-wash); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail { background: var(--bg-subtle); }
   &:not([data-mobile]) .ui-settings .ui-nav-item { --interaction-selected: var(--bg-panel); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--bg-panel); }

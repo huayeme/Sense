@@ -154,7 +154,7 @@ export function createComposer<M extends Choice, T extends Choice>({
     model.button.disabled = running;
     thinking.button.disabled = loading || running;
     send.title = send.ariaLabel = state.compacting ? i18n.chat.stopCompacting : running ? i18n.chat.stop : i18n.chat.send;
-    send.replaceChildren(iconEl(running ? 'stop' : 'arrowUp'));
+    send.replaceChildren(iconEl(running ? 'stop' : 'send'));
     syncSend();
   }
 

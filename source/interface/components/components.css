@@ -128,13 +128,9 @@
 }
 .ui-icon-btn:disabled { --interaction-bg: initial; opacity: var(--disabled-opacity); cursor: default; }
 .ui-send-button {
-  --interaction-rest: var(--ink-btn);
-  --interaction-hover: var(--ink-btn-hover);
-  --interaction-pressed: var(--ink-btn-pressed);
-  color: var(--ink-btn-fg);
+  color: var(--accent-fg);
 }
 .ui-send-button:disabled {
-  --interaction-rest: var(--bg-button-disabled);
   color: var(--fg-button-disabled);
   opacity: 1;
 }

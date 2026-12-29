@@ -71,11 +71,11 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
       host.className = 'sense-chat-pane';
       host.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center';
       document.body.append(host);
-      const results = ['settings', 'logout', 'arrowUp', 'stop', 'plus'].map(name => {
+      const results = ['settings', 'logout', 'send', 'stop', 'plus'].map(name => {
         const bar = document.createElement('div');
         bar.className = name === 'settings' ? 'ui-topbar' : 'ui-composer-bar';
         const button = createIconButton(name, { label: name, variant: name === 'logout' ? 'destructive' : undefined });
-        if (name === 'arrowUp' || name === 'stop') button.classList.add('ui-send-button');
+        if (name === 'send' || name === 'stop') button.classList.add('ui-send-button');
         bar.append(button);
         host.replaceChildren(bar);
         const r = button.getBoundingClientRect();

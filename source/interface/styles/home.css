@@ -102,7 +102,7 @@ html[data-theme="light"] .sense-chat-pane {
   & .ui-composer:focus-within:not([data-drop-active]) { box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-composer); }
   & .ui-message-input { padding-inline: 6px; min-height: 1lh; caret-color: var(--accent); }
   & .ui-composer-left { gap: 10px; }
-  & .ui-composer-left > .ui-icon-btn { --interaction-rest: var(--bg-control); color: var(--fg); }
+  & .ui-composer-left > .ui-icon-btn { color: var(--fg); }
   & .ui-model-pill { gap: 0; background: var(--bg-control); border-radius: 24px; }
   & .ui-model-pill:focus-within { background: var(--bg-item-hover); }
   & .ui-model-pill > button { padding-inline: 12px; border-radius: inherit; font-size: 13px; }
