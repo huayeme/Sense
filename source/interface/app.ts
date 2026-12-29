@@ -1,4 +1,5 @@
 import type { ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
+import { deskDrawing } from './icons/desk.ts';
 import { errorText } from './errors.ts';
 import { createTimeline } from './features/timeline.ts';
 import { i18n } from './i18n/index.ts';
@@ -16,6 +17,7 @@ import {
   createQuoteBar,
   createTopbar,
   hasOpenModal,
+  iconEl,
   createButton,
   createIconButton,
   createInlineEditor,
@@ -199,6 +201,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       clearTimeout(hover);
       if (event.button === 0 && item !== state.active) loadHistory(item);
     });
+    row.prepend(iconEl(item.starred ? 'star' : 'chat', item.starred ? 'sense-thread-icon favorite' : 'sense-thread-icon'));
     row.onpointerenter = event => {
       if (event.pointerType !== 'mouse' || navigator.connection?.saveData || item.turns || item === state.active) return;
       hover = setTimeout(() => { if (item !== state.active && row.isConnected && row.matches(':hover')) loadHistory(item); }, 150);
@@ -438,6 +441,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       chatBody.className = 'sense-chat-body empty-mode';
       timeline.render(null);
       const greeting = el('h2', 'sense-greeting t-title', i18n.chat.greeting);
+      greeting.append(Object.assign(el('img', 'sense-desk'), { src: deskDrawing, alt: '', width: 342, height: 146 }));
       greeting.hidden = !appearance.greeting;
       chatBody.replaceChildren(greeting, buildComposer());
     } else {
