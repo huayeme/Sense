@@ -133,6 +133,11 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   assert.deepEqual(await rows.allTextContents(), ['OnlineSample']);
   await rows.first().click();
   assert.equal(await page.locator('.ui-search input').inputValue(), 'sample');
+  const toolbar = page.locator('.ui-model-catalog .ui-search-toolbar');
+  const manage = toolbar.getByRole('button', { name: i18n.providers.manageConnection });
+  const addModel = toolbar.getByRole('button', { name: i18n.providers.addModel });
+  assert.ok(await manage.isVisible());
+  assert.equal(await addModel.count(), 0);
   await page.reload();
   // Exercise both levels of back navigation with the production modal stack.
   await page.evaluate(async () => {
@@ -146,9 +151,14 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
           enabled: true, cost: { input: 1.32, output: 3.96, cacheRead: 0.044, cacheWrite: 0 } },
         { id: 'manual', name: 'LongName'.repeat(12), manual: true, selected: true, enabled: false, contextWindow: 4096, maxTokens: 512 },
       ] };
+    const local = { id: 'local', name: 'Local', connected: true, custom: true, supports: [],
+      protocol: 'openai-completions', baseUrl: 'https://example.org/v1', connection: 'local', models: provider.models };
+    const catalog = { providers: [provider, local] };
     const actions = {
       logout: async () => { provider.connected = provider.removable = false; },
-      changeProvider: async ({ modelId, enabled }) => {
+      changeProvider: async ({ op, provider: id, name, modelId, enabled }) => {
+        if (op === 'save' && id === local.id) { local.name = name; return; }
+        if (op === 'remove' && id === local.id) { catalog.providers = [provider]; return; }
         const model = provider.models.find(m => m.id === modelId);
         model.selected = enabled;
         model.enabled = enabled && !model.manual;
@@ -158,11 +168,29 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       title: 'Settings', background: host, categories: [{ id: 'models', label: 'Models' }],
       renderContent(body) {
         const navigation = { pushSubpage: page => modal.pushSubpage(page) };
-        body.append(providerSettings(actions, { providers: [provider] }, navigation, () => {}).render());
+        body.append(providerSettings(actions, catalog, navigation, () => {}).render());
       },
     });
     modal.open();
   });
+  await rows.last().click();
+  assert.ok(await addModel.isVisible());
+  assert.ok(await manage.isVisible());
+  const removeProvider = page.getByRole('button', { name: i18n.custom.deleteProvider });
+  assert.equal(await removeProvider.count(), 0);
+  await manage.click();
+  assert.ok(await page.getByText('https://example.org/v1').isVisible());
+  await page.getByRole('button', { name: i18n.custom.edit, exact: true }).click();
+  await page.locator('.ui-modal-subpage:visible input').first().fill('Renamed');
+  await page.getByRole('button', { name: i18n.prompts.save, exact: true }).click();
+  await removeProvider.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.ui-modal-head .t-heading').textContent(), 'Renamed');
+  await manage.click();
+  await removeProvider.click();
+  await page.locator('.ui-dialog .danger').click();
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 1);
   assert.ok((await rows.first().innerText()).includes(i18n.providers.enabledCount(2, 2)));
   await rows.first().click();
   const cards = page.locator('.ui-model-card');
@@ -170,7 +198,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   assert.equal(await cards.first().locator('button, a, [role=button]').count(), 0);
   assert.equal(await cards.last().locator('button').count(), 1);
   assert.equal(await cards.first().locator('.ui-model-capabilities .ui-icon').count(), 3);
-  assert.deepEqual(await cards.first().locator('dd').allTextContents(), ['128K', '8.2K', '1.32', '3.96', '0.044', '0']);
+  assert.deepEqual(await cards.first().locator('dd').allTextContents(), ['128K', '8.2K', '$1.32/M', '$3.96/M', '$0.044/M', '$0/M']);
   assert.deepEqual(await cards.last().locator('dd').allTextContents(), ['4.1K', '512', ...Array(4).fill(i18n.ui.missing)]);
   for (const width of [320, 390, 768, 861, 1366]) {
     await page.setViewportSize({ width, height: 844 });
@@ -180,21 +208,30 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
         .every(node => node.scrollWidth <= node.clientWidth + 1);
     }, width <= 860);
     assert.ok(fits, `model layout at ${width}`);
+    const aligned = await toolbar.evaluate(bar => {
+      const rects = [...bar.querySelectorAll('input, .ui-model-controls button')].map(el => el.getBoundingClientRect());
+      return rects.length === 3 && rects.every(r => r.top === rects[0].top && r.height === rects[0].height)
+        && rects[2].right === bar.getBoundingClientRect().right;
+    });
+    assert.ok(aligned, `model toolbar at ${width}`);
   }
-  const unit = page.getByText(i18n.models.priceUnit, { exact: true });
+  const units = cards.locator('.ui-model-unit');
   const query = page.locator('.ui-model-catalog input[type=search]');
-  assert.ok(await unit.isVisible());
+  assert.equal(await units.count(), 4);
   assert.ok(await cards.last().getByRole('switch').isChecked());
   assert.ok(await cards.last().getByText(i18n.models.unavailable).isVisible());
-  assert.ok(await page.getByText(i18n.providers.enabledCount(2, 2), { exact: true }).last().isVisible());
+  const catalogText = await page.locator('.ui-model-catalog').innerText();
+  for (const text of [i18n.providers.enabledCount(2, 2), i18n.providers.statusOnline, i18n.models.priceUnit]) {
+    assert.ok(!catalogText.includes(text));
+  }
   await query.fill('manual');
   assert.equal(await cards.count(), 1);
-  assert.ok(await unit.isHidden());
+  assert.equal(await units.count(), 0);
   await query.fill('not-a-model');
   assert.equal(await cards.count(), 0);
-  assert.ok(await unit.isHidden());
+  assert.equal(await units.count(), 0);
   await query.fill('');
-  assert.ok(await unit.isVisible());
+  assert.equal(await units.count(), 4);
   // Vary the actual content width without changing the viewport or device mode.
   const grid = await page.locator('.ui-model-catalog').evaluate(panel => {
     const list = panel.querySelector('.ui-model-list');
@@ -227,7 +264,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   await cards.last().locator('button').click();
   await page.locator('.ui-modal-subpage:visible .ui-field-group').waitFor();
   await page.keyboard.press('Escape');
-  await page.getByText(i18n.providers.manageConnection, { exact: true }).click();
+  await manage.click();
   await page.locator('.ui-modal-subpage:visible .destructive').click();
   await page.locator('.ui-dialog .danger').click();
   await rows.first().waitFor({ state: 'visible' });

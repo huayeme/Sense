@@ -23,6 +23,8 @@ export default {
     imageInput: '图片输入',
     reasoning: '推理',
     priceUnit,
+    dollars: (amount: number) => `$${amount}`,
+    perMillion: '/M',
     pricing: `单价（${priceUnit}）`,
     numberedModel: (index: number) => `模型 ${index}`,
     inputPrice: '输入',

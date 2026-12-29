@@ -241,7 +241,15 @@ export function providerSettings(
       render(container, ctx) {
         const p = lookup(id);
         if (!p) return;
-        const section = createFormSection(p.name, { subtitle: status(p) });
+        const edit = p.custom ? createButton(custom.edit, {
+          disabled: catalog.readOnly, onClick: () => openCustom(p, () => {
+            if (!container.isConnected) return;
+            if (!lookup(id)?.connected) void ctx.back();
+            else ctx.rerender();
+          }),
+        }) : undefined;
+        const section = createFormSection(p.name, { actions: edit, subtitle: status(p) });
+        if (p.baseUrl) section.append(el('p', 't-caption', p.baseUrl));
         const connectedMethod = p.connection ?? p.authMode;
         const removal = text.removal(p.name, connectedMethod, keyLabel(p));
         const requiresDisconnect = (method: AuthMethod) => p.removable && connectedMethod !== method && connectedMethod !== 'local';
@@ -303,6 +311,18 @@ export function providerSettings(
         if (!p.supports.length && !p.custom) section.append(el('p', 't-caption', text.noConnectionMethod));
         if (p.supports.some(requiresDisconnect)) section.append(el('p', 't-caption', text.switchMethod(removal.action)));
         container.append(section);
+        if (p.custom) {
+          const remove = createButton(custom.deleteProvider, { variant: 'destructive', disabled: catalog.readOnly,
+            onClick: () => openConfirmDialog({
+              title: custom.deleteTitle(p.name), description: custom.deleteWarning,
+              async onConfirm() {
+                try { await change({ op: 'remove', provider: id }); if (container.isConnected) await ctx.back(); }
+                catch { showToast(text.saveFailed, 'error'); }
+              },
+            }),
+          });
+          setFormActions(container, { left: remove });
+        }
       },
     });
   }
@@ -448,7 +468,7 @@ export function providerSettings(
     let query = startingQuery, toggling = false;
     let filter = 'all';
     modal.pushSubpage({
-      title: provider.name, providerId: id,
+      title: () => lookup(id)?.name ?? provider.name, providerId: id,
       render(container, ctx) {
         const p = lookup(id);
         if (!p) return;
@@ -458,19 +478,6 @@ export function providerSettings(
           else ctx.rerender();
         };
         const panel = el('section', 'ui-model-catalog');
-        const connection = el('div', 'ui-model-connection');
-        const info = el('div', 'ui-model-status');
-        info.append(el('span', '', status(p)));
-        if (p.baseUrl) info.append(el('span', 't-caption', p.baseUrl));
-        const manage = createButton(text.manageConnection, {
-          icon: 'settings', variant: 'ghost', disabled: catalog.readOnly, onClick: () => openConnection(id, rerender),
-        });
-        const connectionActions = el('div', 'ui-model-controls');
-        if (p.custom) connectionActions.append(createButton(custom.edit, {
-          variant: 'ghost', disabled: catalog.readOnly, onClick: () => openCustom(p, rerender),
-        }));
-        connectionActions.append(manage);
-        connection.append(info, connectionActions);
         const list = el('div', 'ui-model-list');
         const options = [
           { value: 'all', label: text.allModels },
@@ -488,32 +495,20 @@ export function providerSettings(
           placeholder: i18n.chat.searchModels, value: query, filter: filterButton,
           onChange(value) { query = value; renderModels(); },
         });
-        const toolbar = createSearchToolbar(search.root);
+        const controls = el('div', 'ui-model-controls');
         if (p.custom || p.canAddModels) {
           const add = createButton(i18n.ui.add, {
-            icon: 'plus', variant: 'ghost', disabled: catalog.readOnly, onClick: () => openModelEditor(id, rerender),
+            icon: 'plus', disabled: catalog.readOnly, onClick: () => openModelEditor(id, rerender),
           });
           add.ariaLabel = text.addModel;
-          toolbar.append(add);
+          controls.append(add);
         }
-        const summary = el('div', 'ui-model-summary t-caption');
-        const count = el('span');
-        const unit = el('span', '', modelsText.priceUnit);
-        summary.append(count, unit);
-        panel.append(connection, toolbar, summary, list);
+        controls.append(createIconButton('settings', {
+          label: text.manageConnection, variant: 'secondary', disabled: catalog.readOnly,
+          onClick: () => openConnection(id, rerender),
+        }));
+        panel.append(createSearchToolbar(search.root, controls), list);
         container.append(panel);
-        if (p.custom) {
-          const remove = createButton(custom.deleteProvider, { variant: 'destructive', disabled: catalog.readOnly,
-            onClick: () => openConfirmDialog({
-              title: custom.deleteTitle(p.name), description: custom.deleteWarning,
-              async onConfirm() {
-                try { await change({ op: 'remove', provider: id }); if (container.isConnected) await ctx.back(); }
-                catch { showToast(text.saveFailed, 'error'); }
-              },
-            }),
-          });
-          setFormActions(container, { left: remove });
-        }
 
         function renderModels(focusId?: string) {
           const provider = lookup(id);
@@ -526,9 +521,6 @@ export function providerSettings(
           const category = options.find(item => item.value === filter)!;
           filterButton.ariaPressed = String(filter !== 'all');
           filterButton.title = filterButton.ariaLabel = i18n.ui.withMeta(modelsText.filter, category.label);
-          count.textContent = filter === 'all' ? enabledCount(matched)
-            : i18n.ui.withMeta(category.label, String(matched.length));
-          unit.hidden = !matched.some(model => prices.some(([key]) => Number.isFinite(model.cost?.[key])));
           if (focusId && !matched.some(m => m.id === focusId)) search.input.focus({ preventScroll: true });
           if (!matched.length) return list.append(createEmptyState({ title: q || filter !== 'all' ? text.noMatches : text.noModels }));
           for (const model of matched) {
@@ -567,7 +559,12 @@ export function providerSettings(
                 { label: modelsText.context, value: formatTokens(model.contextWindow), exact: model.contextWindow },
                 { label: modelsText.maxOutput, value: formatTokens(model.maxTokens), exact: model.maxTokens },
               ],
-              prices: prices.map(([key, label]) => ({ label, value: String(model.cost?.[key] ?? i18n.ui.missing) })),
+              prices: prices.map(([key, label]) => {
+                const amount = model.cost?.[key];
+                return amount != null && Number.isFinite(amount)
+                  ? { label, value: modelsText.dollars(amount), unit: modelsText.perMillion }
+                  : { label, value: i18n.ui.missing };
+              }),
             }));
             if (focusId === model.id) queueMicrotask(() => toggle.input.focus({ preventScroll: true }));
           }

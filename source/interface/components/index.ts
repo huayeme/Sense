@@ -10,7 +10,7 @@ interface ButtonOptions {
   popup?: 'listbox' | 'dialog';
 }
 interface IconOptions {
-  variant?: 'destructive';
+  variant?: 'destructive' | 'secondary';
   label?: string; disabled?: boolean; onClick?: (event: MouseEvent) => void;
   popup?: ButtonOptions['popup']; shortcut?: string;
 }
@@ -38,7 +38,7 @@ export interface SearchOptions<T extends SearchItem = SearchItem> {
 }
 export interface SearchItem { title: string; detail?: string; meta?: string; icon?: string }
 interface Page {
-  title: string; providerId?: string; refreshParent?: boolean; compact?: boolean; scroll?: boolean;
+  title: string | (() => string); providerId?: string; refreshParent?: boolean; compact?: boolean; scroll?: boolean;
   render(container: HTMLElement, page: PageContext): void;
   onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
 }
@@ -760,7 +760,7 @@ export function createProviderLink(id: string, title: string, detail: string, on
   return item;
 }
 
-type ModelFact = { label: string; value: string; exact?: number };
+type ModelFact = { label: string; value: string; exact?: number; unit?: string };
 
 export function createModelCard(config: {
   name: string; id: string; states: string[]; controls: HTMLElement[];
@@ -786,9 +786,10 @@ export function createModelCard(config: {
   function facts(items: ModelFact[], label: string) {
     const grid = el('dl', 'ui-model-facts');
     grid.ariaLabel = label;
-    for (const { label, value, exact } of items) {
+    for (const { label, value, exact, unit } of items) {
       const pair = el('div');
       const number = el('dd', '', value);
+      if (unit) number.append(el('span', 'ui-model-unit', unit));
       if (exact !== undefined) number.title = String(exact);
       pair.append(el('dt', '', label), number);
       grid.append(pair);
@@ -1479,7 +1480,8 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     backBtn.hidden = !mobile && !hasSubpage;
     const category = categories.find(cat => cat.id === rootPane.getActive());
     sectionTitle.textContent = category?.label ?? '';
-    const currentTitle = top?.title || (mobile && category?.label) || title;
+    const pageTitle = typeof top?.title === 'function' ? top.title() : top?.title;
+    const currentTitle = pageTitle || (mobile && category?.label) || title;
     titleEl.textContent = currentTitle;
     if (titleEl.previousElementSibling?.matches('.ui-provider-icon')) titleEl.previousElementSibling.remove();
     if (top?.providerId) titleEl.before(providerIcon(top.providerId));
