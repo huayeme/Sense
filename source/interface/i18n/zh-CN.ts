@@ -352,8 +352,6 @@ export default {
   },
   providers: {
     searchCatalog: '搜索服务商或模型',
-    configured: '已添加',
-    otherProviders: '未连接',
     statusOnline: '已连接',
     enabledCount: (active: number, total: number) => `已启用 ${active} / ${total}`,
     statusOffline: '未连接',
@@ -465,7 +463,6 @@ export default {
     noModels: '暂无可用模型',
     edit: '编辑',
     restored: (label: string) => `${label}必须为正整数，已恢复原值`,
-    modelCount: (count: number) => `${count} 个模型`,
     none: '暂无服务商',
   },
   advanced: {

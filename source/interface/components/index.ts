@@ -53,7 +53,7 @@ type MenuItem = { meta?: string; value: string; label: string; icon?: string; pr
 
 interface Category {
   group?: string; status?(): string;
-  id: string; label: string; icon?: string; dividerBefore?: boolean;
+  id: string; label: string; icon?: string;
   matches?(query: string): boolean; onSearch?(query: string): void; profile?: () => Avatar;
 }
 interface SplitPane {
@@ -751,27 +751,6 @@ export function createDirectoryGroup(title: string, items: HTMLElement[]) {
   return group;
 }
 
-export function createProviderEntry(options: {
-  id: string; name: string; detail?: string; status: string; connected: boolean; meta: string;
-  action: HTMLElement; onOpen(): void;
-}) {
-  const { id, name, detail, status, connected, meta, action, onOpen } = options;
-  const row = el('div', 'ui-provider-entry');
-  const identity = el('button', 'ui-provider-identity ui-option');
-  identity.type = 'button';
-  identity.onclick = onOpen;
-  const names = el('span', 'ui-provider-name');
-  names.append(el('span', 'ui-row-label', name));
-  if (detail) names.append(el('span', 't-caption', detail));
-  identity.append(providerIcon(id), names, iconEl('chevronRight'));
-  const info = el('div', 'ui-provider-status');
-  const connection = el('span', 't-caption', status);
-  if (connected) connection.prepend(iconEl('checkCircle'));
-  info.append(connection, el('span', 't-caption', meta));
-  row.append(identity, info, action);
-  return row;
-}
-
 export function createRepeatableFields<T extends {root: HTMLElement; focus(): void}>(
   field: () => T, labels: {add: string; remove: string; title(index: number, total: number): string},
 ) {
@@ -1218,9 +1197,6 @@ function buildSplitPane(config: SplitPane) {
     for (const cat of categories) {
       const hit = !q || cat.label.toLowerCase().includes(q) || cat.matches?.(q);
       if (!hit) continue;
-      if (cat.dividerBefore && visibleCount > 0 && !q) {
-        nav.append(el('div', 'ui-nav-divider'));
-      }
       if (cat.group && !q) nav.append(el('h4', 'ui-nav-group', cat.group));
       const btn = el('button', 'ui-nav-item ui-option');
       btn.type = 'button';

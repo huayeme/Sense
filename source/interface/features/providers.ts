@@ -4,7 +4,7 @@ import { i18n } from '../i18n/index.ts';
 import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
-  createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderEntry, createProviderLink,
+  createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderLink,
   createDirectoryGroup, createSearchDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
   createRepeatableFields, openConfirmDialog, setFormActions, showToast,
 } from '../components/index.ts';
@@ -244,7 +244,7 @@ export function providerSettings(
               title: removal.title, description: removal.description,
               onConfirm: () => removeCredential(p, () => {
                 if (!container.isConnected) return;
-                if (document.documentElement.dataset.theme === 'light' && !lookup(id)?.connected) void ctx.back();
+                if (!lookup(id)?.connected) void ctx.back();
                 else ctx.rerender();
               }),
             }),
@@ -289,16 +289,7 @@ export function providerSettings(
             },
           });
           secret.input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) submit.click(); };
-          const local = p.custom && !p.connected ? createButton(text.connectLocally, {
-            disabled: catalog.readOnly, onClick() {
-              if (!local) return;
-              void save(local, container, async () => {
-                await change({ op: 'save', provider: id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, local: true });
-                if (container.isConnected) ctx.rerender();
-              });
-            },
-          }) : null;
-          section.append(createSettingRow(keyLabel(p), control.root, { fullWidth: true }), createActionBar({ right: [local, submit], wrap: true }));
+          section.append(createSettingRow(keyLabel(p), control.root, { fullWidth: true }), createActionBar({ right: submit, wrap: true }));
         }
         if (!p.supports.length && !p.custom) section.append(el('p', 't-caption', text.noConnectionMethod));
         if (p.supports.some(requiresDisconnect)) section.append(el('p', 't-caption', text.switchMethod(removal.action)));
@@ -450,7 +441,7 @@ export function providerSettings(
         if (!p) return;
         const rerender = () => {
           if (!container.isConnected) return;
-          if (document.documentElement.dataset.theme === 'light' && !lookup(id)?.connected) void ctx.back();
+          if (!lookup(id)?.connected) void ctx.back();
           else ctx.rerender();
         };
         const manage = createButton(text.manageConnection, { disabled: catalog.readOnly, onClick: () => openConnection(id, rerender) });
@@ -551,47 +542,24 @@ export function providerSettings(
     function showResults() {
       results.replaceChildren();
       const q = directoryQuery.trim().toLowerCase();
-      const studio = document.documentElement.dataset.theme === 'light';
       const online: HTMLElement[] = [], offline: HTMLElement[] = [];
       for (const p of catalog.providers) {
         const nameMatch = !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
         const hits = nameMatch ? [] : p.models.filter(m => `${m.name} ${m.id}`.toLowerCase().includes(q));
         if (!nameMatch && !hits.length) continue;
         const query = nameMatch ? '' : q;
-        if (studio) {
-          const methods = p.supports.map(method => methodLabel(p, method)).join(' / ');
-          const detail = hits[0]?.name ?? (p.connected
-            ? text.enabledCount(p.models.filter(m => m.enabled).length, p.models.length)
-            : methods || (p.custom ? text.apiKey : text.noConnectionMethod));
-          const row = createProviderLink(p.id, p.name, detail, () => {
-            if (p.connected) openProvider(p.id, query);
-            else openSignIn(p, query);
-          });
-          (p.connected ? online : offline).push(row);
-          continue;
-        }
-        const configured = p.connected || p.removable || p.custom;
-        const quick = createButton(configured ? i18n.chat.manage : text.connect, {
-          disabled: catalog.readOnly || (!configured && !p.supports.length),
-          onClick() { if (configured) openProvider(p.id); else openConnection(p.id, showResults); },
+        const methods = p.supports.map(method => methodLabel(p, method)).join(' / ');
+        const detail = hits[0]?.name ?? (p.connected
+          ? text.enabledCount(p.models.filter(m => m.enabled).length, p.models.length)
+          : methods || (p.custom ? text.apiKey : text.noConnectionMethod));
+        const row = createProviderLink(p.id, p.name, detail, () => {
+          if (p.connected) openProvider(p.id, query);
+          else openSignIn(p, query);
         });
-        const row = createProviderEntry({
-          id: p.id, name: p.name, detail: hits.slice(0, 3).map(m => m.name).join(i18n.ui.separator),
-          connected: p.connected, status: status(p), meta: custom.modelCount(p.models.length), action: quick,
-          onOpen: () => openProvider(p.id, query),
-        });
-        (configured ? online : offline).push(row);
+        (p.connected ? online : offline).push(row);
       }
-      for (const [label, items] of [[studio ? text.statusOnline : text.configured, online],
-        [studio ? text.statusOffline : text.otherProviders, offline]] as const) {
-        if (!items.length) continue;
-        const title = i18n.ui.withMeta(label, String(items.length));
-        if (studio) results.append(createDirectoryGroup(title, items));
-        else {
-          const section = createFormSection(title);
-          section.append(...items);
-          results.append(section);
-        }
+      for (const [label, items] of [[text.statusOnline, online], [text.statusOffline, offline]] as const) {
+        if (items.length) results.append(createDirectoryGroup(i18n.ui.withMeta(label, String(items.length)), items));
       }
       if (!results.childElementCount) results.append(createEmptyState({ title: q ? custom.noMatches : custom.none }));
     }

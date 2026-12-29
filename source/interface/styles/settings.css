@@ -1,8 +1,7 @@
 /* Navigation labels supplement the existing category order and search results. */
 .ui-nav-group, .ui-nav-status, .ui-nav-title { display: none; }
-html[data-theme="light"] .ui-settings {
+html:root .ui-settings {
   & .ui-modal-rail { --r-control: 10px; }
-  & .ui-nav-divider { display: none; }
   & .ui-nav-group {
     display: block;
     flex: none;
@@ -20,15 +19,15 @@ html[data-theme="light"] .ui-settings {
 
 /* A shared header keeps the original close button and leaves subpage navigation intact. */
 @media (width > 47.5em) {
-  html[data-theme="light"]:not([data-mobile]) body:has(> .ui-settings) .sense-app-frame { filter: blur(4px); }
-  html[data-theme="light"]:not([data-mobile]) .ui-settings {
+  html:root:not([data-mobile]) body:has(> .ui-settings) .sense-app-frame { filter: blur(4px); }
+  html:root:not([data-mobile]) .ui-settings {
     --w-modal: 64rem;
     --w-modal-rail: 14.5rem;
     --rail-width: min(30%, var(--w-modal-rail));
     & > .ui-modal {
       border: 0;
       border-radius: 22px;
-      box-shadow: 0 1px 3px #463c2510, 0 12px 34px -10px #4733121b;
+      box-shadow: var(--panel-shadow);
     }
     & .ui-modal-head:not(.has-back) {
       display: grid;
@@ -56,7 +55,7 @@ html[data-theme="light"] .ui-settings {
     & .ui-modal-rail { border: 0; padding: 0 16px 16px; gap: 18px; }
     & .ui-settings-nav { gap: 2px; }
     & .ui-nav-item { height: 40px; }
-    & .ui-nav-item[aria-current="page"] { box-shadow: 0 1px 2px #463c2510; }
+    & .ui-nav-item[aria-current="page"] { box-shadow: var(--desk-shadow); }
     & .ui-settings-content:has(> .ui-settings-profile) { padding: 8px max(32px, (100% - 40rem) / 2) 24px; }
     & .ui-settings-profile {
       --r-control: 10px;
@@ -71,7 +70,7 @@ html[data-theme="light"] .ui-settings {
   }
 }
 
-html[data-theme="light"][data-mobile] .ui-settings {
+html:root[data-mobile] .ui-settings {
   & .ui-modal:has(> .ui-modal-body:not([hidden]) > .ui-modal-rail:not([hidden])) .ui-modal-head {
     min-height: 56px;
     background: transparent;
@@ -99,8 +98,8 @@ html[data-theme="light"][data-mobile] .ui-settings {
     font-size: 15px;
     line-height: 24px;
     &:first-child, .ui-nav-group + & { border-top-left-radius: 14px; border-top-right-radius: 14px; }
-    &:not(:has(+ .ui-nav-item, + .ui-nav-divider + .ui-nav-item)) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
-    & + .ui-nav-item::before, & + .ui-nav-divider + .ui-nav-item::before {
+    &:not(:has(+ .ui-nav-item)) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
+    & + .ui-nav-item::before {
       content: '';
       position: absolute;
       inset: 0 16px auto;

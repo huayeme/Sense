@@ -44,7 +44,7 @@
   white-space: nowrap;
 }
 .sense-side-new { display: grid; flex: none; }
-html[data-theme="light"] .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
+html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
 .sense-side-group {
   min-height: var(--h-md);
   padding-left: var(--sp-3);

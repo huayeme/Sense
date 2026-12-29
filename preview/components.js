@@ -106,10 +106,19 @@ export function customProviderButton(label, onClick) {
 }
 
 export function providerEntry(options) {
-  const entry = ui.createProviderEntry(options);
-  const [identity, status] = entry.children;
-  entry.prepend(box('pv-entry-content', identity, status));
-  return entry;
+  const { id, name, detail, status, connected, meta, action, onOpen } = options;
+  const identity = el('button', 'ui-provider-identity ui-option');
+  identity.type = 'button';
+  identity.onclick = onOpen;
+  const names = el('span', 'ui-provider-name');
+  names.append(el('span', 'ui-row-label', name));
+  if (detail) names.append(el('span', 't-caption', detail));
+  identity.append(ui.providerIcon(id), names, ui.iconEl('chevronRight'));
+  const info = el('div', 'ui-provider-status');
+  const connection = el('span', 't-caption', status);
+  if (connected) connection.prepend(ui.iconEl('checkCircle'));
+  info.append(connection, el('span', 't-caption', meta));
+  return box('ui-provider-entry', box('pv-entry-content', identity, info), action);
 }
 
 export function confirmDiscard(title) {

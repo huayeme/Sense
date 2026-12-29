@@ -13,8 +13,22 @@ test('settings forms do not introduce collapsible fields', () => {
   }
 });
 
+test('theme selection cannot change feature logic or page layout', () => {
+  for (const file of globSync('source/interface/{features,components,desktop,mobile}/**/*.ts')) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /dataset\.theme|data-theme|prefers-color-scheme/, file);
+  }
+  for (const file of globSync('source/interface/**/*.css')) {
+    const css = readFileSync(file, 'utf8');
+    for (const [, declarations] of css.matchAll(/\[data-theme[^\]]*\][^{]*\{([^}]*)\}/g)) {
+      for (const rule of declarations.split(';').map(line => line.trim()).filter(Boolean)) {
+        assert.match(rule, /^(?:--[\w-]+|color-scheme|filter):/, `${file}: ${rule}`);
+      }
+    }
+  }
+});
+
 // Set CHROMIUM_PATH and install playwright-core to run the browser checks.
-test('provider forms keep nested panels, prices and secondary actions visible', {
+for (const theme of ['light', 'dark']) test(`provider directory, login and forms (${theme})`, {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
   const { chromium } = await import('playwright-core');
@@ -25,7 +39,7 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
     if (req.url === '/frontend/main.js') {
       res.setHeader('Content-Type', 'text/javascript');
       return res.end(`import { providerSettings } from '/interface/features/providers.js';
-        document.documentElement.dataset.theme = 'light';
+        document.documentElement.dataset.theme = '${theme}';
         const host = document.getElementById('app');
         host.className = 'ui-settings';
         const modal = { pushSubpage({render}) {
@@ -101,6 +115,15 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
   assert.equal(await page.getByText(i18n.custom.list, {exact: true}).count(), 0);
   await page.locator('.ui-login-choice').last().click();
   assert.equal(await page.locator('.ui-login-stage input[type=password]').count(), 1);
+  const credential = page.locator('.ui-login-stage input[type=password]');
+  await credential.fill('sample');
+  const before = await credential.boundingBox();
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  });
+  assert.deepEqual(await credential.boundingBox(), before);
+  assert.equal(await credential.inputValue(), 'sample');
   await page.reload();
   await rows.nth(1).click();
   assert.equal(await page.getByText(i18n.custom.list, {exact: true}).count(), 0);
@@ -110,6 +133,33 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
   assert.deepEqual(await rows.allTextContents(), ['OnlineSample']);
   await rows.first().click();
   assert.equal(await page.locator('.ui-search input').inputValue(), 'sample');
+  await page.reload();
+  // Exercise both levels of back navigation with the production modal stack.
+  await page.evaluate(async () => {
+    const { createNavigationModal } = await import('/interface/components/index.js');
+    const { providerSettings } = await import('/interface/features/providers.js');
+    const host = document.getElementById('app');
+    host.replaceChildren();
+    const provider = { id: 'sample', name: 'Sample', connected: true, removable: true,
+      connection: 'apikey', supports: ['apikey'], models: [] };
+    const actions = { logout: async () => { provider.connected = provider.removable = false; } };
+    const modal = createNavigationModal({
+      title: 'Settings', background: host, categories: [{ id: 'models', label: 'Models' }],
+      renderContent(body) {
+        const navigation = { pushSubpage: page => modal.pushSubpage(page) };
+        body.append(providerSettings(actions, { providers: [provider] }, navigation, () => {}).render());
+      },
+    });
+    modal.open();
+  });
+  await rows.first().click();
+  await page.getByText(i18n.providers.manageConnection, { exact: true }).click();
+  await page.locator('.ui-modal-subpage:visible .destructive').click();
+  await page.locator('.ui-dialog .danger').click();
+  await rows.first().waitFor({ state: 'visible' });
+  assert.equal(await page.locator('.ui-modal-subpage').count(), 0);
+  await rows.first().click();
+  assert.ok(await page.locator('.ui-login-stage input[type=password]').isVisible());
   await page.reload();
   await page.getByText(i18n.custom.addProvider, { exact: true }).click();
   const add = page.getByText(i18n.providers.addModel, { exact: true });

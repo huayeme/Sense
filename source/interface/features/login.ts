@@ -14,8 +14,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
   const { signal } = controller;
   const oauth = method === 'oauth';
   const text = i18n.login;
-  const stage = !provider.connected && document.documentElement.dataset.theme === 'light'
-    ? createLoginStage(provider.id, provider.name) : null;
+  const stage = provider.connected ? null : createLoginStage(provider.id, provider.name);
   let ctx: PageContext | undefined, section: HTMLElement, status: HTMLElement, prompt: HTMLElement | undefined, done: HTMLButtonElement;
   let respond: (() => void) | undefined;
 

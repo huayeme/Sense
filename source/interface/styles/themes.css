@@ -1,5 +1,4 @@
-:root,
-html[data-theme="light"] {
+:root {
   color-scheme: light;
   --bg: #fbfaf7;
   --bg-subtle: #f2f1ec;
@@ -34,6 +33,16 @@ html[data-theme="light"] {
   --ink-btn-pressed: var(--accent-pressed);
   --ink-btn-fg: #ffffff;
 
+  --settings-search: #ebeae4;
+  --secondary-rest: #ebe9e1;
+  --secondary-hover: #e3e0d7;
+  --secondary-pressed: #dcd9ce;
+  --favorite-ink: #9a631d;
+  --desk-shade: #463c2510;
+  --panel-shade: #4733121b;
+  --search-scrim: rgb(22 22 20 / 26%);
+  --search-shade: #1c211c14;
+  --search-edge: #1c211c08;
   --desk-ink: #b53829;
   --desk-wash: #f8e7dd;
 
@@ -66,16 +75,20 @@ html[data-theme="light"] {
   --seg-bg: var(--bg-control);
   --seg-active-bg: #ffffff;
   --seg-active-fg: var(--fg-heading);
-  --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, .10), 0 0 0 1px rgba(0, 0, 0, .035);
+  --segment-shade: rgb(0 0 0 / 10%);
+  --segment-edge: rgb(0 0 0 / 3.5%);
 
   --scrim: rgba(0, 0, 0, .24);
   --settings-scrim: rgb(29 24 16 / 22%);
   --focus-color: var(--accent);
   --ring: 0 0 0 2px var(--focus-color);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .03);
-  --shadow-composer: 0 2px 4px rgba(0, 0, 0, .025), 0 6px 22px rgba(0, 0, 0, .055);
-  --shadow-md: 0 6px 24px -4px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .04);
-  --shadow-modal: 0 20px 56px -12px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05);
+  --shade-sm: rgb(0 0 0 / 3%);
+  --composer-edge: rgb(0 0 0 / 2.5%);
+  --composer-shade: rgb(0 0 0 / 5.5%);
+  --shade-md: rgb(0 0 0 / 8%);
+  --edge-md: rgb(0 0 0 / 4%);
+  --modal-shade: rgb(0 0 0 / 18%);
+  --modal-edge: rgb(0 0 0 / 5%);
 }
 
 html[data-theme="dark"],
@@ -89,6 +102,19 @@ html[data-theme="dark"],
   --bg-control: #303236;
   --bg-button-disabled: #303236;
   --fg-button-disabled: #93969b;
+  --fg-send-disabled: var(--fg-button-disabled);
+  --settings-search: var(--bg-control);
+  --secondary-rest: var(--bg-control);
+  --secondary-hover: var(--bg-item-hover);
+  --secondary-pressed: var(--bg-item-pressed);
+  --favorite-ink: var(--accent-fg);
+  --desk-shade: var(--shade-sm);
+  --panel-shade: var(--modal-shade);
+  --search-scrim: var(--scrim);
+  --search-shade: rgb(0 0 0 / 30%);
+  --search-edge: transparent;
+  --desk-ink: var(--accent-fg);
+  --desk-wash: var(--accent-soft);
   --bg-control-focus: #34373c;
   --bg-recessed: #111214;
   --bg-code: var(--bg-subtle);
@@ -110,6 +136,7 @@ html[data-theme="dark"],
   --access-action-fg: #101722;
   --ink-btn: #e1e3e6;
   --ink-btn-hover: #f1f2f4;
+  --ink-btn-pressed: var(--ink-btn-hover);
   --ink-btn-fg: var(--bg-subtle);
 
   --hairline: rgba(255, 255, 255, .08);
@@ -137,19 +164,35 @@ html[data-theme="dark"],
   --seg-bg: var(--bg-subtle);
   --seg-active-bg: var(--bg-item-selected);
   --seg-active-fg: #f0f1f3;
-  --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+  --segment-shade: rgb(0 0 0 / 28%);
+  --segment-edge: transparent;
 
   --scrim: rgba(0, 0, 0, .54);
   --settings-scrim: var(--scrim);
   --focus-color: #a2a9b5;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .20);
-  --shadow-composer: 0 2px 12px rgba(0, 0, 0, .18);
-  --shadow-md: 0 8px 28px -4px rgba(0, 0, 0, .38), 0 0 0 1px var(--hairline);
-  --shadow-modal: 0 24px 64px -12px rgba(0, 0, 0, .60), 0 0 0 1px var(--border);
+  --shade-sm: rgb(0 0 0 / 20%);
+  --composer-edge: transparent;
+  --composer-shade: rgb(0 0 0 / 18%);
+  --shade-md: rgb(0 0 0 / 38%);
+  --edge-md: var(--hairline);
+  --modal-shade: rgb(0 0 0 / 60%);
+  --modal-edge: var(--border);
 }
 
-/* Studio uses vermilion for identity and navigation, blue for actions. */
-html[data-theme="light"] {
+/* Shadow geometry is shared; palettes supply only the ink. */
+:root, .ui-media-surface {
+  --desk-shadow: 0 1px 2px var(--desk-shade);
+  --panel-shadow: 0 1px 3px var(--desk-shade), 0 12px 34px -10px var(--panel-shade);
+  --search-shadow: 0 12px 32px var(--search-shade), 0 2px 6px var(--search-edge);
+  --seg-active-shadow: 0 1px 3px var(--segment-shade), 0 0 0 1px var(--segment-edge);
+  --shadow-sm: 0 1px 2px var(--shade-sm);
+  --shadow-composer: 0 2px 4px var(--composer-edge), 0 6px 22px var(--composer-shade);
+  --shadow-md: 0 6px 24px -4px var(--shade-md), 0 1px 3px var(--edge-md);
+  --shadow-modal: 0 20px 56px -12px var(--modal-shade), 0 0 0 1px var(--modal-edge);
+}
+
+/* Identity and navigation share the same roles in both palettes. */
+html:root {
   & .ui-avatar:not(.photo), & .ui-search-modal .ui-search-item mark {
     background: var(--desk-wash);
     color: var(--desk-ink);
@@ -160,5 +203,5 @@ html[data-theme="light"] {
   &:not([data-mobile]) .ui-settings .ui-modal-rail { background: var(--bg-subtle); }
   &:not([data-mobile]) .ui-settings .ui-nav-item { --interaction-selected: var(--bg-panel); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--bg-panel); }
-  &[data-mobile] .ui-settings .ui-modal-rail .ui-search { --bg-control: #ebeae4; }
+  &[data-mobile] .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--settings-search); }
 }
