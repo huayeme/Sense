@@ -103,7 +103,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       document.documentElement.removeAttribute('data-mobile');
       return results;
     }, mobile);
-    const side = mobile ? 40 : 32;
+    const side = mobile ? 36 : 32;
     for (const size of sizes) assert.deepEqual(size, [side, side, 18, 18, `${side}px`, `${side}px`, '8px', false, true, true, false]);
   }
   const rows = page.locator('.ui-directory-group button');
@@ -218,7 +218,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       const rects = [...bar.querySelectorAll('input, .ui-search-filter, .ui-model-controls button')].map(el => el.getBoundingClientRect());
       return rects.length === 4 && rects.every(r => r.top === rects[0].top && r.height === height)
         && rects[3].right === bar.getBoundingClientRect().right;
-    }, width <= 860 ? 40 : 32);
+    }, width <= 860 ? 36 : 32);
     assert.ok(aligned, `model toolbar at ${width}`);
   }
   const units = cards.locator('.ui-model-unit');

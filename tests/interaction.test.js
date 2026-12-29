@@ -24,7 +24,7 @@ test('shared controls and global search are independent of the page and viewport
     const page = await browser.newPage({ viewport: { width, height: 820 } });
     await page.goto(`http://127.0.0.1:${server.address().port}/interface/login`);
     const mobile = width === 320;
-    const height = mobile ? 40 : 32;
+    const height = mobile ? 36 : 32;
     const dimensions = await page.evaluate(async mobile => {
       document.documentElement.toggleAttribute('data-mobile', mobile);
       const ui = await import('/interface/components/index.js');

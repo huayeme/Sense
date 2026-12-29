@@ -69,4 +69,4 @@
   --disabled-opacity: .55;
 }
 
-html[data-mobile] { --h-md: 40px; }
+html[data-mobile] { --h-md: 36px; }
