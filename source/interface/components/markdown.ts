@@ -343,8 +343,12 @@ function initViewer(root: HTMLElement) {
   const close = createIconButton('close', { label: i18n.ui.closeImage });
   close.autofocus = true;
   const stage = el('div', 'image-stage');
-  toolbar.append(zoom, close);
-  viewer.append(toolbar, stage);
+  const viewport = el('div', 'image-viewport');
+  const tools = el('div', 'ui-media-tools ui-media-surface');
+  tools.append(close);
+  toolbar.append(zoom);
+  viewport.append(stage, tools);
+  viewer.append(toolbar, viewport);
   document.body.append(viewer);
   function sizeImage(x = 0.5, y = 0.5) {
     const img = stage.querySelector('img');
@@ -353,6 +357,9 @@ function initViewer(root: HTMLElement) {
     const fit = Math.min((stage.clientWidth - 32) / img.naturalWidth, stage.clientHeight / img.naturalHeight, 1);
     const scale = large ? Math.max(1, fit * 2) : fit;
     img.style.width = `${img.naturalWidth * scale}px`;
+    // A centered image has equal margins; a zoomed image fills the scrollport.
+    viewport.style.setProperty('--image-top', `${Math.max(0, (stage.clientHeight - img.height) / 2)}px`);
+    viewport.style.setProperty('--image-right', `${Math.max(0, (stage.clientWidth - img.width) / 2)}px`);
     zoom.textContent = i18n.ui.withMeta(large ? labels.zoomed : labels.fit, `${Math.round(scale * 100)}%`);
     zoom.setAttribute('aria-pressed', String(large));
     zoom.title = large ? labels.fit : labels.zoom;

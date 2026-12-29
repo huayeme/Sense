@@ -390,6 +390,8 @@ button.ui-attachment-thumb:active img { opacity: .8; }
   text-overflow: ellipsis;
 }
 .ui-attachment-dialog {
+  min-width: calc(var(--icon-button-size) + 2 * var(--sp-3));
+  min-height: calc(var(--icon-button-size) + 2 * var(--sp-3));
   padding: 0;
   border: 0;
   border-radius: var(--r-lg);
@@ -401,15 +403,16 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
 .ui-attachment-dialog img {
   display: block;
   --image-width: calc(100dvw - 2 * min(8dvw, var(--sp-8)));
-  min-width: min(16rem, var(--image-width));
+  margin-left: auto;
   max-width: var(--image-width);
   max-height: calc(100dvh - 2 * min(8dvh, var(--sp-8)));
   object-fit: contain;
 }
-.ui-attachment-dialog > .ui-media-tools {
-  position: fixed;
-  top: var(--sp-6);
-  right: var(--sp-6);
+.ui-attachment-dialog > .ui-media-tools,
+.image-viewport > .ui-media-tools {
+  position: absolute;
+  top: calc(var(--image-top, 0px) + var(--sp-3));
+  right: calc(var(--image-right, 0px) + var(--sp-3));
 }
 
 .ui-media-tools {
@@ -419,7 +422,12 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   gap: var(--gap-inline);
 }
 .ui-media-tools .ui-btn { font-variant-numeric: tabular-nums; }
-.ui-media-tools .ui-icon-btn { --interaction-rest: var(--bg-control); }
+.ui-media-tools .ui-icon-btn {
+  color: #383731;
+  --interaction-hover: rgb(255 255 255 / 55%);
+  --interaction-pressed: rgb(255 255 255 / 75%);
+}
+.ui-media-tools .ui-icon-btn .ui-icon { filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white); }
 
 .ui-field {
   display: flex;

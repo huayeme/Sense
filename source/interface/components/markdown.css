@@ -327,10 +327,14 @@ html[data-theme="dark"] .markdown {
   background: white;
   border-radius: var(--r-md);
 }
-#image-view .image-stage {
-  display: flex;
+#image-view .image-viewport {
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+#image-view .image-stage {
+  display: flex;
+  height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
 }
