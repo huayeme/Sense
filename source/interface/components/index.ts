@@ -1108,12 +1108,13 @@ export function createSettingRow(label: string, control: HTMLElement | HTMLEleme
   return row;
 }
 
-export function createActionBar(config?: {left?: Buttons | null; right?: Buttons; wrap?: boolean}) {
+export function createActionBar(config?: {left?: Buttons | null; right?: Buttons; wrap?: boolean; flush?: boolean}) {
   const { left = [], right = [], wrap = false } = config ?? {};
   const leftItems = Array.isArray(left) ? left.filter(item => !!item) : [left].filter(item => !!item);
   const rightItems = Array.isArray(right) ? right.filter(item => !!item) : [right].filter(item => !!item);
   const bar = el('div', leftItems.length ? 'ui-actions split' : 'ui-actions');
   bar.classList.toggle('ui-actions-wrap', wrap);
+  bar.classList.toggle('ui-actions-flush', !!config?.flush);
   if (leftItems.length) {
     const leftGroup = el('div', 'ui-actions-group');
     leftGroup.append(...leftItems);

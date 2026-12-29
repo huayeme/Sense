@@ -728,8 +728,40 @@ html[data-theme="light"] {
     margin-top: var(--gap-inline);
     overflow-wrap: anywhere;
   }
-  &[data-mobile] .ui-settings .ui-input-action:enabled::after { inset-inline-end: -2px; }
-  & .ui-settings .ui-btn:enabled:not(.primary, .danger, .destructive, .ghost) {
+  /* Reserve the expanded touch targets inside the layout, not the scroll area. */
+  & .ui-modal-head .ui-topbar-end { padding-inline-end: var(--sp-1); }
+  &[data-mobile] .ui-settings {
+    & :is(.ui-input-action, .ui-search-clear) { inset-inline-end: var(--sp-1); }
+    & :is(.ui-kv-row, .ui-row-actions-inline):has(> .ui-icon-btn:last-child) { padding-inline-end: var(--sp-1); }
+  }
+  & .ui-settings .ui-row-control {
+    max-width: 100%;
+    & > .ui-btn {
+      height: auto;
+      min-height: var(--h-md);
+      padding-block: var(--sp-1);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+  & .ui-settings .ui-row-actions-inline .ui-search-item-copy {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--sp-1) var(--gap-inline);
+    & > span { white-space: normal; overflow-wrap: anywhere; }
+  }
+  & .ui-actions-flush { margin-top: 0; }
+  & .ui-settings .ui-section > .ui-actions { margin-top: var(--sp-4); }
+  & .ui-modal .ui-form-actions {
+    padding-block: var(--sp-4);
+    flex-wrap: wrap;
+    & > .ui-actions-group {
+      min-width: 0;
+      grid-auto-columns: max-content;
+      & > .ui-btn { width: auto; min-width: 5rem; padding-inline: var(--sp-2); }
+    }
+  }
+  & :is(.ui-settings, .ui-form-actions) .ui-btn:enabled:not(.primary, .danger, .destructive, .ghost) {
     --interaction-rest: #ebe9e1;
     --interaction-hover: #e3e0d7;
     --interaction-pressed: #dcd9ce;

@@ -52,7 +52,7 @@ export function openHistory(modal: Modal, { title, workspace, createRow, onOpen,
     onClick: () => onDelete(selected(), () => setSelecting(false)),
   });
   const commands = [exportButton, restoreButton, deleteButton];
-  const actions = createActionBar({ left: selection, right: commands, wrap: true });
+  const actions = createActionBar({ left: selection, right: commands, wrap: true, flush: true });
 
   function setSelecting(next: boolean) {
     selecting = next;

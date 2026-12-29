@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createAssets } from '../source/backend/assets.ts';
 import { i18n } from '../source/interface/i18n/index.ts';
+
+test('settings forms do not introduce collapsible fields', () => {
+  const files = [...globSync('source/interface/features/*.ts'), 'source/interface/components/index.ts'];
+  for (const file of files) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /(?:el|createElement)\(\s*['"]details['"]|<details\b|createDisclosure/, file);
+  }
+});
 
 // Set CHROMIUM_PATH and install playwright-core to run the browser checks.
 test('provider forms keep nested panels, prices and secondary actions visible', {
@@ -23,7 +31,10 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
         const modal = { pushSubpage({render}) {
           const body = document.createElement('div');
           body.className = 'ui-modal-subpage-body';
-          host.replaceChildren(body);
+          const panel = document.createElement('div');
+          panel.className = 'ui-modal';
+          panel.append(body);
+          host.replaceChildren(panel);
           render(body, {});
         }};
         host.append(providerSettings({}, {providers: []}, modal).render());`);
@@ -70,4 +81,34 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
   await page.locator('.ui-remove-field').first().click();
   assert.equal(await page.locator('.ui-repeatable-fields > button:focus').count(), 1);
   assert.equal(await page.locator('.ui-repeatable-fields .ui-section-title').textContent(), i18n.models.info);
+  await page.evaluate(async () => {
+    const ui = await import('/interface/components/index.js');
+    const { openLogin } = await import('/interface/features/login.js');
+    const { i18n } = await import('/interface/i18n/index.js');
+    const host = document.getElementById('app');
+    host.replaceChildren();
+    const modal = ui.createNavigationModal({
+      title: i18n.chat.systemSettings, background: host, renderContent() {},
+      categories: [{ id: 'models', label: i18n.settings.models, icon: 'cpu' }],
+    });
+    modal.open();
+    openLogin({ login: (_, __, signal, notify) => {
+      notify({ type: 'prompt', label: i18n.login.chooseMethod, choices: [
+        { id: 'device', label: i18n.login.chooseMethod.repeat(5) },
+      ] });
+      return new Promise(resolve => signal.addEventListener('abort', resolve));
+    } }, modal, { id: 'example', name: 'Example' }, 'oauth');
+    const body = document.querySelector('.ui-modal-subpage-body');
+    body.append(ui.createSearchInput({ value: 'example' }).root);
+    ui.setFormActions(body, { left: ui.createButton(i18n.custom.deleteProvider, {variant: 'destructive'}) });
+  });
+  for (const width of [320, 390, 768, 861, 1366]) {
+    await page.setViewportSize({width, height: 820});
+    const clipped = await page.evaluate(mobile => {
+      document.documentElement.toggleAttribute('data-mobile', mobile);
+      return [...document.querySelectorAll('.ui-modal .ui-btn-label, .ui-search, .ui-topbar-end, .ui-form-actions')]
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.className);
+    }, width <= 860);
+    assert.deepEqual(clipped, [], `width: ${width}`);
+  }
 });
