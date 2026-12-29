@@ -40,7 +40,7 @@ export function openHistory(modal: Modal, { title, workspace, createRow, onOpen,
   const countLabel = createStatus('');
   selection.append(modeButton, all.root, countLabel);
 
-  const exportButton = createButton(i18n.history.export, { popup: 'listbox', onClick: () => onExport(exportButton, selected()) });
+  const exportButton = createButton(i18n.history.export, { popup: 'menu', onClick: () => onExport(exportButton, selected()) });
   const restoreButton = createButton(i18n.history.unarchive, {
     onClick() {
       onRestore(selected());

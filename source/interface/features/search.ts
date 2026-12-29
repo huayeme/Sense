@@ -9,15 +9,10 @@ import {
   hasOpenModal,
   openGlobalSearchDialog,
 } from '../components/index.ts';
-import { searchableSettings } from './settings-index.ts';
+import { searchableSettings, categories } from './settings-index.ts';
 
 type Hit = SearchItem & ({type: 'session'; idx: number} | {type: 'setting'} & Setting |
   {type: 'message'; idx: number; role?: string; turnIndex: number; query: string});
-
-const settingIcons: Record<string, string> = {
-  general: 'sliders', appearance: 'palette', models: 'layers', workspace: 'folder',
-  privacy: 'database', security: 'shield', advanced: 'wrench',
-};
 
 export function mountSearch({
   mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings,
@@ -61,7 +56,7 @@ export function mountSearch({
     const settingHits = searchableSettings
       .filter(s => matchText(s.title))
       .slice(0, 6)
-      .map(s => ({ type: 'setting' as const, ...s, icon: settingIcons[s.catId] }));
+      .map(s => ({ type: 'setting' as const, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
 
     return [
       { label: i18n.chat.conversation, icon: 'chat', items: titleHits },

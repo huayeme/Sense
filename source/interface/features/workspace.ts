@@ -11,13 +11,7 @@ import { openPromptPage } from './prompts.ts';
 
 type Workspace = ViewState['workspace'];
 
-export const workspaceEntries = [
-  { catId: 'workspace', title: i18n.settings.workspace, detail: i18n.workspace.current },
-  ...[i18n.workspace.name, i18n.workspace.directory, i18n.workspace.chats, i18n.workspace.trustPolicy].map(title => ({ catId: 'workspace', title, detail: i18n.settings.workspace })),
-  { catId: 'workspace', page: 'switch', title: i18n.workspace.switchWorkspace, detail: i18n.settings.workspace },
-  { catId: 'workspace', page: 'prompt', title: i18n.prompts.project, detail: i18n.settings.workspace },
-  { catId: 'workspace', page: 'resources', title: i18n.workspace.extensions, detail: i18n.settings.workspace },
-];
+import { target } from './settings-index.ts';
 
 const isTrusted = (ws: Workspace) => ws.policy === 'trust';
 
@@ -52,6 +46,7 @@ function renderResources(body: HTMLElement, ctx: PageContext, ws: Workspace) {
     const remove = createIconButton('trash', {
       label: i18n.workspace.backupLabel(item.name), variant: 'destructive', disabled: !trusted,
       onClick: () => openConfirmDialog({
+        tone: 'danger', action: i18n.workspace.backup,
         title: i18n.workspace.confirmAction(i18n.workspace.backup, item.name),
         description: i18n.workspace.backupDescription(item.path),
         onConfirm: () => unavailable(i18n.unsupported.backup),
@@ -72,6 +67,7 @@ function renderResources(body: HTMLElement, ctx: PageContext, ws: Workspace) {
       const remove = createButton(action, {
         variant: 'destructive', disabled: !trusted,
         onClick: () => openConfirmDialog({
+          tone: pkg.managed ? 'danger' : 'destructive', action,
           title: i18n.workspace.confirmAction(action, pkg.name),
           description: pkg.managed ? i18n.workspace.uninstallWarning : i18n.workspace.removeWarning,
           onConfirm: () => unavailable(pkg.managed ? i18n.unsupported.uninstall : action),
@@ -157,7 +153,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
   function render(content: HTMLElement, modal: Modal) {
     const ws = current;
     const info = createFormSection(i18n.workspace.current, {
-      actions: createButton(i18n.workspace.switch, { onClick: () => open('switch', modal) }),
+      actions: target('switch', createButton(i18n.workspace.switch, { onClick: () => open('switch', modal) })),
     });
     const name = createInput({ commitOnEnter: true, escapeValue: () => ws.name });
     name.ariaLabel = i18n.workspace.workspaceName;
@@ -173,10 +169,10 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
     };
     const path = createCopyableText({ label: i18n.workspace.workspaceDirectory, text: ws.dir,
       copyLabel: i18n.workspace.copyDirectory, fallbackMessage: i18n.workspace.copyManually });
-    info.append(
-      createSettingRow(i18n.workspace.name, field.root, { compact: true }),
-      createSettingRow(i18n.workspace.directory, path),
-      createSettingRow(i18n.workspace.chats, el('span', 't-body', ws.sessions.length)),
+    target('workspace', info).append(
+      target('name', createSettingRow(i18n.workspace.name, field.root, { compact: true })),
+      target('directory', createSettingRow(i18n.workspace.directory, path)),
+      target('chats', createSettingRow(i18n.workspace.chats, el('span', 't-body', ws.sessions.length))),
     );
 
     const project = createFormSection(i18n.workspace.project);
@@ -192,9 +188,9 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
       },
     });
     project.append(
-      createSettingRow(i18n.workspace.trustPolicy, policy.root, { compact: true }),
-      createSettingRow(i18n.prompts.project, createButton(i18n.custom.edit, { onClick: () => open('prompt', modal) })),
-      createSettingRow(i18n.workspace.extensions, createButton(i18n.chat.manage, { onClick: () => open('resources', modal) })),
+      target('trustPolicy', createSettingRow(i18n.workspace.trustPolicy, policy.root, { compact: true })),
+      createSettingRow(i18n.prompts.project, target('prompt', createButton(i18n.custom.edit, { onClick: () => open('prompt', modal) }))),
+      createSettingRow(i18n.workspace.extensions, target('resources', createButton(i18n.chat.manage, { onClick: () => open('resources', modal) }))),
     );
     content.append(info, project);
   }

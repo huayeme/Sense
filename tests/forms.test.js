@@ -195,11 +195,16 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   await rows.first().click();
   const cards = page.locator('.ui-model-card');
   assert.equal(await cards.count(), 2);
-  assert.equal(await cards.first().locator('button, a, [role=button]').count(), 0);
-  assert.equal(await cards.last().locator('button').count(), 1);
+  assert.equal(await cards.first().locator('button:not(.ui-model-limit), a, [role=button]').count(), 0);
+  assert.equal(await cards.last().locator('.ui-icon-btn').count(), 1);
   assert.equal(await cards.first().locator('.ui-model-capabilities .ui-icon').count(), 3);
   assert.deepEqual(await cards.first().locator('dd').allTextContents(), ['128K', '8.2K', '$1.32/M', '$3.96/M', '$0.044/M', '$0/M']);
   assert.deepEqual(await cards.last().locator('dd').allTextContents(), ['4.1K', '512', ...Array(4).fill(i18n.ui.missing)]);
+  const capacity = cards.first().locator('.ui-model-limit').first();
+  await capacity.click();
+  assert.equal(await capacity.textContent(), '128000');
+  await capacity.press('Enter');
+  assert.equal(await capacity.textContent(), '128K');
   for (const width of [320, 390, 768, 861, 1366]) {
     await page.setViewportSize({ width, height: 844 });
     const fits = await page.evaluate(mobile => {
@@ -210,7 +215,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     assert.ok(fits, `model layout at ${width}`);
     const aligned = await toolbar.evaluate(bar => {
       const rects = [...bar.querySelectorAll('input, .ui-model-controls button')].map(el => el.getBoundingClientRect());
-      return rects.length === 3 && rects.every(r => r.top === rects[0].top && r.height === rects[0].height)
+      return rects.length === 3 && rects.every(r => r.top + r.height / 2 === rects[0].top + rects[0].height / 2)
         && rects[2].right === bar.getBoundingClientRect().right;
     });
     assert.ok(aligned, `model toolbar at ${width}`);
@@ -261,12 +266,12 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   await page.locator('.ui-menu-item').filter({ hasText: i18n.providers.allModels }).click();
   assert.equal(await cards.count(), 2);
   assert.ok(!await cards.first().getByRole('switch').isChecked());
-  await cards.last().locator('button').click();
+  await cards.last().locator('.ui-icon-btn').click();
   await page.locator('.ui-modal-subpage:visible .ui-field-group').waitFor();
   await page.keyboard.press('Escape');
   await manage.click();
   await page.locator('.ui-modal-subpage:visible .destructive').click();
-  await page.locator('.ui-dialog .danger').click();
+  await page.locator('.ui-dialog .destructive').click();
   await rows.first().waitFor({ state: 'visible' });
   assert.equal(await page.locator('.ui-modal-subpage').count(), 0);
   await rows.first().click();

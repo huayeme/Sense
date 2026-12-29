@@ -2,7 +2,7 @@ import type { Actions, Prompt, PromptScope, Conversation } from '../index.ts';
 import type { Modal } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
-  setFormActions, createButton, createTextarea, createFormSection, createSwitch, openModal, showToast,
+  setSubmitting, setFormActions, createButton, createTextarea, createFormSection, createSwitch, openModal, showToast,
 } from '../components/index.ts';
 
 const text = i18n.prompts;
@@ -43,7 +43,7 @@ function createEditor(actions: Actions, scope: PromptScope, item?: Conversation)
       const draft = { enabled: toggle.input.checked, body: input.value };
       saving = true;
       save.setLoading(true);
-      body.inert = true;
+      setSubmitting(body, true);
       try {
         if (pending) actions.preparePrompt(item, draft);
         else await actions.savePrompt(scope, item?.id, draft);
@@ -56,7 +56,7 @@ function createEditor(actions: Actions, scope: PromptScope, item?: Conversation)
         showToast(text.saveFailed, 'error');
       } finally {
         saving = false;
-        body.inert = false;
+        setSubmitting(body, false);
         save.setLoading(false);
         sync();
       }

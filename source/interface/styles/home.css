@@ -8,46 +8,10 @@ html:root .sense-side {
     font-weight: 500;
     color: var(--fg-muted);
   }
-  & .ui-session-row {
-    position: relative;
-    flex: none;
-    min-height: 40px;
-    gap: 12px;
-    padding: 4px 4px 4px 12px;
-  }
   & .sense-thread-icon { display: inline-grid; color: var(--fg-muted); }
   & .sense-thread-icon.favorite { color: var(--favorite-ink); }
-  & .ui-session-main { flex-direction: row; align-items: center; gap: 8px; }
-  & .ui-session-title { flex: 1; min-width: 0; line-height: 20px; }
-  & .ui-session-main .t-meta { white-space: nowrap; }
-  & .ui-session-row.active .ui-session-title { font-weight: 600; color: var(--fg-heading); }
-  & .ui-session-row.active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    width: 3px;
-    height: 16px;
-    border-radius: 4px;
-    background: var(--desk-ink);
-  }
-  & .ui-session-row:has(.ui-input) :is(.sense-thread-icon, .t-meta, .ui-session-actions) { display: none; }
   & .sense-side-foot { padding: 14px 4px 2px 12px; }
-  & .ui-avatar { width: 34px; height: 34px; font-weight: 500; }
   & .sense-side-user { font-weight: 500; }
-}
-/* Reserve the timestamp's space when the desktop menu or activity indicator replaces it. */
-@media (hover: hover) and (pointer: fine) {
-  html:root:not([data-mobile]) .sense-side-list {
-    & .ui-session-row { padding-inline-end: 12px; }
-    & .t-meta { min-width: var(--h-md); text-align: end; }
-    & .ui-session-row > .ui-session-actions { position: absolute; right: 4px; inset-block: 0; }
-    & .ui-session-row > .ui-session-actions:has(.ui-spinner) { opacity: 1; }
-    & .ui-session-row:is(:hover, :focus-within, :has(.ui-dot, .ui-spinner, [aria-expanded="true"])) .t-meta { visibility: hidden; }
-  }
-}
-html:root[data-mobile] .sense-side {
-  & .ui-session-row { min-height: 48px; padding-block: 2px; gap: 8px; }
-  & .ui-session-title { font-size: 15px; line-height: 24px; }
 }
 
 html:root .sense-chat-pane {
@@ -81,45 +45,12 @@ html:root .sense-chat-pane {
     z-index: 1;
     pointer-events: none;
   }
-  & .ui-composer {
-    max-width: var(--w-chat);
-    padding: 16px;
-    gap: 16px;
-    border-radius: 22px;
-    --shadow-composer: var(--panel-shadow);
-  }
-  & .ui-composer:where([data-empty]) { padding-top: 20px; gap: 30px; }
-  & .ui-composer:focus-within:not([data-drop-active]) { box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-composer); }
-  & .ui-message-input { padding-inline: 6px; min-height: 1lh; caret-color: var(--accent); }
-  & .ui-composer-left { gap: 10px; }
-  & .ui-composer-left > .ui-icon-btn { color: var(--fg); }
-  & .ui-model-pill { gap: 0; background: var(--bg-control); border-radius: 24px; }
-  & .ui-model-pill:focus-within { background: var(--bg-item-hover); }
-  & .ui-model-pill > button { padding-inline: 12px; border-radius: inherit; font-size: 13px; }
-  & .ui-thinking-btn { color: var(--fg-secondary); }
-  & .ui-thinking-btn::before { left: 0; height: 14px; }
   & .sense-stream { gap: 16px; }
   & .sense-msg-user > span, & .markdown { font-size: 16px; line-height: 26px; }
   & .sense-msg-user > span { border-bottom-right-radius: 5px; }
   & .sense-msg-ai { gap: 4px; }
   & .sense-msg-ai .markdown { margin-block: 6px; }
   & .sense-msg-actions { gap: 4px; }
-  & .sense-msg-actions .ui-icon-btn:not([data-copied]) { color: var(--fg-muted); }
-  & .sense-msg-actions .ui-icon-btn:is(:hover, :focus-visible) { color: var(--fg-heading); }
-  & .sense-msg-user > .ui-alert-bar { background: transparent; border: 0; border-left: 2px solid var(--border-strong); border-radius: 0; }
-  & .ui-details { border: 0; border-radius: 10px; background: transparent; }
-  & .ui-details summary {
-    width: fit-content;
-    max-width: 100%;
-    min-height: 36px;
-    padding: 6px 8px 6px 4px;
-    border-radius: 8px;
-    font: 400 13px/20px var(--font-sans);
-    --interaction-selected: var(--bg-control);
-  }
-  & .ui-details-badge { background: none; padding: 0; font: inherit; overflow-wrap: anywhere; height: auto; }
-  & .ui-details-meta { flex: none; }
-  & .ui-details-body { margin-block: 6px; background: var(--bg-control); border: 0; border-radius: 10px; }
 }
 
 html:root[data-mobile] .sense-chat-pane {
@@ -131,21 +62,12 @@ html:root[data-mobile] .sense-chat-pane {
     & .sense-chat-body, & .sense-chat-body.empty-mode, & .sense-chat-foot { padding-inline: clamp(16px, 5vw, 24px); }
     & .sense-greeting { font-size: clamp(20px, 6.25vw, 32px); padding: 0 8px 16px 4px; gap: 6px; }
     & .sense-desk { width: 42%; margin-bottom: -17px; }
-    & .ui-composer { padding: 12px 8px 6px; gap: 8px; border-radius: 18px; }
-    & .ui-message-input { padding-inline: 8px; }
-    & .ui-composer-bar { --h-md: 44px; margin: 0; gap: 4px; }
-    & .ui-composer-left { gap: 4px; }
-    & .ui-model-pill { background: transparent; }
-    & .ui-model-pill > button { padding-inline: 6px; }
-    & .ui-composer-bar .ui-model-pill button:enabled::after { inset: 0; }
     & .sense-msg-user { max-width: 90%; }
-    & .ui-details summary { min-height: 44px; }
   }
 }
 @media (max-height: 540px) {
   html:root .sense-chat-pane {
     & .sense-desk { display: none; }
     & .sense-greeting { font-size: 24px; padding-bottom: 12px; }
-    & .ui-composer { padding-block: 8px; gap: 6px; }
   }
 }

@@ -24,6 +24,7 @@ interface SessionRowOptions {
 
 export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, onRename }: SessionRowOptions) {
   const root = el(mode === 'sidebar' ? 'div' : mode === 'select' ? 'label' : 'button', 'ui-session-row ui-option ui-action-row');
+  root.toggleAttribute('data-sidebar', mode === 'sidebar');
   if (root instanceof HTMLButtonElement) root.type = 'button';
   const main = el('span', 'ui-session-main');
   const title = el(mode === 'sidebar' ? 'button' : 'span', 'ui-session-title t-body');
@@ -39,7 +40,7 @@ export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, o
   };
   const more = createIconButton('moreHorizontal', {
     label: i18n.chat.more,
-    popup: 'listbox',
+    popup: 'menu',
     onClick(event) {
       event.stopPropagation();
       onMenu?.(more);

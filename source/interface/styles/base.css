@@ -41,3 +41,7 @@ code, pre { font-family: var(--font-mono); font-size: var(--fs-mono); }
 .t-group, .t-menu-group { font-weight: var(--fw-medium); }
 .t-menu-group { font-size: var(--fs-menu-group); color: var(--fg-muted); }
 .t-meta { color: var(--fg-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

@@ -33,7 +33,7 @@ import { openSessionSettings } from './features/prompts.ts';
 import { createWorkspaceView } from './features/workspace.ts';
 import { mountSearch } from './features/search.ts';
 import { createSettings } from './features/settings.ts';
-import { archiveEntry, importEntry } from './features/settings-index.ts';
+import { archiveEntry, importEntry, target } from './features/settings-index.ts';
 
 const root = document.documentElement;
 
@@ -54,7 +54,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   function confirmDiscardChanges() {
     return new Promise<boolean>(resolve => {
       openConfirmDialog({
-        title: i18n.chat.discardTitle,
+        title: i18n.chat.discardTitle, action: i18n.chat.discard,
         tone: 'danger',
         onConfirm: () => resolve(true),
         onCancel: () => resolve(false),
@@ -104,8 +104,8 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   function renderPrivacy(content: HTMLElement) {
     const importRow = createSettingRow(importEntry.title, createButton(i18n.chat.chooseFile, { onClick: () => unavailable(i18n.settings.importChat) }));
     const rows = [
-      createSettingRow(archiveEntry.title, createButton(i18n.chat.manage, { onClick: showHistory })),
-      importRow,
+      target('archive', createSettingRow(archiveEntry.title, createButton(i18n.chat.manage, { onClick: showHistory }))),
+      target('import', importRow),
     ];
     if (mobile) content.append(createGroup(...rows));
     else content.append(...rows);
@@ -133,6 +133,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   function deleteSessions(items: Conversation[]) {
     const single = items.length === 1;
     openConfirmDialog({
+      action: i18n.chat.deleteChat, tone: 'danger',
       title: single ? i18n.chat.deleteTitle : i18n.chat.deleteManyTitle(items.length),
       description: single ? i18n.chat.deleteWarning(items[0].title ?? '') : i18n.chat.deleteManyWarning,
       onConfirm: () => unavailable(i18n.chat.deleteChat),
@@ -219,15 +220,13 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     openConfirmDialog({
       title: i18n.security.logoutTitle,
       description: i18n.security.logoutText,
-      tone: 'danger',
-      onConfirm() {
-        logoutSite().catch(() => showToast(i18n.security.logoutFailed, 'error'));
-      },
+      tone: 'destructive', action: i18n.security.logout,
+      onConfirm: logoutSite, failure: i18n.security.logoutFailed,
     });
   }
 
   const sideFoot = el('div', 'sense-side-foot');
-  const sideAvatar = createAvatar(profileState);
+  const sideAvatar = createAvatar(profileState, 'sidebar');
   const sideUser = el('span', 'sense-side-user');
   function syncProfile() {
     sideUser.title = sideUser.textContent = profileState.displayName;
@@ -305,7 +304,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const content = renderAnswer(turn, appearance);
     const user = el('div', 'sense-msg-user t-body');
     const promptText = el('span', '', turn.question);
-    const promptActions = el('div', 'sense-msg-actions');
+    const promptActions = el('div', 'sense-msg-actions ui-message-actions');
     const quotePrompt = createIconButton('quote', {
       label: i18n.chat.quoteQuestion, onClick: () => setQuote(promptText.textContent),
     });
@@ -322,7 +321,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     if (turn.question) user.append(promptText, promptActions);
 
     const reply = el('div', 'sense-msg-ai');
-    const replyActions = el('div', 'sense-msg-actions');
+    const replyActions = el('div', 'sense-msg-actions ui-message-actions');
     const quoteReply = createIconButton('quote', {
       label: i18n.chat.quoteReply,
       onClick: () => setQuote(turn.answer),
@@ -382,7 +381,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       onUnavailable: hint => showToast(hint),
     });
     focusInput = composer.focus;
-    const automatic = { value: 'auto' as const, label: i18n.chat.auto };
+    const automatic = { value: 'auto' as const, label: i18n.settings.modelDefault };
     syncModel = () => {
       const availability = composerModel(item.selection ?? item.model);
       composer.setModel({ ...availability, onChange(choice) {

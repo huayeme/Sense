@@ -1,6 +1,6 @@
 import { ICONS } from '../icons/index.ts';
 import { i18n } from '../i18n/index.ts';
-import { createButton, createIconButton, el } from './index.ts';
+import { createButton, createIconButton, el, copyFeedback } from './index.ts';
 
 const labels = i18n.markdown;
 const icon = (name: string) => ICONS[name];
@@ -431,7 +431,7 @@ function markdownAction(e: MouseEvent, viewImage: (img: HTMLImageElement) => voi
   switch (btn.dataset.act) {
     case 'copy-code': {
       const code = frame.querySelector('pre code')!;
-      copyFeedback(btn, code.textContent, code);
+      copyFeedback(btn, code.textContent);
       break;
     }
     case 'load-image':
@@ -439,7 +439,7 @@ function markdownAction(e: MouseEvent, viewImage: (img: HTMLImageElement) => voi
       break;
     case 'copy-table': {
       const table = btn.closest('table')!;
-      copyFeedback(btn, tableText(table), table);
+      copyFeedback(btn, tableText(table));
       break;
     }
     case 'wrap': {
@@ -470,54 +470,4 @@ function markdownAction(e: MouseEvent, viewImage: (img: HTMLImageElement) => voi
       return false;
   }
   return true;
-}
-
-async function copyText(text: string) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {}
-  }
-
-  const field = el('textarea', 'ui-clipboard-field'),
-    previous = document.activeElement;
-  field.readOnly = true;
-  field.value = text;
-  document.body.append(field);
-  try {
-    field.focus({ preventScroll: true });
-    field.select();
-    return document.execCommand('copy');
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
-  }
-}
-async function copyFeedback(btn: HTMLButtonElement & {resetCopy?: ReturnType<typeof setTimeout>}, text: string, source: Element) {
-  const title = btn.dataset.act === 'copy-code' ? i18n.chat.copyCode : labels.copyTable;
-  const copied = await copyText(text);
-  if (!btn.isConnected) return;
-  clearTimeout(btn.resetCopy);
-  if (!copied) {
-    const range = document.createRange();
-    range.selectNodeContents(source);
-    const selection = getSelection();
-    if (!selection) return;
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
-  const feedback = copied ? labels.copied : labels.manualCopy;
-  btn.toggleAttribute('data-copied', copied);
-  btn.innerHTML = icon(copied ? 'check' : 'copy');
-  btn.title = feedback;
-  btn.setAttribute('aria-label', feedback);
-  btn.resetCopy = setTimeout(() => {
-    btn.removeAttribute('data-copied');
-    btn.innerHTML = icon('copy');
-    btn.title = title;
-    btn.setAttribute('aria-label', title);
-  }, 1500);
 }

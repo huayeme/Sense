@@ -6,7 +6,7 @@ import {
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
   createFieldGroup, createFieldList, createModelCard, createKeyValueRow, createProviderLink,
   createDirectoryGroup, createSearchDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
-  createRepeatableFields, openPopoverMenu, openConfirmDialog, setFormActions, showToast,
+  createRepeatableFields, openPopoverMenu, openConfirmDialog, setSubmitting, setFormActions, showToast,
 } from '../components/index.ts';
 import { openLogin } from './login.ts';
 
@@ -84,7 +84,7 @@ function modelFields(model?: Model, remove?: HTMLButtonElement) {
     return { id: modelId, name: nameField.input.value.trim() || modelId, contextWindow: contextSize,
       maxTokens: outputSize, image: vision.input.checked, thinking: reasoning.input.checked, cost };
   }
-  return { root, read, isDirty: () => initial !== JSON.stringify(values()), focus: () => idField.input.focus() };
+  return { root, read, ready: () => !!idField.input.value.trim(), isDirty: () => initial !== JSON.stringify(values()), focus: () => idField.input.focus() };
 }
 
 function batchFields(container: HTMLElement) {
@@ -94,6 +94,7 @@ function batchFields(container: HTMLElement) {
   });
   container.append(root);
   return {
+    ready: () => rows.length > 0 && rows.every(row => row.ready()),
     isDirty: () => rows.some(row => row.isDirty()),
     read(existing: string[] = []) {
       const seen = new Set(existing), models: ModelDraft[] = [];
@@ -136,26 +137,26 @@ export function providerSettings(
     sync();
   }
 
-  async function save(submit: ReturnType<typeof createButton>, body: HTMLElement, task: () => Promise<void>) {
+  async function save(submit: ReturnType<typeof createButton>, body: HTMLElement, failure: string, task: () => Promise<void>) {
     submit.setLoading(true);
-    body.inert = true;
+    setSubmitting(body, true);
     try { await task(); }
-    catch { showToast(text.saveFailed, 'error'); }
-    finally { submit.setLoading(false); body.inert = false; }
+    catch {
+      showToast(failure, 'error');
+      queueMicrotask(() => submit.focus({ preventScroll: true }));
+    } finally { submit.setLoading(false); setSubmitting(body, false); }
   }
 
   async function removeCredential(p: Provider, onUpdate: () => void) {
-    try {
-      if (p.custom) {
-        await change({ op: 'save', provider: p.id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, key: '' });
-      } else {
-        await actions.logout(p.id);
-        sync();
-      }
-      onUpdate();
-      const method = p.connection ?? p.authMode;
-      showToast(method === 'oauth' ? text.logoutDone(p.name) : method === 'local' ? text.localDisabled(p.name) : text.removed(p.name));
-    } catch { showToast(text.removeFailed, 'error'); }
+    if (p.custom) {
+      await change({ op: 'save', provider: p.id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, key: '' });
+    } else {
+      await actions.logout(p.id);
+      sync();
+    }
+    onUpdate();
+    const method = p.connection ?? p.authMode;
+    showToast(method === 'oauth' ? text.logoutDone(p.name) : method === 'local' ? text.localDisabled(p.name) : text.removed(p.name));
   }
 
   function openSignIn(p: Provider, query: string) {
@@ -196,7 +197,7 @@ export function providerSettings(
           } else if (p.custom) {
             const protocol = protocols.find(option => option.value === p.protocol)?.label ?? p.protocol;
             const local = createButton(text.connectLocally, { onClick() {
-              void save(local, container, async () => {
+              void save(local, container, text.connectFailed, async () => {
                 await change({ op: 'save', provider: p.id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, local: true });
                 await finish();
               });
@@ -248,6 +249,7 @@ export function providerSettings(
             else ctx.rerender();
           }),
         }) : undefined;
+        if (edit) edit.dataset.focusKey = 'edit-provider';
         const section = createFormSection(p.name, { actions: edit, subtitle: status(p) });
         if (p.baseUrl) section.append(el('p', 't-caption', p.baseUrl));
         const connectedMethod = p.connection ?? p.authMode;
@@ -258,6 +260,7 @@ export function providerSettings(
           const button = createButton(removal.action, {
             variant: 'destructive', disabled: catalog.readOnly,
             onClick: () => openConfirmDialog({
+              action: removal.action, tone: 'destructive', failure: text.removeFailed,
               title: removal.title, description: removal.description,
               onConfirm: () => removeCredential(p, () => {
                 if (!container.isConnected) return;
@@ -292,7 +295,7 @@ export function providerSettings(
               const key = secret.input.value.trim();
               if (!key) return control.fail(text.keyRequired(keyLabel(p)));
               if (p.custom) {
-                void save(submit, container, async () => {
+                void save(submit, container, text.keyFailed, async () => {
                   await change({ op: 'save', provider: id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, key });
                   if (container.isConnected) ctx.rerender();
                 });
@@ -314,10 +317,11 @@ export function providerSettings(
         if (p.custom) {
           const remove = createButton(custom.deleteProvider, { variant: 'destructive', disabled: catalog.readOnly,
             onClick: () => openConfirmDialog({
+              action: custom.deleteProvider, tone: 'danger', failure: text.deleteFailed,
               title: custom.deleteTitle(p.name), description: custom.deleteWarning,
               async onConfirm() {
-                try { await change({ op: 'remove', provider: id }); if (container.isConnected) await ctx.back(); }
-                catch { showToast(text.saveFailed, 'error'); }
+                await change({ op: 'remove', provider: id });
+                if (container.isConnected) await ctx.back();
               },
             }),
           });
@@ -335,7 +339,9 @@ export function providerSettings(
 
   function openModelEditor(id: string, refresh: () => void, source?: Model) {
     let isDirty = () => false;
+    let changed = false;
     modal.pushSubpage({
+      onBack() { if (changed) refresh(); },
       title: source?.name || text.addModel, providerId: id, isDirty: () => isDirty(),
       render(container, ctx) {
         const p = lookup(id);
@@ -344,36 +350,38 @@ export function providerSettings(
         if (editor) container.append(editor.root);
         const batch = !editor && batchFields(container);
         isDirty = () => editor ? editor.isDirty() : !!batch && batch.isDirty();
-        const dismiss = async () => { if (container.isConnected) { await ctx.back(); refresh(); } };
+        const dismiss = async () => { if (container.isConnected) { changed = true; await ctx.back(); } };
         const submit = createButton(i18n.prompts.save, { variant: 'primary', onClick() {
           const existing = p.models.filter(m => m.id !== source?.id).map(m => m.id);
           const model = editor && editor.read(new Set(existing));
           const next = batch ? batch.read(existing) : model && [model];
           if (!next) return;
-          void save(submit, container, async () => {
+          void save(submit, container, source ? modelsText.editFailed : modelsText.addFailed, async () => {
             await change({ op: 'models', provider: id, models: next, previousId: source?.id });
             await dismiss();
           });
         } });
         const remove = source ? createButton(modelsText.removeModel, { variant: 'destructive', onClick: () =>
           openConfirmDialog({
-            title: modelsText.removeTitle(source.name), description: modelsText.removeDescription(p.name),
+            action: modelsText.removeModel, tone: 'danger', failure: modelsText.removeFailed,
+            title: modelsText.removeTitle(source.name), description: modelsText.removeDescription(p.name,
+              catalog.defaultModel?.provider === id && catalog.defaultModel.id === source.id),
             async onConfirm() {
-              await save(submit, container, async () => {
-                await change({ op: 'removeModel', provider: id, modelId: source.id });
-                await dismiss();
-              });
+              await change({ op: 'removeModel', provider: id, modelId: source.id });
+              await dismiss();
             },
           }),
         }) : undefined;
-        setFormActions(container, { left: remove, submit });
+        setFormActions(container, { left: remove, submit, isDirty: () => editor ? editor.isDirty() : !!batch && batch.ready() });
       },
     });
   }
 
   function openCustom(p?: Provider, refresh?: () => void) {
     let isDirty = () => false;
+    let changed = false;
     modal.pushSubpage({
+      onBack() { if (changed) refresh?.(); },
       title: p ? custom.configure(p.name) : custom.addProvider, providerId: p?.id, isDirty: () => isDirty(),
       render(container, ctx) {
         const section = createFormSection(custom.basic);
@@ -386,7 +394,10 @@ export function providerSettings(
         let protocol = p?.protocol ?? protocols[0].value;
         const scope = el('p', 't-caption', text.credentialsScope);
         function syncScope() {
-          scope.hidden = !p || (url.input.value.trim() === (p.baseUrl ?? '') && protocol === (p.protocol ?? protocols[0].value));
+          const address = url.input.value.trim();
+          const normalized = URL.canParse(address) ? new URL(address).href : address;
+          scope.hidden = !p || (normalized === p.baseUrl && protocol === p.protocol);
+          key.input.placeholder = p?.hasKey && scope.hidden ? text.configuredKey : custom.optionalKey;
         }
         url.input.addEventListener('input', syncScope);
         syncScope();
@@ -430,7 +441,7 @@ export function providerSettings(
         isDirty = () => name.input.value !== (p?.name ?? '') || url.input.value !== (p?.baseUrl ?? '') ||
           protocol !== (p?.protocol ?? protocols[0].value) || !!key.input.value || (p ? replace.input.checked : !!entries.size) ||
           !!batch && batch.isDirty();
-        const dismiss = async () => { if (container.isConnected) { await ctx.back(); refresh?.(); } };
+        const dismiss = async () => { if (container.isConnected) { changed = true; await ctx.back(); } };
         const submit = createButton(i18n.prompts.save, { variant: 'primary', onClick() {
           const providerName = name.input.value.trim();
           const baseUrl = url.input.value.trim();
@@ -447,17 +458,20 @@ export function providerSettings(
             for (const entry of entries) {
               const key = entry.name.input.value.trim(), value = entry.value.input.value.trim();
               if (!key) return entry.name.fail(text.nameRequired);
+              if (!/^[!#$%&'*+.^_`|~\dA-Za-z-]+$/.test(key)) return entry.name.fail(text.invalidHeader);
+              if (headerValues.some(row => row.key.toLowerCase() === key.toLowerCase())) return entry.name.fail(text.duplicateHeader);
               if (!value) return entry.value.fail(text.valueRequired);
               headerValues.push({ key, value });
             }
           }
-          void save(submit, container, async () => {
+          void save(submit, container, p ? text.saveFailed : text.addFailed, async () => {
             await change({ op: 'save', provider: p?.id, name: providerName, protocol, baseUrl,
               key: key.input.value.trim() || undefined, headers: headerValues, models });
             await dismiss();
           });
         } });
-        setFormActions(container, { submit });
+        setFormActions(container, { submit, isDirty: () => p ? isDirty() :
+          !!name.input.value.trim() && !!url.input.value.trim() && !!batch && batch.ready() });
       },
     });
   }
@@ -501,16 +515,19 @@ export function providerSettings(
             icon: 'plus', disabled: catalog.readOnly, onClick: () => openModelEditor(id, rerender),
           });
           add.ariaLabel = text.addModel;
+          add.dataset.focusKey = 'add';
           controls.append(add);
         }
-        controls.append(createIconButton('settings', {
+        const manage = createIconButton('settings', {
           label: text.manageConnection, variant: 'secondary', disabled: catalog.readOnly,
           onClick: () => openConnection(id, rerender),
-        }));
+        });
+        manage.dataset.focusKey = 'manage';
+        controls.append(manage);
         panel.append(createSearchToolbar(search.root, controls), list);
         container.append(panel);
 
-        function renderModels(focusId?: string) {
+        function renderModels() {
           const provider = lookup(id);
           if (!provider) return;
           list.replaceChildren();
@@ -521,40 +538,65 @@ export function providerSettings(
           const category = options.find(item => item.value === filter)!;
           filterButton.ariaPressed = String(filter !== 'all');
           filterButton.title = filterButton.ariaLabel = i18n.ui.withMeta(modelsText.filter, category.label);
-          if (focusId && !matched.some(m => m.id === focusId)) search.input.focus({ preventScroll: true });
           if (!matched.length) return list.append(createEmptyState({ title: q || filter !== 'all' ? text.noMatches : text.noModels }));
           for (const model of matched) {
             const checked = isModelEnabled(model);
             const toggle = createSwitch({
-              label: `${text.enabled} ${model.name}`, checked, disabled: catalog.readOnly || !provider.connected, async onChange(enabled) {
-                if (toggling) { toggle.input.checked = checked; return; }
+              label: `${text.enabled} ${model.name}`, checked, disabled: toggling || catalog.readOnly || !provider.connected, async onChange(enabled) {
+                if (toggling) return;
                 toggling = true;
-                toggle.input.disabled = true;
+                const lockToggles = (busy: boolean) => {
+                  for (const input of list.querySelectorAll<HTMLInputElement>('input[role="switch"]')) {
+                    input.disabled = busy || catalog.readOnly || !provider.connected;
+                  }
+                };
+                const hadFocus = document.activeElement === toggle.input;
+                lockToggles(true);
                 try {
                   await change({ op: 'enable', provider: id, modelId: model.id, enabled });
-                  renderModels(model.id);
+                  const current = lookup(id)?.models.find(item => item.id === model.id);
+                  if (!current || !toggle.root.isConnected) renderModels();
+                  else if (filter === 'active' && !isModelEnabled(current)) {
+                    card.remove();
+                    if (!list.childElementCount) renderModels();
+                  } else {
+                    toggle.input.checked = isModelEnabled(current);
+                    updateStates(current);
+                  }
                 } catch {
-                  toggle.input.checked = checked;
-                  toggle.input.disabled = false;
-                  showToast(text.saveFailed, 'error');
-                } finally { toggling = false; }
+                  toggle.input.checked = !enabled;
+                  showToast(enabled ? modelsText.enableFailed : modelsText.disableFailed, 'error');
+                } finally {
+                  toggling = false;
+                  lockToggles(false);
+                  if (hadFocus && document.activeElement === document.body && !container.closest('[hidden]')) {
+                    (toggle.root.isConnected ? toggle.input : search.input).focus({ preventScroll: true });
+                  }
+                }
               },
             });
             const controls: HTMLElement[] = [];
-            if (provider.custom || model.manual) controls.push(createIconButton('edit', {
-              label: custom.configureModel(model.name), disabled: catalog.readOnly,
-              onClick: () => openModelEditor(id, rerender, model),
-            }));
+            if (provider.custom || model.manual) {
+              const edit = createIconButton('edit', {
+                label: custom.configureModel(model.name), disabled: catalog.readOnly,
+                onClick: () => openModelEditor(id, rerender, model),
+              });
+              edit.dataset.focusKey = `edit:${model.id}`;
+              controls.push(edit);
+            }
             controls.push(toggle.root);
             const capabilities = [{ icon: 'fileText', label: i18n.settings.text }];
             if (model.image) capabilities.push({ icon: 'image', label: i18n.settings.image });
             if (model.thinking) capabilities.push({ icon: 'brain', label: i18n.settings.thinking });
-            const states = [];
-            if (catalog.defaultModel?.provider === id && catalog.defaultModel.id === model.id) states.push(modelsText.default);
-            if (checked && !model.enabled) states.push(modelsText.unavailable);
-            if (model.manual && !provider.custom) states.push(text.manualModel);
-            list.append(createModelCard({
-              name: model.name, id: model.id, states, controls, capabilities,
+            function updateStates(item: Model) {
+              const states = [];
+              if (catalog.defaultModel?.provider === id && catalog.defaultModel.id === item.id) states.push(modelsText.default);
+              if (isModelEnabled(item) && !item.enabled) states.push(modelsText.unavailable);
+              if (item.manual && !provider?.custom) states.push(text.manualModel);
+              setStates(states);
+            }
+            const { card, setStates } = createModelCard({
+              name: model.name, id: model.id, controls, capabilities,
               limits: [
                 { label: modelsText.context, value: formatTokens(model.contextWindow), exact: model.contextWindow },
                 { label: modelsText.maxOutput, value: formatTokens(model.maxTokens), exact: model.maxTokens },
@@ -565,8 +607,9 @@ export function providerSettings(
                   ? { label, value: modelsText.dollars(amount), unit: modelsText.perMillion }
                   : { label, value: i18n.ui.missing };
               }),
-            }));
-            if (focusId === model.id) queueMicrotask(() => toggle.input.focus({ preventScroll: true }));
+            });
+            updateStates(model);
+            list.append(card);
           }
         }
         renderModels();
@@ -578,7 +621,8 @@ export function providerSettings(
     const search = createSearchInput({ placeholder: text.searchCatalog, value: directoryQuery,
       onChange(value) { directoryQuery = value; showResults(); } });
     const add = createButton(custom.addProvider, { icon: 'plus', disabled: catalog.readOnly, onClick: () => openCustom() });
-    const { root, results } = createSearchDirectory(i18n.settings.provider, createSearchToolbar(search.root, add));
+    add.dataset.focusKey = 'provider-add';
+    const { root, results } = createSearchDirectory('provider', createSearchToolbar(search.root, add));
 
     function showResults() {
       results.replaceChildren();

@@ -144,7 +144,7 @@ export function createComposer<M extends Choice, T extends Choice>({
     thinking.button.title = unconfigured ? '' : i18n.chat.thinking;
     thinking.button.hidden = items.length <= 1;
     thinking.badge.hidden = !unconfigured;
-    thinking.label.textContent = current.label;
+    thinking.label.textContent = current.value === 'auto' ? i18n.settings.shortDefault : current.label;
     thinking.button.onclick = () => openPopoverMenu({
       trigger: thinking.button, alignItems: 'center', verticalAnchor: root, above: true, value: current.value, groups: [{ items }], onSelect: onChange,
     });

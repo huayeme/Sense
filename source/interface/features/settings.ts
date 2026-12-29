@@ -25,7 +25,7 @@ import {
   showToast,
 } from '../components/index.ts';
 import { openPromptPage } from './prompts.ts';
-import { searchableSettings, archiveEntry, systemPromptEntry } from './settings-index.ts';
+import { categories, target, searchableSettings, archiveEntry, systemPromptEntry } from './settings-index.ts';
 
 type Field = ReturnType<typeof createField>;
 interface SettingsOptions {
@@ -65,7 +65,8 @@ export function createSettings({
       if (file && !image) return showToast(i18n.settings.invalidAvatar, 'error');
       await preferences.setAvatar(image);
       syncProfile();
-    } catch {
+    } catch (error) {
+      if (!file) throw error;
       showToast(i18n.settings.avatarFailed, 'error');
     } finally {
       avatarBusy = false;
@@ -74,8 +75,8 @@ export function createSettings({
     }
   }
 
-  function revealSetting({ section, title }: Pick<Setting, 'section' | 'title'>) {
-    settingsModal.reveal(title, section);
+  function revealSetting(item: Setting) {
+    settingsModal.reveal(item.key ?? item.page!);
   }
 
   function syncCatalog() {
@@ -157,18 +158,11 @@ export function createSettings({
     background: app,
     active: 'general',
     searchPlaceholder: mobile ? i18n.settings.searchSettings : i18n.settings.search,
-    categories: [
-      { id: 'general', label: i18n.settings.general, icon: 'sliders', profile: () => profileState },
-      { id: 'appearance', label: i18n.settings.appearance, icon: 'palette', startsGroup: true },
-      { id: 'models', label: i18n.settings.models, icon: 'cpu' },
-      { id: 'workspace', label: i18n.settings.workspace, icon: 'folder' },
-      { id: 'privacy', label: i18n.settings.privacy, icon: 'database', startsGroup: true },
-      { id: 'security', label: i18n.security.title, icon: 'shield' },
-      { id: 'advanced', label: i18n.settings.advanced, icon: 'wrench' },
-    ].map(category => {
+    categories: categories.map(category => {
       const entries = searchableSettings.filter(item => item.catId === category.id);
       return {
         ...category,
+        profile: category.id === 'general' ? () => profileState : undefined,
         matches: query => entries.some(item => item.title.toLowerCase().includes(query)),
         onSearch(query) {
           const hit = entries.find(item => item.title.toLowerCase() === query)
@@ -184,25 +178,31 @@ export function createSettings({
 
       if (catId === 'general') {
         const s1 = createGroup();
-        s1.classList.add('ui-settings-profile');
+        target('profile', s1).classList.add('ui-settings-profile');
         const avatar = createAvatar(profileState);
         const pickAvatarBtn = createButton(i18n.settings.changeAvatar, { onClick: () => pickImage(changeAvatar) });
         const clearAvatarBtn = profileState.avatar
           ? createButton(i18n.settings.removeAvatar, {
               variant: 'destructive',
               onClick: () => openConfirmDialog({
-                title: i18n.settings.avatarTitle,
+                title: i18n.settings.avatarTitle, action: i18n.settings.removeAvatar,
+                tone: 'danger', failure: i18n.settings.avatarFailed,
                 onConfirm: () => changeAvatar(null),
               }),
             })
           : null;
-        const avatarControls = [avatar.root, pickAvatarBtn, clearAvatarBtn].filter(item => item !== null);
+        const avatarActions = el('div', 'ui-profile-actions');
+        avatarActions.append(pickAvatarBtn);
+        if (clearAvatarBtn) avatarActions.append(clearAvatarBtn);
+        const avatarControls = [avatar.root, avatarActions];
 
-        const nameInput = createInput({ commitOnEnter: true });
+        const nameInput = createInput({ commitOnEnter: true, escapeValue: () => profileState.displayName });
+        const nameField = createField(nameInput);
         nameInput.value = profileState.displayName;
         nameInput.maxLength = 128;
         nameInput.onchange = async () => {
-          const name = nameInput.value.trim() || i18n.chat.user;
+          const name = nameInput.value.trim();
+          if (!name) return nameField.setError(i18n.settings.emptyName);
           nameInput.value = name;
           if (name === profileState.displayName) return;
           const saving = preferences.update('profile', 'displayName', name);
@@ -217,8 +217,8 @@ export function createSettings({
         };
 
         s1.append(
-          createSettingRow(i18n.settings.avatar, avatarControls),
-          createSettingRow(i18n.settings.displayName, nameInput, { compact: true }),
+          target('avatar', createSettingRow(i18n.settings.avatar, avatarControls)),
+          target('displayName', createSettingRow(i18n.settings.displayName, nameField.root, { compact: true })),
         );
         content.append(s1);
       } else if (catId === 'appearance') {
@@ -249,10 +249,10 @@ export function createSettings({
           onChange: value => changeAppearance('tools', value),
         });
         s.append(
-          createSettingRow(i18n.settings.theme, settingsThemeOpt.root),
-          greetRow.root,
-          thinkRow.root,
-          createSettingRow(i18n.settings.toolDetails, toolOpt.root),
+          target('theme', createSettingRow(i18n.settings.theme, settingsThemeOpt.root)),
+          target('greeting', greetRow.root),
+          target('showThinking', thinkRow.root),
+          target('toolDetails', createSettingRow(i18n.settings.toolDetails, toolOpt.root)),
         );
         content.append(s);
       } else if (catId === 'models') {
@@ -263,7 +263,7 @@ export function createSettings({
         renderPrivacy(content);
       } else if (catId === 'security') {
         const login = createFormSection(i18n.security.sessions);
-        const password = createFormSection(i18n.security.change);
+        const password = target('change', createFormSection(i18n.security.change));
         const duration = createSelect({
           value: '7', disabled: true,
           options: [7, 30, 90].map(n => ({ value: String(n), label: i18n.security.days(n) }))
@@ -276,9 +276,10 @@ export function createSettings({
         const confirmPw = createPasswordInput({ disabled: true });
         const confirmField = createField(confirmPw.root);
         const logout = createButton(i18n.security.logout, { variant: 'destructive', onClick: confirmLogout });
+        target('logout', logout);
         login.append(
-          createSettingRow(i18n.security.duration, duration.root, { compact: true }),
-          createSettingRow(i18n.security.current, logout),
+          target('duration', createSettingRow(i18n.security.duration, duration.root, { compact: true })),
+          target('current', createSettingRow(i18n.security.current, logout)),
         );
         password.append(
           createSettingRow(i18n.security.oldPassword, oldPwField.root),
@@ -338,14 +339,15 @@ export function createSettings({
         persistDefault();
       },
     });
-    const providerRow = createSettingRow(i18n.settings.defaultProvider, defProvider.root);
+    const providerRow = target('defaultProvider', createSettingRow(i18n.settings.defaultProvider, defProvider.root));
     s1.append(providerRow);
 
     let modelRow: HTMLElement | undefined;
     function syncDefaultModel() {
       modelRow?.remove();
       const provider = connectedProviders.find(p => p.id === defaultModelState.provider);
-      if (!provider) return;
+      if (!provider) { target('defaultModel', s1); return; }
+      delete s1.dataset.settingKey;
       const providerModels = availableModels(provider).map(m => ({ value: m.id, label: m.name || m.id }));
       if (!defaultModelState.model) defaultModelState.model = providerModels[0]?.value || '';
       const defModel = createSelect({
@@ -357,7 +359,7 @@ export function createSettings({
           persistDefault();
         },
       });
-      modelRow = createSettingRow(i18n.settings.defaultModel, defModel.root);
+      modelRow = target('defaultModel', createSettingRow(i18n.settings.defaultModel, defModel.root));
       providerRow.after(modelRow);
     }
     syncDefaultModel();
@@ -371,32 +373,29 @@ export function createSettings({
       },
     });
     s1.append(
-      createSettingRow(i18n.settings.defaultThinking, defThinking.root, { compact: true }),
-      createSettingRow(systemPromptEntry.title, createButton(i18n.custom.edit, {
+      target('defaultThinking', createSettingRow(i18n.settings.defaultThinking, defThinking.root)),
+      target('systemPrompt', createSettingRow(systemPromptEntry.title, createButton(i18n.custom.edit, {
         onClick: () => openPromptPage(settingsModal, 'system', actions),
-      })),
+      }))),
     );
 
-    const sCompact = createFormSection(i18n.settings.compression);
+    const sCompact = target('compression', createFormSection(i18n.settings.compression));
     const tokenInputs: HTMLInputElement[] = [];
     function tokenRow(label: string, key: 'reserveTokens' | 'keepRecentTokens') {
-      const input = createInput();
+      const input = createInput({ commitOnEnter: true, escapeValue: () => String(compactionState[key]) });
+      const field = createField(input);
       input.inputMode = 'numeric';
       tokenInputs.push(input);
       input.value = String(compactionState[key]);
       input.onchange = () => {
         const n = Number(input.value.trim());
-        if (!Number.isInteger(n) || n <= 0) {
-          input.value = String(compactionState[key]);
-          showToast(i18n.custom.restored(label), 'error');
-          return;
-        }
+        if (!Number.isSafeInteger(n) || n <= 0) return field.setError(i18n.models.positiveInteger);
         input.value = String(n);
         if (n === compactionState[key]) return;
         input.value = String(compactionState[key]);
         unavailable(i18n.unsupported.compression);
       };
-      return createSettingRow(label, input);
+      return target(key, createSettingRow(label, field.root));
     }
     const tokenRows = [tokenRow(i18n.settings.reserveTokens, 'reserveTokens'), tokenRow(i18n.settings.keepTokens, 'keepRecentTokens')];
     function syncTokenRows() {
@@ -409,7 +408,7 @@ export function createSettings({
         syncTokenRows();
       },
     });
-    sCompact.append(compactToggle.root, ...tokenRows);
+    sCompact.append(target('autoCompress', compactToggle.root), ...tokenRows);
     syncTokenRows();
 
     providerDirectory ??= providerSettings(actions, catalog, settingsModal, syncCatalog, loadCatalog);
@@ -434,14 +433,14 @@ export function createSettings({
         write(input.value.trim());
       };
       fields.push({ input, field, read, write, min });
-      return createSettingRow(label, field.root);
+      return target(key, createSettingRow(label, field.root));
     }
-    const sBudget = createFormSection(i18n.settings.thinkingBudget);
+    const sBudget = target('thinkingBudget', createFormSection(i18n.settings.thinkingBudget));
     for (const [key, label] of [['minimal', i18n.settings.minimal], ['low', i18n.chat.low], ['medium', i18n.chat.medium], ['high', i18n.chat.high]] as const) {
       sBudget.append(integerRow(label, () => draft.budgets, key, 1));
     }
 
-    const sConn = createFormSection(i18n.settings.connection);
+    const sConn = target('connection', createFormSection(i18n.settings.connection));
     const transportSeg = createSegmented({
       value: draft.transport,
       options: [
@@ -461,17 +460,17 @@ export function createSettings({
       onChange(v) { draft.cacheWarming = v; },
     });
     sConn.append(
-      createSettingRow(i18n.settings.transport, transportSeg.root),
-      createSettingRow(i18n.settings.warmup, cacheSeg.root),
+      target('transport', createSettingRow(i18n.settings.transport, transportSeg.root)),
+      target('warmup', createSettingRow(i18n.settings.warmup, cacheSeg.root)),
     );
 
-    const sRetry = createFormSection(i18n.settings.retryTimeout);
+    const sRetry = target('retryTimeout', createFormSection(i18n.settings.retryTimeout));
     const retryRow = createSwitchRow(i18n.settings.autoRetry, {
       checked: draft.retryEnabled,
       onChange(v) { draft.retryEnabled = v; },
     });
     sRetry.append(
-      retryRow.root,
+      target('autoRetry', retryRow.root),
       integerRow(i18n.settings.retries, () => draft, 'maxRetries'),
       integerRow(i18n.settings.retryDelay, () => draft, 'baseDelayMs'),
       integerRow(i18n.settings.idleTimeout, () => draft, 'httpIdleTimeoutMs'),
@@ -497,7 +496,7 @@ export function createSettings({
       onClick() {
         for (const { input, field, min } of fields) {
           const n = Number(input.value);
-          if (!input.value.trim() || !Number.isInteger(n) || n < min) {
+          if (!input.value.trim() || !Number.isSafeInteger(n) || n < min) {
             field.fail(min ? i18n.models.positiveInteger : i18n.advanced.nonNegativeInteger);
             return;
           }
