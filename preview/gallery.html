@@ -197,6 +197,22 @@ const models = preview.directory.map(p=>({label:p.name, providerId:p.id, value:p
 const select = disabled => ui.createSelect({label:i18n.settings.provider, options:models, value:models[0].value, disabled}).root;
 sample(galleryText.select, pair(select(false), select(true)));
 sample(galleryText.keyValue, ui.createKeyValueRow(input(i18n.providers.headerName,'X-Title'), input(i18n.providers.headerValue,'Sense'), icon('trash', {label:galleryText.remove,variant:'destructive',onClick:demo})));
+const nestedFields = ui.createSectionStack();
+const emptyHeaders = ui.createFormSection(i18n.providers.headers);
+const emptyList = ui.createFieldList();
+emptyList.append(button(i18n.providers.addRow, {icon:'plus', onClick:demo}));
+emptyHeaders.append(emptyList);
+const repeatedModels = ui.createRepeatableFields(() => {
+  const root = ui.createFormSection(i18n.models.info);
+  const id = input(i18n.models.id);
+  root.append(ui.createSettingRow(i18n.models.id, id));
+  return {root, focus: () => id.focus()};
+}, {
+  add: i18n.providers.addModel, remove: i18n.models.removeModel,
+  title: (index, total) => total === 1 ? i18n.models.info : i18n.models.numberedModel(index),
+});
+nestedFields.append(emptyHeaders, repeatedModels.root);
+sample(i18n.providers.addModel, nestedFields);
 sample(galleryText.inlineForm, ui.createSectionForm(input(i18n.workspace.path), [action(i18n.chat.favorite, undefined, {icon:'star'}), button(i18n.workspace.switch, {type:'submit',variant:'primary'})], demo));
 
 section('lists', galleryText.navigation, 'sidebar');

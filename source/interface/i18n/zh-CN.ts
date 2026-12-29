@@ -1,3 +1,5 @@
+const priceUnit = '美元 / 1M Tokens';
+
 export default {
   app: {
     locale: 'zh-CN',
@@ -15,9 +17,11 @@ export default {
     textInput: '文本输入',
     imageInput: '图片输入',
     reasoning: '推理',
-    pricing: '单价（美元 / 百万 Token）',
-    inputPrice: '输入单价',
-    outputPrice: '输出单价',
+    priceUnit,
+    pricing: `单价（${priceUnit}）`,
+    numberedModel: (index: number) => `模型 ${index}`,
+    inputPrice: '输入',
+    outputPrice: '输出',
     cacheRead: '缓存读取',
     cacheWrite: '缓存写入',
     removeModel: '移除模型',
@@ -312,8 +316,6 @@ export default {
     otherModels: '其他对话模型',
     manualModel: '手动添加',
     modelName: '显示名称',
-    anotherModel: '继续添加模型',
-    removeRow: '移除此行',
     allModels: '全部模型',
     enabled: '启用',
     addRow: '添加请求头',

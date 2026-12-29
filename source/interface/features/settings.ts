@@ -377,9 +377,11 @@ export function createSettings({
     );
 
     const sCompact = createFormSection(i18n.settings.compression);
+    const tokenInputs: HTMLInputElement[] = [];
     function tokenRow(label: string, key: 'reserveTokens' | 'keepRecentTokens') {
       const input = createInput();
       input.inputMode = 'numeric';
+      tokenInputs.push(input);
       input.value = String(compactionState[key]);
       input.onchange = () => {
         const n = Number(input.value.trim());
@@ -397,7 +399,7 @@ export function createSettings({
     }
     const tokenRows = [tokenRow(i18n.settings.reserveTokens, 'reserveTokens'), tokenRow(i18n.settings.keepTokens, 'keepRecentTokens')];
     function syncTokenRows() {
-      for (const row of tokenRows) row.hidden = !compactionState.enabled;
+      for (const input of tokenInputs) input.disabled = !compactionState.enabled;
     }
     const compactToggle = createSwitchRow(i18n.settings.autoCompress, {
       checked: compactionState.enabled,

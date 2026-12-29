@@ -692,10 +692,24 @@ export function createQuoteBar(text: string, onClear?: () => void) {
   return { root, setText };
 }
 
-export function createDisclosure(title: string, children: HTMLElement[]) {
-  const root = el('details', 'ui-disclosure');
-  root.append(el('summary', 't-body', title), ...children);
-  return { root, expand: () => { root.open = true; } };
+export function createFieldGroup(title: string, rows: HTMLElement[]) {
+  const group = el('div', 'ui-field-group');
+  group.append(el('h5', 't-section', title), ...rows);
+  return group;
+}
+
+export function createFieldList() {
+  return el('fieldset', 'ui-field-list');
+}
+
+export function createRowList() {
+  return el('div', 'ui-list');
+}
+
+export function createSectionStack() {
+  const stack = createRowList();
+  stack.classList.add('ui-section-stack');
+  return stack;
 }
 
 export function pickImage(onSelect: (file: File) => void) {
@@ -728,25 +742,34 @@ export function createProviderEntry(options: {
 }
 
 export function createRepeatableFields<T extends {root: HTMLElement; focus(): void}>(
-  field: () => T, labels: {add: string; remove: string},
+  field: () => T, labels: {add: string; remove: string; title(index: number, total: number): string},
 ) {
   const rows: T[] = [];
-  const root = el('div', 'ui-list ui-repeatable-fields');
+  const root = el('div', 'ui-repeatable-fields');
+  const list = createSectionStack();
+  function updateTitles() {
+    rows.forEach(({ root }, index) => {
+      const heading = root.querySelector('.ui-section-title');
+      if (heading) heading.textContent = labels.title(index + 1, rows.length);
+    });
+  }
   const add = createButton(labels.add, { icon: 'plus', onClick: () => append().focus() });
   function append() {
     const editor = field();
     const remove = createButton(labels.remove, { variant: 'destructive', onClick() {
       rows.splice(rows.indexOf(editor), 1);
       editor.root.remove();
+      updateTitles();
       add.focus();
     } });
     remove.classList.add('ui-remove-field');
     editor.root.append(remove);
     rows.push(editor);
-    root.insertBefore(editor.root, add);
+    list.append(editor.root);
+    updateTitles();
     return editor;
   }
-  root.append(add);
+  root.append(list, add);
   append();
   return { root, rows };
 }
@@ -760,7 +783,7 @@ export function createSearchToolbar(...controls: HTMLElement[]) {
 export function createSearchDirectory(title: string, toolbar: HTMLElement) {
   const root = el('section');
   root.dataset.settingTitle = title;
-  const results = el('div', 'ui-list');
+  const results = createSectionStack();
   root.append(toolbar, results);
   return { root, results };
 }

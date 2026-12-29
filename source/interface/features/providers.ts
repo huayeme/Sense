@@ -4,7 +4,7 @@ import { i18n } from '../i18n/index.ts';
 import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
-  createDisclosure, createKeyValueRow, createProviderEntry, createSearchDirectory, createSearchToolbar,
+  createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderEntry, createSearchDirectory, createSearchToolbar,
   createRepeatableFields, openConfirmDialog, setFormActions, showToast,
 } from '../components/index.ts';
 import { openLogin } from './login.ts';
@@ -51,7 +51,7 @@ function modelFields(model?: Model) {
   const vision = createSwitch({ checked: image, label: modelsText.imageInput });
   const reasoning = createSwitch({ checked: thinking, label: modelsText.reasoning });
   const costs = prices.map(([key, label]) => ({ key, label, ...field(label, String(cost?.[key] ?? ''), '0', 'decimal') }));
-  const pricing = createDisclosure(modelsText.pricing, costs.map(entry => createSettingRow(entry.label, entry.root)));
+  const pricing = createFieldGroup(modelsText.pricing, costs.map(entry => createSettingRow(entry.label, entry.root)));
   root.append(
     createSettingRow(modelsText.id, idField.root),
     createSettingRow(text.modelName, nameField.root),
@@ -59,7 +59,7 @@ function modelFields(model?: Model) {
     createSettingRow(modelsText.maxOutput, output.root),
     createSettingRow(modelsText.imageInput, vision.root),
     createSettingRow(modelsText.reasoning, reasoning.root),
-    pricing.root,
+    pricing,
   );
   const values = () => [idField.input.value, nameField.input.value, context.input.value, output.input.value,
     vision.input.checked, reasoning.input.checked, ...costs.map(entry => entry.input.value)];
@@ -75,7 +75,7 @@ function modelFields(model?: Model) {
     const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
     for (const entry of costs) {
       const value = Number(entry.input.value.trim());
-      if (!Number.isFinite(value) || value < 0) { pricing.expand(); entry.fail(modelsText.nonNegativeNumber); return; }
+      if (!Number.isFinite(value) || value < 0) { entry.fail(modelsText.nonNegativeNumber); return; }
       cost[entry.key] = value;
     }
     seen.add(modelId);
@@ -86,7 +86,10 @@ function modelFields(model?: Model) {
 }
 
 function batchFields(container: HTMLElement) {
-  const { root, rows } = createRepeatableFields(modelFields, { add: text.anotherModel, remove: text.removeRow });
+  const { root, rows } = createRepeatableFields(modelFields, {
+    add: text.addModel, remove: modelsText.removeModel,
+    title: (index, total) => total === 1 ? modelsText.info : modelsText.numberedModel(index),
+  });
   container.append(root);
   return {
     isDirty: () => rows.some(row => row.isDirty()),
@@ -292,11 +295,12 @@ export function providerSettings(
           createSettingRow(text.apiKey, key.root, { fullWidth: true }),
         );
         if (p) section.append(el('p', 't-caption', text.credentialsScope));
-        const headers = el('div');
-        const replace = createSwitch({ label: text.replaceHeaders, checked: !p, onChange(value) { headers.hidden = !value; } });
-        const headerSection = createFormSection(text.headers, { actions: p ? replace.root : undefined });
+        const headers = createFieldList();
+        const replace = createSwitch({ label: text.replaceHeaders, checked: !p, onChange(value) { headers.disabled = !value; } });
+        const headerSection = createFormSection(text.headers);
+        if (p) headerSection.append(createSettingRow(text.replaceHeaders, replace.root));
         const entries = new Set<{name: ReturnType<typeof field>; value: ReturnType<typeof field>}>();
-        headers.hidden = !!p;
+        headers.disabled = !!p;
         const addHeader = createButton(text.addRow, { icon: 'plus', onClick() {
           const header = { name: field(text.headerName, '', text.headerName), value: field(text.headerValue, '', text.value) };
           header.value.input.type = 'password';
@@ -365,7 +369,7 @@ export function providerSettings(
         const manage = createButton(text.manageConnection, { disabled: catalog.readOnly, onClick: () => openConnection(id, rerender) });
         const edit = p.custom ? createButton(custom.edit, { disabled: catalog.readOnly, onClick: () => openCustom(p, rerender) }) : null;
         container.append(createSettingRow(status(p), edit ? [edit, manage] : manage, { description: p.baseUrl }));
-        const list = el('div');
+        const list = createSectionStack();
         const search = createSearchInput({ placeholder: i18n.chat.searchModels, value: query, onChange(value) { query = value; renderModels(); } });
         const categories = createSelect({
           label: text.allModels,

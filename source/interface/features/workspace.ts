@@ -4,7 +4,7 @@ import { i18n } from '../i18n/index.ts';
 import { unavailable } from '../unavailable.ts';
 import {
   createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
-  createIconButton, createSearchItem, createSectionForm, createSegmented, createSettingRow,
+  createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
   createSwitch, el, openConfirmDialog,
 } from '../components/index.ts';
 import { openPromptPage } from './prompts.ts';
@@ -116,7 +116,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
     body.append(createSectionForm(input, [save, change], () => { if (!change.disabled) unavailable(); }));
 
     const list = createFormSection(i18n.workspace.favorites);
-    const results = el('div');
+    const results = createRowList();
     list.append(results);
     body.append(list);
     function renderFavorites() {
@@ -128,7 +128,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
           current: ws === current, onClick: unavailable });
         select.title = ws.dir;
         const remove = createIconButton('close', {
-          label: i18n.workspace.unfavorite(ws.name),
+          label: i18n.workspace.unfavorite(ws.name), variant: 'destructive',
           onClick() {
             favorites.delete(key);
             renderFavorites();

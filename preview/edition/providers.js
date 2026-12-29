@@ -86,8 +86,8 @@ function providerPreview(page,background,getSelection) {
     choices,box('wide-only stretch',add));
   page.append(box('provider-titlebar',title),workspace);
   touchTargets(rail);
-  const rateLabels = {input:catalogText.input,output:catalogText.output,cacheRead:i18n.models.cacheRead,cacheWrite:i18n.models.cacheWrite};
-  const rateUnit = catalogText.unit;
+  const rateLabels = {input:i18n.models.inputPrice,output:i18n.models.outputPrice,cacheRead:i18n.models.cacheRead,cacheWrite:i18n.models.cacheWrite};
+  const rateUnit = i18n.models.priceUnit;
   const protocolOptions = [
     ['openai-completions','completions'],['openai-responses','responses'],['anthropic-messages','messages'],
     ['google-generative-ai','googleGemini'],['mistral-conversations','mistral'],['azure-openai-responses','azure'],
@@ -374,7 +374,7 @@ function providerPreview(page,background,getSelection) {
         el('strong','',m.name),box('model-code',identifier,copy)));
       const summary=box('model-summary',metric({label:i18n.models.capabilities,value:features.map(key=>capabilityTypes[key][1]).join('、')}),
         ...limits.map(item=>metric({...item,value:item.hint})),metric({label:i18n.chat.thinking,value:thinking}));
-      const pricing=box('model-pricing',el('h4','t-heading',catalogText.priceHeading(rateUnit)),...rates.map(metric));
+      const pricing=box('model-pricing',el('h4','t-heading',i18n.models.pricing),...rates.map(metric));
       const actions=box('model-actions');
       const apply=change=>{close();change();refresh();};
       if(m.manual)actions.append(button(catalogText.editModel,{icon:'edit',variant:'ghost',onClick:()=>{close();editModel(p,m);}}));
@@ -403,7 +403,7 @@ function providerPreview(page,background,getSelection) {
     const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','','decimal')]);
     parent.append(box('pv-model-fields',fieldGrid([id.root,name.root]),
       fieldGrid([context.root,output.root]),fieldGrid([image.root,thinking.root]),
-      box('pv-model-prices',el('h4','t-section',catalogText.priceHeading(rateUnit)),
+      box('pv-model-prices',el('h4','t-section',i18n.models.pricing),
         fieldGrid(rates.map(([,field])=>field.root),true))));
     return (batch=[]) => {
       if (batch.some(item=>item.id===id.value())) return id.fail(catalogText.duplicateModel);
@@ -441,19 +441,19 @@ function providerPreview(page,background,getSelection) {
   function modelBatch(body,p,mark) {
     const entries = new Map();
     const list = box('stack pv-model-batch');
-    const add = button(i18n.providers.anotherModel,{icon:'plus',onClick(){ append(); mark(); }});
+    const add = button(i18n.providers.addModel,{icon:'plus',onClick(){ append(); mark(); }});
     function update() {
       add.disabled = entries.size >= 100;
       let index = 1;
       for (const {title,remove} of entries.values()) {
-        title.textContent = entries.size===1 ? '模型' : catalogText.numberedModel(index++);
+        title.textContent = entries.size===1 ? i18n.models.info : i18n.models.numberedModel(index++);
         title.parentElement.hidden = entries.size === 1 && !!p;
         remove.hidden = entries.size === 1;
       }
     }
     function append() {
       const title = el('h4','t-heading');
-      const remove = icon('trash',{label:catalogText.removeModelRow,variant:'destructive',onClick(){
+      const remove = icon('trash',{label:i18n.models.removeModel,variant:'destructive',onClick(){
         entries.delete(section);
         section.remove();
         update();
