@@ -5,6 +5,14 @@ import test from 'node:test';
 import { createAssets } from '../source/backend/assets.ts';
 import { i18n } from '../source/interface/i18n/index.ts';
 
+function luminance(rgb) {
+  const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(rgb);
+  assert.ok(channels, `Expected opaque button color: ${rgb}`);
+  const [r, g, b] = channels.slice(1).map(n => Number(n) / 255)
+    .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
 test('shared controls and global search are independent of the page and viewport', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
@@ -50,12 +58,21 @@ test('shared controls and global search are independent of the page and viewport
       });
       const clear = search.root.querySelector('.ui-search-clear').getBoundingClientRect();
       const filter = search.root.querySelector('.ui-search-filter').getBoundingClientRect();
+      const colors = [controls.primary, controls.access].map(button => {
+        const { color, backgroundColor } = getComputedStyle(button);
+        return [button.textContent, color, backgroundColor];
+      });
       panel.remove();
-      return { heights, actions, separate: clear.right <= filter.left };
+      return { heights, actions, colors, separate: clear.right <= filter.left };
     }, mobile);
     for (const [name, actual] of Object.entries(dimensions.heights)) assert.equal(actual, height, `${name} at ${width}`);
     assert.deepEqual(dimensions.actions, Array(3).fill([height, height, 0, 0]));
     assert.ok(dimensions.separate);
+    for (const [label, color, background] of dimensions.colors) {
+      const fg = luminance(color), bg = luminance(background);
+      const ratio = (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+      assert.ok(ratio >= 4.5, `${label} contrast ${ratio} at ${width}`);
+    }
     await page.evaluate(async mobile => {
       document.documentElement.toggleAttribute('data-mobile', mobile);
       const ui = await import('/interface/components/index.js');

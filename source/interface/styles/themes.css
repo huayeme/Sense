@@ -51,7 +51,7 @@
   --border-strong: #39301929;
   --border-hover: #39301933;
 
-  --accent: #1677eb;
+  --accent: #1672eb;
   --accent-hover: #0864d6;
   --accent-pressed: #294f91;
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--bg));
