@@ -758,6 +758,7 @@ html[data-mobile] .ui-settings {
 /* Provider model catalog: the cards are informational, only their controls act. */
 html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { background: var(--bg-recessed); }
 .ui-model-catalog {
+  container: catalog / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-control);
@@ -773,9 +774,10 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { backgro
 }
 .ui-model-status { display: grid; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .ui-model-controls { display: flex; align-items: center; gap: var(--gap-inline); margin-inline-start: auto; }
-.ui-model-list { container: catalog / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-control); }
+.ui-model-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-control); }
 .ui-model-card {
   display: grid;
+  align-content: start;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-2);
   padding: var(--sp-4);
@@ -809,11 +811,14 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { backgro
 @container catalog (max-width: 20rem) {
   .ui-model-facts { column-gap: var(--sp-3); }
 }
-@container catalog (min-width: 35rem) {
-  .ui-model-card { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: center; column-gap: var(--sp-6); }
-  .ui-model-head, .ui-model-id, .ui-model-facts + .ui-model-facts { grid-column: 1 / -1; }
-  .ui-model-capabilities + .ui-model-facts { margin: 0; }
-  .ui-model-facts + .ui-model-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Keep each card at least 19rem wide in a multi-column row, with 1rem gutters. */
+@container catalog (min-width: 39rem) {
+  .ui-model-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+  .ui-model-card, .ui-model-facts { row-gap: 0.375rem; }
+  .ui-model-facts { column-gap: var(--sp-4); }
+}
+@container catalog (min-width: 59rem) {
+  .ui-model-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .ui-directory-group {

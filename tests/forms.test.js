@@ -176,6 +176,18 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     }, width <= 860);
     assert.ok(fits, `model layout at ${width}`);
   }
+  // Vary the actual content width without changing the viewport or device mode.
+  const grid = await page.locator('.ui-model-catalog').evaluate(panel => {
+    const list = panel.querySelector('.ui-model-list');
+    const results = [38, 39, 58, 59, 60].map(width => {
+      panel.style.width = `${width}rem`;
+      return [list, ...list.querySelectorAll('.ui-model-facts')].map(node =>
+        getComputedStyle(node).gridTemplateColumns.split(' ').length);
+    });
+    panel.style.removeProperty('width');
+    return results;
+  });
+  assert.deepEqual(grid, [1, 2, 2, 3, 3].map(columns => [columns, 2, 2, 2, 2]));
   await cards.first().locator('h4').click();
   assert.equal(await page.locator('.ui-modal-subpage').count(), 1);
   await page.locator('.ui-search-filter').click();
