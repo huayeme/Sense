@@ -653,6 +653,8 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   justify-content: space-between;
   gap: var(--gap-control);
 }
+.ui-section-head:has(> .ui-section-title) { flex-wrap: wrap; }
+.ui-section-title + .ui-section-actions { margin-inline-start: auto; max-width: 100%; }
 .ui-section-actions {
   display: inline-flex;
   align-items: center;
@@ -829,9 +831,9 @@ html:root {
   border: 0;
 }
 .ui-field-list > .ui-kv-row { padding: 0; border: 0; }
-.ui-field-list > .ui-btn, .ui-repeatable-fields > .ui-btn { align-self: start; }
-.ui-repeatable-fields > .ui-section-stack > :only-child .ui-remove-field { display: none; }
-.ui-remove-field { align-self: end; margin-top: var(--gap-control); }
+.ui-field-list:empty { display: none; }
+.ui-repeatable-fields > .ui-btn { align-self: start; }
+.ui-repeatable-fields > .ui-section-stack > :only-child .ui-section-actions:has(> .ui-remove-field:only-child) { display: none; }
 @media (max-width: 760px) {
   .ui-search-toolbar > .ui-search { flex-basis: 9rem; }
 }

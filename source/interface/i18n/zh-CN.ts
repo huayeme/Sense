@@ -511,6 +511,7 @@ export default {
     blocked: '不信任',
   },
   ui: {
+    add: '添加',
     enter: 'Enter',
     units: ['B', 'KB', 'MB', 'GB', 'TB'],
     fileSize: (size: number, unit: string) => `${size} ${unit}`,

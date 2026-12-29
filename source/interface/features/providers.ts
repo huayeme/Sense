@@ -42,9 +42,9 @@ function field(label: string, value = '', placeholder = '', numeric?: 'integer' 
   return { ...control, input };
 }
 
-function modelFields(model?: Model) {
+function modelFields(model?: Model, remove?: HTMLButtonElement) {
   const { id = '', name = '', contextWindow, maxTokens, image, thinking, cost } = model ?? {};
-  const root = createFormSection(modelsText.info);
+  const root = createFormSection(modelsText.info, { actions: remove });
   const idField = field(modelsText.id, id);
   const nameField = field(text.modelName, name, modelsText.nameHint);
   const context = field(modelsText.contextWindow, String(contextWindow ?? ''), '128000', 'integer');
@@ -88,7 +88,7 @@ function modelFields(model?: Model) {
 }
 
 function batchFields(container: HTMLElement) {
-  const { root, rows } = createRepeatableFields(modelFields, {
+  const { root, rows } = createRepeatableFields(remove => modelFields(undefined, remove), {
     add: text.addModel, remove: modelsText.removeModel,
     title: (index, total) => total === 1 ? modelsText.info : modelsText.numberedModel(index),
   });
@@ -370,12 +370,8 @@ export function providerSettings(
         );
         if (p) section.append(scope);
         const headers = createFieldList();
-        const replace = createSwitch({ label: text.replaceHeaders, checked: !p, onChange(value) { headers.disabled = !value; } });
-        const headerSection = createFormSection(text.headers);
-        if (p) headerSection.append(createSettingRow(text.replaceHeaders, replace.root));
         const entries = new Set<{name: ReturnType<typeof field>; value: ReturnType<typeof field>}>();
-        headers.disabled = !!p;
-        const addHeader = createButton(text.addRow, { icon: 'plus', onClick() {
+        const addHeader = createButton(i18n.ui.add, { icon: 'plus', onClick() {
           const header = { name: field(text.headerName, '', text.headerName), value: field(text.headerValue, '', text.headerValue) };
           header.value.input.type = 'password';
           header.value.input.autocomplete = 'new-password';
@@ -386,10 +382,18 @@ export function providerSettings(
           } });
           entries.add(header);
           const row = createKeyValueRow(header.name.root, header.value.root, remove);
-          headers.insertBefore(row, addHeader);
+          headers.append(row);
           header.name.input.focus();
         } });
-        headers.append(addHeader);
+        addHeader.ariaLabel = text.addRow;
+        function setHeadersEnabled(enabled: boolean) {
+          headers.disabled = !enabled;
+          addHeader.disabled = !enabled;
+        }
+        const replace = createSwitch({ label: text.replaceHeaders, checked: !p, onChange: setHeadersEnabled });
+        setHeadersEnabled(replace.input.checked);
+        const headerSection = createFormSection(text.headers, { actions: addHeader });
+        if (p) headerSection.append(createSettingRow(text.replaceHeaders, replace.root));
         if (p?.headerNames?.length) headerSection.append(el('p', 't-caption', text.keptHeaders(p.headerNames.join(i18n.ui.separator))));
         headerSection.append(headers);
         container.append(section, headerSection);

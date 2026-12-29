@@ -198,12 +198,11 @@ const select = disabled => ui.createSelect({label:i18n.settings.provider, option
 sample(galleryText.select, pair(select(false), select(true)));
 sample(galleryText.keyValue, ui.createKeyValueRow(input(i18n.providers.headerName,'X-Title'), input(i18n.providers.headerValue,'Sense'), icon('trash', {label:galleryText.remove,variant:'destructive',onClick:demo})));
 const nestedFields = ui.createSectionStack();
-const emptyHeaders = ui.createFormSection(i18n.providers.headers);
-const emptyList = ui.createFieldList();
-emptyList.append(button(i18n.providers.addRow, {icon:'plus', onClick:demo}));
-emptyHeaders.append(emptyList);
-const repeatedModels = ui.createRepeatableFields(() => {
-  const root = ui.createFormSection(i18n.models.info);
+const addHeader = button(i18n.ui.add, {icon:'plus', onClick:demo});
+addHeader.ariaLabel = i18n.providers.addRow;
+const emptyHeaders = ui.createFormSection(i18n.providers.headers, {actions:addHeader});
+const repeatedModels = ui.createRepeatableFields(remove => {
+  const root = ui.createFormSection(i18n.models.info, {actions:remove});
   const id = input(i18n.models.id);
   root.append(ui.createSettingRow(i18n.models.id, id));
   return {root, focus: () => id.focus()};

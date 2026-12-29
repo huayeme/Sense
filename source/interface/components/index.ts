@@ -764,7 +764,7 @@ export function createDirectoryGroup(title: string, items: HTMLElement[]) {
 }
 
 export function createRepeatableFields<T extends {root: HTMLElement; focus(): void}>(
-  field: () => T, labels: {add: string; remove: string; title(index: number, total: number): string},
+  field: (remove: HTMLButtonElement) => T, labels: {add: string; remove: string; title(index: number, total: number): string},
 ) {
   const rows: T[] = [];
   const root = el('div', 'ui-repeatable-fields');
@@ -777,7 +777,6 @@ export function createRepeatableFields<T extends {root: HTMLElement; focus(): vo
   }
   const add = createButton(labels.add, { icon: 'plus', onClick: () => append().focus() });
   function append() {
-    const editor = field();
     const remove = createButton(labels.remove, { variant: 'destructive', onClick() {
       rows.splice(rows.indexOf(editor), 1);
       editor.root.remove();
@@ -785,7 +784,7 @@ export function createRepeatableFields<T extends {root: HTMLElement; focus(): vo
       add.focus();
     } });
     remove.classList.add('ui-remove-field');
-    editor.root.append(remove);
+    const editor = field(remove);
     rows.push(editor);
     list.append(editor.root);
     updateTitles();

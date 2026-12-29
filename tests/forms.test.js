@@ -188,12 +188,28 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     const gap = mobile ? 16 : 24;
     assert.deepEqual(result, [gap, gap, 12, 4, 0, true, true]);
   }
-  await page.getByText(i18n.providers.addRow, {exact:true}).click();
+  const addHeader = page.getByRole('button', { name: i18n.providers.addRow, exact: true });
+  assert.equal(await addHeader.innerText(), i18n.ui.add);
+  assert.ok(await page.locator('.ui-field-list').isHidden());
+  await addHeader.click();
   assert.equal(await page.locator('.ui-kv-row input:focus').count(), 1);
   await add.click();
   assert.equal(await page.locator('.ui-repeatable-fields .ui-section:last-child input:focus').count(), 1);
   assert.equal(await page.locator('.ui-field-group input:visible').count(), 8);
+  for (const width of [320, 390, 768, 861, 1366]) {
+    await page.setViewportSize({width, height: 820});
+    const aligned = await page.evaluate(mobile => {
+      document.documentElement.toggleAttribute('data-mobile', mobile);
+      return [...document.querySelectorAll('.ui-section-head:has(.ui-btn)')].map(head => {
+        const title = head.querySelector('.ui-section-title').getBoundingClientRect();
+        const button = head.querySelector('.ui-btn').getBoundingClientRect();
+        return title.right < button.left && Math.abs(title.top + title.height / 2 - button.top - button.height / 2) < 1;
+      });
+    }, width <= 860);
+    assert.deepEqual(aligned, [true, true, true]);
+  }
   await page.locator('.ui-remove-field').first().click();
+  assert.ok(await page.locator('.ui-remove-field').isHidden());
   assert.equal(await page.locator('.ui-repeatable-fields > button:focus').count(), 1);
   assert.equal(await page.locator('.ui-repeatable-fields .ui-section-title').textContent(), i18n.models.info);
   await page.evaluate(async () => {
