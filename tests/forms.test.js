@@ -141,8 +141,15 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     const host = document.getElementById('app');
     host.replaceChildren();
     const provider = { id: 'sample', name: 'Sample', connected: true, removable: true,
-      connection: 'apikey', supports: ['apikey'], models: [] };
-    const actions = { logout: async () => { provider.connected = provider.removable = false; } };
+      connection: 'apikey', supports: ['apikey'], canAddModels: true, models: [
+        { id: 'built-in', name: 'Built-in', image: true, thinking: true, contextWindow: 128000, maxTokens: 8192,
+          enabled: true, cost: { input: 1.32, output: 3.96, cacheRead: 0.044, cacheWrite: 0 } },
+        { id: 'manual', name: 'LongName'.repeat(12), manual: true, enabled: false, contextWindow: 4096, maxTokens: 512 },
+      ] };
+    const actions = {
+      logout: async () => { provider.connected = provider.removable = false; },
+      changeProvider: async ({ modelId, enabled }) => { provider.models.find(m => m.id === modelId).enabled = enabled; },
+    };
     const modal = createNavigationModal({
       title: 'Settings', background: host, categories: [{ id: 'models', label: 'Models' }],
       renderContent(body) {
@@ -153,6 +160,36 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     modal.open();
   });
   await rows.first().click();
+  const cards = page.locator('.ui-model-card');
+  assert.equal(await cards.count(), 2);
+  assert.equal(await cards.first().locator('button, a, [role=button]').count(), 0);
+  assert.equal(await cards.last().locator('button').count(), 1);
+  assert.equal(await cards.first().locator('.ui-model-capabilities .ui-icon').count(), 3);
+  assert.deepEqual(await cards.first().locator('dd').allTextContents(), ['128K', '8.2K', '1.32', '3.96', '0.044', '0']);
+  assert.deepEqual(await cards.last().locator('dd').allTextContents(), ['4.1K', '512', ...Array(4).fill(i18n.ui.missing)]);
+  for (const width of [320, 390, 768, 861, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await page.evaluate(mobile => {
+      document.documentElement.toggleAttribute('data-mobile', mobile);
+      return [...document.querySelectorAll('.ui-model-catalog, .ui-model-card, .ui-model-facts, .ui-model-name')]
+        .every(node => node.scrollWidth <= node.clientWidth + 1);
+    }, width <= 860);
+    assert.ok(fits, `model layout at ${width}`);
+  }
+  await cards.first().locator('h4').click();
+  assert.equal(await page.locator('.ui-modal-subpage').count(), 1);
+  await page.locator('.ui-search-filter').click();
+  await page.locator('.ui-menu-item').filter({ hasText: i18n.providers.connectedModels }).click();
+  assert.equal(await cards.count(), 1);
+  await cards.first().locator('.ui-switch').click();
+  await page.locator('.ui-model-list .ui-empty').waitFor();
+  await page.locator('.ui-search-filter').click();
+  await page.locator('.ui-menu-item').filter({ hasText: i18n.providers.allModels }).click();
+  assert.equal(await cards.count(), 2);
+  assert.ok(!await cards.first().getByRole('switch').isChecked());
+  await cards.last().locator('button').click();
+  await page.locator('.ui-modal-subpage:visible .ui-field-group').waitFor();
+  await page.keyboard.press('Escape');
   await page.getByText(i18n.providers.manageConnection, { exact: true }).click();
   await page.locator('.ui-modal-subpage:visible .destructive').click();
   await page.locator('.ui-dialog .danger').click();

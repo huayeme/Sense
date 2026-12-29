@@ -628,7 +628,7 @@ function makePasswordInput(options: PasswordOptions = {}, forAccess: boolean) {
   return { root: wrap, input };
 }
 
-export function createSearchInput(config?: {placeholder?: string; label?: string; value?: string; clearable?: boolean; onChange?: (value: string) => void}) {
+export function createSearchInput(config?: {placeholder?: string; label?: string; value?: string; clearable?: boolean; filter?: HTMLButtonElement; onChange?: (value: string) => void}) {
   const { placeholder = i18n.settings.search, label, value = '', clearable = true, onChange } = config ?? {};
   const wrap = el('div', 'ui-search');
   const icon = iconEl('search', 'ui-search-icon');
@@ -650,6 +650,10 @@ export function createSearchInput(config?: {placeholder?: string; label?: string
     clear.classList.add('ui-search-clear');
     clear.hidden = !value;
     wrap.append(clear);
+  }
+  if (config?.filter) {
+    config.filter.classList.add('ui-search-filter');
+    wrap.append(config.filter);
   }
   input.oninput = () => {
     if (clear) clear.hidden = !input.value;
@@ -754,6 +758,45 @@ export function createProviderLink(id: string, title: string, detail: string, on
   item.prepend(providerIcon(id));
   item.append(iconEl('chevronRight', 'ui-search-item-icon'));
   return item;
+}
+
+type ModelFact = { label: string; value: string; exact?: number };
+
+export function createModelCard(config: {
+  name: string; id: string; states: string[]; controls: HTMLElement[];
+  capabilities: { icon: string; label: string }[]; limits: ModelFact[]; prices: ModelFact[];
+}) {
+  const card = el('article', 'ui-model-card');
+  card.ariaLabel = config.name;
+  const head = el('div', 'ui-model-head');
+  const name = el('div', 'ui-model-name');
+  name.append(el('h4', 't-heading', config.name));
+  for (const state of config.states) name.append(el('span', 'ui-model-state t-caption', state));
+  const controls = el('div', 'ui-model-controls');
+  controls.append(...config.controls);
+  head.append(name, controls);
+  card.append(head);
+  if (config.id !== config.name) card.append(el('code', 'ui-model-id', config.id));
+  const capabilities = el('div', 'ui-model-capabilities');
+  for (const { icon, label } of config.capabilities) {
+    const item = el('span');
+    item.append(iconEl(icon), label);
+    capabilities.append(item);
+  }
+  function facts(items: ModelFact[], label: string) {
+    const grid = el('dl', 'ui-model-facts');
+    grid.ariaLabel = label;
+    for (const { label, value, exact } of items) {
+      const pair = el('div');
+      const number = el('dd', '', value);
+      if (exact !== undefined) number.title = String(exact);
+      pair.append(el('dt', '', label), number);
+      grid.append(pair);
+    }
+    return grid;
+  }
+  card.append(capabilities, facts(config.limits, i18n.models.capabilities), facts(config.prices, i18n.models.pricing));
+  return card;
 }
 
 export function createDirectoryGroup(title: string, items: HTMLElement[]) {

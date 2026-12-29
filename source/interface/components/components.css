@@ -504,6 +504,13 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   display: none;
 }
 .ui-search-clear { position: absolute; inset-inline-end: 2px; }
+.ui-search-filter.ui-icon-btn { position: absolute; inset-inline-end: var(--sp-1); }
+.ui-search-filter[aria-pressed="true"] { color: var(--accent-fg); --interaction-rest: var(--accent-soft); }
+.ui-search:has(.ui-search-filter) {
+  & .ui-input { padding-inline-end: calc(var(--icon-button-size) + var(--sp-3)); }
+  & .ui-search-clear { margin-inline-end: calc(var(--icon-button-size) + var(--sp-1)); }
+  &:has(.ui-search-clear:not([hidden])) .ui-input { padding-inline-end: calc(2 * var(--icon-button-size) + var(--sp-3)); }
+}
 
 .ui-select-trigger {
   display: inline-flex;
@@ -748,6 +755,67 @@ html[data-mobile] .ui-settings {
   & .ui-login-brand h3 { display: none; }
   & .ui-login-choice { min-height: 3.25rem; }
 }
+/* Provider model catalog: the cards are informational, only their controls act. */
+html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { background: var(--bg-recessed); }
+.ui-model-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-control);
+  & .ui-search-toolbar { margin: 0; }
+  & .ui-search { min-width: 0; flex: 1 1 8rem; --bg-control: var(--settings-search); }
+}
+.ui-model-connection, .ui-model-summary, .ui-model-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-inline);
+  flex-wrap: wrap;
+}
+.ui-model-status { display: grid; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
+.ui-model-controls { display: flex; align-items: center; gap: var(--gap-inline); margin-inline-start: auto; }
+.ui-model-list { container: catalog / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-control); }
+.ui-model-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-panel);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ui-model-card:has(.ui-switch :checked) { border-color: color-mix(in srgb, var(--accent) 32%, var(--bg-panel)); }
+.ui-model-head { flex-wrap: nowrap; min-height: var(--sp-6); }
+.ui-model-name, .ui-model-capabilities { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.ui-model-state { color: var(--accent-fg); background: var(--accent-soft); border-radius: var(--r-sm); padding-inline: var(--sp-1); }
+.ui-model-id { color: var(--fg-muted); font-size: var(--fs-caption); margin-top: calc(-1 * var(--sp-1)); }
+.ui-model-capabilities { column-gap: var(--sp-3); color: var(--fg-secondary); font-size: var(--fs-control); }
+.ui-model-capabilities > span { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.ui-model-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2) var(--sp-6);
+  margin: var(--sp-1) 0 0;
+  & > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1); }
+  & dt { font-size: var(--fs-control); color: var(--fg-muted); }
+  & dd { margin: 0 0 0 auto; color: var(--fg-heading); font-weight: var(--fw-medium); }
+}
+.ui-model-facts + .ui-model-facts {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+  & dd { font-size: var(--fs-control); color: var(--fg-secondary); }
+}
+@container catalog (max-width: 20rem) {
+  .ui-model-facts { column-gap: var(--sp-3); }
+}
+@container catalog (min-width: 35rem) {
+  .ui-model-card { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: center; column-gap: var(--sp-6); }
+  .ui-model-head, .ui-model-id, .ui-model-facts + .ui-model-facts { grid-column: 1 / -1; }
+  .ui-model-capabilities + .ui-model-facts { margin: 0; }
+  .ui-model-facts + .ui-model-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 .ui-directory-group {
   & > .t-section { margin: 0 var(--sp-2) var(--gap-inline); font-size: var(--fs-control); color: var(--fg-secondary); }
   & .ui-provider-link {

@@ -4,9 +4,9 @@ import { i18n } from '../i18n/index.ts';
 import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
-  createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderLink,
+  createFieldGroup, createFieldList, createModelCard, createKeyValueRow, createProviderLink,
   createDirectoryGroup, createSearchDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
-  createRepeatableFields, openConfirmDialog, setFormActions, showToast,
+  createRepeatableFields, openPopoverMenu, openConfirmDialog, setFormActions, showToast,
 } from '../components/index.ts';
 import { openLogin } from './login.ts';
 
@@ -448,28 +448,50 @@ export function providerSettings(
           if (!lookup(id)?.connected) void ctx.back();
           else ctx.rerender();
         };
-        const manage = createButton(text.manageConnection, { disabled: catalog.readOnly, onClick: () => openConnection(id, rerender) });
-        const edit = p.custom ? createButton(custom.edit, { disabled: catalog.readOnly, onClick: () => openCustom(p, rerender) }) : null;
-        container.append(createSettingRow(status(p), edit ? [edit, manage] : manage, { description: p.baseUrl }));
-        const list = createSectionStack();
-        const search = createSearchInput({ placeholder: i18n.chat.searchModels, value: query, onChange(value) { query = value; renderModels(); } });
-        const categories = createSelect({
-          label: text.allModels,
-          value: filter,
-          options: [
-            { value: 'all', label: text.allModels },
-            { value: 'active', label: text.connectedModels },
-            { value: 'vision', label: modelsText.imageInput },
-            { value: 'reasoning', label: modelsText.reasoning },
-            { value: 'manual', label: text.manualModel },
-          ],
-          onChange(value) { filter = value; renderModels(); },
+        const panel = el('section', 'ui-model-catalog');
+        const connection = el('div', 'ui-model-connection');
+        const info = el('div', 'ui-model-status');
+        info.append(el('span', '', status(p)));
+        if (p.baseUrl) info.append(el('span', 't-caption', p.baseUrl));
+        const manage = createButton(text.manageConnection, {
+          icon: 'settings', variant: 'ghost', disabled: catalog.readOnly, onClick: () => openConnection(id, rerender),
         });
-        const add = p.custom || p.canAddModels ? createButton(text.addModel, {
-          icon: 'plus', disabled: catalog.readOnly, onClick: () => openModelEditor(id, rerender),
-        }) : null;
-        const toolbar = createSearchToolbar(search.root, categories.root, ...(add ? [add] : []));
-        container.append(toolbar, list);
+        const connectionActions = el('div', 'ui-model-controls');
+        if (p.custom) connectionActions.append(createButton(custom.edit, {
+          variant: 'ghost', disabled: catalog.readOnly, onClick: () => openCustom(p, rerender),
+        }));
+        connectionActions.append(manage);
+        connection.append(info, connectionActions);
+        const list = el('div', 'ui-model-list');
+        const options = [
+          { value: 'all', label: text.allModels },
+          { value: 'active', label: text.connectedModels },
+          { value: 'vision', label: modelsText.imageInput },
+          { value: 'reasoning', label: modelsText.reasoning },
+          { value: 'manual', label: text.manualModel },
+        ];
+        const filterButton = createIconButton('sliders', { label: modelsText.filter, popup: 'listbox', onClick() {
+          openPopoverMenu({ trigger: filterButton, groups: [{ items: options }], value: filter,
+            onSelect(item) { filter = item.value; renderModels(); },
+          });
+        } });
+        const search = createSearchInput({
+          placeholder: i18n.chat.searchModels, value: query, filter: filterButton,
+          onChange(value) { query = value; renderModels(); },
+        });
+        const toolbar = createSearchToolbar(search.root);
+        if (p.custom || p.canAddModels) {
+          const add = createButton(i18n.ui.add, {
+            icon: 'plus', variant: 'ghost', disabled: catalog.readOnly, onClick: () => openModelEditor(id, rerender),
+          });
+          add.ariaLabel = text.addModel;
+          toolbar.append(add);
+        }
+        const summary = el('div', 'ui-model-summary t-caption');
+        const count = el('span');
+        summary.append(count, el('span', '', modelsText.priceUnit));
+        panel.append(connection, toolbar, summary, list);
+        container.append(panel);
         if (p.custom) {
           const remove = createButton(custom.deleteProvider, { variant: 'destructive', disabled: catalog.readOnly,
             onClick: () => openConfirmDialog({
@@ -491,45 +513,51 @@ export function providerSettings(
           const matched = provider.models.filter(m => `${m.name} ${m.id}`.toLowerCase().includes(q) &&
             (filter === 'all' || (filter === 'active' && m.enabled) || (filter === 'vision' && m.image) ||
              (filter === 'reasoning' && m.thinking) || (filter === 'manual' && (m.manual || provider.custom))));
+          const category = options.find(item => item.value === filter)!;
+          filterButton.ariaPressed = String(filter !== 'all');
+          filterButton.title = filterButton.ariaLabel = i18n.ui.withMeta(modelsText.filter, category.label);
+          count.textContent = filter === 'all' ? text.enabledCount(matched.filter(m => m.enabled).length, matched.length)
+            : i18n.ui.withMeta(category.label, String(matched.length));
+          if (focusId && !matched.some(m => m.id === focusId)) search.input.focus({ preventScroll: true });
           if (!matched.length) return list.append(createEmptyState({ title: q || filter !== 'all' ? text.noMatches : text.noModels }));
-          for (const [title, group] of [[text.connectedModels, matched.filter(m => m.enabled)],
-              [text.otherModels, matched.filter(m => !m.enabled)]] as const) {
-            if (!group.length) continue;
-            const section = createFormSection(i18n.ui.withMeta(title, String(group.length)));
-            for (const model of group) {
-              const checked = provider.connected && (model.selected ?? model.enabled);
-              const toggle = createSwitch({
-                label: `${text.enabled} ${model.name}`, checked, disabled: catalog.readOnly || !provider.connected, async onChange(enabled) {
-                  if (toggling) { toggle.input.checked = checked; return; }
-                  toggling = true;
-                  toggle.input.disabled = true;
-                  try {
-                    await change({ op: 'enable', provider: id, modelId: model.id, enabled });
-                    renderModels(model.id);
-                  } catch {
-                    toggle.input.checked = checked;
-                    toggle.input.disabled = false;
-                    showToast(text.saveFailed, 'error');
-                  } finally { toggling = false; }
-                },
-              });
-              const specs = [
-                `${modelsText.contextWindow} ${formatTokens(model.contextWindow)}`,
-                `${modelsText.maxOutput} ${formatTokens(model.maxTokens)}`,
-                model.image ? modelsText.imageInput : modelsText.textInput,
-                ...(model.thinking ? [modelsText.reasoning] : []),
-                ...(provider.custom || model.manual ? [text.manualModel] : []),
-              ];
-              const controls = provider.custom || model.manual ? [createIconButton('edit', {
-                label: custom.configureModel(model.name), disabled: catalog.readOnly,
-                onClick: () => openModelEditor(id, rerender, model),
-              }), toggle.root] : toggle.root;
-              const row = createSettingRow(model.name, controls, { description: model.id !== model.name ? model.id : '',
-                badges: specs, badgesBelow: true });
-              section.append(row);
-              if (focusId === model.id) queueMicrotask(() => toggle.input.focus({ preventScroll: true }));
-            }
-            list.append(section);
+          for (const model of matched) {
+            const checked = provider.connected && (model.selected ?? model.enabled);
+            const toggle = createSwitch({
+              label: `${text.enabled} ${model.name}`, checked, disabled: catalog.readOnly || !provider.connected, async onChange(enabled) {
+                if (toggling) { toggle.input.checked = checked; return; }
+                toggling = true;
+                toggle.input.disabled = true;
+                try {
+                  await change({ op: 'enable', provider: id, modelId: model.id, enabled });
+                  renderModels(model.id);
+                } catch {
+                  toggle.input.checked = checked;
+                  toggle.input.disabled = false;
+                  showToast(text.saveFailed, 'error');
+                } finally { toggling = false; }
+              },
+            });
+            const controls: HTMLElement[] = [];
+            if (provider.custom || model.manual) controls.push(createIconButton('edit', {
+              label: custom.configureModel(model.name), disabled: catalog.readOnly,
+              onClick: () => openModelEditor(id, rerender, model),
+            }));
+            controls.push(toggle.root);
+            const capabilities = [{ icon: 'fileText', label: i18n.settings.text }];
+            if (model.image) capabilities.push({ icon: 'image', label: i18n.settings.image });
+            if (model.thinking) capabilities.push({ icon: 'brain', label: i18n.settings.thinking });
+            const states = [];
+            if (catalog.defaultModel?.provider === id && catalog.defaultModel.id === model.id) states.push(modelsText.default);
+            if (model.manual && !provider.custom) states.push(text.manualModel);
+            list.append(createModelCard({
+              name: model.name, id: model.id, states, controls, capabilities,
+              limits: [
+                { label: modelsText.context, value: formatTokens(model.contextWindow), exact: model.contextWindow },
+                { label: modelsText.maxOutput, value: formatTokens(model.maxTokens), exact: model.maxTokens },
+              ],
+              prices: prices.map(([key, label]) => ({ label, value: String(model.cost?.[key] ?? i18n.ui.missing) })),
+            }));
+            if (focusId === model.id) queueMicrotask(() => toggle.input.focus({ preventScroll: true }));
           }
         }
         renderModels();
