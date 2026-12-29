@@ -8,7 +8,7 @@
   --home-bar:68px;
   color:var(--ink);
 }
-.pv-home .ui-icon-btn { color:#58636f; }
+.pv-home .ui-icon-btn:where(:not(.ui-send-button)) { color:#58636f; }
 .home-side.pv-side {
   width:clamp(244px,20vw,284px); padding-inline:16px;
   background:var(--paper); border-color:var(--line);
@@ -77,8 +77,6 @@ html .pv-side .ui-topbar.ui-topbar-sidebar { padding-inline:10px 2px; }
 .pv-home .ui-model-pill > button { height:36px; color:#424e5a; gap:6px; }
 .pv-home .ui-model-pill > button > .ui-icon:last-child { color:#738090; }
 .pv-home .ui-model-pill .ui-thinking-btn::before { height:16px; opacity:1; }
-.pv-home .ui-send-button:enabled { color:var(--accent-fg); }
-.pv-home .ui-send-button:disabled { color:var(--fg-button-disabled); }
 .pv-home .ui-composer .ui-attachment { background:var(--paper); border-radius:14px; }
 .pv-home .ui-attachment-icon { border-radius:9px; color:var(--accent); }
 .pv-home .ui-composer .ui-quote-draft { margin-left:5px; width:calc(100% - 5px); border-color:#8baaca; }

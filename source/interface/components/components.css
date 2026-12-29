@@ -127,11 +127,10 @@
   transition: background var(--dur) var(--ease);
 }
 .ui-icon-btn:disabled { --interaction-bg: initial; opacity: var(--disabled-opacity); cursor: default; }
-.ui-send-button {
-  color: var(--accent-fg);
-}
+.ui-send-button:enabled { color: var(--fg); }
+.ui-send-button[data-stop]:enabled { color: var(--danger-fg); }
 .ui-send-button:disabled {
-  color: var(--fg-button-disabled);
+  color: var(--fg-send-disabled, var(--fg-button-disabled));
   opacity: 1;
 }
 .ui-icon-btn[data-copied], .ui-success-icon { color: var(--success); }
