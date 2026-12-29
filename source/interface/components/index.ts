@@ -729,10 +729,9 @@ export function createLoginStage(id: string, name: string) {
   return { root, form };
 }
 
-export function createLoginChoice(icon: string, label: string, onClick: () => void, featured = false) {
+export function createLoginChoice(icon: string, label: string, onClick: () => void) {
   const button = createButton(label, { icon, onClick });
   button.classList.add('ui-login-choice');
-  button.classList.toggle('featured', featured);
   button.append(iconEl('chevronRight'));
   return button;
 }

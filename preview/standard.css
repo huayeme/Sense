@@ -414,11 +414,6 @@ html[data-mobile] .pv-embedded {
 .pv-choice .ui-btn-label { flex:1; overflow-wrap:anywhere; }
 .pv-choice > .ui-icon:first-child { color:var(--fg-secondary); }
 .pv-choice:enabled:hover { border-color:var(--border-hover); }
-.pv-choice.pv-featured {
-  border-color:transparent;
-  --interaction-rest:var(--bg-control);
-  --interaction-hover:var(--bg-item-hover);
-}
 html[data-mobile] .pv-choice { min-height:3.25rem; }
 
 .pv-code-panel {

@@ -196,7 +196,7 @@ export function providerSettings(
                 if (lookup(p.id)?.connected) void finish();
               }) }), local);
           } else if (!keyOnly && oauth && apiKey) {
-            form.append(createLoginChoice('user', account, authorize, true),
+            form.append(createLoginChoice('user', account, authorize),
               createLoginChoice('key', login.connectWith(keyLabel(p)), () => stage(true, ctx)));
           } else if (!keyOnly && oauth) {
             form.append(createButton(account, { variant: 'primary', onClick: authorize }));

@@ -96,7 +96,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
         if (stage) {
           const cloud = provider.id === 'amazon-bedrock' || provider.id === 'google-vertex';
           const [icon, label] = cloud && credentialChoices.get(choice.id) || ['user', choice.label];
-          prompt.append(createLoginChoice(icon, label, () => { void submit(choice.id); }, choice === step.choices[0]));
+          prompt.append(createLoginChoice(icon, label, () => { void submit(choice.id); }));
           if (choice.description) prompt.append(el('p', 't-caption', choice.description));
           continue;
         }

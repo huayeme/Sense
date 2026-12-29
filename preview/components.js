@@ -50,10 +50,9 @@ export function accessSubmit(label) {
   return withBusyState(ui.createAccessSubmit(label));
 }
 
-export function choiceButton(icon, label, onClick, featured = false) {
+export function choiceButton(icon, label, onClick) {
   const btn = ui.createButton(label, {icon, onClick});
   btn.classList.add('pv-choice');
-  if (featured) btn.classList.add('pv-featured');
   return withBusyState(btn, icon, 'chevronRight');
 }
 

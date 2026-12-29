@@ -55,7 +55,6 @@
 .library .pv-login-brand{gap:14px}
 .library .pv-login-brand .pv-logo-hero{--provider-icon-size:52px}
 .library .login-choices .pv-choice{border-radius:12px;min-height:46px}
-.library .login-choices .pv-featured{background:var(--wash);color:var(--link)}
 .library .login-choices .pv-choice:hover{background:var(--bg-item-pressed)}
 .credential-note{text-align:center;font-size:12px;line-height:18px;color:var(--fg-muted);margin:0}
 .local-code{text-align:center;font-size:18px;letter-spacing:.15em}

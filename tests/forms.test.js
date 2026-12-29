@@ -52,10 +52,22 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
   t.after(() => server.close());
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/interface/login`);
+  async function checkNeutralChoices() {
+    await page.mouse.move(0, 0);
+    const choices = page.locator('.ui-login-choice');
+    const styles = await choices.evaluateAll(buttons => buttons.map(button => {
+      const style = getComputedStyle(button);
+      return [style.backgroundColor, style.borderColor, style.color, style.boxShadow];
+    }));
+    assert.equal(styles.length, 2);
+    assert.deepEqual(styles[0], styles[1]);
+    assert.equal(await page.locator('.ui-login-choice:is(:focus, [aria-selected=true], [aria-pressed=true])').count(), 0);
+  }
   const rows = page.locator('.ui-directory-group button');
   assert.deepEqual(await rows.allTextContents(), ['Online' + i18n.providers.enabledCount(1, 1), 'Offline' + i18n.providers.apiKey,
     'Anthropic' + i18n.providers.oauthAccount + ' / ' + i18n.providers.apiKey]);
   await rows.last().click();
+  await checkNeutralChoices();
   assert.deepEqual(await page.locator('.ui-login-choice').allTextContents(),
     [i18n.login.claude, i18n.login.connectWith(i18n.providers.apiKey)]);
   assert.equal(await page.getByText(i18n.custom.list, {exact: true}).count(), 0);
@@ -120,6 +132,7 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
     openLogin({ login: (_, __, signal, notify) => {
       notify({ type: 'prompt', label: i18n.login.chooseMethod, choices: [
         { id: 'device', label: i18n.login.chooseMethod.repeat(5) },
+        { id: 'browser', label: i18n.login.open },
       ] });
       return new Promise(resolve => signal.addEventListener('abort', resolve));
     } }, modal, { id: 'example', name: 'Example' }, 'oauth');
@@ -135,5 +148,6 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
         .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.className);
     }, width <= 860);
     assert.deepEqual(clipped, [], `width: ${width}`);
+    await checkNeutralChoices();
   }
 });

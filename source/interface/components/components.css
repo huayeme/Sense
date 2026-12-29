@@ -722,7 +722,6 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   color: var(--fg-heading);
   & .ui-btn-label { flex: 1; overflow-wrap: anywhere; }
   & .ui-icon { color: var(--fg-secondary); }
-  &.featured { border-color: transparent; --interaction-rest: var(--bg-control); --interaction-hover: var(--bg-item-hover); }
   &:enabled:hover { border-color: var(--border-hover); }
 }
 html[data-mobile] .ui-settings {

@@ -147,7 +147,10 @@
           if (onBack || compact.clientWidth) {event.preventDefault();backFn();}
         }
       };
-      if (wasActive) stage.querySelector('input,button')?.focus({ preventScroll: true });
+      if (wasActive) {
+        stage.tabIndex = -1;
+        (stage.querySelector('input') || stage).focus({ preventScroll: true });
+      }
     }
 
     function renderPanel(contentNode, onBack) {
@@ -205,12 +208,12 @@
       const again = () => showCloudChoice(onBack, submitLabel);
       const choices = p.id === 'amazon-bedrock'
         ? [
-            choiceButton('key', 'Bearer Token', () => showKeyForm('Bearer Token', true, [], again, submitLabel), true),
+            choiceButton('key', 'Bearer Token', () => showKeyForm('Bearer Token', true, [], again, submitLabel)),
             choiceButton('user', 'AWS Profile', () => showKeyForm('AWS Profile', false, [authText.profile], again, submitLabel)),
             choiceButton('link', authText.awsChain, event => complete(authText.awsChain, event.currentTarget)),
           ]
         : [
-            choiceButton('key', 'Google Cloud API Key', () => showKeyForm('Google Cloud API Key', true, [], again, submitLabel), true),
+            choiceButton('key', 'Google Cloud API Key', () => showKeyForm('Google Cloud API Key', true, [], again, submitLabel)),
             choiceButton('user', authText.defaultCredentials, () => showKeyForm(authText.defaultCredentials, false, [authText.project, authText.region], again, submitLabel)),
             choiceButton('file', authText.serviceFile, () => showKeyForm(authText.serviceFile, false, [authText.project, authText.region, authText.filePath], again, submitLabel)),
           ];
@@ -323,13 +326,13 @@
       const again = () => startOAuth(onBack);
       if (p.id === 'anthropic') {
         return renderStage([box('login-choices',
-          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true), true),
+          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true)),
           choiceButton('code', authText.codeLogin, () => showCopyCodeAuth(again)),
         )], onBack);
       }
       if (['openai-codex', 'radius'].includes(p.id)) {
         return renderStage([box('login-choices',
-          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true), true),
+          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true)),
           choiceButton('monitor', authText.device, () => showDeviceAuth(again)),
         )], onBack);
       }
@@ -353,7 +356,7 @@
         const accountText = p.id === 'anthropic' ? authText.claude : authText.signIn(accountLabel);
         const keyText = authText.connectWith(keyName);
         renderStage([box('login-choices',
-          choiceButton('user', accountText, () => startOAuth(showConnect), true),
+          choiceButton('user', accountText, () => startOAuth(showConnect)),
           choiceButton('key', keyText, () => startCredentials(showConnect)),
         )]);
         return;
