@@ -194,6 +194,13 @@ export default {
     empty: '暂无已归档对话',
   },
   login: {
+    signIn: (name: string) => `使用 ${name} 登录`,
+    connectWith: (label: string) => `使用 ${label} 连接`,
+    claude: '使用 Claude 账户登录',
+    reconnect: '重新连接',
+    awsChain: '现有 AWS 凭据链',
+    defaultCredentials: '应用默认凭据',
+    serviceFile: '服务账户文件',
     steps: '授权步骤',
     link: '授权链接',
     done: '完成授权',

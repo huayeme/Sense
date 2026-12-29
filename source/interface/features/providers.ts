@@ -5,7 +5,7 @@ import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
   createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderEntry, createProviderLink,
-  createDirectoryGroup, createSearchDirectory, createSearchToolbar,
+  createDirectoryGroup, createSearchDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
   createRepeatableFields, openConfirmDialog, setFormActions, showToast,
 } from '../components/index.ts';
 import { openLogin } from './login.ts';
@@ -148,7 +148,80 @@ export function providerSettings(
     } catch { showToast(text.removeFailed, 'error'); }
   }
 
-  function openConnection(id: string, refresh: () => void, modelQuery?: string) {
+  function openSignIn(p: Provider, query: string) {
+    const login = i18n.login;
+    const oauth = p.supports.includes('oauth');
+    const apiKey = p.supports.includes('apikey');
+    const accounts: Record<string, string> = {
+      openai: 'ChatGPT', 'openai-codex': 'ChatGPT', 'github-copilot': 'GitHub', 'google-ai-ultra': 'Google',
+      'kimi-coding': 'Kimi Code', meta: 'Meta', openrouter: 'OpenRouter', radius: 'Radius', xai: 'SuperGrok / X Premium',
+    };
+    const account = p.id === 'anthropic' ? login.claude : login.signIn(accounts[p.id] || p.name);
+    const connected = async () => {
+      await reload();
+      if (lookup(p.id)?.connected && modal.isOpen() && modal.getActive() === 'models') openProvider(p.id, query);
+    };
+    if (!catalog.readOnly && !p.custom && apiKey && !oauth && ['amazon-bedrock', 'google-vertex'].includes(p.id)) {
+      openLogin(actions, modal, p, 'apikey', '', connected);
+      return;
+    }
+    function stage(keyOnly: boolean, parent?: PageContext) {
+      let active: AbortController | undefined;
+      modal.pushSubpage({
+        title: p.name,
+        onBack: () => active?.abort(),
+        render(container, ctx) {
+          const { root, form } = createLoginStage(p.id, p.name);
+          container.append(root);
+          async function finish() {
+            if (!container.isConnected || !await ctx.back()) return;
+            if (parent && !await parent.back()) return;
+            await connected();
+          }
+          function authorize() {
+            active = openLogin(actions, modal, p, 'oauth', '', finish);
+          }
+          if (catalog.readOnly) {
+            form.append(el('p', 't-caption', custom.unavailable));
+          } else if (p.custom) {
+            const protocol = protocols.find(option => option.value === p.protocol)?.label ?? p.protocol;
+            const local = createButton(text.connectLocally, { onClick() {
+              void save(local, container, async () => {
+                await change({ op: 'save', provider: p.id, name: p.name, protocol: p.protocol!, baseUrl: p.baseUrl!, local: true });
+                await finish();
+              });
+            } });
+            form.append(el('p', 't-caption', [protocol, p.baseUrl].filter(Boolean).join(i18n.ui.separator)),
+              createButton(login.reconnect, { variant: 'primary', onClick: () => openCustom(p, () => {
+                if (lookup(p.id)?.connected) void finish();
+              }) }), local);
+          } else if (!keyOnly && oauth && apiKey) {
+            form.append(createLoginChoice('user', account, authorize, true),
+              createLoginChoice('key', login.connectWith(keyLabel(p)), () => stage(true, ctx)));
+          } else if (!keyOnly && oauth) {
+            form.append(createButton(account, { variant: 'primary', onClick: authorize }));
+          } else if (apiKey) {
+            const secret = createPasswordInput();
+            secret.input.autocomplete = 'off';
+            const field = createField(secret.root, { label: keyLabel(p), showLabel: true });
+            const submit = createButton(text.connect, { variant: 'primary', onClick() {
+              const key = secret.input.value.trim();
+              if (!key) return field.fail(text.keyRequired(keyLabel(p)));
+              submit.setLoading(true);
+              active = openLogin(actions, modal, p, 'apikey', key, finish, () => submit.setLoading(false));
+            } });
+            secret.input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) submit.click(); };
+            form.append(field.root, submit);
+          } else {
+            form.append(el('p', 't-caption', text.noConnectionMethod));
+          }
+        },
+      });
+    }
+    stage(false);
+  }
+
+  function openConnection(id: string, refresh: () => void) {
     const provider = lookup(id);
     if (!provider) return;
     let active: AbortController | undefined;
@@ -158,10 +231,7 @@ export function providerSettings(
       render(container, ctx) {
         const p = lookup(id);
         if (!p) return;
-        const models = modelQuery === undefined ? undefined : createButton(custom.list, {
-          async onClick() { if (await ctx.back()) openProvider(id, modelQuery); },
-        });
-        const section = createFormSection(p.name, { subtitle: status(p), actions: models });
+        const section = createFormSection(p.name, { subtitle: status(p) });
         const connectedMethod = p.connection ?? p.authMode;
         const removal = text.removal(p.name, connectedMethod, keyLabel(p));
         const requiresDisconnect = (method: AuthMethod) => p.removable && connectedMethod !== method && connectedMethod !== 'local';
@@ -171,7 +241,11 @@ export function providerSettings(
             variant: 'destructive', disabled: catalog.readOnly,
             onClick: () => openConfirmDialog({
               title: removal.title, description: removal.description,
-              onConfirm: () => removeCredential(p, () => { if (container.isConnected) ctx.rerender(); }),
+              onConfirm: () => removeCredential(p, () => {
+                if (!container.isConnected) return;
+                if (document.documentElement.dataset.theme === 'light' && !lookup(id)?.connected) void ctx.back();
+                else ctx.rerender();
+              }),
             }),
           });
           section.append(createSettingRow(text.connection, button));
@@ -369,7 +443,11 @@ export function providerSettings(
       render(container, ctx) {
         const p = lookup(id);
         if (!p) return;
-        const rerender = () => { if (container.isConnected) ctx.rerender(); };
+        const rerender = () => {
+          if (!container.isConnected) return;
+          if (document.documentElement.dataset.theme === 'light' && !lookup(id)?.connected) void ctx.back();
+          else ctx.rerender();
+        };
         const manage = createButton(text.manageConnection, { disabled: catalog.readOnly, onClick: () => openConnection(id, rerender) });
         const edit = p.custom ? createButton(custom.edit, { disabled: catalog.readOnly, onClick: () => openCustom(p, rerender) }) : null;
         container.append(createSettingRow(status(p), edit ? [edit, manage] : manage, { description: p.baseUrl }));
@@ -481,8 +559,8 @@ export function providerSettings(
             ? text.enabledCount(p.models.filter(m => m.enabled).length, p.models.length)
             : methods || (p.custom ? text.apiKey : text.noConnectionMethod));
           const row = createProviderLink(p.id, p.name, detail, () => {
-            if (p.connected || catalog.readOnly) openProvider(p.id, query);
-            else openConnection(p.id, showResults, query);
+            if (p.connected) openProvider(p.id, query);
+            else openSignIn(p, query);
           });
           (p.connected ? online : offline).push(row);
           continue;

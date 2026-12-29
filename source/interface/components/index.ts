@@ -720,6 +720,23 @@ export function pickImage(onSelect: (file: File) => void) {
   picker.click();
 }
 
+export function createLoginStage(id: string, name: string) {
+  const root = el('div', 'ui-login-stage');
+  const brand = el('div', 'ui-login-brand');
+  brand.append(providerIcon(id), el('h3', 't-title', name));
+  const form = el('div', 'ui-login-form');
+  root.append(brand, form);
+  return { root, form };
+}
+
+export function createLoginChoice(icon: string, label: string, onClick: () => void, featured = false) {
+  const button = createButton(label, { icon, onClick });
+  button.classList.add('ui-login-choice');
+  button.classList.toggle('featured', featured);
+  button.append(iconEl('chevronRight'));
+  return button;
+}
+
 export function createProviderLink(id: string, title: string, detail: string, onClick: () => void) {
   const item = createSearchItem({ title, detail, onClick });
   item.classList.add('ui-provider-link');

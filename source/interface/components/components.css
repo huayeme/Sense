@@ -679,6 +679,64 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   margin-block-end: var(--gap-control);
 }
 .ui-search-toolbar > .ui-search { flex: 1; }
+.ui-modal-subpage-body:has(> .ui-login-stage) {
+  display: flex;
+  flex-direction: column;
+}
+.ui-login-stage {
+  flex: none;
+  width: min(100%, 22.5rem);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5);
+  overflow-wrap: anywhere;
+}
+.ui-login-brand {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--sp-2);
+  --provider-icon-size: 2.5rem;
+}
+.ui-login-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  & > div:has(> .ui-login-choice) { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
+  & > .t-caption { text-align: center; }
+  & > .ui-btn { min-height: var(--h-lg); }
+}
+.ui-btn.ui-login-choice {
+  height: auto;
+  min-height: 3rem;
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  gap: var(--sp-3);
+  text-align: start;
+  white-space: normal;
+  border-color: var(--border-strong);
+  border-radius: var(--r-lg);
+  --interaction-rest: var(--bg-panel);
+  --interaction-hover: var(--bg-control);
+  color: var(--fg-heading);
+  & .ui-btn-label { flex: 1; overflow-wrap: anywhere; }
+  & .ui-icon { color: var(--fg-secondary); }
+  &.featured { border-color: transparent; --interaction-rest: var(--bg-control); --interaction-hover: var(--bg-item-hover); }
+  &:enabled:hover { border-color: var(--border-hover); }
+}
+html[data-mobile] .ui-settings {
+  & .ui-modal-subpage-body:has(> .ui-login-stage) { background: transparent; }
+  & .ui-login-stage {
+    max-width: 26rem;
+    margin-block: 0 auto;
+    padding: var(--sp-5) var(--sp-4);
+    border-radius: var(--r-xl);
+    background: var(--bg-panel);
+  }
+  & .ui-login-brand h3 { display: none; }
+  & .ui-login-choice { min-height: 3.25rem; }
+}
 .ui-directory-group {
   & > .t-section { margin: 0 var(--sp-2) var(--gap-inline); font-size: var(--fs-control); color: var(--fg-secondary); }
   & .ui-provider-link {
@@ -783,7 +841,7 @@ html[data-theme="light"] {
       & > .ui-btn { width: auto; min-width: 5rem; padding-inline: var(--sp-2); }
     }
   }
-  & :is(.ui-settings, .ui-form-actions) .ui-btn:enabled:not(.primary, .danger, .destructive, .ghost) {
+  & :is(.ui-settings, .ui-form-actions) .ui-btn:enabled:not(.primary, .danger, .destructive, .ghost, .ui-login-choice) {
     --interaction-rest: #ebe9e1;
     --interaction-hover: #e3e0d7;
     --interaction-pressed: #dcd9ce;

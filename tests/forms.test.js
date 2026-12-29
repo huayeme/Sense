@@ -41,6 +41,7 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
         const providers = [
           {id: 'offline', name: 'Offline', connected: false, supports: ['apikey'], models: []},
           {id: 'online', name: 'Online', connected: true, supports: ['apikey'], models},
+          {id: 'anthropic', name: 'Anthropic', connected: false, supports: ['oauth', 'apikey'], models: []},
         ];
         host.append(providerSettings({}, {providers}, modal).render());`);
     }
@@ -52,8 +53,17 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/interface/login`);
   const rows = page.locator('.ui-directory-group button');
-  assert.deepEqual(await rows.allTextContents(), ['Online' + i18n.providers.enabledCount(1, 1), 'Offline' + i18n.providers.apiKey]);
+  assert.deepEqual(await rows.allTextContents(), ['Online' + i18n.providers.enabledCount(1, 1), 'Offline' + i18n.providers.apiKey,
+    'Anthropic' + i18n.providers.oauthAccount + ' / ' + i18n.providers.apiKey]);
   await rows.last().click();
+  assert.deepEqual(await page.locator('.ui-login-choice').allTextContents(),
+    [i18n.login.claude, i18n.login.connectWith(i18n.providers.apiKey)]);
+  assert.equal(await page.getByText(i18n.custom.list, {exact: true}).count(), 0);
+  await page.locator('.ui-login-choice').last().click();
+  assert.equal(await page.locator('.ui-login-stage input[type=password]').count(), 1);
+  await page.reload();
+  await rows.nth(1).click();
+  assert.equal(await page.getByText(i18n.custom.list, {exact: true}).count(), 0);
   assert.equal(await page.locator('input[type=password]').count(), 1);
   await page.reload();
   await page.locator('.ui-search input').fill('sample');
