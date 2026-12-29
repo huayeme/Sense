@@ -23,11 +23,9 @@
   --inset-group: var(--sp-4);
   --h-md: 2rem;
   --h-access: var(--h-md);
-  --icon-surface: var(--h-md);
   --w-setting-long: 35.5rem;
   --w-count: 6rem;
   --search-inset: var(--sp-2);
-  --field-action-inset: var(--sp-1);
   --w-button: 4rem;
   --gap-actions: var(--sp-4);
   --pad-panel-x: var(--sp-6);
@@ -185,21 +183,15 @@ html[data-mobile] :is(.ui-field-label, .ui-row:has(.ui-input,.ui-textarea) .ui-r
     calc(var(--search-tail) + var(--sp-3));
 }
 .ui-search:has(.ui-search-clear:not([hidden])) .ui-input {
-  padding-inline-end:calc(var(--search-tail) + var(--h-md) + var(--sp-1));
+  padding-inline-end:calc(var(--search-tail) + var(--icon-button-size) + var(--sp-1));
 }
-.ui-search:has(> .pv-search-filter) { --search-tail:var(--h-md); }
+.ui-search:has(> .pv-search-filter) { --search-tail:var(--icon-button-size); }
 .ui-search .ui-search-clear { inset-inline-end:var(--search-tail); }
 .ui-search .pv-search-filter { position:absolute; inset-inline-end:0; --interaction-selected:var(--accent-soft); }
 .ui-search .pv-search-filter > .ui-icon::before {
   content:''; position:absolute; inset-inline-start:0; inset-block:0; margin-block:auto; height:var(--icon-size); width:1px; background:var(--border-strong);
 }
 .ui-input-wrap .ui-input-action { inset-inline-end:0; }
-:is(.ui-input-wrap,.ui-search) > .ui-icon-btn {
-  --icon-surface:calc(var(--h-md) - 2 * var(--field-action-inset));
-}
-:is(.ui-input-wrap,.ui-search) > .ui-icon-btn::before {
-  border-radius:calc(var(--r-control) - var(--field-action-inset));
-}
 .ui-btn.danger { --interaction-pressed: color-mix(in srgb, var(--danger) 85%, var(--fg)); }
 .ui-input, .ui-textarea, .ui-select-trigger { border-color: transparent; background: var(--bg-control); }
 @media (hover:hover) {
@@ -324,7 +316,7 @@ html[data-mobile] {
   }
   & .ui-btn:is(.primary,.danger,.ui-access-submit) { --surface-height:var(--h-primary); }
   & .ui-select-trigger, & .ui-segmented { height:var(--surface-height); }
-  & :is(.ui-btn,.ui-select-trigger,.ui-segmented > button,.ui-model-pill > button,.ui-menu-item,.ui-icon-btn):enabled::after { inset:0; }
+  & :is(.ui-btn,.ui-select-trigger,.ui-segmented > button,.ui-model-pill > button,.ui-menu-item):enabled::after { inset:0; }
   & :is(.ui-btn:not(.pv-choice),.ui-select-trigger):enabled::after {
     inset-block:calc((var(--surface-height) - var(--h-md)) / 2 - 1px);
   }
@@ -759,7 +751,6 @@ html[data-mobile] .pv-side {
 html[data-mobile] .ui-composer.ui-message-field {
   padding-block:clamp(var(--sp-2),10dvh - 1.5rem,var(--sp-3)) var(--sp-2);
   gap:var(--sp-tight);
-  & .ui-send-button { --icon-surface:var(--h-action); }
 }
 html[data-mobile] .ui-composer {
   & .ui-composer-bar { gap:var(--sp-1); }
@@ -821,7 +812,7 @@ html:not([data-mobile]) .pv-preferences:not(.pv-pref-directory) {
 .pv-settings .ui-row-control { min-width:0; max-width:65%; flex-wrap:wrap; justify-content:flex-end; }
 .pv-settings .ui-row-control > * { max-width:100%; }
 /* Align the glyph with a bare row icon without shrinking the button. */
-.pv-preferences { --icon-overhang:calc((var(--h-md) - var(--icon-size)) / 2); }
+.pv-preferences { --icon-overhang:calc((var(--icon-button-size) - var(--icon-size)) / 2); }
 .pv-settings .ui-row-control:has(> .ui-icon-btn:only-child) { margin-inline-end:calc(-1 * var(--icon-overhang)); }
 .pv-settings .ui-row-label { text-wrap:pretty; }
 .pv-settings .pv-pref-unit { margin-inline-start:0.25em; display:inline-block; max-width:calc(100% - 0.25em); overflow-wrap:anywhere; color:var(--fg-secondary); font-size:var(--fs-body); }

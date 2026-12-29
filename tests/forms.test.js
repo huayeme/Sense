@@ -63,6 +63,34 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
     assert.deepEqual(styles[0], styles[1]);
     assert.equal(await page.locator('.ui-login-choice:is(:focus, [aria-selected=true], [aria-pressed=true])').count(), 0);
   }
+  for (const mobile of [false, true]) {
+    const sizes = await page.evaluate(async mobile => {
+      const { createIconButton } = await import('/interface/components/index.js');
+      document.documentElement.toggleAttribute('data-mobile', mobile);
+      const host = document.createElement('div');
+      host.className = 'sense-chat-pane';
+      host.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center';
+      document.body.append(host);
+      const results = ['settings', 'logout', 'arrowUp', 'stop', 'plus'].map(name => {
+        const bar = document.createElement('div');
+        bar.className = name === 'settings' ? 'ui-topbar' : 'ui-composer-bar';
+        const button = createIconButton(name, { label: name, variant: name === 'logout' ? 'destructive' : undefined });
+        if (name === 'arrowUp' || name === 'stop') button.classList.add('ui-send-button');
+        bar.append(button);
+        host.replaceChildren(bar);
+        const r = button.getBoundingClientRect();
+        const icon = button.querySelector('svg').getBoundingClientRect();
+        const bg = getComputedStyle(button, '::before');
+        const hit = x => button.contains(document.elementFromPoint(x, r.top + 16));
+        return [r.width, r.height, icon.width, icon.height, bg.width, bg.height, bg.borderRadius,
+          hit(r.left - 1), hit(r.left + 1), hit(r.right - 1), hit(r.right + 1)];
+      });
+      host.remove();
+      document.documentElement.removeAttribute('data-mobile');
+      return results;
+    }, mobile);
+    for (const size of sizes) assert.deepEqual(size, [32, 32, 18, 18, '32px', '32px', '8px', false, true, true, false]);
+  }
   const rows = page.locator('.ui-directory-group button');
   assert.deepEqual(await rows.allTextContents(), ['Online' + i18n.providers.enabledCount(1, 1), 'Offline' + i18n.providers.apiKey,
     'Anthropic' + i18n.providers.oauthAccount + ' / ' + i18n.providers.apiKey]);

@@ -79,8 +79,7 @@ html[data-theme="light"][data-mobile] .ui-settings {
     padding-inline: 8px;
     & .ui-topbar-start { flex: 1; gap: 0; }
     & .ui-topbar-end { display: none; }
-    & .ui-icon-btn { width: 44px; height: 44px; }
-    & .t-heading { flex: 1; padding-right: 44px; text-align: center; font-size: 18px; font-weight: 600; }
+    & .t-heading { flex: 1; padding-right: var(--icon-button-size); text-align: center; font-size: 18px; font-weight: 600; }
   }
   & .ui-modal-rail { padding-top: 0; gap: 12px; }
   & .ui-modal-rail .ui-search {

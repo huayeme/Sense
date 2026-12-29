@@ -345,7 +345,7 @@ export const screenText = {
   settingsGuide: '设置按任务分组。开关即时生效，长文本编辑提供保存与取消。',
   directoryGuide: '可搜索服务商或模型。请勿在演示页面输入真实凭据。',
   modalGuide: '弹层只处理当前任务。按 Esc 返回上一级；未保存时先确认。',
-  iconGuide: '功能图标固定为 16 px，点击范围独立扩展。点击图标可复制名称。',
+  iconGuide: '功能图标为 18 px，图标按钮和点击区域均为 32 × 32 px。点击图标可复制名称。',
   brandGuide: '品牌标志独立于功能图标尺寸。点击标志可复制服务商标识。',
   guidelines: '界面设计规范',
   chat: '聊天',

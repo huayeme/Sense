@@ -44,10 +44,10 @@
   --r-pill: 999px;
   --r-control: var(--r-md);
 
-  --icon-size: 1rem;
+  --icon-size: 18px;
   --provider-icon-size: 16px;
   --provider-icon-lg: 24px;
-  --icon-surface: 28px;
+  --icon-button-size: 32px;
   --h-access: 44px;
   --h-sm: 28px;
   --h-md: 32px;

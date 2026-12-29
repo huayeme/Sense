@@ -73,8 +73,6 @@ html .pv-side .ui-topbar.ui-topbar-sidebar { padding-inline:10px 2px; }
 .pv-home .ui-message-input::placeholder { color:var(--fg-muted); }
 .pv-home .ui-composer.ui-message-field .ui-composer-bar { margin:0; }
 .pv-home .ui-composer-left { gap:9px; }
-.pv-home .ui-composer-bar .ui-icon-btn { border-radius:50%; width:36px; height:36px; }
-.pv-home .ui-composer-bar .ui-icon-btn::before { inset:0; }
 .pv-home .attach-button { --interaction-rest:#f2f4f7; color:var(--ink); }
 .pv-home .ui-model-pill > button { height:36px; color:#424e5a; gap:6px; }
 .pv-home .ui-model-pill > button > .ui-icon:last-child { color:#738090; }
@@ -115,8 +113,6 @@ html .pv-side .ui-topbar.ui-topbar-sidebar { padding-inline:10px 2px; }
   .pv-greeting img { width:min(95%,316px); }
   .pv-home .ui-composer.ui-message-field { padding:clamp(8px,5dvh - 17px,13px) 9px 7px; gap:8px; border-radius:20px; }
   .pv-home .ui-composer.ui-message-field[data-empty] { gap:clamp(8px,12dvh - 52px,20px); }
-  .pv-home .ui-composer-bar .ui-icon-btn { width:44px; height:44px; }
-  .pv-home .ui-composer-bar .ui-icon-btn::before { inset:4px; }
   .pv-home .ui-composer-left { gap:2px; }
   .pv-home .ui-model-pill { gap:6px; }
   .pv-home .ui-model-pill > button { height:44px; gap:4px; padding-inline:5px; }

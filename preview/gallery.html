@@ -319,7 +319,7 @@ watchLayout(tools,root => {
   for (const meta of root.querySelectorAll('.ui-details-meta')) {
     const glyph = meta.firstElementChild;
     // Measure the layout box, independent of the spinner's current rotation.
-    if (!meta.ariaLabel || !glyph || glyph.offsetWidth !== 16 || glyph.offsetHeight !== 16 ||
+    if (!meta.ariaLabel || !glyph || glyph.offsetWidth !== 18 || glyph.offsetHeight !== 18 ||
         !onLine([glyph,meta.parentElement])) return 'Invalid tool status icon size, alignment or label';
   }
 });
@@ -419,7 +419,7 @@ function library(id, title, glyph, groups, draw) {
     measurements.push(() => {
       const glyphs = [...background.querySelectorAll('svg.ui-glyph:not(.ui-provider-icon > svg)')]
         .filter(node => node.getClientRects().length);
-      const baseSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const baseSize = 18;
       const invalid = glyphs.filter(node => {
         const {width,height} = node.getBoundingClientRect();
         return Math.abs(width - baseSize) > .5 || Math.abs(height - baseSize) > .5;

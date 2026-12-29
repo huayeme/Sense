@@ -102,9 +102,7 @@ html[data-theme="light"] .sense-chat-pane {
   & .ui-composer:focus-within:not([data-drop-active]) { box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-composer); }
   & .ui-message-input { padding-inline: 6px; min-height: 1lh; caret-color: var(--accent); }
   & .ui-composer-left { gap: 10px; }
-  & .ui-composer-bar .ui-icon-btn { border-radius: 50%; --icon-surface: var(--h-md); }
   & .ui-composer-left > .ui-icon-btn { --interaction-rest: var(--bg-control); color: var(--fg); }
-  & .ui-composer-right .ui-send-button { --h-md: 36px; }
   & .ui-model-pill { gap: 0; background: var(--bg-control); border-radius: 24px; }
   & .ui-model-pill:focus-within { background: var(--bg-item-hover); }
   & .ui-model-pill > button { padding-inline: 12px; border-radius: inherit; font-size: 13px; }
@@ -136,8 +134,6 @@ html[data-theme="light"] .sense-chat-pane {
 
 html[data-theme="light"][data-mobile] .sense-chat-pane {
   container-type: size;
-  & .sense-msg-actions { --h-md: 44px; gap: 0; }
-  & .sense-msg-actions .ui-icon-btn:enabled::after { inset: 0; }
 }
 @media (max-width: 53.75em) {
   html[data-theme="light"] .sense-chat-pane {
@@ -149,11 +145,9 @@ html[data-theme="light"][data-mobile] .sense-chat-pane {
     & .ui-message-input { padding-inline: 8px; }
     & .ui-composer-bar { --h-md: 44px; margin: 0; gap: 4px; }
     & .ui-composer-left { gap: 4px; }
-    & .ui-composer-bar .ui-icon-btn { --icon-surface: 34px; }
-    & .ui-composer-right .ui-send-button { --h-md: 44px; --icon-surface: 36px; }
     & .ui-model-pill { background: transparent; }
     & .ui-model-pill > button { padding-inline: 6px; }
-    & .ui-composer-bar :is(.ui-icon-btn, .ui-model-pill button):enabled::after { inset: 0; }
+    & .ui-composer-bar .ui-model-pill button:enabled::after { inset: 0; }
     & .sense-msg-user { max-width: 90%; }
     & .ui-details summary { min-height: 44px; }
   }

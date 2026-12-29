@@ -28,7 +28,7 @@ test('pages cannot bypass the shared stylesheet', () => {
 });
 
 test('icon size has a single source, independent of provider logos', () => {
-  const tokens = ':root { --icon-size:1rem; --provider-icon-size:24px }';
+  const tokens = ':root { --icon-size:18px; --provider-icon-size:24px }';
   checkBoundaries('', '', tokens + '.ui-icon { width:var(--icon-size) }');
   assert.throws(() => checkBoundaries('', '', tokens + '[data-mobile] .ui-btn { --icon-size:20px }'), /icon size/);
 });

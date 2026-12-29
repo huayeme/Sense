@@ -34,7 +34,7 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
 .atelier .pv-pref-identity strong { font-weight:600; font-size:15px; }
 .atelier .ui-avatar:not(.photo) { background:#f6e1d2; color:#82452e; font-weight:500; }
 .atelier .pv-pref-rail .ui-avatar { width:36px; height:36px; font-size:16px; }
-.atelier .pv-pref-bar > .ui-icon-btn:last-child { background:var(--paper); border-radius:50%; }
+.atelier .pv-pref-bar > .ui-icon-btn:last-child { background:var(--paper); }
 .atelier:not(.pv-pref-directory) .pv-pref-content { gap:24px; padding-top:2px; scroll-padding:16px; }
 .atelier .pv-pref-content > .ui-btn { align-self:flex-start; }
 .atelier .pv-pref-caption { padding:0; margin-bottom:8px; }
