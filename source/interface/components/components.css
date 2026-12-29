@@ -60,7 +60,7 @@
   box-shadow: var(--desk-shadow);
 }
 .ui-btn.new-chat .ui-icon { color: var(--desk-ink); }
-html[data-mobile] .ui-btn.new-chat { min-height: 44px; }
+html[data-mobile] .ui-btn.new-chat { min-height: var(--h-md); }
 .ui-btn.secondary, .ui-icon-btn.secondary {
   --interaction-rest: var(--secondary-rest);
   --interaction-hover: var(--secondary-hover);
@@ -510,7 +510,7 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
 .ui-search-filter.ui-icon-btn { position: absolute; inset-inline-end: var(--sp-1); }
 .ui-search-filter[aria-pressed="true"] { color: var(--accent-fg); --interaction-rest: var(--accent-soft); }
 .ui-search:has(.ui-search-filter) {
-  & .ui-input { padding-inline-end: calc(var(--icon-button-size) + var(--sp-3)); }
+  & .ui-input { padding-inline-end: calc(var(--icon-button-size) + var(--sp-1)); }
   & .ui-search-clear { margin-inline-end: calc(var(--icon-button-size) + var(--sp-1)); }
   &:has(.ui-search-clear:not([hidden])) .ui-input { padding-inline-end: calc(2 * var(--icon-button-size) + var(--sp-3)); }
 }
@@ -729,7 +729,7 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-3);
   & > .t-caption { text-align: center; }
-  & > .ui-btn { min-height: var(--h-lg); }
+  & > .ui-btn { min-height: max(var(--h-lg), var(--h-md)); }
 }
 .ui-login-options { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
 .ui-btn.ui-login-choice {
@@ -821,6 +821,10 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { backgro
 }
 .ui-model-unit { font-size: .85em; font-weight: var(--fw-regular); color: var(--fg-muted); margin-inline-start: 1px; }
 @container catalog (max-width: 20rem) {
+  .ui-search:has(.ui-search-clear:not([hidden])) {
+    & .ui-search-icon { display: none; }
+    & .ui-input { padding-inline-start: var(--sp-2); }
+  }
   .ui-model-facts { column-gap: var(--sp-3); }
 }
 /* Keep each card at least 19rem wide in a multi-column row, with 1rem gutters. */
@@ -1520,21 +1524,18 @@ html[data-mobile] {
     display: flex;
     width: 100%;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--h-md);
     align-items: center;
   }
   & :is(.ui-input, .ui-textarea) { font-size: 1rem; }
   & :is(.ui-input, .ui-textarea)::placeholder { font-size: var(--fs-body); }
-  & .ui-btn, & .ui-menu-item, & .ui-select-trigger, & .ui-segmented,
-  & .ui-model-pill, & .ui-model-limit { min-height: 44px; }
-  & .ui-input:not(.ui-access-input) { height: 36px; }
-  & .ui-search .ui-input { height: 38px; padding-inline-start: 36px; }
+  & .ui-segmented, & .ui-model-pill, & .ui-model-limit { min-height: var(--h-md); }
+  & .ui-search .ui-input { padding-inline-start: 36px; }
   & .ui-search-icon { left: 12px; }
-  & label.ui-switch { width: 44px; height: 44px; justify-content: center; }
+  & label.ui-switch { width: var(--h-md); height: var(--h-md); justify-content: center; }
   & .ui-switch-track { width: 34px; height: 20px; }
   & .ui-switch-track::after { width: 16px; height: 16px; }
   & .ui-switch input:checked + .ui-switch-track::after { transform: translateX(14px); }
-  & .ui-model-name { min-height: 44px; }
   & .ui-model-pill .ui-model-btn > .ui-icon,
   & .ui-model-pill .ui-thinking-btn > .ui-icon:last-child { display: none; }
   & .ui-thinking-btn {
@@ -1913,7 +1914,7 @@ html:not([data-mobile]) .ui-avatar[data-size="profile"] { width: 76px; height: 7
 @media (max-width: 53.75em) {
 .ui-composer, .ui-composer[data-empty] { padding: 12px 8px 6px; gap: 8px; border-radius: 18px; }
 .ui-message-input { padding-inline: 8px; }
-.ui-composer-bar { --h-md: 44px; margin: 0; gap: 4px; }
+.ui-composer-bar { margin: 0; gap: 4px; }
 .ui-composer-left { gap: 4px; }
 .ui-model-pill { background: transparent; }
 .ui-model-pill > button { padding-inline: 6px; }
@@ -2012,7 +2013,7 @@ html[data-mobile] .ui-settings .ui-modal-head {
   padding-inline: var(--sp-2);
   background: transparent;
   box-shadow: none;
-  & .ui-topbar-start { flex: 1; justify-content: center; padding-inline: 40px; position: relative; }
+  & .ui-topbar-start { flex: 1; justify-content: center; padding-inline: var(--icon-button-size); position: relative; }
   & .ui-topbar-start > button { position: absolute; left: 0; }
   & .ui-topbar-end { display: none; }
   & .t-heading { text-align: center; font-size: 18px; font-weight: 600; }

@@ -47,8 +47,9 @@
   --icon-size: 18px;
   --provider-icon-size: 16px;
   --provider-icon-lg: 24px;
-  --icon-button-size: 32px;
-  --h-access: 44px;
+  --icon-button-size: var(--h-md);
+  --h-touch: 44px;
+  --h-access: var(--h-touch);
   --h-sm: 28px;
   --h-md: 32px;
   --h-lg: 38px;
@@ -70,3 +71,5 @@
   --dur: 150ms;
   --disabled-opacity: .55;
 }
+
+html[data-mobile] { --h-md: var(--h-touch); }

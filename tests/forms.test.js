@@ -103,7 +103,8 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       document.documentElement.removeAttribute('data-mobile');
       return results;
     }, mobile);
-    for (const size of sizes) assert.deepEqual(size, [32, 32, 18, 18, '32px', '32px', '8px', false, true, true, false]);
+    const side = mobile ? 44 : 32;
+    for (const size of sizes) assert.deepEqual(size, [side, side, 18, 18, `${side}px`, `${side}px`, '8px', false, true, true, false]);
   }
   const rows = page.locator('.ui-directory-group button');
   assert.deepEqual(await rows.allTextContents(), ['Online' + i18n.providers.enabledCount(1, 1), 'Offline' + i18n.providers.apiKey,
@@ -214,9 +215,9 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     }, width <= 860);
     assert.ok(fits, `model layout at ${width}`);
     const aligned = await toolbar.evaluate(bar => {
-      const rects = [...bar.querySelectorAll('input, .ui-model-controls button')].map(el => el.getBoundingClientRect());
-      return rects.length === 3 && rects.every(r => r.top + r.height / 2 === rects[0].top + rects[0].height / 2)
-        && rects[2].right === bar.getBoundingClientRect().right;
+      const rects = [...bar.querySelectorAll('input, .ui-search-filter, .ui-model-controls button')].map(el => el.getBoundingClientRect());
+      return rects.length === 4 && rects.every(r => r.top === rects[0].top && r.height === rects[0].height)
+        && rects[3].right === bar.getBoundingClientRect().right;
     });
     assert.ok(aligned, `model toolbar at ${width}`);
   }
