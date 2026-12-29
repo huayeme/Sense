@@ -777,7 +777,7 @@ html[data-mobile] .ui-composer {
 .pv-pref-heading,.pv-pref-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); min-height:72px; }
 .pv-pref-heading { padding-inline:var(--sp-2) 0; }
 .pv-pref-heading h2,.pv-pref-bar h2 { font-size:var(--fs-title); font-weight:var(--fw-semibold); line-height:var(--lh-title); margin:0; color:var(--fg-heading); outline:none; }
-.pv-pref-heading .ui-icon-btn,.pv-pref-rail .pv-pref-arrow,.pv-pref-rail .pv-pref-status { display:none; }
+.pv-pref-heading .ui-icon-btn,.pv-pref-rail .pv-pref-arrow { display:none; }
 .pv-pref-links { display:grid; gap:var(--sp-3); margin-top:var(--sp-4); }
 .pv-pref-links .pv-pref-group { display:grid; gap:var(--sp-1); min-width:0; }
 .pv-pref-entry { width:100%; min-width:0; background:none; display:flex; align-items:center; gap:var(--sp-3); padding:var(--sp-compact) var(--sp-3); text-align:start; color:var(--fg); font-size:var(--fs-body); line-height:var(--lh-body); border-radius:var(--r-control); }
@@ -787,8 +787,7 @@ html[data-mobile] .ui-composer {
 .pv-pref-entry > .ui-avatar { flex:none; }
 .pv-pref-entry .ui-icon { flex:none; color:var(--fg-secondary); }
 .pv-pref-entry .pv-pref-arrow { color:var(--fg-muted); }
-.pv-pref-status,.pv-pref-value { color:var(--fg-muted); font-size:var(--fs-body); text-align:end; }
-.pv-pref-status { max-width:42%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pv-pref-value { color:var(--fg-muted); font-size:var(--fs-body); text-align:end; }
 .pv-pref-value { overflow-wrap:anywhere; }
 .pv-pref-detail { display:flex; flex-direction:column; min-width:0; min-height:0; }
 .pv-pref-bar { flex:none; padding-inline:var(--inset-detail) var(--sp-5); }
@@ -920,7 +919,6 @@ html[data-mobile] {
   & .pv-pref-heading .ui-icon-btn { display:inline-grid; }
 
   & .pv-pref-rail .pv-pref-arrow { display:inline-grid; }
-  & .pv-pref-rail .pv-pref-status { display:block; }
   & .pv-pref-links { margin-top:var(--sp-3); }
   & .pv-pref-group { border:none; border-radius:var(--r-group); background:var(--bg-panel); }
   & .pv-pref-links .pv-pref-group { gap:0; }

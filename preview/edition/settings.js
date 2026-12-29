@@ -17,7 +17,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   const budgets=['minimal','low','medium','high'];
   const pages={
     general:[s.profile,'user',labels.general,s.avatar,s.displayName],
-    appearance:[i18n.settings.reading,'palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
+    appearance:[s.appearance,'palette',s.reading,labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
     models:[s.models,'cpu',screenText.defaults,s.defaultProvider,s.defaultModel,s.defaultThinking,s.modelDefault],
     workspace:[s.workspace,'folder',w.current,w.name,w.directory,w.trustPolicy,w.trusted,w.blocked],
     privacy:[s.privacy,'database',s.importChat],
@@ -35,7 +35,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
     archive:[s.archived,'archive'],password:[sec.change,'lock',sec.oldPassword,sec.newPassword,sec.confirm],
   };
   const parents={providers:'models',system:'models',compress:'models',switcher:'workspace',project:'workspace',skills:'workspace',archive:'privacy',password:'security'};
-  const groups=[['general'],['appearance','models','workspace'],['privacy','security'],['advanced']];
+  const groups=[['general'],['appearance','models','workspace'],['privacy','security','advanced']];
   const {page}=preview;
   return function openSettings(start,query='') {
     const history=[];
@@ -133,7 +133,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           draw();
         });
       }
-      function entry(key,status='',fromRail=false){
+      function entry(key,fromRail=false){
         const [label,glyph]=pages[key];
         const account=key==='general';
         const node=el('button','pv-pref-entry');
@@ -142,7 +142,6 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         node.onclick=()=>open(key,fromRail);
         node.append(account?ui.createAvatar(profile).root:ui.iconEl(glyph,'pref-symbol'));
         node.append(account?box('pv-pref-identity',el('strong','',profile.displayName),caption(label)):el('span','pv-pref-label',label));
-        if (status) node.append(el('span','pv-pref-status',status));
         node.append(ui.iconEl('chevronRight','pv-pref-arrow'));
         return node;
       }
@@ -160,12 +159,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             return [title,...fields,status[key],...(values[key]||[])].some(text=>text?.toLowerCase().includes(query));
           }).map(([key])=>key);
           if (!hits.length) links.append(ui.createEmptyState({title:i18n.ui.noSettings}));
-          else links.append(box('pv-pref-group',...hits.map(key=>entry(key,parents[key]?pages[parents[key]][0]:'',true))));
-        } else groups.forEach((group,index)=>{
-          const name=['',i18n.settings.preferencesGroup,screenText.privacy,i18n.chat.more][index];
-          if(name) links.append(el('h3','nav-caption',name));
-          links.append(box('pv-pref-group',...group.map(key=>entry(key,status[key],true))));
-        });
+          else links.append(box('pv-pref-group',...hits.map(key=>entry(key,true))));
+        } else for (const group of groups) links.append(box('pv-pref-group',...group.map(key=>entry(key,true))));
       }
       function draw(scroll=0,focusKey){
         if (id!=='providers') releaseProviders();
@@ -299,7 +294,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           content.append(badge,box('profile-form',field.root,submit));
           const greeting=toggle('greeting');
           greeting.prepend(ui.iconEl('sun','pref-symbol'));
-          group(screenText.common,greeting,entry('models',preview.preferred?.name||catalogText.notSet),entry('workspace',space.name));
+          group('',greeting,entry('models'),entry('workspace'));
         } else if(id==='appearance') {
           const theme=choose(s.theme,getTheme(),['system','light','dark'].map(key=>[key,s[key]]),next=>{setTheme(next);renderLinks();},true);
           theme.classList.add('theme-picker');
@@ -310,22 +305,18 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             option.append(ui.iconEl('checkCircle'));
           });
           group('',theme);
-          group(i18n.chat.conversation,toggle('greeting'),toggle('showThinking'),choose(s.toolDetails,prefs.toolDetails,[['expanded',s.expanded],['collapsed',s.collapsed]],v=>update('toolDetails',v),true));
+          group('',toggle('greeting'),toggle('showThinking'),choose(s.toolDetails,prefs.toolDetails,[['expanded',s.expanded],['collapsed',s.collapsed]],v=>update('toolDetails',v),true));
         } else if(id==='models') {
           const active=preview.directory.filter(p=>p.connection && p.models.some(m=>m.enabled));
           const model=preview.preferred;
           const provider=active.find(p=>p.models.includes(model));
           const levels=[['auto',s.modelDefault],...(model?levelOptions(model).map(item=>[item.value,item.label]):[])];
           if(!levels.some(([key])=>prefs.thinking===key)) {prefs.thinking='auto';preview.setThinking('auto');}
-          const online=preview.directory.filter(p=>p.connection);
-          const manage=entry('providers',screenText.online(online.length));
-          const logos=online.slice(0,3).map(p=>brandIcon(p.id));
-          if(logos.length) manage.querySelector('.pv-pref-status').before(box('pref-logos',...logos));
-          group('',manage);
+          group('',entry('providers'));
           group(screenText.defaults,choose(s.provider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
             preview.setDefault(active.find(p=>p.id===key)?.models.find(m=>m.enabled));refresh();
           }),row(galleryText.model,preview.defaultPicker(refresh)),choose(i18n.chat.thinking,prefs.thinking,levels,v=>{update('thinking',v);preview.setThinking(v);}));
-          group(screenText.context,entry('system'),entry('compress',prefs.autoCompress?screenText.enabled:screenText.disabled));
+          group('',entry('system'),entry('compress'));
         } else if(id==='providers') {
           isDirty=preview.hasCredentials;
           original={parent:page.parentNode,next:page.nextSibling};
@@ -356,14 +347,12 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           change.ariaLabel=w.switchWorkspace;
           const path=box('space-path',location(space.path),ui.createCopyButton(()=>space.path,{label:w.copyDirectory}));
           content.append(box('pref-summary',ui.iconEl('folderOpen'),box('pref-summary-text',el('strong','',space.name),path),change));
-          const skillStatus=()=>space.trust==='block'?i18n.workspace.unloaded:screenText.enabledSkills(Object.values(space.skills).filter(Boolean).length);
-          const skills=entry('skills',skillStatus());
+          const skills=entry('skills');
           const trust=choose(w.trustPolicy,space.trust,[['trust',w.trusted],['block',w.blocked]],v=>{
             space.trust=v;
-            skills.querySelector('.pv-pref-status').textContent=skillStatus();
           },true);
-          group(screenText.access,describe(trust,screenText.trustHint));
-          group(i18n.workspace.project,entry('project'),skills);
+          group('',describe(trust,screenText.trustHint));
+          group('',entry('project'),skills);
         } else if(id==='switcher') {
           group(i18n.workspace.favorite,...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>leave(()=>{space=item;returnToParent();})})));
           const path=input(i18n.workspace.enterPath);
@@ -389,15 +378,15 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
               archives.unshift(selected.name);open('archive');};file.click();
           });
           content.append(box('pref-summary',ui.iconEl('upload'),box('pref-summary-text',el('strong','',screenText.importFile),caption(screenText.formats)),upload));
-          group(screenText.history,entry('archive',screenText.archiveCount(archives.length)));
+          group('',entry('archive'));
           if(archives.length) group(screenText.recentArchives,...archives.slice(0,3).map(archiveRow));
         } else if(id==='archive') {
           if(!archives.length) content.append(ui.createEmptyState({icon:'archive',title:i18n.history.empty}));
           else group(screenText.archiveTotal(archives.length),...archives.map(archiveRow));
         } else if(id==='security') {
           if(prefs.signedIn){
-            content.append(box('pref-summary',ui.iconEl('monitor'),box('pref-summary-text',el('strong','',sec.current),caption(i18n.security.current)),statusBadge(screenText.signedIn)));
-            group(screenText.loginOptions,choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),entry('password'));
+            content.append(box('pref-summary',ui.iconEl('monitor'),box('pref-summary-text',el('strong','',sec.current)),statusBadge(screenText.signedIn)));
+            group('',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),entry('password'));
             content.append(button(i18n.security.logout,{icon:'logout',variant:'destructive',onClick:()=>confirmAction(i18n.security.logout,{
               title:i18n.security.logoutTitle,description:sec.logoutText,onConfirm:()=>{prefs.signedIn=false;refresh();}
             })}));

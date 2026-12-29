@@ -9,9 +9,10 @@ function settingRows(catId: string, section: string, titles: string[]) {
 }
 export interface Setting {catId: string; title: string; detail: string; section?: string; page?: string}
 export const searchableSettings: Setting[] = [
-  { catId: 'general', title: i18n.settings.profile, detail: i18n.settings.general },
-  ...settingRows('general', i18n.settings.profile, [i18n.settings.avatar, i18n.settings.displayName]),
-  ...settingRows('appearance', i18n.settings.reading, [i18n.settings.theme, i18n.settings.greeting, i18n.settings.showThinking, i18n.settings.toolDetails]),
+  ...[i18n.settings.profile, i18n.settings.avatar, i18n.settings.displayName]
+    .map(title => ({ catId: 'general', title, detail: i18n.settings.general })),
+  ...[i18n.settings.theme, i18n.settings.greeting, i18n.settings.showThinking, i18n.settings.toolDetails]
+    .map(title => ({ catId: 'appearance', title, detail: i18n.settings.appearance })),
   ...settingRows('models', i18n.settings.defaultModel, [i18n.settings.defaultProvider, i18n.settings.defaultModel, i18n.settings.defaultThinking]),
   systemPromptEntry,
   { catId: 'models', title: i18n.settings.compression, detail: i18n.settings.models },

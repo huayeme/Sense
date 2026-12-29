@@ -1,17 +1,7 @@
-/* Navigation labels supplement the existing category order and search results. */
-.ui-nav-group, .ui-nav-status, .ui-nav-title { display: none; }
+.ui-nav-title { display: none; }
 html:root .ui-settings {
   & .ui-modal-rail { --r-control: 10px; }
-  & .ui-nav-group {
-    display: block;
-    flex: none;
-    margin: 16px 0 6px;
-    padding-inline: 12px;
-    color: var(--fg-muted);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 20px;
-  }
+  & .ui-nav-item[data-group-start] { margin-top: var(--sp-3); }
   & .ui-nav-item { gap: 12px; line-height: 20px; }
   & .ui-nav-item:focus-visible { outline: 2px solid var(--focus-color); outline-offset: -2px; box-shadow: none; }
   & .ui-modal-rail .ui-search input:not(:focus) { border-color: var(--hairline); }
@@ -59,7 +49,6 @@ html:root .ui-settings {
     & .ui-settings-content:has(> .ui-settings-profile) { padding: 8px max(32px, (100% - 40rem) / 2) 24px; }
     & .ui-settings-profile {
       --r-control: 10px;
-      & .ui-section-title { margin-bottom: 8px; }
       & .ui-row { padding-block: 12px; min-height: 54px; }
       & .ui-avatar { width: 76px; height: 76px; font-size: 28px; font-weight: 500; }
       & .ui-row-control:has(.ui-avatar) { width: min(60%, 16rem); gap: 12px; }
@@ -87,7 +76,6 @@ html:root[data-mobile] .ui-settings {
     & input:not(:focus) { border-color: transparent; }
   }
   & .ui-settings-nav { gap: 0; }
-  & .ui-nav-group { padding-inline: 16px; font-size: 13px; margin-bottom: 8px; }
   & .ui-nav-item {
     position: relative;
     flex: none;
@@ -96,9 +84,9 @@ html:root[data-mobile] .ui-settings {
     border-radius: 0;
     font-size: 15px;
     line-height: 24px;
-    &:first-child, .ui-nav-group + & { border-top-left-radius: 14px; border-top-right-radius: 14px; }
-    &:not(:has(+ .ui-nav-item)) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
-    & + .ui-nav-item::before {
+    &:first-child, &[data-group-start] { border-top-left-radius: 14px; border-top-right-radius: 14px; }
+    &:last-child, &:has(+ [data-group-start]) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
+    & + .ui-nav-item:not([data-group-start])::before {
       content: '';
       position: absolute;
       inset: 0 16px auto;
@@ -111,15 +99,4 @@ html:root[data-mobile] .ui-settings {
   & .ui-nav-profile .t-heading { font-size: 16px; }
   & .ui-nav-item .ui-avatar { width: 44px; height: 44px; font-size: 18px; }
   & .ui-nav-chevron { color: var(--fg-muted); }
-  & .ui-nav-status {
-    display: block;
-    max-width: 40%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--fg-secondary);
-    margin-left: auto;
-    font-size: 13px;
-  }
-  & .ui-nav-status + .ui-nav-chevron { margin-left: 0; }
 }

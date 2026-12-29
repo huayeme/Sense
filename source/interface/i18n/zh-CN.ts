@@ -49,7 +49,6 @@ export default {
     newPassword: '新密码',
     confirm: '确认新密码',
     enterNew: '至少 8 个字符',
-    enterConfirm: '再次输入新密码',
     update: '更新密码',
   },
   access: {
@@ -299,9 +298,6 @@ export default {
     models: '服务商与模型',
     profile: '个人资料',
     general: '账户与常规',
-    preferencesGroup: '使用偏好',
-    environmentGroup: '工作环境',
-    accountGroup: '账户与系统',
     avatar: '头像',
     displayName: '显示名称',
     reading: '界面与阅读',

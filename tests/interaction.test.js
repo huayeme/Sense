@@ -111,6 +111,28 @@ test('shared controls and global search are independent of the page and viewport
     assert.deepEqual(before, after);
     assert.deepEqual(menus[0], menus[1]);
     assert.deepEqual(menus[0].slice(1), [true, true, true]);
+    await page.evaluate(async mobile => {
+      const { createSettings } = await import('/interface/features/settings.js');
+      const { settingsModal } = createSettings({
+        app: document.getElementById('app'), mobile, actions: {},
+        preferences: { profile: { displayName: 'User' }, appearance: { theme: 'light', tools: 'expanded' } },
+        workspaces: { current: { name: 'Workspace' } },
+      });
+      settingsModal.open();
+    }, width < 860);
+    const rail = page.locator('.ui-settings-nav');
+    const items = rail.locator('.ui-nav-item');
+    const labels = i18n.settings;
+    assert.equal(await rail.locator(':scope > *').count(), 7);
+    assert.deepEqual((await items.allTextContents()).slice(1), [labels.appearance, labels.models,
+      labels.workspace, labels.privacy, i18n.security.title, labels.advanced]);
+    assert.deepEqual(await rail.locator('[data-group-start]').allTextContents(), [labels.appearance, labels.privacy]);
+    await page.locator('.ui-modal-rail input').fill(labels.toolDetails);
+    assert.deepEqual(await items.allTextContents(), [labels.appearance]);
+    assert.equal(await rail.locator('[data-group-start]').count(), 0);
+    await items.click();
+    await page.locator('.ui-settings-content .ui-row-label').filter({ hasText: labels.toolDetails }).waitFor();
+    assert.equal(await page.locator('.ui-settings-content .ui-section-title').count(), 0);
     await page.close();
   }
 });

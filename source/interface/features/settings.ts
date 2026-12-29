@@ -12,7 +12,7 @@ import {
   createButton, createInput,
   createEmptyState,
   createField,
-  createFormSection,
+  createFormSection, createGroup,
   createNavigationModal,
   createPasswordInput,
   createSegmented,
@@ -154,11 +154,10 @@ export function createSettings({
     searchPlaceholder: mobile ? i18n.settings.searchSettings : i18n.settings.search,
     categories: [
       { id: 'general', label: i18n.settings.general, icon: 'sliders', profile: () => profileState },
-      { id: 'appearance', label: i18n.settings.appearance, icon: 'palette', group: i18n.settings.preferencesGroup,
-        status: () => i18n.settings[appearance.theme] },
-      { id: 'models', label: i18n.settings.models, icon: 'cpu', group: i18n.settings.environmentGroup },
-      { id: 'workspace', label: i18n.settings.workspace, icon: 'folder', status: () => workspaces.current.name },
-      { id: 'privacy', label: i18n.settings.privacy, icon: 'database', group: i18n.settings.accountGroup },
+      { id: 'appearance', label: i18n.settings.appearance, icon: 'palette', startsGroup: true },
+      { id: 'models', label: i18n.settings.models, icon: 'cpu' },
+      { id: 'workspace', label: i18n.settings.workspace, icon: 'folder' },
+      { id: 'privacy', label: i18n.settings.privacy, icon: 'database', startsGroup: true },
       { id: 'security', label: i18n.security.title, icon: 'shield' },
       { id: 'advanced', label: i18n.settings.advanced, icon: 'wrench' },
     ].map(category => {
@@ -179,7 +178,7 @@ export function createSettings({
       rootDirty = null;
 
       if (catId === 'general') {
-        const s1 = createFormSection(i18n.settings.profile);
+        const s1 = createGroup();
         s1.classList.add('ui-settings-profile');
         const avatar = createAvatar(profileState);
         const pickAvatarBtn = createButton(i18n.settings.changeAvatar, { onClick: () => pickImage(changeAvatar) });
@@ -218,7 +217,7 @@ export function createSettings({
         );
         content.append(s1);
       } else if (catId === 'appearance') {
-        const s = createFormSection(i18n.settings.reading);
+        const s = createGroup();
         const settingsThemeOpt = createSegmented({
           value: appearance.theme,
           options: [
@@ -269,7 +268,7 @@ export function createSettings({
         const oldPwField = createField(oldPw.root);
         const newPw = createPasswordInput({ placeholder: i18n.security.enterNew, disabled: true });
         const newPwField = createField(newPw.root);
-        const confirmPw = createPasswordInput({ placeholder: i18n.security.enterConfirm, disabled: true });
+        const confirmPw = createPasswordInput({ disabled: true });
         const confirmField = createField(confirmPw.root);
         const logout = createButton(i18n.security.logout, { variant: 'destructive', onClick: confirmLogout });
         login.append(

@@ -17,7 +17,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
   const budgets=['minimal','low','medium','high'];
   const pages={
     general:[s.profile,'user',labels.general,s.avatar,s.displayName],
-    appearance:[i18n.settings.reading,'palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
+    appearance:[s.appearance,'palette',s.reading,labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
     models:[s.models,'cpu',screenText.defaults,s.defaultProvider,s.defaultModel,s.defaultThinking,s.modelDefault],
     workspace:[s.workspace,'folder',w.current,w.name,w.directory,w.trustPolicy,w.trusted,w.blocked],
     privacy:[s.privacy,'database',s.importChat],
@@ -35,7 +35,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
     archive:[s.archived,'archive'],password:[sec.change,'lock',sec.oldPassword,sec.newPassword,sec.confirm],
   };
   const parents={providers:'models',system:'models',compress:'models',switcher:'workspace',project:'workspace',skills:'workspace',archive:'privacy',password:'security'};
-  const groups=[['general'],['appearance','models','workspace'],['privacy','security'],['advanced']];
+  const groups=[['general'],['appearance','models','workspace'],['privacy','security','advanced']];
   const {page}=preview;
   return function openSettings() {
     const history=[];
@@ -121,7 +121,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           draw();
         });
       }
-      function entry(key,status='',fromRail=false){
+      function entry(key,fromRail=false){
         const [label,glyph]=pages[key];
         const account=key==='general';
         const node=el('button','pv-pref-entry');
@@ -130,7 +130,6 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         node.onclick=()=>open(key,fromRail);
         if (account || fromRail) node.append(account?ui.createAvatar(profile).root:ui.iconEl(glyph));
         node.append(account?box('pv-pref-identity',el('strong','',profile.displayName),caption(label)):el('span','pv-pref-label',label));
-        if (status) node.append(el('span','pv-pref-status',status));
         node.append(ui.iconEl('chevronRight','pv-pref-arrow'));
         return node;
       }
@@ -147,8 +146,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             return [title,...fields,status[key],...(values[key]||[])].some(text=>text?.toLowerCase().includes(query));
           }).map(([key])=>key);
           if (!hits.length) links.append(ui.createEmptyState({title:i18n.ui.noSettings}));
-          else links.append(box('pv-pref-group',...hits.map(key=>entry(key,parents[key]?pages[parents[key]][0]:'',true))));
-        } else for (const group of groups) links.append(box('pv-pref-group',...group.map(key=>entry(key,status[key],true))));
+          else links.append(box('pv-pref-group',...hits.map(key=>entry(key,true))));
+        } else for (const group of groups) links.append(box('pv-pref-group',...group.map(key=>entry(key,true))));
       }
       function draw(scroll=0,focusKey){
         if (id!=='providers') releaseProviders();
@@ -273,11 +272,11 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           const provider=active.find(p=>p.models.includes(model));
           const levels=[['auto',s.modelDefault],...(model?levelOptions(model).map(item=>[item.value,item.label]):[])];
           if(!levels.some(([key])=>prefs.thinking===key)) {prefs.thinking='auto';preview.setThinking('auto');}
-          group('',entry('providers',screenText.online(preview.directory.filter(p=>p.connection).length)));
+          group('',entry('providers'));
           group(screenText.defaults,choose(s.provider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
             preview.setDefault(active.find(p=>p.id===key)?.models.find(m=>m.enabled));refresh();
           }),row(galleryText.model,preview.defaultPicker(refresh)),choose(i18n.chat.thinking,prefs.thinking,levels,v=>{update('thinking',v);preview.setThinking(v);}));
-          group('',entry('system'),entry('compress',prefs.autoCompress?screenText.enabled:screenText.disabled));
+          group('',entry('system'),entry('compress'));
         } else if(id==='providers') {
           isDirty=preview.hasCredentials;
           original={parent:page.parentNode,next:page.nextSibling};
@@ -317,7 +316,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           if(space.trust==='block'||!Object.keys(space.skills).length)content.append(ui.createEmptyState({icon:'plug',title:space.trust==='block'?w.untrusted:w.empty}));
           else group('',...Object.keys(space.skills).map(label=>ui.createSwitchRow(label,{checked:space.skills[label],onChange:v=>{space.skills[label]=v;}}).root));
         } else if(id==='privacy') {
-          group('',entry('archive',String(archives.length)),row(s.importChat,ui.iconEl('upload'),{onClick:()=>{
+          group('',entry('archive'),row(s.importChat,ui.iconEl('upload'),{onClick:()=>{
             const file=Object.assign(el('input'),{type:'file',accept:'.json,.jsonl'});
             file.onchange=()=>{const selected=file.files[0];if(!selected)return;
               if(!/\.jsonl?$/i.test(selected.name))return toast(screenText.importType,'error');
@@ -329,7 +328,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         } else if(id==='security') {
           if(prefs.signedIn){
             group('',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),
-              row(sec.current,value(i18n.security.current)),entry('password'));
+              row(sec.current,value(screenText.signedIn)),entry('password'));
             const logout=row(i18n.security.logout,[],{onClick:()=>ui.openConfirmDialog({title:i18n.security.logoutTitle,onConfirm:()=>{prefs.signedIn=false;refresh();}})});
             logout.classList.add('pv-pref-danger');
             group('',logout);

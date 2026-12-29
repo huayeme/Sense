@@ -52,7 +52,7 @@ type Buttons = HTMLElement | (HTMLElement | null | undefined)[];
 type MenuItem = { meta?: string; value: string; label: string; icon?: string; providerId?: string; variant?: 'destructive' };
 
 interface Category {
-  group?: string; status?(): string;
+  startsGroup?: boolean;
   id: string; label: string; icon?: string;
   matches?(query: string): boolean; onSearch?(query: string): void; profile?: () => Avatar;
 }
@@ -1202,8 +1202,8 @@ function buildSplitPane(config: SplitPane) {
     for (const cat of categories) {
       const hit = !q || cat.label.toLowerCase().includes(q) || cat.matches?.(q);
       if (!hit) continue;
-      if (cat.group && !q) nav.append(el('h4', 'ui-nav-group', cat.group));
       const btn = el('button', 'ui-nav-item ui-option');
+      if (cat.startsGroup && !q) btn.dataset.groupStart = '';
       btn.type = 'button';
       if (drillDown && cat.profile) {
         const profile = cat.profile();
@@ -1214,11 +1214,7 @@ function buildSplitPane(config: SplitPane) {
         if (cat.icon) btn.append(iconEl(cat.icon));
         btn.append(el('span', '', cat.label));
       }
-      if (drillDown) {
-        const status = !q && cat.status?.();
-        if (status) btn.append(el('span', 'ui-nav-status', status));
-        btn.append(iconEl('chevronRight', 'ui-nav-chevron'));
-      }
+      if (drillDown) btn.append(iconEl('chevronRight', 'ui-nav-chevron'));
       btn.setAttribute('aria-current', cat.id === activeId ? 'page' : 'false');
       btn.onclick = async () => {
         if (cat.id !== activeId && await (onNavigate || select)(cat.id) === false) return;

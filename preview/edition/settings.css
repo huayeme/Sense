@@ -21,11 +21,10 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
 .atelier .pv-pref-heading { padding-inline-start:10px; }
 .atelier .pv-pref-rail .ui-search input:not(:focus) { border-color:var(--line); }
 .atelier .pv-pref-rail .ui-search input { border-radius:10px; height:36px; }
-.atelier .pv-pref-links { margin-top:16px; gap:4px; }
-.atelier .nav-caption,.atelier .pv-pref-caption {
+.atelier .pv-pref-links { margin-top:16px; gap:12px; }
+.atelier .pv-pref-caption {
   color:var(--muted); font-weight:500; font-size:13px; line-height:20px;
 }
-.nav-caption { margin:16px 0 2px; padding-inline:12px; }
 .atelier .pv-pref-entry { gap:11px; color:var(--ink); border-radius:10px; }
 .atelier .pv-pref-links .pv-pref-entry[aria-current] { color:var(--link); }
 .atelier .pref-symbol { color:var(--muted); }
@@ -49,7 +48,6 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
 .atelier .pv-settings .ui-row:has(.pv-pref-number) { grid-template-columns:minmax(0,1fr) 116px; }
 .atelier .pv-settings .ui-row-control:has(> .destructive) { margin:0; }
 
-.atelier .pref-logos { display:flex; align-items:center; gap:6px; }
 .atelier .pv-pref-entry[data-key=providers] .pref-symbol { color:var(--link); }
 .atelier .pv-pref-end .ui-btn.primary:disabled,.atelier .profile-form .primary:disabled {
   background:var(--bg-control); color:var(--muted); border:0;
@@ -152,9 +150,8 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
   html[data-mobile] .atelier .pv-pref-rail { --search-inset:12px; --search-surface:var(--bg-panel); }
   .atelier .pv-pref-heading,.atelier .pv-pref-bar { min-height:60px; }
   .atelier .pv-pref-bar > .ui-icon-btn:last-child { background:transparent; }
-  .atelier .pv-pref-links { margin-top:12px; gap:8px; }
+  .atelier .pv-pref-links { margin-top:12px; gap:12px; }
   .atelier .pv-pref-links .pv-pref-entry { min-height:54px; }
-  .atelier .nav-caption { margin:12px 0 0; padding-inline:16px; }
   .atelier .pv-pref-links .pv-pref-group { box-shadow:0 1px 3px #18263606; }
   html[data-mobile] .atelier .pv-pref-links .pv-pref-entry > .pref-symbol { color:var(--muted); }
   .atelier .pv-pref-rail .ui-avatar { width:46px; height:46px; font-size:20px; }
@@ -192,11 +189,9 @@ html:not([data-mobile]) .atelier:not(.pv-pref-directory) { grid-template-columns
 }
 @media (width <= 360px) {
   .atelier .pref-summary > .ui-icon { display:none; }
-  .atelier .pref-logos { display:none; }
   .atelier .theme-picker .ui-segmented > button { display:flex; flex-direction:column; gap:8px; }
   .atelier .theme-picker .ui-segmented > button .ui-icon { display:none; }
   .theme-sample { width:100%; }
   .atelier .pv-pref-entry { gap:8px; }
   .atelier .pv-pref-links:not(.filtered) [data-key=general]::after { width:32%; }
-  .atelier .pv-pref-entry .pv-pref-status { max-width:35%; }
 }
