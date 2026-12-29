@@ -37,7 +37,12 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
           host.replaceChildren(panel);
           render(body, {});
         }};
-        host.append(providerSettings({}, {providers: []}, modal).render());`);
+        const models = [{id: 'sample', name: 'Sample', enabled: true, contextWindow: 4096, maxTokens: 512}];
+        const providers = [
+          {id: 'offline', name: 'Offline', connected: false, supports: ['apikey'], models: []},
+          {id: 'online', name: 'Online', connected: true, supports: ['apikey'], models},
+        ];
+        host.append(providerSettings({}, {providers}, modal).render());`);
     }
     return serve(req.url, res);
   });
@@ -46,6 +51,16 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
   t.after(() => server.close());
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/interface/login`);
+  const rows = page.locator('.ui-directory-group button');
+  assert.deepEqual(await rows.allTextContents(), ['Online' + i18n.providers.enabledCount(1, 1), 'Offline' + i18n.providers.apiKey]);
+  await rows.last().click();
+  assert.equal(await page.locator('input[type=password]').count(), 1);
+  await page.reload();
+  await page.locator('.ui-search input').fill('sample');
+  assert.deepEqual(await rows.allTextContents(), ['OnlineSample']);
+  await rows.first().click();
+  assert.equal(await page.locator('.ui-search input').inputValue(), 'sample');
+  await page.reload();
   await page.getByText(i18n.custom.addProvider, { exact: true }).click();
   const add = page.getByText(i18n.providers.addModel, { exact: true });
   for (const width of [320, 390, 768, 861, 1366]) {

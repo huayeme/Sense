@@ -300,6 +300,7 @@ export default {
     configured: '已添加',
     otherProviders: '未连接',
     statusOnline: '已连接',
+    enabledCount: (active: number, total: number) => `已启用 ${active} / ${total}`,
     statusOffline: '未连接',
     connect: '连接',
     manageConnection: '管理连接',

@@ -4,7 +4,8 @@ import { i18n } from '../i18n/index.ts';
 import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
-  createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderEntry, createSearchDirectory, createSearchToolbar,
+  createFieldGroup, createFieldList, createSectionStack, createKeyValueRow, createProviderEntry, createProviderLink,
+  createDirectoryGroup, createSearchDirectory, createSearchToolbar,
   createRepeatableFields, openConfirmDialog, setFormActions, showToast,
 } from '../components/index.ts';
 import { openLogin } from './login.ts';
@@ -147,7 +148,7 @@ export function providerSettings(
     } catch { showToast(text.removeFailed, 'error'); }
   }
 
-  function openConnection(id: string, refresh: () => void) {
+  function openConnection(id: string, refresh: () => void, modelQuery?: string) {
     const provider = lookup(id);
     if (!provider) return;
     let active: AbortController | undefined;
@@ -157,7 +158,10 @@ export function providerSettings(
       render(container, ctx) {
         const p = lookup(id);
         if (!p) return;
-        const section = createFormSection(p.name, { subtitle: status(p) });
+        const models = modelQuery === undefined ? undefined : createButton(custom.list, {
+          async onClick() { if (await ctx.back()) openProvider(id, modelQuery); },
+        });
+        const section = createFormSection(p.name, { subtitle: status(p), actions: models });
         const connectedMethod = p.connection ?? p.authMode;
         const removal = text.removal(p.name, connectedMethod, keyLabel(p));
         const requiresDisconnect = (method: AuthMethod) => p.removable && connectedMethod !== method && connectedMethod !== 'local';
@@ -464,28 +468,47 @@ export function providerSettings(
     function showResults() {
       results.replaceChildren();
       const q = directoryQuery.trim().toLowerCase();
-      const groups: Record<'configured' | 'otherProviders', HTMLElement[]> = { configured: [], otherProviders: [] };
+      const studio = document.documentElement.dataset.theme === 'light';
+      const online: HTMLElement[] = [], offline: HTMLElement[] = [];
       for (const p of catalog.providers) {
         const nameMatch = !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
         const hits = nameMatch ? [] : p.models.filter(m => `${m.name} ${m.id}`.toLowerCase().includes(q));
         if (!nameMatch && !hits.length) continue;
-        const connected = p.connected || p.removable || p.custom;
-        const quick = createButton(connected ? i18n.chat.manage : text.connect, {
-          disabled: catalog.readOnly || (!connected && !p.supports.length),
-          onClick() { if (connected) openProvider(p.id); else openConnection(p.id, showResults); },
+        const query = nameMatch ? '' : q;
+        if (studio) {
+          const methods = p.supports.map(method => methodLabel(p, method)).join(' / ');
+          const detail = hits[0]?.name ?? (p.connected
+            ? text.enabledCount(p.models.filter(m => m.enabled).length, p.models.length)
+            : methods || (p.custom ? text.apiKey : text.noConnectionMethod));
+          const row = createProviderLink(p.id, p.name, detail, () => {
+            if (p.connected || catalog.readOnly) openProvider(p.id, query);
+            else openConnection(p.id, showResults, query);
+          });
+          (p.connected ? online : offline).push(row);
+          continue;
+        }
+        const configured = p.connected || p.removable || p.custom;
+        const quick = createButton(configured ? i18n.chat.manage : text.connect, {
+          disabled: catalog.readOnly || (!configured && !p.supports.length),
+          onClick() { if (configured) openProvider(p.id); else openConnection(p.id, showResults); },
         });
         const row = createProviderEntry({
           id: p.id, name: p.name, detail: hits.slice(0, 3).map(m => m.name).join(i18n.ui.separator),
           connected: p.connected, status: status(p), meta: custom.modelCount(p.models.length), action: quick,
-          onOpen: () => openProvider(p.id, nameMatch ? '' : q),
+          onOpen: () => openProvider(p.id, query),
         });
-        groups[connected ? 'configured' : 'otherProviders'].push(row);
+        (configured ? online : offline).push(row);
       }
-      for (const kind of ['configured', 'otherProviders'] as const) {
-        if (!groups[kind].length) continue;
-        const section = createFormSection(i18n.ui.withMeta(text[kind], String(groups[kind].length)));
-        section.append(...groups[kind]);
-        results.append(section);
+      for (const [label, items] of [[studio ? text.statusOnline : text.configured, online],
+        [studio ? text.statusOffline : text.otherProviders, offline]] as const) {
+        if (!items.length) continue;
+        const title = i18n.ui.withMeta(label, String(items.length));
+        if (studio) results.append(createDirectoryGroup(title, items));
+        else {
+          const section = createFormSection(title);
+          section.append(...items);
+          results.append(section);
+        }
       }
       if (!results.childElementCount) results.append(createEmptyState({ title: q ? custom.noMatches : custom.none }));
     }

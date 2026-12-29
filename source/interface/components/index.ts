@@ -720,6 +720,21 @@ export function pickImage(onSelect: (file: File) => void) {
   picker.click();
 }
 
+export function createProviderLink(id: string, title: string, detail: string, onClick: () => void) {
+  const item = createSearchItem({ title, detail, onClick });
+  item.classList.add('ui-provider-link');
+  item.prepend(providerIcon(id));
+  item.append(iconEl('chevronRight', 'ui-search-item-icon'));
+  return item;
+}
+
+export function createDirectoryGroup(title: string, items: HTMLElement[]) {
+  const group = el('section', 'ui-directory-group');
+  const list = createGroup(...items);
+  group.append(el('h4', 't-section', title), list);
+  return group;
+}
+
 export function createProviderEntry(options: {
   id: string; name: string; detail?: string; status: string; connected: boolean; meta: string;
   action: HTMLElement; onOpen(): void;
