@@ -3,11 +3,11 @@ import type { Modal, PageContext } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import { unavailable } from '../unavailable.ts';
 import {
-  createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
+  createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
   createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
   createSwitch, el, openConfirmDialog,
 } from '../components/index.ts';
-import { openPromptPage } from './prompts.ts';
+import { loadPrompt, openPromptPage } from './prompts.ts';
 
 type Workspace = ViewState['workspace'];
 
@@ -140,8 +140,6 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
     const ws = current;
     if (page === 'switch') {
       modal.pushSubpage({ title: i18n.workspace.switchWorkspace, render: renderSwitcher });
-    } else if (page === 'prompt') {
-      openPromptPage(modal, 'project', actions);
     } else if (page === 'resources') {
       modal.pushSubpage({
         title: i18n.workspace.extensions,
@@ -150,8 +148,13 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
     }
   }
 
-  function render(content: HTMLElement, modal: Modal) {
+  function render(content: HTMLElement, modal: Modal, returnHome: () => void) {
     const ws = current;
+    if (ws.status !== 'ready') {
+      content.append(ws.status === 'loading' ? createSkeleton('workspace') :
+        createException('failed', actions.retryWorkspace, returnHome));
+      return;
+    }
     const info = createFormSection(i18n.workspace.current, {
       actions: target('switch', createButton(i18n.workspace.switch, { onClick: () => open('switch', modal) })),
     });
@@ -189,7 +192,10 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
     });
     project.append(
       target('trustPolicy', createSettingRow(i18n.workspace.trustPolicy, policy.root, { compact: true })),
-      createSettingRow(i18n.prompts.project, target('prompt', createButton(i18n.custom.edit, { onClick: () => open('prompt', modal) }))),
+      createSettingRow(i18n.prompts.project, target('prompt', createButton(i18n.custom.edit, { async onClick(event) {
+        const prompt = await loadPrompt(event.currentTarget as HTMLButtonElement, actions, 'project');
+        if (prompt) openPromptPage(modal, 'project', actions, prompt);
+      } }))),
       createSettingRow(i18n.workspace.extensions, target('resources', createButton(i18n.chat.manage, { onClick: () => open('resources', modal) }))),
     );
     content.append(info, project);
@@ -197,6 +203,10 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
 
   return {
     get current() { return current; },
+    searchState() {
+      if (current.status === 'loading') return createSkeleton('search');
+      if (current.status === 'error') return createException('failed', actions.retryWorkspace, undefined, i18n.recovery.sessions);
+    },
     render, open,
   };
 }

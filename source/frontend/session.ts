@@ -9,14 +9,14 @@ let expiryTimer: ReturnType<typeof setTimeout>;
 let signingOut = false;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sense-session') : null;
 if (channel) channel.onmessage = (event: MessageEvent<unknown>) => {
-  if (authenticated && event.data === 'logout') lock();
+  if (authenticated && event.data === 'logout') lock(true);
 };
 
-export function lock() {
+export function lock(signedOut = false) {
   clearTimeout(expiryTimer);
   authenticated = false;
   clearView();
-  location.replace('/interface/login');
+  location.replace(signedOut ? '/interface/login' : '/interface/login#expired');
 }
 
 interface Metric {
@@ -156,7 +156,7 @@ export async function logoutSite() {
   try {
     await request('logout', {}, AbortSignal.timeout(15000));
     channel?.postMessage('logout');
-    lock();
+    lock(true);
   } finally {
     signingOut = false;
   }

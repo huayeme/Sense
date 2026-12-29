@@ -7,6 +7,10 @@ type Restore = {controller: AbortController; delay: number; pending?: boolean; r
 async function start(state: ui.SessionState) {
   if (!state.authenticated) {
     setupRequired = state.setupRequired;
+    if (location.hash === '#expired' && !setupRequired) return ui.showExpired(() => {
+      history.replaceState(null, '', location.pathname);
+      ui.showLogin(false, authenticate);
+    });
     return ui.showLogin(setupRequired, authenticate);
   }
   if (location.pathname === '/interface/login') return location.replace('./');
@@ -16,6 +20,7 @@ async function start(state: ui.SessionState) {
   resumeApp = await startApp(preferences, () => traceStartup());
 }
 
+ui.showStartup();
 const ready = readSession().then(start).catch(() => { traceStartup(true); ui.showFailure(); });
 let restoring: Restore | null;
 

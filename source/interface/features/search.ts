@@ -1,4 +1,4 @@
-import type { Actions, Conversation, Layout } from '../index.ts';
+import type { Actions, Prompt, Conversation, Layout } from '../index.ts';
 import type { SearchOptions, SearchItem } from '../components/index.ts';
 import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from './workspace.ts';
@@ -11,7 +11,7 @@ import {
 } from '../components/index.ts';
 import { searchableSettings, categories } from './settings-index.ts';
 
-type Hit = SearchItem & ({type: 'session'; idx: number} | {type: 'setting'} & Setting |
+type Hit = SearchItem & ({type: 'session'; idx: number} | {type: 'setting'; prompt?: Prompt} & Setting |
   {type: 'message'; idx: number; role?: string; turnIndex: number; query: string});
 
 export function mountSearch({
@@ -82,13 +82,23 @@ export function mountSearch({
         }
       }
     } else if (item.type === 'setting') {
-      if (!await settings.openSettingsCategory(item.catId, item.page)) return;
+      if (!await settings.openSettingsCategory(item.catId, item.page, item.prompt)) return;
       settings.revealSetting(item);
     }
   }
 
+  let refresh: (() => void) | undefined;
   const triggerGlobalSearch = () => {
-    openGlobalSearchDialog({
+    refresh = openGlobalSearchDialog<Hit>({
+      onClose() { refresh = undefined; },
+      placeholderView: workspaces.searchState,
+      prepare(item, button, select) {
+        if (item.type !== 'setting' || !item.page) return false;
+        const pending = settings.preparePrompt(item.page, button);
+        if (!pending) return false;
+        void pending.then(prompt => { if (prompt) { item.prompt = prompt; select(); } });
+        return true;
+      },
       title: i18n.search.global,
       search: runGlobalSearch,
       onSelect: handleGlobalSearchSelect,
@@ -104,5 +114,5 @@ export function mountSearch({
     event.preventDefault();
     triggerGlobalSearch();
   });
-  return triggerGlobalSearch;
+  return Object.assign(triggerGlobalSearch, { refresh: () => refresh?.() });
 }

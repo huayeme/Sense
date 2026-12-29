@@ -4,7 +4,7 @@ import { i18n } from '../i18n/index.ts';
 import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
-  createFieldGroup, createFieldList, createModelCard, createKeyValueRow, createProviderLink,
+  entryFailure, createFieldGroup, createFieldList, createModelCard, createKeyValueRow, createProviderLink,
   createDirectoryGroup, createSearchDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
   createRepeatableFields, openPopoverMenu, openConfirmDialog, setSubmitting, setFormActions, showToast,
 } from '../components/index.ts';
@@ -131,6 +131,15 @@ export function providerSettings(
   const methodLabel = (p: Provider, method: AuthMethod | 'local') =>
     method === 'local' ? text.localConnection : method === 'oauth' ? text.oauthAccount : keyLabel(p);
   let directoryQuery = '';
+  let retryProvider: string | undefined;
+  const entries = new Map<string, HTMLButtonElement>();
+  async function refreshProvider(id: string) {
+    await reload();
+    retryProvider = catalog.refreshFailed ? id : undefined;
+    const row = entries.get(id);
+    if (retryProvider && row) entryFailure(row, i18n.chat.catalogFailed, i18n.recovery.models);
+    return !catalog.refreshFailed;
+  }
 
   async function change(payload: ProviderChange) {
     await actions.changeProvider(payload);
@@ -159,7 +168,7 @@ export function providerSettings(
     showToast(method === 'oauth' ? text.logoutDone(p.name) : method === 'local' ? text.localDisabled(p.name) : text.removed(p.name));
   }
 
-  function openSignIn(p: Provider, query: string) {
+  function openSignIn(p: Provider, query: string, entry: HTMLButtonElement) {
     const login = i18n.login;
     const oauth = p.supports.includes('oauth');
     const apiKey = p.supports.includes('apikey');
@@ -169,11 +178,11 @@ export function providerSettings(
     };
     const account = p.id === 'anthropic' ? login.claude : login.signIn(accounts[p.id] || p.name);
     const connected = async () => {
-      await reload();
+      if (!await refreshProvider(p.id)) return;
       if (lookup(p.id)?.connected && modal.isOpen() && modal.getActive() === 'models') openProvider(p.id, query);
     };
     if (!catalog.readOnly && !p.custom && apiKey && !oauth && ['amazon-bedrock', 'google-vertex'].includes(p.id)) {
-      openLogin(actions, modal, p, 'apikey', '', connected);
+      openLogin(actions, modal, p, 'apikey', '', connected, undefined, entry);
       return;
     }
     function stage(keyOnly: boolean, parent?: PageContext) {
@@ -189,8 +198,8 @@ export function providerSettings(
             if (parent && !await parent.back()) return;
             await connected();
           }
-          function authorize() {
-            active = openLogin(actions, modal, p, 'oauth', '', finish);
+          function authorize(event: MouseEvent) {
+            active = openLogin(actions, modal, p, 'oauth', '', finish, undefined, event.currentTarget as HTMLButtonElement);
           }
           if (catalog.readOnly) {
             form.append(el('p', 't-caption', custom.readOnly));
@@ -278,9 +287,9 @@ export function providerSettings(
             onClick() {
               active = openLogin(actions, modal, p, 'oauth', '', async () => {
                 if (!container.isConnected) return;
-                await reload();
+                if (!await refreshProvider(id)) return;
                 if (container.isConnected) ctx.rerender();
-              });
+              }, undefined, button);
             },
           });
           section.append(createSettingRow(text.oauthAccount, button));
@@ -302,7 +311,7 @@ export function providerSettings(
               } else {
                 submit.setLoading(true);
                 active = openLogin(actions, modal, p, 'apikey', key, async () => {
-                  await reload();
+                  if (!await refreshProvider(id)) return;
                   if (container.isConnected) ctx.rerender();
                 }, () => submit.setLoading(false));
               }
@@ -625,6 +634,7 @@ export function providerSettings(
     const { root, results } = createSearchDirectory('provider', createSearchToolbar(search.root, add));
 
     function showResults() {
+      entries.clear();
       results.replaceChildren();
       const q = directoryQuery.trim().toLowerCase();
       const online: HTMLElement[] = [], offline: HTMLElement[] = [];
@@ -638,9 +648,12 @@ export function providerSettings(
           ? enabledCount(p.models)
           : methods || (p.custom ? text.apiKey : text.noConnectionMethod));
         const row = createProviderLink(p.id, p.name, detail, () => {
+          if (catalog.refreshFailed && retryProvider === p.id) return void refreshProvider(p.id);
           if (p.connected) openProvider(p.id, query);
-          else openSignIn(p, query);
+          else openSignIn(p, query, row);
         });
+        entries.set(p.id, row);
+        if (catalog.refreshFailed && retryProvider === p.id) entryFailure(row, i18n.chat.catalogFailed, i18n.recovery.models);
         (p.connected ? online : offline).push(row);
       }
       for (const [label, items] of [[text.statusOnline, online], [text.statusOffline, offline]] as const) {

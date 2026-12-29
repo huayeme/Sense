@@ -60,9 +60,10 @@ export interface Conversation {
 }
 export interface ViewState {
   preferences: Preferences;
-  catalog: Catalog & { status: 'loading' | 'ready' | 'error' };
+  catalog: Catalog & { status: 'loading' | 'ready' | 'error'; refreshFailed?: boolean };
   active: Conversation;
   workspace: {
+    status: 'loading' | 'ready' | 'error';
     name: string; dir: string; policy: 'block' | 'trust'; sessions: Conversation[];
     resources: { name: string; kind: string; path: string; loaded: boolean; enabled: boolean; override?: boolean }[];
     packages: {name: string; managed: boolean}[];
@@ -77,6 +78,7 @@ export interface ConversationActions {
   preparePrompt(item: Conversation, prompt: Prompt): void;
 }
 export interface Actions extends ConversationActions {
+  retryWorkspace(): void;
   selectSession(item: Conversation | null): void;
   loadHistory(item: Conversation): void;
   loadPage(direction: Direction): Promise<void>;
@@ -93,11 +95,11 @@ export interface Actions extends ConversationActions {
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   answer(id: string, value: string, signal: AbortSignal): Promise<{ accepted: boolean }>;
   saveDefault(model: ModelRef): Promise<void>;
-  readPrompt(scope: PromptScope, id?: string): Promise<Prompt>;
+  readPrompt(scope: PromptScope, id?: string, signal?: AbortSignal): Promise<Prompt>;
   savePrompt(scope: PromptScope, id: string | undefined, draft: Prompt): Promise<void>;
 }
 export interface View {
-  syncWorkspaceName(): void;
+  syncWorkspace(): void;
   renderSessions(): void;
   renderAppFrame(preserve?: boolean, follow?: boolean): void;
   syncModel(): void;
@@ -159,8 +161,9 @@ const { showAccess, showRetry } = await import('./access.ts');
 const shield = document.createElement('div');
 shield.className = 'sense-session-shield';
 shield.setAttribute('role', 'status');
-const { createSpinner } = await import('./components/index.ts');
+const { createSpinner, createSkeleton, createException } = await import('./components/index.ts');
 const spinner = createSpinner();
+if (app?.hasAttribute('data-missing')) app.replaceChildren(createException('missing', () => location.replace('/interface/')));
 
 export { watchTheme } from './preferences.ts';
 export const titles = { app: i18n.app.name, newTitle: i18n.chat.newTitle, justNow: i18n.chat.justNow };
@@ -168,6 +171,20 @@ export function preloadAvatar(url: string) { new Image().src = url; }
 export function clearView() { document.body.replaceChildren(); }
 export function isHidden() { return document.hidden; }
 export function showLogin(setup: boolean, authenticate: Authenticate) { showAccess(app, setup, authenticate); }
+export function showStartup() {
+  const frame = document.createElement('div');
+  frame.className = 'sense-app-frame';
+  if (phone) frame.classList.add('drawer-mode');
+  else {
+    const side = document.createElement('aside');
+    side.className = 'sense-side';
+    side.append(createSkeleton('sidebar'));
+    frame.append(side);
+  }
+  frame.append(createSkeleton('home'));
+  app.replaceChildren(frame);
+}
+export function showExpired(login: () => void) { app.replaceChildren(createException('expired', login)); }
 export function showFailure() { showRetry(app); }
 export function showShield() {
   root.setAttribute('data-verifying', '');

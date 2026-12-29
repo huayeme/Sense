@@ -13,9 +13,18 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   const models = modelActions(state.catalog);
   const view = await mount(state, {
     ...conversationActions(), ...models,
+    retryWorkspace() {
+      if (state.workspace.status !== 'error') return;
+      state.workspace.status = 'loading';
+      view.syncWorkspace();
+      void loadWorkspace();
+    },
     selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, logoutSite,
     login: chats.login, answer: chats.answer,
-    readPrompt: (scope, id) => requestJson(`prompt?${promptParams(scope, id)}`, undefined, AbortSignal.timeout(15000)),
+    readPrompt: (scope, id, signal) => {
+      const timeout = AbortSignal.timeout(15000);
+      return requestJson(`prompt?${promptParams(scope, id)}`, undefined, signal ? AbortSignal.any([signal, timeout]) : timeout);
+    },
     async savePrompt(scope, id, draft) {
       await request(`prompt?${promptParams(scope, id)}`, draft, AbortSignal.timeout(15000));
     },
@@ -41,21 +50,25 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   async function loadWorkspace() {
     try {
       const { workspace, name, chats: rows } = await chats.list();
-      Object.assign(state.workspace, { dir: workspace, name });
-      view.syncWorkspaceName();
+      Object.assign(state.workspace, { dir: workspace, name, status: 'ready' });
       selectionKey = 'sense:chat:' + workspace;
-      for (const row of rows) sessions.push({
+      const known = new Set(sessions.map(item => item.id));
+      for (const row of rows) if (!known.has(row.id)) sessions.push({
         ...row, mode: 'chat', title: row.title || titles.newTitle,
         time: new Date(row.updatedAt).toLocaleDateString(), generation: row.busy ? 'running' : null,
       });
-      view.renderSessions();
+      view.syncWorkspace();
       const saved = sessions.find(item => item.id === sessionStorage.getItem(selectionKey));
       const blank = state.active.mode === 'empty' && !state.active.messageDraft &&
         !state.active.initialPrompt && view.canRestore();
       if (saved && blank) selectSession(saved);
       else if (state.active.id) remember();
       if (view.sidebarOpen()) warmRecent();
-    } catch (error) { showError(error); }
+    } catch (error) {
+      if (state.workspace.status === 'ready') return showError(error);
+      state.workspace.status = 'error';
+      view.syncWorkspace();
+    }
   }
 
   function scope(item: Conversation) {

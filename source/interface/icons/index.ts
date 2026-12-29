@@ -44,6 +44,7 @@ export const ICONS: Readonly<Record<string, string>> = Object.freeze({
   minus: svg('<path d="M3 10h14"/>'),
   close: svg('<path d="M3.5 3.5l13 13M16.5 3.5l-13 13"/>'),
   check: svg('<path d="M3 10l4.75 5L17 5"/>'),
+  alertCircle: svg('<circle cx="10" cy="10" r="7"/><path d="M10 6v5m0 2v.3"/>'),
   checkCircle: svg('<circle cx="10" cy="10" r="7"/><polyline points="6.85 10.25 9.1 12.5 13.4 7.75"/>'),
   search: svg('<circle cx="8.75" cy="8.75" r="6"/><path d="m13 13 4.5 4.5"/>'),
   filter: svg('<path d="M3.75 4.65h12.5a.75.75 0 0 1 .6 1.2l-4.5 5.8a1.6 1.6 0 0 0-.35 1v4a.75.75 0 0 1-1.1.66l-2.2-1.2A1.3 1.3 0 0 1 8 14.57v-2.32a1.6 1.6 0 0 0-.35-1l-4.5-5.8a.75.75 0 0 1 .6-1.2Z"/>'),

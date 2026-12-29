@@ -1,6 +1,14 @@
 const priceUnit = '美元 / 1M Tokens';
 
 export default {
+  recovery: {
+    failed: ['页面加载失败', '未能加载此页面，请再试一次。'],
+    missing: ['找不到该页面', '链接可能有误，或页面已被移除。'],
+    expired: ['登录已失效', '请重新登录以继续使用 Sense。'],
+    home: ['无法打开 Sense', '请检查网络连接后重试。'],
+    back: '返回首页', login: '重新登录', sessions: '无法读取对话列表',
+    models: '模型加载失败，重试', connect: '连接失败，重试', authorize: '重新授权',
+  },
   app: {
     locale: 'zh-CN',
     name: 'Sense',
@@ -289,7 +297,7 @@ export default {
     session: '对话提示词',
     prepared: '发送第一条消息时将保存提示词',
     saved: '提示词已保存，下次发送时生效',
-    loadFailed: '提示词加载失败，请重新打开编辑页',
+    loadFailed: '提示词加载失败，请重试',
     saveFailed: '提示词保存失败，请重试',
   },
   search: {

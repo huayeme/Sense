@@ -4,14 +4,15 @@ import { requestJson } from './session.ts';
 
 export function modelActions(catalog: ViewState['catalog']) {
   function apply(data: Catalog) {
-    Object.assign(catalog, data, { status: 'ready' });
+    Object.assign(catalog, data, { status: 'ready', refreshFailed: false });
   }
   async function loadCatalog(force: boolean) {
     try {
       apply(await cache.read(['models'], () => requestJson('models', undefined, AbortSignal.timeout(15000)), { force }));
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return false;
-      catalog.status = 'error';
+      if (catalog.status === 'ready') catalog.refreshFailed = true;
+      else catalog.status = 'error';
     }
     return true;
   }

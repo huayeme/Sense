@@ -1,6 +1,6 @@
 import type { Authenticate } from './index.ts';
 import { i18n } from './i18n/index.ts';
-import { createAccessPasswordInput, createAccessSubmit, createButton, createField, createStatus, el } from './components/index.ts';
+import { createAccessPasswordInput, createAccessSubmit, createException, createField, createStatus, el } from './components/index.ts';
 
 const text = i18n.access;
 
@@ -14,7 +14,7 @@ function panel(app: HTMLElement) {
 }
 
 export function showRetry(app: HTMLElement) {
-  panel(app).append(el('p', 't-body', text.failed), createButton(text.retry, { variant: 'plain', onClick: () => location.reload() }));
+  app.replaceChildren(createException('home', () => location.reload()));
 }
 
 export function showAccess(app: HTMLElement, setup: boolean, authenticate: Authenticate) {

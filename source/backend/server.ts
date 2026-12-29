@@ -69,7 +69,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (await access.handle(req, res, pathname)) return;
     trace?.authorized();
     if (req.method === 'POST' && pathname === '/api/diagnostics') return log.receive(req, res);
-    if (req.method === 'GET' && !pathname.startsWith('/api/')) return assets.serve(pathname, res);
+    if (req.method === 'GET' && !pathname.startsWith('/api/')) return assets.serve(pathname, res, req.headers['sec-fetch-dest'] === 'document');
     if (req.method === 'POST' && pathname === '/api/upload') return uploads.upload(req, res, searchParams);
     if (req.method === 'GET' && pathname === '/api/preview') return uploads.preview(res, searchParams.get('token'));
     if (pathname === '/api/prompt') return prompts.handle(req, res, searchParams);

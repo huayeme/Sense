@@ -2,39 +2,45 @@ import type { Actions, Prompt, PromptScope, Conversation } from '../index.ts';
 import type { Modal } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
-  setSubmitting, setFormActions, createButton, createTextarea, createFormSection, createSwitch, openModal, showToast,
+  beginEntry, setSubmitting, setFormActions, createButton, createTextarea, createFormSection, createSwitch, openModal, showToast,
 } from '../components/index.ts';
 
 const text = i18n.prompts;
 
-function createEditor(actions: Actions, scope: PromptScope, item?: Conversation) {
+export async function loadPrompt(button: HTMLButtonElement, actions: Actions, scope: PromptScope, id?: string) {
+  const controller = new AbortController();
+  const finish = beginEntry(button, controller);
+  if (!finish) return;
+  try {
+    const prompt = await actions.readPrompt(scope, id, controller.signal);
+    finish();
+    if (!controller.signal.aborted && button.isConnected && !button.closest('[hidden]')) return prompt;
+  } catch {
+    finish(controller.signal.aborted ? undefined : text.loadFailed);
+  }
+}
+
+function createEditor(actions: Actions, scope: PromptScope, original: Prompt, item?: Conversation) {
   const pending = item && !item.id;
   const label = text[scope];
-  let original: Prompt, input: HTMLTextAreaElement, toggle: ReturnType<typeof createSwitch>, saving = false;
-  const isDirty = () => !!original && (input.value !== original.body || toggle.input.checked !== original.enabled);
+  let input: HTMLTextAreaElement, toggle: ReturnType<typeof createSwitch>, saving = false;
+  const isDirty = () => input.value !== original.body || toggle.input.checked !== original.enabled;
   const save = createButton(text.save, { variant: 'primary', disabled: true });
 
-  async function render(body: HTMLElement, done: () => void, cancel?: HTMLButtonElement) {
-    body.textContent = i18n.chat.loading;
-    try {
-      original = pending ? item.initialPrompt ?? { enabled: true, body: '' } :
-        await actions.readPrompt(scope, item?.id);
-    } catch {
-      body.textContent = text.loadFailed;
-      return;
-    }
+  function render(body: HTMLElement, done: () => void, cancel?: HTMLButtonElement) {
     input = createTextarea();
     input.ariaLabel = label;
     input.rows = 16;
     input.maxLength = 100000;
     input.value = original.body;
-    original.body = input.value;
+    original = { ...original, body: input.value };
     input.disabled = !original.enabled;
     toggle = createSwitch({
       label: text.enable(label), checked: original.enabled,
       onChange(enabled) { input.disabled = !enabled; },
     });
-    const section = createFormSection(label, { actions: toggle.root });
+    const section = createFormSection(item ? label : text.enable(label), { actions: toggle.root });
+    section.classList.add('ui-editor-section');
     section.append(input);
     body.replaceChildren(section);
     const sync = setFormActions(body, { secondary: cancel, submit: save, isDirty: () => !saving && isDirty() });
@@ -42,6 +48,9 @@ function createEditor(actions: Actions, scope: PromptScope, item?: Conversation)
       if (saving || !isDirty()) return;
       const draft = { enabled: toggle.input.checked, body: input.value };
       saving = true;
+      save.classList.remove('ui-retry');
+      save.setLabel(text.save);
+      save.ariaLabel = null;
       save.setLoading(true);
       setSubmitting(body, true);
       try {
@@ -53,12 +62,15 @@ function createEditor(actions: Actions, scope: PromptScope, item?: Conversation)
           showToast(pending ? text.prepared : text.saved, 'success');
         }
       } catch {
-        showToast(text.saveFailed, 'error');
+        save.classList.add('ui-retry');
+        save.setLabel(i18n.chat.retry);
+        save.ariaLabel = text.saveFailed;
       } finally {
         saving = false;
         setSubmitting(body, false);
         save.setLoading(false);
         sync();
+        if (save.ariaLabel) save.focus();
       }
     };
     if (cancel && body.isConnected) (original.enabled ? input : toggle.input).focus({ preventScroll: true });
@@ -66,16 +78,16 @@ function createEditor(actions: Actions, scope: PromptScope, item?: Conversation)
   return { render, isDirty, save, get saving() { return saving; } };
 }
 
-export function openPromptPage(modal: Modal, scope: PromptScope, actions: Actions) {
-  const editor = createEditor(actions, scope);
+export function openPromptPage(modal: Modal, scope: PromptScope, actions: Actions, prompt: Prompt) {
+  const editor = createEditor(actions, scope, prompt);
   modal.pushSubpage({
     title: text[scope], isDirty: editor.isDirty,
     render(body, ctx) { editor.render(body, () => ctx.back()); },
   });
 }
 
-export function openSessionSettings(app: HTMLElement, item: Conversation, confirmDiscard: () => Promise<boolean>, actions: Actions) {
-  const editor = createEditor(actions, 'session', item);
+export function openSessionSettings(app: HTMLElement, item: Conversation, confirmDiscard: () => Promise<boolean>, actions: Actions, prompt: Prompt) {
+  const editor = createEditor(actions, 'session', prompt, item);
   openModal({
     title: i18n.chat.settings, background: app,
     async canClose() { return !editor.saving && (!editor.isDirty() || await confirmDiscard()); },

@@ -16,7 +16,7 @@ const publicFiles = new Set([
   '/sense.svg',
   '/frontend/main.js', '/frontend/access.js', '/frontend/session.js',
   '/interface/index.js', '/interface/access.js', '/interface/preferences.js',
-  '/interface/components/index.js', '/interface/icons/index.js',
+  '/interface/components/index.js', '/interface/icons/index.js', '/interface/icons/desk.js',
   '/interface/i18n/index.js', '/interface/i18n/zh-CN.js',
 ]);
 
@@ -82,7 +82,7 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
     return path === '/interface/login' || publicFiles.has(path) || /^\/interface\/(?:styles|components|icons|fonts)\/[\w-]+\.(css|woff2)$/.test(path);
   }
 
-  async function serve(path: string, res: ServerResponse) {
+  async function serve(path: string, res: ServerResponse, navigation = false) {
     if (path === '/' || path === '/interface') {
       res.writeHead(302, { Location: './interface/' });
       return res.end();
@@ -104,6 +104,11 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
       if (error.code !== 'ENOENT') throw error;
       return null;
     }) : await readAsset(path);
+    if (file === null && navigation) {
+      const html = await readFile(new URL('../interface/index.html', import.meta.url), 'utf8');
+      res.writeHead(404, { 'Content-Type': types.html });
+      return res.end(html.replace('id="app"', 'id="app" data-missing').replace('/frontend/main.js', '/interface/index.js'));
+    }
     if (file === null) return json(res, 404, { code: 'NOT_FOUND' });
     res.writeHead(200, { 'Content-Type': types[path.slice(path.lastIndexOf('.') + 1)] });
     res.end(file);

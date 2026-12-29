@@ -1,5 +1,5 @@
 import { i18n } from '../i18n/index.ts';
-import { createAttachmentBar, el, iconEl, openPopoverMenu, providerIcon } from './index.ts';
+import { beginEntry, createAttachmentBar, el, iconEl, openPopoverMenu, providerIcon } from './index.ts';
 
 type Choice = { value: string; label: string; providerId?: string };
 type Group<T> = { label?: string; items: T[] };
@@ -11,7 +11,7 @@ interface ComposerOptions {
   onDraft(text: string): void;
   onSend(text: string, files: File[]): void;
   onStop(): void;
-  onConfigureModel(): void;
+  onConfigureModel(): void | Promise<void>;
   onUnavailable(message: string): void;
 }
 
@@ -74,7 +74,7 @@ export function createComposer<M extends Choice, T extends Choice>({
   root.append(attachments.root, input, bar, skeleton);
 
   let selectedModel: M | undefined, hint = '', running = false, archived = false, loading = false;
-  let canStop = false;
+  let canStop = false, retryModel = false;
   function focus() { input.focus({ preventScroll: true }); }
   function syncSend() {
     send.disabled = running ? !canStop : !selectedModel || loading || (!input.value.trim() && !attachments.files.length);
@@ -86,6 +86,7 @@ export function createComposer<M extends Choice, T extends Choice>({
     if (!isSendKey(event)) return;
     event.preventDefault();
     if (event.repeat || running) return;
+    if (retryModel) return model.button.focus();
     if (!selectedModel && input.value.trim() && hint) return onUnavailable(hint);
     send.click();
   };
@@ -119,9 +120,10 @@ export function createComposer<M extends Choice, T extends Choice>({
     if (files.length) attachments.addFiles(files);
   };
 
-  function setModel(options: { groups?: Group<M>[]; choice?: M; label: string; hint?: string; onChange(choice: M): void }) {
+  function setModel(options: { retry?: boolean; groups?: Group<M>[]; choice?: M; label: string; hint?: string; onChange(choice: M): void }) {
     const { groups, choice, label, onChange } = options;
     selectedModel = choice;
+    retryModel = !!options.retry;
     hint = options.hint ?? '';
     model.button.setAttribute('aria-haspopup', groups ? 'listbox' : 'dialog');
     model.button.title = hint || i18n.chat.selectModel;
@@ -129,7 +131,19 @@ export function createComposer<M extends Choice, T extends Choice>({
     model.badge.remove();
     model.badge = choice?.providerId ? providerIcon(choice.providerId) : el('span');
     if (choice?.providerId) model.button.prepend(model.badge);
-    model.button.onclick = () => {
+    model.button.classList.toggle('ui-retry', !!options.retry);
+    if (options.retry) {
+      model.button.removeAttribute('aria-haspopup');
+      model.badge = iconEl('alertCircle', 'ui-entry-error');
+      model.button.prepend(model.badge);
+    }
+    model.button.onclick = async () => {
+      if (options.retry) {
+        const finish = beginEntry(model.button);
+        if (!finish) return;
+        try { await onConfigureModel(); } finally { finish(); }
+        return;
+      }
       if (!groups) return onConfigureModel();
       openPopoverMenu({ trigger: model.button, searchable: true, searchPlaceholder: i18n.chat.searchModels,
         verticalAnchor: root, above: true, value: choice?.value, groups, onSelect: onChange });

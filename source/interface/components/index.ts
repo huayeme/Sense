@@ -1,5 +1,6 @@
 import type { Turn } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
+import { drawings } from '../icons/desk.ts';
 import { ICONS } from '../icons/index.ts';
 
 type Attachment = NonNullable<Turn['attachments']>[number];
@@ -35,6 +36,8 @@ interface FormActions {
 export interface SearchOptions<T extends SearchItem = SearchItem> {
   title?: string; placeholder?: string; initialQuery?: string;
   search: (query: string) => { label: string; icon?: string; items: T[] }[];
+  prepare?(item: T, button: HTMLButtonElement, select: () => void): boolean;
+  placeholderView?(): HTMLElement | undefined;
   onSelect: (item: T) => void; onClose?: () => void;
 }
 export interface SearchItem { title: string; detail?: string; meta?: string; icon?: string }
@@ -91,6 +94,93 @@ export function createSpinner(label?: string) {
     spinner.ariaLabel = label;
   } else spinner.ariaHidden = 'true';
   return spinner;
+}
+
+// Keep the trigger in the tab order and reserve its original space while waiting.
+export function beginEntry(button: HTMLButtonElement, controller?: AbortController) {
+  if (button.ariaBusy === 'true') return;
+  const observer = controller && new MutationObserver(() => {
+    if (!button.isConnected || button.closest('[hidden]')) controller.abort();
+  });
+  observer?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  const label = button.querySelector('.ui-btn-label, .ui-search-item-detail');
+  if (label && button.dataset.caption !== undefined) label.textContent = button.dataset.caption;
+  button.querySelector('.ui-entry-error[role=alert]')?.remove();
+  button.classList.remove('ui-retry');
+  button.ariaBusy = button.ariaDisabled = 'true';
+  const spinner = createSpinner(i18n.chat.loading);
+  const timer = setTimeout(() => {
+    button.classList.add('ui-wait');
+    button.append(spinner);
+  }, 120);
+  return (failure?: string, caption = i18n.chat.retry) => {
+    observer?.disconnect();
+    clearTimeout(timer);
+    spinner.remove();
+    button.classList.remove('ui-wait');
+    button.ariaBusy = button.ariaDisabled = null;
+    if (failure) entryFailure(button, failure, caption);
+  };
+}
+
+export function entryFailure(button: HTMLButtonElement, failure: string, caption = i18n.chat.retry) {
+  const label = button.querySelector('.ui-btn-label, .ui-search-item-detail');
+  button.querySelector('.ui-entry-error[role=alert]')?.remove();
+  button.classList.add('ui-retry');
+  const error = el('span', 'ui-entry-error');
+  error.setAttribute('role', 'alert');
+  error.append(iconEl('alertCircle'), el('span', 'ui-live-message', failure));
+  if (label) {
+    button.dataset.caption ??= label.textContent;
+    label.textContent = caption;
+  }
+  button.prepend(error);
+}
+
+export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace' | 'search',
+  options: { top?: HTMLElement; foot?: HTMLElement; omitHeader?: boolean } = {}) {
+  const root = el('div', 'ui-placeholder ' + kind);
+  root.setAttribute('role', 'status');
+  root.ariaLabel = i18n.chat.loading;
+  const line = (name = '') => el('div', 'ui-placeholder-line ' + name);
+  const panel = (...rows: HTMLElement[]) => {
+    const card = el('div', 'ui-placeholder-card');
+    card.append(...rows);
+    return card;
+  };
+  if (kind === 'home') {
+    if (!options.omitHeader) root.append(line('top'));
+    root.append(line('greeting'), panel(line(), line('tools')));
+  }
+  if (kind === 'sidebar') {
+    const top = line('top'), foot = line('foot');
+    if (options.top) top.append(options.top);
+    if (options.foot) foot.append(options.foot);
+    root.append(top, line('field'), line());
+    for (let i = 0; i < 9; i++) root.append(line('item'));
+    root.append(foot);
+  }
+  if (kind === 'models') root.append(line('field'), line(), panel(line('item')),
+    panel(line(), line(), line('field'), line(), line('field'), line('item')), panel(line(), line('item'), line('field')));
+  if (kind === 'workspace') root.append(panel(line('item'), line('item'), line(), line('field'), line('item')),
+    panel(line(), line('item'), line('item'), line('item')));
+  if (kind === 'search') root.append(line(), line('item'), line('item'));
+  return root;
+}
+
+export function createException(kind: keyof typeof drawings, recover: () => void, back?: () => void, heading?: string) {
+  const [title, detail] = i18n.recovery[kind];
+  const root = el('section', 'ui-exception');
+  const message = el('h2', 't-title', heading ?? title);
+  message.setAttribute('role', 'alert');
+  root.append(Object.assign(el('img'), { src: drawings[kind], alt: '' }), message);
+  if (!heading) root.append(el('p', 't-body', detail));
+  const buttons = el('div');
+  if (back) buttons.append(createButton(i18n.recovery.back, { onClick: back }));
+  const action = kind === 'missing' ? i18n.recovery.back : kind === 'expired' ? i18n.recovery.login : i18n.chat.retry;
+  buttons.append(createButton(action, { variant: 'primary', onClick: recover }));
+  root.append(buttons);
+  return root;
 }
 
 export function createStatus(message: string, error = false) {
@@ -789,7 +879,7 @@ export function createLoginStage(id: string, name: string) {
   return { root, form };
 }
 
-export function createLoginChoice(icon: string, label: string, onClick: () => void) {
+export function createLoginChoice(icon: string, label: string, onClick: (event: MouseEvent) => void) {
   const button = createButton(label, { variant: 'plain', icon, onClick });
   button.classList.add('ui-login-choice');
   button.append(iconEl('chevronRight'));
@@ -971,6 +1061,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
   // Keep horizontal alignment on the trigger while clearing a larger control vertically.
   verticalAnchor?: HTMLElement; alignItems?: 'center';
   searchable?: boolean; searchPlaceholder?: string; above?: boolean; onSelect(item: T): void;
+  prepare?(item: T, button: HTMLButtonElement, select: () => void): boolean;
 }) {
   const mobile = isMobile();
   bindMenuEvents();
@@ -1082,8 +1173,12 @@ export function openPopoverMenu<T extends MenuItem>(config: {
         const idx = optionBtns.length;
         btn.onmouseenter = () => setActive(idx, false);
         btn.onclick = () => {
-          closeMenu({ restoreFocus: true });
-          onSelect?.(item);
+          const select = () => {
+            if (activeMenu?.menu !== menu) return;
+            closeMenu({ restoreFocus: true });
+            onSelect?.(item);
+          };
+          if (!config.prepare?.(item, btn, select)) select();
         };
         optionBtns.push(btn);
         if (isSelected) activeIndex = idx;
@@ -1404,6 +1499,21 @@ function buildSplitPane(config: SplitPane) {
     renderPane(content, () => renderContent?.(content, hit.id), preserveScroll);
   }
 
+  // Park the original form rather than rebuilding it on a failed refresh.
+  function showPlaceholder(kind: 'models' | 'workspace') {
+    const saved = [...content.childNodes];
+    const top = content.scrollTop;
+    const focus = document.activeElement;
+    const skeleton = createSkeleton(kind);
+    content.replaceChildren(skeleton);
+    return () => {
+      if (skeleton.parentElement !== content) return;
+      content.replaceChildren(...saved);
+      content.scrollTop = top;
+      if (focus instanceof HTMLElement && content.contains(focus)) focus.focus({ preventScroll: true });
+    };
+  }
+
   main.append(content);
   body.append(rail, main);
   if (!drillDown) renderNav();
@@ -1411,7 +1521,7 @@ function buildSplitPane(config: SplitPane) {
 
   return {
     root: body,
-    select,
+    select, showPlaceholder,
     refresh: () => select(activeId, { preserveScroll: true }),
     getActive: () => activeId,
   };
@@ -1692,7 +1802,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
 
   return {
     open: () => overlay.open(), isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage,
-    refresh: rootPane.refresh, getActive: rootPane.getActive,
+    refresh: rootPane.refresh, getActive: rootPane.getActive, showPlaceholder: rootPane.showPlaceholder,
   };
 }
 
@@ -1847,10 +1957,15 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
       return;
     }
 
-    const groups = (search?.(q) || []).filter(g => g.items?.length);
     resultsWrap.hidden = false;
     fieldWrap.classList.add('has-results');
 
+    const placeholder = config.placeholderView?.();
+    if (placeholder) {
+      resultsWrap.append(placeholder);
+      return;
+    }
+    const groups = (search?.(q) || []).filter(g => g.items?.length);
     if (!groups.length) {
       resultsWrap.append(createEmptyState({ title: i18n.history.noResults }));
       return;
@@ -1878,7 +1993,10 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
         const idx = options.length;
         if (!mobile) btn.onmousemove = () => { if (idx !== activeIndex) setActive(idx, { scroll: false }); };
         btn.onpointerdown = e => e.preventDefault();
-        btn.onclick = () => onSelect?.(item);
+        btn.onclick = () => {
+          const select = () => onSelect?.(item);
+          if (!config.prepare?.(item, btn, select)) select();
+        };
         options.push(btn);
         sec.append(btn);
       }
@@ -1939,6 +2057,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
   return {
     root: modal,
     input: searchField.input,
+    refresh: () => renderResults(searchField.input.value),
   };
 }
 
@@ -1958,6 +2077,7 @@ export function openGlobalSearchDialog<T extends SearchItem>(config: SearchOptio
   }
   overlay.open(dialog.input);
   dialog.input.select();
+  return dialog.refresh;
 }
 
 let toastHost: HTMLElement | null = null;

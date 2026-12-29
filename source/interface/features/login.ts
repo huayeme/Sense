@@ -2,16 +2,19 @@ import type { Actions, Provider, AuthMethod, LoginEvent } from '../index.ts';
 import type { Modal, PageContext } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
-  createButton, createCopyButton, createInput, createFormSection, createField, createLoginStage, createLoginChoice,
+  beginEntry, createButton, createCopyButton, createInput, createFormSection, createField, createLoginStage, createLoginChoice,
   createSettingRow, createStatus, el, setFormActions, showToast,
 } from '../components/index.ts';
 
 import { loginChoice, loginField, loginNotice } from './login-copy.ts';
 
 export function openLogin({ login, answer }: Actions, modal: Modal, provider: Provider, method: AuthMethod,
-  key: string, onSuccess: () => Promise<void>, onFinish?: () => void) {
+  key: string, onSuccess: () => Promise<void>, onFinish?: () => void, entry?: HTMLButtonElement) {
   const controller = new AbortController();
   const { signal } = controller;
+  const finish = entry && beginEntry(entry, controller);
+  if (entry && !finish) return;
+  signal.addEventListener('abort', () => finish?.(), { once: true });
   const oauth = method === 'oauth';
   const text = i18n.login;
   const stage = provider.connected ? null : createLoginStage(provider.id, provider.name);
@@ -20,6 +23,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
 
   function showPage() {
     if (ctx) return;
+    finish?.();
     ctx = modal.pushSubpage({
       title: stage ? provider.name : oauth ? text.authTitle(provider.name) : text.title(provider.name),
       providerId: stage ? undefined : provider.id,
@@ -42,8 +46,9 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
   }
 
   function notice(event: Extract<LoginEvent, {type: 'notice'}>) {
-    showPage();
     const copy = loginNotice(event);
+    if (!ctx && !event.url && !event.code && !copy.note) return;
+    showPage();
     if (copy.status) {
       status.hidden = false;
       status.textContent = copy.status;
@@ -62,6 +67,14 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     }
   }
 
+  async function fail(message: string) {
+    if (signal.aborted) return;
+    if (ctx && !await ctx.back()) return;
+    controller.abort();
+    if (finish) finish(message, oauth ? i18n.recovery.authorize : i18n.recovery.connect);
+    else showToast(message, 'error');
+  }
+
   function ask(step: Extract<LoginEvent, {type: 'prompt'}>) {
     async function submit(value: string) {
       prompt?.remove();
@@ -71,12 +84,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
         status.textContent = text.waiting;
       }
       try { await answer(step.id, value, signal); }
-      catch {
-        if (signal.aborted) return;
-        showToast(text.submitFailed, 'error');
-        controller.abort();
-        ctx?.back();
-      }
+      catch { await fail(text.submitFailed); }
     }
     if (!oauth && step.secret && key) {
       void submit(key);
@@ -122,23 +130,15 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       : createSettingRow(field.label, input, { fullWidth: true }));
   }
 
-  if (oauth || (stage && !key)) showPage();
   login(provider.id, method, signal, event => {
     if (signal.aborted) return;
     if (event.type === 'notice') notice(event);
     if (event.type === 'prompt') ask(event);
   }).then(async () => {
     if (signal.aborted) return;
-    if (ctx) await ctx.back();
+    finish?.();
+    if (ctx && !await ctx.back()) return;
     await onSuccess();
-  }).catch(() => {
-    if (signal.aborted) return;
-    const message = oauth ? text.failed : text.credentialsFailed;
-    if (!ctx) return showToast(message, 'error');
-    prompt?.remove();
-    done.hidden = true;
-    status.hidden = false;
-    status.textContent = message;
-  }).finally(onFinish);
+  }, () => fail(oauth ? text.failed : entry ? i18n.providers.connectFailed : text.credentialsFailed)).finally(onFinish);
   return controller;
 }

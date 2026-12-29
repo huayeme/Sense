@@ -1,4 +1,4 @@
-import type { Actions, Appearance, Layout, ModelRef, Preferences, Thinking, ViewState } from '../index.ts';
+import type { Actions, Prompt, Appearance, Layout, ModelRef, Preferences, Thinking, ViewState } from '../index.ts';
 import type { createWorkspaceView } from './workspace.ts';
 import type { Setting } from './settings-index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -6,7 +6,7 @@ import { applyTheme, encodeAvatar } from '../preferences.ts';
 import { isModelEnabled, providerSettings } from './providers.ts';
 import { unavailable } from '../unavailable.ts';
 import {
-  createActionBar,
+  createException, createSkeleton, createActionBar,
   createAvatar,
   pickImage,
   createButton, createInput,
@@ -24,7 +24,7 @@ import {
   setFormActions,
   showToast,
 } from '../components/index.ts';
-import { openPromptPage } from './prompts.ts';
+import { loadPrompt, openPromptPage } from './prompts.ts';
 import { categories, target, searchableSettings, archiveEntry, systemPromptEntry } from './settings-index.ts';
 
 type Field = ReturnType<typeof createField>;
@@ -33,12 +33,12 @@ interface SettingsOptions {
   preferences: Preferences; actions: Actions; catalog: ViewState['catalog'];
   syncModel(): void; syncProfile(): void; syncAppearance(): void;
   confirmDiscardChanges(): Promise<boolean>; renderPrivacy(content: HTMLElement): void;
-  showHistory(): void; confirmLogout(): void;
+  showHistory(): void; confirmLogout(): void; closeSidebar(): void;
 }
 
 export function createSettings({
   app, mobile, workspaces, syncModel, preferences, actions, catalog,
-  syncProfile, syncAppearance, confirmDiscardChanges, renderPrivacy, showHistory, confirmLogout,
+  syncProfile, syncAppearance, confirmDiscardChanges, renderPrivacy, showHistory, confirmLogout, closeSidebar,
 }: SettingsOptions) {
   const { enabledModels: availableModels } = actions;
   const { profile: profileState, appearance } = preferences;
@@ -86,10 +86,18 @@ export function createSettings({
     }
     syncModel();
   }
-  async function loadCatalog(force = true) {
-    if (!await actions.loadCatalog(force)) return;
-    syncCatalog();
-    if (settingsModal.getActive() === 'models') settingsModal.refresh();
+  let loadingCatalog: Promise<void> | undefined;
+  function loadCatalog(force = true) {
+    return loadingCatalog ??= refreshCatalog(force).finally(() => { loadingCatalog = undefined; });
+  }
+  async function refreshCatalog(force: boolean) {
+    const active = () => settingsModal.isOpen() && settingsModal.getActive() === 'models';
+    const restore = active() ? settingsModal.showPlaceholder('models') : undefined;
+    try {
+      if (!await actions.loadCatalog(force)) return;
+      syncCatalog();
+      if (active() && !catalog.refreshFailed) settingsModal.refresh();
+    } finally { restore?.(); }
   }
   const THINKING_LEVEL_OPTIONS: {value: Thinking; label: string}[] = [
     { value: 'auto', label: i18n.settings.modelDefault },
@@ -119,7 +127,7 @@ export function createSettings({
   })).filter(group => group.items.length);
   function composerModel(selection?: ModelRef | null) {
     if (catalog.status === 'loading') return { loading: true, label: '' };
-    if (catalog.status === 'error') return { label: i18n.custom.reload, hint: i18n.chat.catalogFailed };
+    if (catalog.status === 'error' || catalog.refreshFailed) return { label: i18n.recovery.models, hint: i18n.chat.catalogFailed };
     const groups = modelGroups();
     if (!groups.length) {
       const connected = catalog.providers.filter(p => p.connected);
@@ -258,7 +266,7 @@ export function createSettings({
       } else if (catId === 'models') {
         renderModelsPane(content);
       } else if (catId === 'workspace') {
-        workspaces.render(content, settingsModal);
+        workspaces.render(content, settingsModal, returnHome);
       } else if (catId === 'privacy') {
         renderPrivacy(content);
       } else if (catId === 'security') {
@@ -296,13 +304,20 @@ export function createSettings({
     },
   });
 
+  async function returnHome() {
+    await settingsModal.requestClose();
+    if (!settingsModal.isOpen()) closeSidebar();
+  }
+
   let providerDirectory: ReturnType<typeof providerSettings> | undefined;
   function renderModelsPane(content: HTMLElement) {
     content.replaceChildren();
     syncModel();
 
     if (catalog.status !== 'ready') {
-      content.append(catalog.status === 'error' ? createButton(i18n.custom.reload, { onClick: () => loadCatalog() }) : el('p', 't-caption', i18n.custom.loading));
+      content.append(catalog.status === 'error'
+        ? createException('failed', () => loadCatalog(), returnHome)
+        : createSkeleton('models'));
       return;
     }
     const connectedProviders = catalog.providers.filter(p => p.connected || p.removable);
@@ -314,8 +329,9 @@ export function createSettings({
         syncCatalog();
         if (settingsModal.getActive() === 'models') settingsModal.refresh();
       } catch {
+        syncCatalog();
+        if (settingsModal.getActive() === 'models') settingsModal.refresh();
         showToast(i18n.custom.defaultFailed, 'error');
-        await loadCatalog();
       }
     }
     const selectable = connectedProviders.filter(p => availableModels(p).length);
@@ -375,7 +391,10 @@ export function createSettings({
     s1.append(
       target('defaultThinking', createSettingRow(i18n.settings.defaultThinking, defThinking.root)),
       target('systemPrompt', createSettingRow(systemPromptEntry.title, createButton(i18n.custom.edit, {
-        onClick: () => openPromptPage(settingsModal, 'system', actions),
+        async onClick(event) {
+          const prompt = await loadPrompt(event.currentTarget as HTMLButtonElement, actions, 'system');
+          if (prompt) openPromptPage(settingsModal, 'system', actions, prompt);
+        },
       }))),
     );
 
@@ -516,16 +535,20 @@ export function createSettings({
     });
   }
 
-  const openSettingsCategory = async (id?: string, page?: string) => {
+  const openSettingsCategory = async (id?: string, page?: string, prompt?: Prompt) => {
     if (id && !await settingsModal.select(id)) return false;
     settingsModal.open();
     if (page === archiveEntry.page) showHistory();
-    else if (page === systemPromptEntry.page) openPromptPage(settingsModal, 'system', actions);
+    else if (prompt) openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt);
     else if (page) workspaces.open(page, settingsModal);
     return true;
   };
 
   return {
+    preparePrompt(page: string, button: HTMLButtonElement) {
+      if (page === systemPromptEntry.page) return loadPrompt(button, actions, 'system');
+      if (page === 'prompt') return loadPrompt(button, actions, 'project');
+    },
     settingsModal, openSettingsCategory, composerModel, draftThinking, loadCatalog, revealSetting,
   };
 }
