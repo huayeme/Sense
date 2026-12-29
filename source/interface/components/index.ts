@@ -371,13 +371,6 @@ export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
   };
 }
 
-function withInputTarget(control: HTMLElement) {
-  if (!isMobile() || !control.matches?.('input.ui-input')) return control;
-  const target = el('label', 'ui-input-target');
-  target.append(control);
-  return target;
-}
-
 let fieldSequence = 0;
 export function createField(control: HTMLElement, { label, showLabel = false }: {label?: string; showLabel?: boolean} = {}) {
   const wrap = el('div', 'ui-field');
@@ -410,7 +403,7 @@ export function createField(control: HTMLElement, { label, showLabel = false }: 
     }
   }
 
-  wrap.append(withInputTarget(control), errEl);
+  wrap.append(control, errEl);
   setError('');
   function fail(message: string) {
     setError(message);
@@ -503,7 +496,7 @@ export function createSectionForm(field: HTMLElement, actions: HTMLElement[], on
   const line = el('div', 'ui-section-head');
   const footer = el('div', 'ui-section-actions');
   footer.append(...actions);
-  line.append(withInputTarget(field), footer);
+  line.append(field, footer);
   form.onsubmit = event => {
     event.preventDefault();
     onSubmit();
@@ -675,7 +668,7 @@ function makePasswordInput(options: PasswordOptions = {}, forAccess: boolean) {
     },
   });
   toggle.classList.add('ui-input-action');
-  wrap.append(withInputTarget(input), toggle);
+  wrap.append(input, toggle);
   return { root: wrap, input };
 }
 
@@ -696,7 +689,7 @@ export function createSearchInput(config?: {placeholder?: string; label?: string
       input.focus();
     },
   }) : null;
-  wrap.append(icon, withInputTarget(input));
+  wrap.append(icon, input);
   if (clear) {
     clear.classList.add('ui-search-clear');
     clear.hidden = !value;
@@ -1249,7 +1242,7 @@ export function createSettingRow(label: string, control: HTMLElement | HTMLEleme
   row.append(textWrap);
   const right = el('div', 'ui-row-control');
   if (Array.isArray(control)) right.append(...control);
-  else right.append(withInputTarget(control));
+  else right.append(control);
   const field = right.querySelector('input, textarea, .ui-select-trigger, .ui-segmented');
   if (field && !field.hasAttribute('aria-label') && !field.hasAttribute('aria-labelledby')) {
     field.setAttribute('aria-label', label);

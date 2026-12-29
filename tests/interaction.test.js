@@ -23,6 +23,39 @@ test('shared controls and global search are independent of the page and viewport
   for (const width of [320, 1366]) {
     const page = await browser.newPage({ viewport: { width, height: 820 } });
     await page.goto(`http://127.0.0.1:${server.address().port}/interface/login`);
+    const mobile = width === 320;
+    const height = mobile ? 40 : 32;
+    const dimensions = await page.evaluate(async mobile => {
+      document.documentElement.toggleAttribute('data-mobile', mobile);
+      const ui = await import('/interface/components/index.js');
+      const panel = document.createElement('div');
+      panel.style.cssText = 'display:grid;gap:6px;width:260px';
+      const choice = { value: 'a', options: [{ value: 'a', label: 'A' }] };
+      const search = ui.createSearchInput({ value: 'abc', filter: ui.createIconButton('sliders', { label: 'Filter' }) });
+      const numeric = ui.createInput();
+      numeric.inputMode = 'numeric';
+      const controls = {
+        input: ui.createInput(), numeric, search: search.root, password: ui.createAccessPasswordInput().root,
+        select: ui.createSelect(choice).root, segmented: ui.createSegmented(choice).root,
+        secondary: ui.createButton('Edit'), primary: ui.createButton('Save', { variant: 'primary' }),
+        danger: ui.createButton('Delete', { variant: 'danger' }), access: ui.createAccessSubmit('Login'),
+      };
+      panel.append(...Object.values(controls));
+      document.body.append(panel);
+      const heights = Object.fromEntries(Object.entries(controls).map(([name, node]) => [name, node.offsetHeight]));
+      const actions = [...panel.querySelectorAll('.ui-icon-btn')].map(button => {
+        const box = button.getBoundingClientRect();
+        const input = button.parentElement.querySelector('input').getBoundingClientRect();
+        return [box.width, box.height, box.top - input.top, box.bottom - input.bottom];
+      });
+      const clear = search.root.querySelector('.ui-search-clear').getBoundingClientRect();
+      const filter = search.root.querySelector('.ui-search-filter').getBoundingClientRect();
+      panel.remove();
+      return { heights, actions, separate: clear.right <= filter.left };
+    }, mobile);
+    for (const [name, actual] of Object.entries(dimensions.heights)) assert.equal(actual, height, `${name} at ${width}`);
+    assert.deepEqual(dimensions.actions, Array(3).fill([height, height, 0, 0]));
+    assert.ok(dimensions.separate);
     await page.evaluate(async mobile => {
       document.documentElement.toggleAttribute('data-mobile', mobile);
       const ui = await import('/interface/components/index.js');
@@ -106,7 +139,7 @@ test('shared controls and global search are independent of the page and viewport
     assert.deepEqual(widths, [64, 80]);
     assert.deepEqual(buttons[0], buttons[1]);
     const { before, busy, after, blocked } = buttons[0];
-    assert.ok(blocked && before[0] <= 108 && before[1] > 44 && before[2] <= before[0]);
+    assert.ok(blocked && before[0] <= 108 && before[1] > height && before[2] <= before[0]);
     assert.deepEqual(before, busy);
     assert.deepEqual(before, after);
     assert.deepEqual(menus[0], menus[1]);
