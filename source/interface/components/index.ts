@@ -52,6 +52,7 @@ type Buttons = HTMLElement | (HTMLElement | null | undefined)[];
 type MenuItem = { meta?: string; value: string; label: string; icon?: string; providerId?: string; variant?: 'destructive' };
 
 interface Category {
+  group?: string; status?(): string;
   id: string; label: string; icon?: string; dividerBefore?: boolean;
   matches?(query: string): boolean; onSearch?(query: string): void; profile?: () => Avatar;
 }
@@ -1165,6 +1166,7 @@ function buildSplitPane(config: SplitPane) {
       if (cat.dividerBefore && visibleCount > 0 && !q) {
         nav.append(el('div', 'ui-nav-divider'));
       }
+      if (cat.group && !q) nav.append(el('h4', 'ui-nav-group', cat.group));
       const btn = el('button', 'ui-nav-item ui-option');
       btn.type = 'button';
       if (drillDown && cat.profile) {
@@ -1176,7 +1178,11 @@ function buildSplitPane(config: SplitPane) {
         if (cat.icon) btn.append(iconEl(cat.icon));
         btn.append(el('span', '', cat.label));
       }
-      if (drillDown) btn.append(iconEl('chevronRight', 'ui-nav-chevron'));
+      if (drillDown) {
+        const status = !q && cat.status?.();
+        if (status) btn.append(el('span', 'ui-nav-status', status));
+        btn.append(iconEl('chevronRight', 'ui-nav-chevron'));
+      }
       btn.setAttribute('aria-current', cat.id === activeId ? 'page' : 'false');
       btn.onclick = async () => {
         if (cat.id !== activeId && await (onNavigate || select)(cat.id) === false) return;
@@ -1365,6 +1371,8 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   modal.tabIndex = -1;
   const backBtn = createIconButton('arrowLeft', { label: i18n.ui.back, onClick: () => { void goBack(); } });
   const { head, titleEl, close } = modalHeading(title, requestClose, backBtn);
+  const sectionTitle = el('h3', 'ui-nav-title');
+  if (!mobile) head.insertBefore(sectionTitle, head.lastElementChild);
   close.hidden = mobile;
   const overlay = createOverlay(modal, requestClose, {
     background, settings: true,
@@ -1395,8 +1403,9 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     const hasSubpage = Boolean(top);
     head.classList.toggle('has-back', mobile || hasSubpage);
     backBtn.hidden = !mobile && !hasSubpage;
-    const category = mobile ? categories.find(cat => cat.id === rootPane.getActive()) : undefined;
-    const currentTitle = top?.title || category?.label || title;
+    const category = categories.find(cat => cat.id === rootPane.getActive());
+    sectionTitle.textContent = category?.label ?? '';
+    const currentTitle = top?.title || (mobile && category?.label) || title;
     titleEl.textContent = currentTitle;
     if (titleEl.previousElementSibling?.matches('.ui-provider-icon')) titleEl.previousElementSibling.remove();
     if (top?.providerId) titleEl.before(providerIcon(top.providerId));

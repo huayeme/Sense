@@ -153,10 +153,11 @@ export function createSettings({
     searchPlaceholder: mobile ? i18n.settings.searchSettings : i18n.settings.search,
     categories: [
       { id: 'general', label: i18n.settings.general, icon: 'sliders', profile: () => profileState },
-      { id: 'appearance', label: i18n.settings.appearance, icon: 'palette', dividerBefore: true },
-      { id: 'models', label: i18n.settings.models, icon: 'cpu' },
-      { id: 'workspace', label: i18n.settings.workspace, icon: 'folder' },
-      { id: 'privacy', label: i18n.settings.privacy, icon: 'database' },
+      { id: 'appearance', label: i18n.settings.appearance, icon: 'palette', dividerBefore: true, group: i18n.settings.preferencesGroup,
+        status: () => i18n.settings[appearance.theme] },
+      { id: 'models', label: i18n.settings.models, icon: 'cpu', group: i18n.settings.environmentGroup },
+      { id: 'workspace', label: i18n.settings.workspace, icon: 'folder', status: () => workspaces.current.name },
+      { id: 'privacy', label: i18n.settings.privacy, icon: 'database', group: i18n.settings.accountGroup },
       { id: 'security', label: i18n.security.title, icon: 'shield' },
       { id: 'advanced', label: i18n.settings.advanced, icon: 'wrench', dividerBefore: true },
     ].map(category => {
@@ -178,6 +179,7 @@ export function createSettings({
 
       if (catId === 'general') {
         const s1 = createFormSection(i18n.settings.profile);
+        s1.classList.add('ui-settings-profile');
         const avatar = createAvatar(profileState);
         const pickAvatarBtn = createButton(i18n.settings.change, { onClick: () => pickImage(changeAvatar) });
         const clearAvatarBtn = profileState.avatar
