@@ -26,7 +26,7 @@ function renderResources(body: HTMLElement, ctx: PageContext, ws: Workspace) {
   const pending = ws.resources.filter(item => (item.override ?? item.enabled) !== item.loaded).length;
   const reload = createButton(pending ? i18n.workspace.reloadCount(pending) : i18n.workspace.reload, {
     icon: 'refresh', disabled: !trusted,
-    onClick: unavailable,
+    onClick: () => unavailable(i18n.unsupported.reload),
   });
   const list = createFormSection(i18n.workspace.resources, {
     actions: reload,
@@ -54,7 +54,7 @@ function renderResources(body: HTMLElement, ctx: PageContext, ws: Workspace) {
       onClick: () => openConfirmDialog({
         title: i18n.workspace.confirmAction(i18n.workspace.backup, item.name),
         description: i18n.workspace.backupDescription(item.path),
-        onConfirm: unavailable,
+        onConfirm: () => unavailable(i18n.unsupported.backup),
       }),
     });
     const description = trusted ? i18n.ui.withMeta(item.kind, state) : item.kind;
@@ -74,7 +74,7 @@ function renderResources(body: HTMLElement, ctx: PageContext, ws: Workspace) {
         onClick: () => openConfirmDialog({
           title: i18n.workspace.confirmAction(action, pkg.name),
           description: pkg.managed ? i18n.workspace.uninstallWarning : i18n.workspace.removeWarning,
-          onConfirm: unavailable,
+          onConfirm: () => unavailable(pkg.managed ? i18n.unsupported.uninstall : action),
         }),
       });
       packages.append(createSettingRow(pkg.name, remove));
@@ -101,7 +101,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
 
     const save = createButton(i18n.chat.favorite, {
       icon: 'star',
-      onClick: unavailable,
+      onClick: () => unavailable(i18n.unsupported.favoriteWorkspace),
     });
     const change = createButton(i18n.workspace.switch, { type: 'submit', variant: 'primary' });
     function syncActions() {
@@ -113,7 +113,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
       change.disabled = !dir || key === currentKey;
     }
     input.oninput = syncActions;
-    body.append(createSectionForm(input, [save, change], () => { if (!change.disabled) unavailable(); }));
+    body.append(createSectionForm(input, [save, change], () => { if (!change.disabled) unavailable(i18n.workspace.switchWorkspace); }));
 
     const list = createFormSection(i18n.workspace.favorites);
     const results = createRowList();
@@ -125,7 +125,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
       if (!favorites.size) results.append(createEmptyState({ title: i18n.workspace.noFavorites }));
       for (const [key, ws] of favorites) {
         const select = createSearchItem({ icon: 'folder', title: ws.name, detail: ws.dir,
-          current: ws === current, onClick: unavailable });
+          current: ws === current, onClick: () => unavailable(i18n.workspace.switchWorkspace) });
         select.title = ws.dir;
         const remove = createIconButton('close', {
           label: i18n.workspace.unfavorite(ws.name), variant: 'destructive',
@@ -169,7 +169,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
       if (!name.value) return field.setError(i18n.workspace.nameRequired);
       if (name.value === ws.name) return;
       name.value = ws.name;
-      unavailable();
+      unavailable(i18n.unsupported.renameWorkspace);
     };
     const path = createCopyableText({ label: i18n.workspace.workspaceDirectory, text: ws.dir,
       copyLabel: i18n.workspace.copyDirectory, fallbackMessage: i18n.workspace.copyManually });
@@ -188,7 +188,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
       ],
       onChange(value) {
         policy.setValue(ws.policy);
-        unavailable();
+        unavailable(i18n.unsupported.trust);
       },
     });
     project.append(

@@ -120,7 +120,8 @@ export function createSettings({
     if (catalog.status === 'loading') return { loading: true, label: '' };
     if (catalog.status === 'error') return { label: i18n.custom.reload, hint: i18n.chat.catalogFailed };
     const groups = modelGroups();
-    if (!groups.length) return { label: i18n.chat.configureModel, hint: i18n.errors.noModel };
+    if (!groups.length) return { label: i18n.chat.configureModel,
+      hint: catalog.providers.some(p => p.connected) ? i18n.errors.noEnabledModel : i18n.errors.noModel };
     const selected = actions.resolveModel(selection);
     const choice = selected && groups.flatMap(group => group.items).find(item =>
       item.ref.provider === selected.provider && item.ref.id === selected.id);
@@ -181,12 +182,12 @@ export function createSettings({
         const s1 = createFormSection(i18n.settings.profile);
         s1.classList.add('ui-settings-profile');
         const avatar = createAvatar(profileState);
-        const pickAvatarBtn = createButton(i18n.settings.change, { onClick: () => pickImage(changeAvatar) });
+        const pickAvatarBtn = createButton(i18n.settings.changeAvatar, { onClick: () => pickImage(changeAvatar) });
         const clearAvatarBtn = profileState.avatar
-          ? createButton(i18n.settings.clear, {
+          ? createButton(i18n.settings.removeAvatar, {
               variant: 'destructive',
               onClick: () => openConfirmDialog({
-                title: i18n.settings.avatarTitle, description: i18n.settings.avatarText,
+                title: i18n.settings.avatarTitle,
                 onConfirm: () => changeAvatar(null),
               }),
             })
@@ -203,8 +204,7 @@ export function createSettings({
           const saving = preferences.update('profile', 'displayName', name);
           syncProfile();
           avatar.update(profileState);
-          if (await saving) showToast(i18n.settings.nameUpdated);
-          else {
+          if (!await saving) {
             syncProfile();
             avatar.update(profileState);
             if (!settingsModal.getActive() || settingsModal.getActive() === 'general') settingsModal.refresh();
@@ -265,7 +265,7 @@ export function createSettings({
           options: [7, 30, 90].map(n => ({ value: String(n), label: i18n.security.days(n) }))
             .concat({ value: 'forever', label: i18n.security.forever }),
         });
-        const oldPw = createPasswordInput({ placeholder: i18n.security.enterOld, disabled: true });
+        const oldPw = createPasswordInput({ disabled: true });
         const oldPwField = createField(oldPw.root);
         const newPw = createPasswordInput({ placeholder: i18n.security.enterNew, disabled: true });
         const newPwField = createField(newPw.root);
@@ -308,7 +308,6 @@ export function createSettings({
         await actions.saveDefault({ provider, id });
         syncCatalog();
         if (settingsModal.getActive() === 'models') settingsModal.refresh();
-        showToast(i18n.custom.defaultSaved, 'success');
       } catch {
         showToast(i18n.custom.defaultFailed, 'error');
         await loadCatalog();
@@ -326,7 +325,7 @@ export function createSettings({
       options: selectable.length
         ? [...(!defaultModelState.provider ? [{ value: '', label: i18n.custom.chooseProvider }] : []),
           ...selectable.map(p => ({ value: p.id, label: p.name, providerId: p.id }))]
-        : [{ value: '', label: i18n.custom.noConnected }],
+        : [{ value: '', label: connectedProviders.some(p => p.connected) ? i18n.custom.noModels : i18n.custom.noConnected }],
       onChange(next) {
         if (!next || next === defaultModelState.provider) return;
         defaultModelState.provider = next;
@@ -393,7 +392,7 @@ export function createSettings({
         input.value = String(n);
         if (n === compactionState[key]) return;
         input.value = String(compactionState[key]);
-        unavailable();
+        unavailable(i18n.unsupported.compression);
       };
       return createSettingRow(label, input);
     }
@@ -505,7 +504,7 @@ export function createSettings({
           write(Number(input.value));
           input.value = String(read());
         }
-        unavailable();
+        unavailable(i18n.unsupported.advanced);
       },
     });
 

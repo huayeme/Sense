@@ -102,7 +102,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   }
 
   function renderPrivacy(content: HTMLElement) {
-    const importRow = createSettingRow(importEntry.title, createButton(i18n.chat.chooseFile, { onClick: unavailable }));
+    const importRow = createSettingRow(importEntry.title, createButton(i18n.chat.chooseFile, { onClick: () => unavailable(i18n.settings.importChat) }));
     const rows = [
       createSettingRow(archiveEntry.title, createButton(i18n.chat.manage, { onClick: showHistory })),
       importRow,
@@ -121,11 +121,11 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         await settingsModal.requestClose();
         if (!settingsModal.isOpen()) selectSession(item);
       },
-      onRestore: unavailable,
+      onRestore: () => unavailable(i18n.unsupported.restore),
       onDelete: deleteSessions,
       onExport: (trigger, items) => openPopoverMenu({
         trigger, above: true, groups: [{ items: exportOptions }],
-        onSelect: unavailable,
+        onSelect: () => unavailable(i18n.unsupported.export),
       }),
     });
   }
@@ -135,7 +135,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     openConfirmDialog({
       title: single ? i18n.chat.deleteTitle : i18n.chat.deleteManyTitle(items.length),
       description: single ? i18n.chat.deleteWarning(items[0].title ?? '') : i18n.chat.deleteManyWarning,
-      onConfirm: unavailable,
+      onConfirm: () => unavailable(i18n.chat.deleteChat),
     });
   }
 
@@ -165,10 +165,11 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         const { value } = option;
         if (value === 'rename') return queueMicrotask(rename);
         if (value === 'settings') return openSessionSettings(app, item, confirmDiscardChanges, actions);
-        if (value === 'compact') return unavailable();
+        if (value === 'compact') return unavailable(i18n.chat.compact);
         if (value === 'delete') return deleteSessions([item]);
-        if (value === 'archive') return unavailable();
-        unavailable();
+        if (value === 'archive') return unavailable(i18n.unsupported.archive);
+        if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
+        unavailable(i18n.unsupported.export);
       },
     });
   }
@@ -283,7 +284,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const previousScroll = chatBody.scrollTop;
     const atBottom = chatBody.scrollHeight - chatBody.clientHeight - previousScroll <= 1;
     const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: text.textContent,
-      onSave: unavailable, onClose: () => close(true) });
+      onSave: () => unavailable(i18n.chat.editQuestion), onClose: () => close(true) });
     const wrapper = el('div', 'sense-edit-question');
     wrapper.append(editor.root);
     function close(restoreFocus = false) {
@@ -312,7 +313,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       label: i18n.chat.editQuestion, onClick: () => openPromptEditor(user, promptText, editPrompt),
     });
     const forkPrompt = createIconButton('fork', {
-      label: i18n.chat.branchQuestion, onClick: unavailable,
+      label: i18n.chat.branchQuestion, onClick: () => unavailable(i18n.unsupported.branch),
     });
     promptActions.append(createCopyButton(() => promptText.textContent, { label: i18n.chat.copyQuestion }), quotePrompt, editPrompt, forkPrompt);
     if (turn.attachments?.length) {
@@ -327,9 +328,9 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       onClick: () => setQuote(turn.answer),
     });
     const regenerateReply = createIconButton('refresh', {
-      label: i18n.chat.regenerate, onClick: unavailable,
+      label: i18n.chat.regenerate, onClick: () => unavailable(i18n.chat.regenerate),
     });
-    const forkReply = createIconButton('fork', { label: i18n.chat.branchReply, onClick: unavailable });
+    const forkReply = createIconButton('fork', { label: i18n.chat.branchReply, onClick: () => unavailable(i18n.unsupported.branch) });
     replyActions.append(
       createCopyButton(() => turn.answer, { label: i18n.chat.copyReply }),
       quoteReply, regenerateReply, forkReply,

@@ -2,17 +2,17 @@ const background=box('atlas');
 background.id='gallery';
 const mast=el('header','mast pv-bar');
 const brand=el('a','pv-brand');brand.href='?gallery';
-brand.append(Object.assign(el('img'),{src:'sense.svg',alt:'',width:24,height:24}),'Sense',el('span','','设计系统'));
+brand.append(Object.assign(el('img'),{src:'sense.svg',alt:'',width:24,height:24}),'Sense',el('span','',screenText.designSystem));
 const toc=el('nav','pv-nav');toc.id='toc';
 const catalog=el('main');catalog.id='catalog';
 const mobileTools=box('');mobileTools.id='mobile-nav';
 const size=el('span','viewport-size');
-const syncSize=()=>{size.textContent=(innerWidth<=860?'触控':'桌面')+'  ·  '+innerWidth+' × '+innerHeight;};
+const syncSize=()=>{size.textContent=(innerWidth<=860?screenText.touch:screenText.desktop)+'  ·  '+innerWidth+' × '+innerHeight;};
 syncSize();addEventListener('resize',syncSize);
 mast.append(box('wrap mast-inner',brand,size,mobileTools));
 background.append(mast,box('wrap layout',toc,catalog));
 document.body.replaceChildren(background);
-document.title='Sense · 界面设计规范';
+document.title=screenText.systemTitle;
 toc.ariaLabel = galleryText.contents;
 const themes = ['system','light','dark'].map(value=>({value,label:i18n.settings[value]}));
 let current='light';
@@ -44,14 +44,14 @@ function section(id, title, glyph) {
 function sample(label, ...items) {
   chapter.append(box('sample', el('div', 't-label pv-field-name', label), items.length === 1 ? items[0] : line(...items)));
 }
-const demo=()=>toast('仅演示组件状态');
-const copy=()=>ui.createCopyButton(()=>'Sense',{label:galleryText.copy,fallback:()=>toast('请手动复制：Sense')});
+const demo=()=>toast(screenText.demoOnly);
+const copy=()=>ui.createCopyButton(()=>'Sense',{label:galleryText.copy,fallback:()=>toast(screenText.copySense)});
 function action(label, variant, extra = {}) {
   if (extra.onClick) return button(label, { variant, ...extra });
   return simulate(button(label, { variant, ...extra }));
 }
 function settings() { openSettings(); }
-const remove = () => confirmAction('删除',{title:i18n.chat.deleteTitle,description:'仅演示删除操作，不影响聊天记录。',onConfirm:()=>toast('已确认删除','success')});
+const remove = () => confirmAction(i18n.chat.delete,{title:i18n.chat.deleteTitle,description:screenText.demoDelete,onConfirm:()=>toast(screenText.confirmed,'success')});
 
 // Insert design guide
 
@@ -224,12 +224,12 @@ enhanceMarkdown(chapter);
 
 section('forms',galleryText.forms,'settings');
 function preferences() {
-  return settingsPanel('外观与阅读', [row('主题',ui.createSegmented({value:'light',options:themes}).root),
+  return settingsPanel(i18n.settings.reading, [row(screenText.theme,ui.createSegmented({value:'light',options:themes}).root),
     ui.createSwitchRow(i18n.settings.greeting,{checked:true}).root,
     ui.createSwitchRow(i18n.settings.showThinking,{checked:false}).root]);
 }
-chapter.append(preferences(),settingsPanel('Token 预算',[
-  numberSetting('预留量',16384,1,()=>{}),numberSetting('近期消息保留量',20000,1,()=>{})]),
+chapter.append(preferences(),settingsPanel(screenText.tokenBudget,[
+  numberSetting(screenText.reserve,16384,1,()=>{}),numberSetting(screenText.recent,20000,1,()=>{})]),
   settingsPanel(i18n.settings.profile,[row(i18n.settings.displayName,input('',galleryText.displayName))]));
 
 section('providers',galleryText.directory,'cpu');
@@ -302,7 +302,7 @@ const retry=button(i18n.chat.retry,{onClick(){
   retry.setLoading(true);
   setTimeout(()=>{
     retry.setLoading(false);
-    toast('模拟连接已恢复','success');
+    toast(screenText.restored,'success');
   },800);
 }});
 sample(galleryText.errorMessage,errorBar(galleryText.unavailable,retry));
@@ -338,10 +338,10 @@ function library(id, title, glyph, groups, draw) {
       const tile=el('button','pv-tile');
       const code=el('code','',name);
       tile.append(draw(name),code);
-      tile.title='复制 '+name;
+      tile.title=screenText.copyName+name;
       tile.onclick=async()=>{
-        try{await navigator.clipboard.writeText(name);toast('已复制 '+name,'success');}
-        catch{document.getSelection()?.selectAllChildren(code);toast('已选中名称，请手动复制');}
+        try{await navigator.clipboard.writeText(name);toast(screenText.copiedName+name,'success');}
+        catch{document.getSelection()?.selectAllChildren(code);toast(screenText.manualName);}
       };
       grid.append(tile);
       return tile;
@@ -389,20 +389,20 @@ for (const [name,url] of [
 chapter.append(references);
 // Keep the guide and the working examples in one navigable index.
 const guidance={
-  guide:'尺寸取自当前页面，调整窗口即可复测。加载时保留按钮原宽。',
-  type:'字号与行高使用像素，右侧列出实际字重和文字颜色。',
-  color:'正文对比度至少 4.5∶1，功能图标和控件边界至少 3∶1。未达标的测量值以红色标出。',
-  space:'以 4 px 为基本间距。相关控件靠近放置，不同任务之间留出更大的空白。',
-  buttons:'每组操作突出一个主按钮。危险操作用红色文字，实心红色留给最终确认。',
-  inputs:'输入错误就地说明，保留已填内容。密码默认隐藏，可切换显示。',
-  lists:'选中项使用浅蓝底色，未读和生成中分别用圆点和进度环表示。',
-  chat:'附件与引用置于输入区上方，发送、停止和等待使用同一个操作位置。',
-  answer:'点击标题展开工具结果。状态图标同时提供文字说明。',
-  forms:'设置按任务分组。开关即时生效，长文本编辑提供保存与取消。',
-  providers:'搜索服务商或已连接的模型，选择条目进入管理。这里仅模拟连接，请勿使用真实凭据。',
-  layers:'弹层只处理当前任务。按 Esc 返回上一级；未保存时先确认。',
-  icons:'功能图标固定为 16 px，点击范围独立扩展。点击图标可复制名称。',
-  brands:'品牌标志独立于功能图标尺寸。点击标志可复制服务商标识。',
+  guide:screenText.measureGuide,
+  type:screenText.typeGuide,
+  color:screenText.contrastGuide,
+  space:screenText.spaceGuide,
+  buttons:screenText.actionGuide,
+  inputs:screenText.fieldGuide,
+  lists:screenText.listGuide,
+  chat:screenText.chatGuide,
+  answer:screenText.toolGuide,
+  forms:screenText.settingsGuide,
+  providers:screenText.directoryGuide,
+  layers:screenText.modalGuide,
+  icons:screenText.iconGuide,
+  brands:screenText.brandGuide,
 };
 const order=['guide','type','color','space','buttons','inputs','lists','chat','answer','forms','providers','models','layers','icons','brands','sources'];
 for(const id of order){
@@ -416,9 +416,9 @@ for(const id of order){
 }
 const chapters=[...catalog.children];
 touchTargets(catalog);
-const hero=box('atlas-intro',el('span','atlas-kicker','SENSE   /   UI'),el('h1','','界面设计规范'));
+const hero=box('atlas-intro',el('span','atlas-kicker','SENSE   /   UI'),el('h1','',screenText.guidelines));
 const shortcuts=box('atlas-links');
-for(const [title,url,glyph] of [['聊天','?home','chat'],['设置','?settings','settings'],['模型','?providers','cpu']]){
+for(const [title,url,glyph] of [[screenText.chat,'?home','chat'],[screenText.settings,'?settings','settings'],[galleryText.model,'?providers','cpu']]){
   const link=el('a'); link.href=url; link.append(ui.iconEl(glyph),title);shortcuts.append(link);
 }
 hero.append(shortcuts);

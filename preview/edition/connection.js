@@ -17,7 +17,7 @@
   function credentialLabel(p) {
     if (p.custom) return authLabels[p.auth];
     if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return authText.cloud;
-    return ['github-copilot', 'huggingface'].includes(p.id) ? authText.token : i18n.providers.apiKey;
+    return ['github-copilot', 'huggingface'].includes(p.id) ? i18n.login.token : i18n.providers.apiKey;
   }
 
   function loginMethods(p) {
@@ -98,11 +98,9 @@
     const removal = i18n.providers.removal(p.name, p.connection, keyName);
     function removeCredential() {
       const impact = p.models.includes(preferred) ? authText.defaultUnavailable : '';
-      const description = p.connection==='oauth' ? '保留模型设置，不撤销服务商授权。'
-        : p.connection==='local' ? '保留服务商和模型设置。' : '仅移除本机凭据，保留模型设置。';
       confirmAction(removal.action,{
         title: removal.title,
-        description: description + impact,
+        description: removal.description + impact,
         onConfirm() {
           p.connection = '';
           if (p.models.includes(selection().model)) pick(undefined);
@@ -136,7 +134,7 @@
         el('h3', 't-title',p.name),
       );
       const stage = box('login-stage pv-login-stage', brand, ...contentNodes);
-      if(stage.querySelector('input[type=password]')) stage.append(el('p','credential-note','仅在当前页面演示，请勿输入真实凭据。'));
+      if(stage.querySelector('input[type=password]')) stage.append(el('p','credential-note',screenText.demoCredentials));
       flow.className = 'connection-flow is-stage';
       flow.replaceChildren(topbar, stage);
       details.replaceChildren(flow);
@@ -208,14 +206,14 @@
       const again = () => showCloudChoice(onBack, submitLabel);
       const choices = p.id === 'amazon-bedrock'
         ? [
-            choiceButton('key', 'Bearer Token', () => showKeyForm('Bearer Token', true, [], again, submitLabel)),
-            choiceButton('user', 'AWS Profile', () => showKeyForm('AWS Profile', false, [authText.profile], again, submitLabel)),
-            choiceButton('link', authText.awsChain, event => complete(authText.awsChain, event.currentTarget)),
+            choiceButton('key', i18n.login.token, () => showKeyForm(i18n.login.token, true, [], again, submitLabel)),
+            choiceButton('user', i18n.login.awsProfile, () => showKeyForm(i18n.login.awsProfile, false, [i18n.login.awsName], again, submitLabel)),
+            choiceButton('link', i18n.login.awsChain, event => complete(i18n.login.awsChain, event.currentTarget)),
           ]
         : [
-            choiceButton('key', 'Google Cloud API Key', () => showKeyForm('Google Cloud API Key', true, [], again, submitLabel)),
-            choiceButton('user', authText.defaultCredentials, () => showKeyForm(authText.defaultCredentials, false, [authText.project, authText.region], again, submitLabel)),
-            choiceButton('file', authText.serviceFile, () => showKeyForm(authText.serviceFile, false, [authText.project, authText.region, authText.filePath], again, submitLabel)),
+            choiceButton('key', i18n.login.googleKey, () => showKeyForm(i18n.login.googleKey, true, [], again, submitLabel)),
+            choiceButton('user', i18n.login.defaultCredentials, () => showKeyForm(i18n.login.defaultCredentials, false, [i18n.login.project, i18n.login.region], again, submitLabel)),
+            choiceButton('file', i18n.login.serviceFile, () => showKeyForm(i18n.login.serviceFile, false, [i18n.login.project, i18n.login.region, i18n.login.filePath], again, submitLabel)),
           ];
       renderStage([box('login-choices', ...choices)], onBack);
     }
@@ -223,8 +221,8 @@
     function startCredentials(onBack, submitLabel = p.connection ? i18n.prompts.save : i18n.providers.connect) {
       if (['amazon-bedrock', 'google-vertex'].includes(p.id)) return showCloudChoice(onBack, submitLabel);
       const extra = [];
-      if (p.id.startsWith('cloudflare-')) extra.push(authText.accountId);
-      if (p.id === 'cloudflare-ai-gateway') extra.push(authText.gatewayId);
+      if (p.id.startsWith('cloudflare-')) extra.push(i18n.login.accountId);
+      if (p.id === 'cloudflare-ai-gateway') extra.push(i18n.login.gatewayId);
       const label = ({ google: 'Gemini API Key', azure: 'Azure OpenAI API Key' })[p.id] || keyName;
       showKeyForm(label, true, extra, onBack, submitLabel);
     }
@@ -232,18 +230,18 @@
     // OAuth Steps
     function showBrowserAuth(onBack, directWaiting = false) {
       function showReady() {
-        const startBtn = button(authText.signIn(accountLabel), {
+        const startBtn = button(i18n.login.signIn(accountLabel), {
           variant: 'primary',
           icon: 'externalLink',
           onClick: () => showWaiting(showReady),
         });
         const nodes = [startBtn];
         if (p.id === 'google-ai-ultra') {
-          const terms = el('a', 'pv-link', authText.googleTerms);
+          const terms = el('a', 'pv-link', i18n.login.googleTerms);
           terms.href = 'https://ai.google.dev/gemini-api/terms#unpaid-services';
           terms.target = '_blank';
           terms.rel = 'noopener noreferrer';
-          nodes.push(box('pv-note t-caption', terms));
+          nodes.push(box('pv-note t-caption', el('span', '', i18n.login.googleDisclosure), terms));
         }
         renderStage([box('login-form', ...nodes)], onBack);
       }
@@ -260,8 +258,8 @@
     function showCopyCodeAuth(onBack) {
       const code=displayCode();
       const localCode=el('code','local-code',code);
-      const copy=copyValue(localCode,'复制授权码',true);
-      const codeEntry = secretField(authText.code);
+      const copy=copyValue(localCode,screenText.copyCode,true);
+      const codeEntry = secretField(i18n.login.code);
       const submitBtn = button(authText.submit, {
         variant: 'primary',
         onClick() {
@@ -284,9 +282,9 @@
       const remainText = el('span', 't-caption', Math.floor(remain / 60) + ':00');
       const device=el('strong','pv-code',code);
       const codeBox=box('pv-code-panel',box('pv-code-head',caption(targetHost),remainText),
-        box('pv-code-row',device,copyValue(device,authText.copyDeviceCode)));
+        box('pv-code-row',device,copyValue(device,i18n.login.copy)));
       const progress = waiting(authText.verifying);
-      const openVerify = button('完成验证', {
+      const openVerify = button(screenText.verifyDone, {
         variant: 'primary',
         icon: 'check',
         onClick: () => complete('oauth', openVerify),
@@ -308,7 +306,7 @@
     }
 
     function showCopilotDomain(onBack) {
-      const domain = singleField(authText.enterpriseDomain);
+      const domain = singleField(i18n.login.enterpriseDomain);
       const nextBtn = button(authText.getDeviceCode, {
         variant: 'primary',
         onClick() {
@@ -326,14 +324,14 @@
       const again = () => startOAuth(onBack);
       if (p.id === 'anthropic') {
         return renderStage([box('login-choices',
-          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true)),
-          choiceButton('code', authText.codeLogin, () => showCopyCodeAuth(again)),
+          choiceButton('globe', i18n.login.browser, () => showBrowserAuth(again, true)),
+          choiceButton('code', i18n.login.codeLogin, () => showCopyCodeAuth(again)),
         )], onBack);
       }
       if (['openai-codex', 'radius'].includes(p.id)) {
         return renderStage([box('login-choices',
-          choiceButton('globe', authText.browser, () => showBrowserAuth(again, true)),
-          choiceButton('monitor', authText.device, () => showDeviceAuth(again)),
+          choiceButton('globe', i18n.login.browser, () => showBrowserAuth(again, true)),
+          choiceButton('monitor', i18n.login.device, () => showDeviceAuth(again)),
         )], onBack);
       }
       if (p.id === 'github-copilot') return showCopilotDomain(onBack);
@@ -344,7 +342,7 @@
     // Level 1 Entry (Unconnected)
     function showConnect() {
       if (p.custom) {
-        const reconnectBtn = button(catalogText.reconnect, { variant: 'primary', onClick: () => editProvider(p, true) });
+        const reconnectBtn = button(i18n.login.reconnect, { variant: 'primary', onClick: () => editProvider(p, true) });
         renderStage([box('login-form',
           el('p', 't-caption pv-note', [protocolLabel(p), p.endpoint].filter(Boolean).join(i18n.ui.separator)),
           reconnectBtn,
@@ -353,8 +351,8 @@
       }
 
       if (hasOAuth && hasKey) {
-        const accountText = p.id === 'anthropic' ? authText.claude : authText.signIn(accountLabel);
-        const keyText = authText.connectWith(keyName);
+        const accountText = p.id === 'anthropic' ? i18n.login.claude : i18n.login.signIn(accountLabel);
+        const keyText = i18n.login.connectWith(keyName);
         renderStage([box('login-choices',
           choiceButton('user', accountText, () => startOAuth(showConnect)),
           choiceButton('key', keyText, () => startCredentials(showConnect)),
@@ -395,10 +393,10 @@
         }));
       }
       const remove=button(removal.action,{variant:'destructive',icon:isOAuth||p.connection==='local'?'logout':'trash',onClick:removeCredential});
-      const summary=box('connection-overview',metric({label:'可用模型',value:String(p.models.length)}),
-        metric({label:'已启用',value:String(p.models.filter(m=>m.enabled).length)}));
-      const list=box('pv-connection-actions',summary,settingsPanel('连接设置',rows),
-        box('credential-removal',remove,caption('仅清除本机连接，保留模型设置。')));
+      const summary=box('connection-overview',metric({label:i18n.providers.chatModels,value:String(p.models.length)}),
+        metric({label:i18n.providers.connectedModels,value:String(p.models.filter(m=>m.enabled).length)}));
+      const list=box('pv-connection-actions',summary,settingsPanel(i18n.providers.manageConnection,rows),
+        box('credential-removal',remove,caption(removal.description)));
       renderPanel(list, finish);
     }
 

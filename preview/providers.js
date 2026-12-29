@@ -166,7 +166,7 @@ function providerPreview(page,background,getSelection) {
       return compactLayout()?addCompact:add;
     }
     const model=includes(providers.addModel,models.id,models.maxOutput,catalogText.contextLimit,catalogText.price);
-    if (model || includes(providers.manageConnection,providers.apiKey,'授权')) {
+    if (model || includes(providers.manageConnection,providers.apiKey,screenText.authorization)) {
       const eligible=p=>p.connection && (!model || p.protocol);
       const provider=eligible(current)?current:directory.find(eligible);
       if (provider) {
@@ -394,10 +394,10 @@ function providerPreview(page,background,getSelection) {
   }
   function modelForm(parent,provider,model,prefill=false) {
     const id = field(i18n.models.id,model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''));
-    const name = field(i18n.settings.displayName,model?.name,'默认使用模型 ID');
+    const name = field(i18n.settings.displayName,model?.name,i18n.models.nameHint);
     const context = field(catalogText.contextLimit,model?.contextWindow ?? 128000,'','numeric');
     const output = field(i18n.models.maxOutput,model?.maxTokens ?? 8192,'','numeric');
-    const image = ui.createSwitchRow('支持图片',{checked:model?.image});
+    const image = ui.createSwitchRow(i18n.models.imageInput,{checked:model?.image});
     const thinking = ui.createSwitchRow(catalogText.supportsThinking,{checked:model?.thinking});
     const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','','decimal')]);
     parent.append(box('pv-model-fields',fieldGrid([id.root,name.root]),
@@ -479,7 +479,7 @@ function providerPreview(page,background,getSelection) {
   }
 
   function editProvider(provider,reconnect=false) {
-    editorModal(reconnect ? catalogText.reconnect : provider ? catalogText.editProvider : catalogText.custom,(body,close,cancel,mark)=>{
+    editorModal(reconnect ? i18n.login.reconnect : provider ? catalogText.editProvider : catalogText.custom,(body,close,cancel,mark)=>{
       const name = field(i18n.custom.providerName,provider?.name);
       const endpoint = field(i18n.custom.endpoint,provider?.endpoint,'','url');
       let protocol = provider?.protocol || protocolOptions[0].value;
@@ -497,7 +497,7 @@ function providerPreview(page,background,getSelection) {
       const entries = new Map();
       const add = button(i18n.providers.addRow,{icon:'plus',onClick(){
         const name = field(i18n.workspace.name);
-        const value = secretField(i18n.providers.value);
+        const value = secretField(i18n.providers.headerValue);
         const remove = icon('trash',{label:i18n.providers.removeHeader,variant:'destructive',onClick(){
           entries.delete(item);
           item.remove();
@@ -540,7 +540,7 @@ function providerPreview(page,background,getSelection) {
       sync();
       body.append(config);
       const read = !provider && modelBatch(body,null,mark);
-      const submit = button(reconnect ? catalogText.reconnect : provider ? i18n.prompts.save : catalogText.saveConnect,{variant:'primary',onClick:()=>{
+      const submit = button(reconnect ? i18n.login.reconnect : provider ? i18n.prompts.save : catalogText.saveConnect,{variant:'primary',onClick:()=>{
         if (!name.value()) return name.fail(i18n.custom.nameRequired);
         if (directory.some(p=>p!==provider && p.name.toLowerCase()===name.value().toLowerCase())) return name.fail(catalogText.duplicateProvider);
         const url = URL.canParse(endpoint.value()) && new URL(endpoint.value());

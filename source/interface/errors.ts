@@ -2,10 +2,11 @@ import { i18n } from './i18n/index.ts';
 
 const errors: Record<string, string> = {
   UPLOAD_FAILED: i18n.chat.uploadFailed,
+  DISCONNECTED: i18n.errors.connection,
   BUSY: i18n.errors.busy,
   NOT_FOUND: i18n.errors.notFound,
   INVALID_INPUT: i18n.errors.invalidInput,
-  NO_MODEL: i18n.errors.noModel,
+  NO_MODEL: i18n.errors.modelRequired,
   MODEL_UNAVAILABLE: i18n.errors.modelUnavailable,
   PROVIDER_AUTH: i18n.errors.providerAuth,
   SEND_FAILED: i18n.errors.sendFailed,
@@ -14,5 +15,5 @@ const errors: Record<string, string> = {
 };
 
 export function errorText(error: Error) {
-  return errors[error.message] || i18n.errors.connection;
+  return Object.hasOwn(errors, error.message) ? errors[error.message] : i18n.errors.unexpected;
 }

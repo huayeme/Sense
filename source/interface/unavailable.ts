@@ -1,6 +1,6 @@
 import { i18n } from './i18n/index.ts';
 import { showToast } from './components/index.ts';
 
-export function unavailable() {
-  showToast(i18n.custom.unavailable);
+export function unavailable(action: string) {
+  showToast(i18n.unsupported.action(action));
 }

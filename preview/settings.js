@@ -1,36 +1,36 @@
 // The settings session belongs to the current preview document, never to the server.
 function createSettingsPreview({background,profile,preview,getTheme,setTheme,onChange=()=>{}}) {
   const {settings:labels,workspace:w,security:sec,prompts:pr,chat}=i18n;
-  const s={...labels,theme:'主题',toolDetails:'工具详情',
-    reserveTokens:'预留量',keepTokens:'近期消息保留量'};
+  const s={...labels,theme:screenText.theme,toolDetails:screenText.tools,
+    reserveTokens:screenText.reserve,keepTokens:screenText.recent};
   const mobile=matchMedia('(max-width:53.75em)');
   const prefs={greeting:true,showThinking:false,toolDetails:'expanded',thinking:'auto',system:'',
     autoCompress:true,reserveTokens:16384,keepTokens:20000,transport:'auto',warmup:'off',
     minimal:1024,low:2048,medium:8192,high:16384,autoRetry:true,retries:3,retryDelay:2000,idleTimeout:60000,
     duration:'30',signedIn:true};
-  const spaces=['书房设计','阅读笔记','日常计划'].map(name=>({name,path:'~/Documents/'+name,trust:'trust',prompt:'',skills:{'文档检索':true,'图片处理':false}}));
+  const spaces=[screenText.room,screenText.notes,screenText.daily].map(name=>({name,path:'~/Documents/'+name,trust:'trust',prompt:'',skills:{[screenText.documentSearch]:true,[screenText.imageProcessing]:false}}));
   let space=spaces[0];
-  const archives=['书桌选购清单','装修预算'];
+  const archives=[screenText.deskList,screenText.budget];
   const durations=['1','7','30','90','0'].map(n=>[n,n==='0'?sec.forever:sec.days(n)]);
   const transports=[['auto',chat.auto],['sse','SSE'],['websocket','WebSocket']];
   const warmups=[['off',chat.close],['streaming',i18n.advanced.stream],['idle',i18n.advanced.idle]];
   const budgets=['minimal','low','medium','high'];
   const pages={
     general:[s.profile,'user',labels.general,s.avatar,s.displayName],
-    appearance:['外观与阅读','palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
-    models:[s.models,'cpu','默认设置',s.defaultProvider,s.defaultModel,s.defaultThinking,s.modelDefault],
+    appearance:[i18n.settings.reading,'palette',labels.theme,s.greeting,s.showThinking,labels.toolDetails,s.toolDetails,s.system,s.light,s.dark,s.expanded,s.collapsed],
+    models:[s.models,'cpu',screenText.defaults,s.defaultProvider,s.defaultModel,s.defaultThinking,s.modelDefault],
     workspace:[s.workspace,'folder',w.current,w.name,w.directory,w.trustPolicy,w.trusted,w.blocked],
     privacy:[s.privacy,'database',s.importChat],
-    security:[sec.title,'shield',sec.sessions,sec.duration,sec.current,sec.logout,'退出登录','重新登录',...durations.map(([,text])=>text)],
+    security:[sec.title,'shield',sec.sessions,sec.duration,sec.current,sec.logout,i18n.security.logout,i18n.providers.relogin,...durations.map(([,text])=>text)],
     advanced:[s.advanced,'wrench',s.thinkingBudget,s.transport,s.warmup,s.connection,s.retryTimeout,
       s.autoRetry,s.retries,s.retryDelay,s.idleTimeout,...budgets.map(key=>levelNames[key]),
       ...transports.map(([,text])=>text),...warmups.map(([,text])=>text)],
-    providers:['管理服务商','cpu',s.provider,i18n.providers.addModel,i18n.providers.apiKey,
+    providers:[screenText.manageProviders,'cpu',s.provider,i18n.providers.addModel,i18n.providers.apiKey,
       i18n.providers.manageConnection,catalogText.custom,i18n.custom.protocol,i18n.custom.endpoint,
       i18n.providers.headers,i18n.providers.authMethod,i18n.models.id,i18n.models.maxOutput,
-      catalogText.contextLimit,catalogText.price,'授权'],
+      catalogText.contextLimit,catalogText.price,screenText.authorization],
     system:[pr.system,'fileText'],
-    compress:[s.compression,'layers','Token 预算',labels.reserveTokens,s.autoCompress,s.reserveTokens,s.keepTokens],
+    compress:[s.compression,'layers',screenText.tokenBudget,labels.reserveTokens,s.autoCompress,s.reserveTokens,s.keepTokens],
     switcher:[w.switchWorkspace,'folder',w.favorites,w.path],project:[pr.project,'fileText'],skills:[w.extensions,'plug',w.resources],
     archive:[s.archived,'archive'],password:[sec.change,'lock',sec.oldPassword,sec.newPassword,sec.confirm],
   };
@@ -50,7 +50,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       rail.ariaLabel=chat.systemSettings;
       const links=box('pv-pref-links');
       const dismiss={label:i18n.ui.closeTitle(chat.systemSettings),onClick:()=>closeSettings()};
-      const {root:railBar,heading:railTitle}=settingsHeader('设置',dismiss);
+      const {root:railBar,heading:railTitle}=settingsHeader(screenText.settings,dismiss);
       const find=ui.createSearchInput({placeholder:s.searchSettings,label:s.searchSettings,onChange:()=>{railScroll=0;renderLinks();}});
       find.input.onkeydown=event=>{
         if(event.isComposing)return;
@@ -136,7 +136,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
       }
       function renderLinks(){
         const query=find.input.value.trim().toLowerCase();
-        const status={appearance:s[getTheme()],models:preview.preferred?.name,workspace:space.name,security:prefs.signedIn?'已登录':'未登录'};
+        const status={appearance:s[getTheme()],models:preview.preferred?.name,workspace:space.name,security:prefs.signedIn?screenText.signedIn:screenText.signedOut};
         links.replaceChildren();
         if (query) {
           const values={general:[profile.displayName],workspace:[space.path],skills:Object.keys(space.skills),
@@ -146,7 +146,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             if(key==='providers' && preview.matches(query).length)return true;
             return [title,...fields,status[key],...(values[key]||[])].some(text=>text?.toLowerCase().includes(query));
           }).map(([key])=>key);
-          if (!hits.length) links.append(ui.createEmptyState({title:'未找到相关设置'}));
+          if (!hits.length) links.append(ui.createEmptyState({title:i18n.ui.noSettings}));
           else links.append(box('pv-pref-group',...hits.map(key=>entry(key,parents[key]?pages[parents[key]][0]:'',true))));
         } else for (const group of groups) links.append(box('pv-pref-group',...group.map(key=>entry(key,status[key],true))));
       }
@@ -174,8 +174,8 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
         // Index aliases alongside the actual labels, without changing the user's settings.
         const aliases={
           [s.theme]:[labels.theme,s.light,s.dark,s.system], [s.toolDetails]:[labels.toolDetails,s.expanded,s.collapsed],
-          [s.provider]:[s.defaultProvider], '模型':[s.defaultModel,preview.preferred?.name],
-          '思考等级':[s.defaultThinking,s.modelDefault], [s.reserveTokens]:[labels.reserveTokens],
+          [s.provider]:[s.defaultProvider], [galleryText.model]:[s.defaultModel,preview.preferred?.name],
+          [i18n.chat.thinking]:[s.defaultThinking,s.modelDefault], [s.reserveTokens]:[labels.reserveTokens],
           [s.displayName]:[profile.displayName], [w.trustPolicy]:[w.trusted,w.blocked],
           [s.transport]:transports.map(([,name])=>name), [s.warmup]:warmups.map(([,name])=>name),
           [sec.duration]:durations.map(([,name])=>name),
@@ -229,7 +229,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           const field=ui.createField(name,{label:s.displayName});
           const avatar=ui.createAvatar(profile);
           const file=Object.assign(el('input'),{type:'file',accept:'image/png,image/jpeg,image/webp',hidden:true});
-          const clear=action(s.clear,()=>setAvatar(''),'destructive');
+          const clear=action(s.removeAvatar,()=>setAvatar(''),'destructive');
           const submit=action(pr.save,save,'primary');
           let draft=profile.avatar || '';
           discardAvatar=()=>{if(draft && draft!==profile.avatar)URL.revokeObjectURL(draft);};
@@ -252,7 +252,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           };
           function save(){
             if(submit.disabled)return;
-            if(!name.value.trim())return field.fail('请输入显示名称');
+            if(!name.value.trim())return field.fail(screenText.displayNameRequired);
             if(profile.avatar && profile.avatar!==draft)URL.revokeObjectURL(profile.avatar);
             profile.avatar=draft;
             profile.displayName=name.value=name.value.trim();
@@ -262,7 +262,7 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           name.oninput=sync;
           name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save();};
           sync();
-          content.append(settingsPanel('',[row(s.avatar,[avatar.root,file,action(s.change,()=>file.click()),clear]),
+          content.append(settingsPanel('',[row(s.avatar,[avatar.root,file,action(s.changeAvatar,()=>file.click()),clear]),
             row(s.displayName,field.root)],submit));
         } else if(id==='appearance') {
           group('',choose(s.theme,getTheme(),['system','light','dark'].map(key=>[key,s[key]]),next=>{setTheme(next);renderLinks();},true));
@@ -273,18 +273,18 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           const provider=active.find(p=>p.models.includes(model));
           const levels=[['auto',s.modelDefault],...(model?levelOptions(model).map(item=>[item.value,item.label]):[])];
           if(!levels.some(([key])=>prefs.thinking===key)) {prefs.thinking='auto';preview.setThinking('auto');}
-          group('',entry('providers',`已连接 ${preview.directory.filter(p=>p.connection).length} 个`));
-          group('默认设置',choose(s.provider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
+          group('',entry('providers',screenText.online(preview.directory.filter(p=>p.connection).length)));
+          group(screenText.defaults,choose(s.provider,provider?.id||'',[['',catalogText.notSet],...active.map(p=>[p.id,p.name])],key=>{
             preview.setDefault(active.find(p=>p.id===key)?.models.find(m=>m.enabled));refresh();
-          }),row('模型',preview.defaultPicker(refresh)),choose('思考等级',prefs.thinking,levels,v=>{update('thinking',v);preview.setThinking(v);}));
-          group('',entry('system'),entry('compress',prefs.autoCompress?'已开启':'已关闭'));
+          }),row(galleryText.model,preview.defaultPicker(refresh)),choose(i18n.chat.thinking,prefs.thinking,levels,v=>{update('thinking',v);preview.setThinking(v);}));
+          group('',entry('system'),entry('compress',prefs.autoCompress?screenText.enabled:screenText.disabled));
         } else if(id==='providers') {
           isDirty=preview.hasCredentials;
           original={parent:page.parentNode,next:page.nextSibling};
           content.append(page);
           preview.resetNavigation(find.input.value.trim(),name=>{heading.textContent=name || pages.providers[0];});
         } else if(id==='compress') {
-          const budget=settingsPanel('Token 预算',[count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1)]);
+          const budget=settingsPanel(screenText.tokenBudget,[count('reserveTokens',s.reserveTokens,1),count('keepTokens',s.keepTokens,1)]);
           group('',toggle('autoCompress',budget));
           content.append(budget);
         } else if(id==='project'||id==='system') {
@@ -300,12 +300,12 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
             choose(w.trustPolicy,space.trust,[['trust',w.trusted],['block',w.blocked]],v=>{space.trust=v;},true));
           group('',entry('switcher'),entry('project'),entry('skills'));
         } else if(id==='switcher') {
-          group('已收藏',...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>leave(()=>{space=item;returnToParent();})})));
+          group(i18n.workspace.favorite,...spaces.map(item=>row(item.name,item===space?ui.iconEl('check'):ui.iconEl('chevronRight'),{description:item.path,onClick:()=>leave(()=>{space=item;returnToParent();})})));
           const path=input('');
           const field=ui.createField(path,{label:w.path});
           isDirty=()=>!!path.value.trim();
           const submit=action(w.switch,()=>{
-            const dir=path.value.trim();if(!dir)return field.fail('请输入工作区路径');
+            const dir=path.value.trim();if(!dir)return field.fail(screenText.pathRequired);
             space=spaces.find(item=>item.path===dir) || {name:dir.split(/[\\/]/).filter(Boolean).pop()||dir,path:dir,trust:'block',prompt:'',skills:{}};
             if(!spaces.includes(space))spaces.push(space);
             returnToParent();
@@ -320,20 +320,20 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           group('',entry('archive',String(archives.length)),row(s.importChat,ui.iconEl('upload'),{onClick:()=>{
             const file=Object.assign(el('input'),{type:'file',accept:'.json,.jsonl'});
             file.onchange=()=>{const selected=file.files[0];if(!selected)return;
-              if(!/\.jsonl?$/i.test(selected.name))return toast('请选择 JSON 或 JSONL 文件','error');
+              if(!/\.jsonl?$/i.test(selected.name))return toast(screenText.importType,'error');
               archives.unshift(selected.name);open('archive');};file.click();
           }}));
         } else if(id==='archive') {
-          if(!archives.length) content.append(ui.createEmptyState({icon:'archive',title:'暂无已归档对话'}));
+          if(!archives.length) content.append(ui.createEmptyState({icon:'archive',title:i18n.history.empty}));
           else group('',...archives.map((name,index)=>row(name,icon('trash',{label:chat.deleteChat+' · '+name,onClick:()=>ui.openConfirmDialog({title:chat.deleteTitle,description:chat.deleteWarning(name),onConfirm:()=>{archives.splice(index,1);refresh();}})}))));
         } else if(id==='security') {
           if(prefs.signedIn){
             group('',choose(sec.duration,prefs.duration,durations,v=>update('duration',v)),
-              row(sec.current,value('此设备')),entry('password'));
-            const logout=row('退出登录',[],{onClick:()=>ui.openConfirmDialog({title:'退出登录？',onConfirm:()=>{prefs.signedIn=false;refresh();}})});
+              row(sec.current,value(i18n.security.current)),entry('password'));
+            const logout=row(i18n.security.logout,[],{onClick:()=>ui.openConfirmDialog({title:i18n.security.logoutTitle,onConfirm:()=>{prefs.signedIn=false;refresh();}})});
             logout.classList.add('pv-pref-danger');
             group('',logout);
-          } else group('',row('重新登录',[],{onClick:()=>{prefs.signedIn=true;refresh();}}));
+          } else group('',row(i18n.providers.relogin,[],{onClick:()=>{prefs.signedIn=true;refresh();}}));
         } else if(id==='password') {
           const fields=[sec.oldPassword,sec.newPassword,sec.confirm].map(label=>{
             const control=Object.assign(input(''),{type:'password',autocomplete:'off',maxLength:128});
@@ -343,11 +343,11 @@ function createSettingsPreview({background,profile,preview,getTheme,setTheme,onC
           isDirty=()=>fields.some(item=>item.control.value);
           const submit=action(pr.save,()=>{
             const [old,next,repeat]=fields;
-            if(!old.control.value)return old.field.fail('请输入当前密码');
-            if(next.control.value.length<8)return next.field.fail('新密码至少需要 8 个字符');
-            if(!/^[!-~]+$/.test(next.control.value))return next.field.fail('仅限英文字母、数字和半角符号');
-            if(!repeat.control.value)return repeat.field.fail('请再次输入新密码');
-            if(next.control.value!==repeat.control.value)return repeat.field.fail('两次输入的密码不一致');
+            if(!old.control.value)return old.field.fail(screenText.currentRequired);
+            if(next.control.value.length<8)return next.field.fail(screenText.minPassword);
+            if(!/^[!-~]+$/.test(next.control.value))return next.field.fail(screenText.passwordChars);
+            if(!repeat.control.value)return repeat.field.fail(screenText.repeatPassword);
+            if(next.control.value!==repeat.control.value)return repeat.field.fail(i18n.access.mismatch);
             returnToParent();
           },'primary');
           submit.disabled=true;

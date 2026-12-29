@@ -67,7 +67,8 @@ function modelFields(model?: Model) {
   const initial = JSON.stringify(values());
   function read(seen: Set<string>): ModelDraft | undefined {
     const modelId = idField.input.value.trim();
-    if (!modelId || /\s/.test(modelId)) { idField.fail(modelsText.idRequired); return; }
+    if (!modelId) { idField.fail(modelsText.idRequired); return; }
+    if (/\s/.test(modelId)) { idField.fail(modelsText.idWhitespace); return; }
     if (seen.has(modelId)) { idField.fail(modelsText.duplicateId); return; }
     const contextSize = Number(context.input.value.trim() || 128000);
     const outputSize = Number(output.input.value.trim() || 8192);
@@ -182,7 +183,7 @@ export function providerSettings(
             active = openLogin(actions, modal, p, 'oauth', '', finish);
           }
           if (catalog.readOnly) {
-            form.append(el('p', 't-caption', custom.unavailable));
+            form.append(el('p', 't-caption', custom.readOnly));
           } else if (p.custom) {
             const protocol = protocols.find(option => option.value === p.protocol)?.label ?? p.protocol;
             const local = createButton(text.connectLocally, { onClick() {
@@ -259,7 +260,6 @@ export function providerSettings(
                 if (!container.isConnected) return;
                 await reload();
                 if (container.isConnected) ctx.rerender();
-                showToast(text.connected(p.name), 'success');
               });
             },
           });
@@ -284,7 +284,6 @@ export function providerSettings(
                 active = openLogin(actions, modal, p, 'apikey', key, async () => {
                   await reload();
                   if (container.isConnected) ctx.rerender();
-                  showToast(text.connected(p.name), 'success');
                 }, () => submit.setLoading(false));
               }
             },
@@ -365,14 +364,20 @@ export function providerSettings(
         const protocolOptions = p?.protocol && !protocols.some(option => option.value === p.protocol)
           ? [...protocols, { value: p.protocol, label: p.protocol }] : protocols;
         let protocol = p?.protocol ?? protocols[0].value;
-        const methods = createSelect({ value: protocol, options: protocolOptions, onChange(value) { protocol = value; } });
+        const scope = el('p', 't-caption', text.credentialsScope);
+        function syncScope() {
+          scope.hidden = !p || (url.input.value.trim() === (p.baseUrl ?? '') && protocol === (p.protocol ?? protocols[0].value));
+        }
+        url.input.addEventListener('input', syncScope);
+        syncScope();
+        const methods = createSelect({ value: protocol, options: protocolOptions, onChange(value) { protocol = value; syncScope(); } });
         section.append(
           createSettingRow(custom.providerName, name.root),
           createSettingRow(custom.protocol, methods.root),
           createSettingRow(custom.endpoint, url.root, { fullWidth: true }),
           createSettingRow(text.apiKey, key.root, { fullWidth: true }),
         );
-        if (p) section.append(el('p', 't-caption', text.credentialsScope));
+        if (p) section.append(scope);
         const headers = createFieldList();
         const replace = createSwitch({ label: text.replaceHeaders, checked: !p, onChange(value) { headers.disabled = !value; } });
         const headerSection = createFormSection(text.headers);
@@ -380,7 +385,7 @@ export function providerSettings(
         const entries = new Set<{name: ReturnType<typeof field>; value: ReturnType<typeof field>}>();
         headers.disabled = !!p;
         const addHeader = createButton(text.addRow, { icon: 'plus', onClick() {
-          const header = { name: field(text.headerName, '', text.headerName), value: field(text.headerValue, '', text.value) };
+          const header = { name: field(text.headerName, '', text.headerName), value: field(text.headerValue, '', text.headerValue) };
           header.value.input.type = 'password';
           header.value.input.autocomplete = 'new-password';
           const remove = createIconButton('trash', { label: text.removeHeader, variant: 'destructive', onClick() {

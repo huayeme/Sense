@@ -179,7 +179,7 @@ function providerPreview(page,background,getSelection) {
       return compactLayout()?addCompact:add;
     }
     const model=includes(providers.addModel,models.id,models.maxOutput,catalogText.contextLimit,catalogText.price);
-    if (model || includes(providers.manageConnection,providers.apiKey,'授权')) {
+    if (model || includes(providers.manageConnection,providers.apiKey,screenText.authorization)) {
       const eligible=p=>p.connection && (!model || p.protocol);
       const provider=eligible(current)?current:directory.find(eligible);
       if (provider) {
@@ -209,7 +209,7 @@ function providerPreview(page,background,getSelection) {
     return ui.createCopyButton(()=>node.textContent,{label,textButton,fallback(){
       // HTTP previews may not have clipboard access. Leave text selected for manual copy.
       document.getSelection()?.selectAllChildren(node);
-      toast('已选中文字，请手动复制');
+      toast(screenText.manualSelection);
     }});
   }
   // Insert connection preview
@@ -258,7 +258,7 @@ function providerPreview(page,background,getSelection) {
       setFilter('all');
       filterButton.focus({preventScroll:true});
     }});
-    const legend=box('model-legend',totals,activeFilter,caption('单价 · '+rateUnit));
+    const legend=box('model-legend',totals,activeFilter,caption(screenText.unitPrice+rateUnit));
     const list=box('model-list');
     details.append(toolbar,legend,list);
     touchTargets(toolbar);
@@ -298,7 +298,7 @@ function providerPreview(page,background,getSelection) {
           };
           if (!next && preferred === m) {
             toggle.input.checked = true;
-            confirmAction('停用',{title:catalogText.disable(m.name),description:catalogText.clearDefault,onConfirm:apply});
+            confirmAction(screenText.disable,{title:catalogText.disable(m.name),description:catalogText.clearDefault,onConfirm:apply});
           } else apply();
         }
         const toggle=ui.createSwitch({label:catalogText.enable(m.name),checked:enabled,onChange:toggleModel});
@@ -330,7 +330,7 @@ function providerPreview(page,background,getSelection) {
     return {
       features:capabilitiesFor(m),
       limits:[tokenLimit(catalogText.context,m.contextWindow),tokenLimit(i18n.models.maxOutput,m.maxTokens)],
-      thinking:!m.thinking?'不支持思考':levels.length?levels.join(i18n.ui.listSeparator):catalogText.providerDefined,
+      thinking:!m.thinking?screenText.noThinking:levels.length?levels.join(i18n.ui.listSeparator):catalogText.providerDefined,
       rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key]??i18n.ui.missing)})),
     };
   }
@@ -347,7 +347,7 @@ function providerPreview(page,background,getSelection) {
     if(m.manual)name.append(el('span','model-source',i18n.providers.manualModel));
     const detail=el('button','model-inspect');
     detail.type='button';
-    detail.ariaLabel=`查看 ${m.name} 详情`;
+    detail.ariaLabel=screenText.viewDetails(m.name);
     detail.setAttribute('aria-haspopup','dialog');
     detail.onclick=open;
     detail.append(name,ui.iconEl('chevronRight'));
@@ -369,10 +369,10 @@ function providerPreview(page,background,getSelection) {
     ui.openModal({title:i18n.models.info,background:page.closest('.pv-preferences')||background,canClose:async()=>true,render(body,close){
       body.classList.add('pv-action-panel','inspector');
       const identifier=el('code','',m.id);
-      const copy=copyValue(identifier,'复制模型 ID');
+      const copy=copyValue(identifier,screenText.copyId);
       const identity=box('model-identity',brandIcon(p.id,'large'),box('model-description',
         el('strong','',m.name),box('model-code',identifier,copy)));
-      const summary=box('model-summary',metric({label:i18n.models.capabilities,value:features.map(key=>capabilityTypes[key][1]).join('、')}),
+      const summary=box('model-summary',metric({label:i18n.models.capabilities,value:features.map(key=>capabilityTypes[key][1]).join(i18n.ui.listSeparator)}),
         ...limits.map(item=>metric({...item,value:item.hint})),metric({label:i18n.chat.thinking,value:thinking}));
       const pricing=box('model-pricing',el('h4','t-heading',i18n.models.pricing),...rates.map(metric));
       const actions=box('model-actions');
@@ -383,7 +383,7 @@ function providerPreview(page,background,getSelection) {
         actions.append(button(preferred===m?catalogText.unsetDefault:catalogText.setDefault,{
           onClick:()=>apply(()=>{preferred=preferred===m?undefined:m;})}),
           button(current?catalogText.current:catalogText.useForChat,{variant:'primary',disabled:current,onClick:()=>apply(()=>pick(m))}));
-      }else actions.append(button('启用模型',{variant:'primary',onClick:()=>{close();enable();}}));
+      }else actions.append(button(catalogText.enableModels,{variant:'primary',onClick:()=>{close();enable();}}));
       body.append(box('model-sheet',identity,summary,pricing),actions);
     }});
   }
@@ -395,10 +395,10 @@ function providerPreview(page,background,getSelection) {
   }
   function modelForm(parent,provider,model,prefill=false) {
     const id = field(i18n.models.id,model?.id ?? (prefill && query && !/\s/.test(query) && provider && !provider.models.some(m=>match(m,query)) ? query : ''));
-    const name = field(i18n.settings.displayName,model?.name,'默认使用模型 ID');
+    const name = field(i18n.settings.displayName,model?.name,i18n.models.nameHint);
     const context = field(catalogText.contextLimit,model?.contextWindow ?? 128000,'','numeric');
     const output = field(i18n.models.maxOutput,model?.maxTokens ?? 8192,'','numeric');
-    const image = ui.createSwitchRow('支持图片',{checked:model?.image});
+    const image = ui.createSwitchRow(i18n.models.imageInput,{checked:model?.image});
     const thinking = ui.createSwitchRow(catalogText.supportsThinking,{checked:model?.thinking});
     const rates = Object.entries(rateLabels).map(([key,label])=>[key,field(label,model?.cost?.[key] ?? '','','decimal')]);
     parent.append(box('pv-model-fields',fieldGrid([id.root,name.root]),
@@ -482,7 +482,7 @@ function providerPreview(page,background,getSelection) {
   }
 
   function editProvider(provider,reconnect=false) {
-    editorModal(reconnect ? catalogText.reconnect : provider ? catalogText.editProvider : catalogText.custom,(body,close,cancel,mark)=>{
+    editorModal(reconnect ? i18n.login.reconnect : provider ? catalogText.editProvider : catalogText.custom,(body,close,cancel,mark)=>{
       const name = field(i18n.custom.providerName,provider?.name);
       const endpoint = field(i18n.custom.endpoint,provider?.endpoint,'','url');
       let protocol = provider?.protocol || protocolOptions[0].value;
@@ -490,7 +490,7 @@ function providerPreview(page,background,getSelection) {
       const config = fieldSection(catalogText.connection);
       const key = secretField(i18n.providers.apiKey);
       const keyArea = box('stack');
-      const privacy=el('p','credential-note','仅在当前页面演示，请勿输入真实凭据。');
+      const privacy=el('p','credential-note',screenText.demoCredentials);
       const warning = ui.createStatus('');
       const connect = !provider || reconnect || !!provider.connection;
       const moved = ()=>provider && (endpoint.value()!==provider.endpoint || protocol!==provider.protocol);
@@ -501,7 +501,7 @@ function providerPreview(page,background,getSelection) {
       const entries = new Map();
       const add = button(i18n.providers.addRow,{icon:'plus',onClick(){
         const name = field(i18n.workspace.name);
-        const value = secretField(i18n.providers.value);
+        const value = secretField(i18n.providers.headerValue);
         const remove = icon('trash',{label:i18n.providers.removeHeader,variant:'destructive',onClick(){
           entries.delete(item);
           item.remove();
@@ -545,7 +545,7 @@ function providerPreview(page,background,getSelection) {
       sync();
       body.append(config);
       const read = !provider && modelBatch(body,null,mark);
-      const submit = button(reconnect ? catalogText.reconnect : provider ? i18n.prompts.save : catalogText.saveConnect,{variant:'primary',onClick:()=>{
+      const submit = button(reconnect ? i18n.login.reconnect : provider ? i18n.prompts.save : catalogText.saveConnect,{variant:'primary',onClick:()=>{
         if (!name.value()) return name.fail(i18n.custom.nameRequired);
         if (directory.some(p=>p!==provider && p.name.toLowerCase()===name.value().toLowerCase())) return name.fail(catalogText.duplicateProvider);
         const url = URL.canParse(endpoint.value()) && new URL(endpoint.value());
@@ -570,7 +570,7 @@ function providerPreview(page,background,getSelection) {
         show(p);
         changed();
       }});
-      const remove = provider && button(i18n.custom.deleteProvider,{variant:'destructive',onClick:()=>confirmAction('删除',{
+      const remove = provider && button(i18n.custom.deleteProvider,{variant:'destructive',onClick:()=>confirmAction(i18n.chat.delete,{
         title:i18n.custom.deleteTitle(provider.name),description:catalogText.removeProvider(provider.models.length, provider.models.includes(preferred)),onConfirm() {
           if (provider.models.includes(preferred)) preferred = undefined;
           if (provider.models.includes(selection().model)) pick(undefined);
@@ -603,7 +603,7 @@ function providerPreview(page,background,getSelection) {
         record?.querySelector('.model-inspect').focus({preventScroll:true});
         record?.scrollIntoView({block:'nearest',container:'nearest'});
       }});
-      const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>confirmAction('删除',{
+      const remove = m && button(catalogText.deleteModel,{variant:'destructive',onClick:()=>confirmAction(i18n.chat.delete,{
         title:catalogText.removeModel(p.name, m.name),description:preferred===m ? catalogText.defaultRemoved : '',onConfirm() {
           if (preferred===m) preferred = undefined;
           if (selection().model===m) pick(undefined);

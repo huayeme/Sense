@@ -26,7 +26,7 @@ compactScreen.addEventListener('change',syncScreen);
 import { box, newChatButton, filteredSearch, messageActions, composerQuote, button, accessSubmit, choiceButton, statusBadge, dot, errorStatus, errorBar, tableBody, brandIcon,
   directoryItem, providerEntry, customProviderButton, confirmDiscard, settingsHeader, settingsPanel, numberSetting, fieldSection, fieldGrid, deviceCode, waiting, iconText,
   summaryCard, modelLedger, activityPanels, colorChip, spaceBar } from 'sense/preview';
-import { authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
+import { screenText, authText, catalogText, galleryText, guideText } from 'sense/i18n/gallery.zh-CN.ts';
 import * as ui from 'sense/components/index.ts';
 import { mountSidebar } from 'sense/desktop/desktop.ts';
 import { createComposer } from 'sense/components/composer.ts';
@@ -330,12 +330,12 @@ enhanceMarkdown(chapter);
 
 section('forms',galleryText.forms,'settings');
 function preferences() {
-  return settingsPanel('外观与阅读', [row('主题',ui.createSegmented({value:'light',options:themes}).root),
+  return settingsPanel(i18n.settings.reading, [row(screenText.theme,ui.createSegmented({value:'light',options:themes}).root),
     ui.createSwitchRow(i18n.settings.greeting,{checked:true}).root,
     ui.createSwitchRow(i18n.settings.showThinking,{checked:false}).root]);
 }
-chapter.append(preferences(),settingsPanel('Token 预算',[
-  numberSetting('预留量',16384,1,()=>{}),numberSetting('近期消息保留量',20000,1,()=>{})]),
+chapter.append(preferences(),settingsPanel(screenText.tokenBudget,[
+  numberSetting(screenText.reserve,16384,1,()=>{}),numberSetting(screenText.recent,20000,1,()=>{})]),
   settingsPanel(i18n.settings.profile,[row(i18n.settings.displayName,input('',galleryText.displayName))]));
 
 section('providers',galleryText.directory,'cpu');

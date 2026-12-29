@@ -703,10 +703,10 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-3);
-  & > div:has(> .ui-login-choice) { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
   & > .t-caption { text-align: center; }
   & > .ui-btn { min-height: var(--h-lg); }
 }
+.ui-login-options { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
 .ui-btn.ui-login-choice {
   height: auto;
   min-height: 3rem;

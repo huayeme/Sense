@@ -34,7 +34,7 @@ function create() {
 }
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 const startChat = newChatButton(t.create,create);
-const find = button('搜索对话',{variant:'ghost',icon:'search',onClick:search});
+const find = button(screenText.searchChat,{variant:'ghost',icon:'search',onClick:search});
 find.append(el('kbd','',mac?'⌘ K':'Ctrl K'));
 find.setAttribute('aria-keyshortcuts',mac?'Meta+k':'Control+k');
 side.append(ui.createTopbar([brand(),el('span','t-heading','Sense')],[collapse],'sidebar'),
@@ -69,7 +69,7 @@ function renderList() {
           onSelect({value}) {
             if (value==='rename') return queueMicrotask(view.rename);
             if (value==='star') { item.starred=!item.starred; return renderList(); }
-            confirmAction('删除',{title:t.deleteTitle,description:t.deleteWarning(item.title),onConfirm(){
+            confirmAction(i18n.chat.delete,{title:t.deleteTitle,description:t.deleteWarning(item.title),onConfirm(){
               history.splice(history.indexOf(item),1);
               if (item===active) create(); else renderList();
             }});
@@ -185,7 +185,7 @@ function renderChat() {
     onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:()=>openSettings('providers'),onUnavailable:ui.showToast});
   quote=composerQuote(composer,active.quote,()=>{active.quote='';});
   bindChoices();
-  composer.update({draft:active.draft,placeholder:empty?'有什么想聊的？':t.followUp,archived:false,loading:false,waiting:false,blocked:false,running:false,compacting:false,canStop:false});
+  composer.update({draft:active.draft,placeholder:empty?t.placeholder:t.followUp,archived:false,loading:false,waiting:false,blocked:false,running:false,compacting:false,canStop:false});
   if (empty) {
     if (greeting) body.append(welcome());
     body.append(composer.root);

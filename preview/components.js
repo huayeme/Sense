@@ -1,4 +1,5 @@
 // Preview-only compositions. The screen supplies content, actions and available space.
+import { screenText } from 'sense/i18n/gallery.zh-CN.ts';
 import * as ui from 'sense/components/index.ts';
 import { renderAnswer } from 'sense/components/answer.ts';
 const { el } = ui;
@@ -99,7 +100,7 @@ export function directoryItem({id, name, detail, onClick, selected, drilldown}) 
 }
 
 export function customProviderButton(label, onClick) {
-  const add = button('自定义',{icon:'plus',onClick});
+  const add = button(screenText.customShort,{icon:'plus',onClick});
   add.ariaLabel = label;
   return add;
 }
@@ -144,7 +145,7 @@ export function numberSetting(label, value, minimum, onChange) {
   function validate() {
     const next = Number(control.value);
     if (!/^\d+$/.test(control.value) || !Number.isSafeInteger(next) || next < minimum) {
-      field.setError(`请输入不小于 ${minimum} 的整数`);
+      field.setError(screenText.minimum(minimum));
       return;
     }
     return next;
@@ -161,7 +162,7 @@ export function numberSetting(label, value, minimum, onChange) {
   };
   field.root.classList.add('pv-pref-number');
   const item = ui.createSettingRow(label, field.root);
-  const parts = label.match(/^(.+?)(（.+）| Token)$/);
+  const parts = label.match(screenText.numberUnit);
   if (parts) item.querySelector('.ui-row-label').replaceChildren(parts[1], el('span','pv-pref-unit',parts[2].trim()));
   return item;
 }

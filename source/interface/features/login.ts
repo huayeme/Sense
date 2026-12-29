@@ -6,11 +6,7 @@ import {
   createSettingRow, createStatus, el, setFormActions, showToast,
 } from '../components/index.ts';
 
-const credentialChoices = new Map([
-  ['bearer-token', ['key', 'Bearer Token']], ['aws-profile', ['user', 'AWS Profile']],
-  ['credential-chain', ['link', i18n.login.awsChain]], ['api-key', ['key', 'Google Cloud API Key']],
-  ['adc', ['user', i18n.login.defaultCredentials]], ['service-account', ['file', i18n.login.serviceFile]],
-]);
+import { loginChoice, loginField, loginNotice } from './login-copy.ts';
 
 export function openLogin({ login, answer }: Actions, modal: Modal, provider: Provider, method: AuthMethod,
   key: string, onSuccess: () => Promise<void>, onFinish?: () => void) {
@@ -48,18 +44,22 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
 
   function notice(event: Extract<LoginEvent, {type: 'notice'}>) {
     showPage();
-    status.hidden = false;
-    status.textContent = event.text || text.authorize;
+    const copy = loginNotice(event);
+    if (copy.status) {
+      status.hidden = false;
+      status.textContent = copy.status;
+    } else if (event.code) status.hidden = true;
+    if (copy.note) section.append(el('p', 't-caption', copy.note));
     if (event.url && URL.canParse(event.url) && new URL(event.url).protocol === 'https:') {
-      const open = createButton(text.open, {
+      const open = createButton(copy.link ?? text.open, {
         icon: 'externalLink', onClick: () => window.open(event.url, '_blank', 'noopener,noreferrer'),
       });
-      section.append(stage ? open : createSettingRow(text.link, open, { description: event.url }));
+      section.append(open);
     }
     if (event.code) {
       const code = event.code;
-      const copy = createCopyButton(() => code, { label: text.copy, textButton: true });
-      section.append(createSettingRow(text.deviceCode, copy, { description: event.code }));
+      const copyCode = createCopyButton(() => code, { label: text.copy, textButton: true });
+      section.append(createSettingRow(text.deviceCode, copyCode, { description: event.code }));
     }
   }
 
@@ -85,7 +85,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       return;
     }
     showPage();
-    prompt = el('div');
+    prompt = el('div', step.choices ? 'ui-login-options' : '');
     if (stage) {
       status.hidden = true;
       done.before(prompt);
@@ -93,23 +93,25 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     if (step.choices) {
       status.textContent = text.chooseMethod;
       for (const choice of step.choices) {
-        if (stage) {
-          const cloud = provider.id === 'amazon-bedrock' || provider.id === 'google-vertex';
-          const [icon, label] = cloud && credentialChoices.get(choice.id) || ['user', choice.label];
-          prompt.append(createLoginChoice(icon, label, () => { void submit(choice.id); }));
-          if (choice.description) prompt.append(el('p', 't-caption', choice.description));
-          continue;
-        }
-        const button = createButton(choice.label, { onClick: () => submit(choice.id) });
-        prompt.append(createSettingRow(choice.description || step.label, button));
+        const { icon, label, description } = loginChoice(provider.id, choice);
+        prompt.append(createLoginChoice(icon, label, () => { void submit(choice.id); }));
+        if (description) prompt.append(el('p', 't-caption', description));
       }
+      return;
+    }
+    const field = loginField(step);
+    if (field.confirmOnly) {
+      status.hidden = false;
+      status.textContent = field.label;
+      respond = () => { void submit(''); };
+      done.hidden = false;
       return;
     }
     status.textContent = text.instructions;
     const input = createInput();
     input.type = step.secret ? 'password' : 'text';
     input.autocomplete = 'off';
-    input.placeholder = step.hint || '';
+    input.placeholder = field.hint || '';
     respond = () => {
       if (step.secret && !input.value.trim()) return input.focus();
       void submit(input.value);
@@ -117,8 +119,8 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     };
     done.hidden = false;
     input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) done.click(); };
-    prompt.append(stage ? createField(input, { label: step.label, showLabel: true }).root
-      : createSettingRow(step.label, input, { fullWidth: true }));
+    prompt.append(stage ? createField(input, { label: field.label, showLabel: true }).root
+      : createSettingRow(field.label, input, { fullWidth: true }));
   }
 
   if (oauth || (stage && !key)) showPage();
@@ -132,11 +134,12 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     await onSuccess();
   }).catch(() => {
     if (signal.aborted) return;
-    if (!ctx) return showToast(i18n.providers.saveFailed, 'error');
+    const message = oauth ? text.failed : text.credentialsFailed;
+    if (!ctx) return showToast(message, 'error');
     prompt?.remove();
     done.hidden = true;
     status.hidden = false;
-    status.textContent = text.failed;
+    status.textContent = message;
   }).finally(onFinish);
   return controller;
 }

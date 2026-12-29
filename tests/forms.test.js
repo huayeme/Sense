@@ -129,10 +129,15 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
       categories: [{ id: 'models', label: i18n.settings.models, icon: 'cpu' }],
     });
     modal.open();
-    openLogin({ login: (_, __, signal, notify) => {
-      notify({ type: 'prompt', label: i18n.login.chooseMethod, choices: [
-        { id: 'device', label: i18n.login.chooseMethod.repeat(5) },
-        { id: 'browser', label: i18n.login.open },
+    openLogin({ answer: async (id, value) => {
+      window.loginAnswer = [id, value];
+      window.notifyLogin({ type: 'notice', text: 'Requests on the Google AI Ultra plan follow ...' });
+      window.notifyLogin({ type: 'prompt', label: 'Paste the code Anthropic shows after you sign in:', hint: 'code#state', secret: true });
+    }, login: (_, __, signal, notify) => {
+      window.notifyLogin = notify;
+      notify({ type: 'prompt', id: 'method', label: i18n.login.chooseMethod, choices: [
+        { id: 'copy_code', label: 'Copy code login (headless)' },
+        { id: 'browser', label: 'Browser login (default)' },
       ] });
       return new Promise(resolve => signal.addEventListener('abort', resolve));
     } }, modal, { id: 'example', name: 'Example' }, 'oauth');
@@ -150,4 +155,10 @@ test('provider forms keep nested panels, prices and secondary actions visible', 
     assert.deepEqual(clipped, [], `width: ${width}`);
     await checkNeutralChoices();
   }
+  const choices = page.locator('.ui-login-choice');
+  assert.deepEqual(await choices.allTextContents(), [i18n.login.codeLogin, i18n.login.browser]);
+  await choices.first().click();
+  assert.deepEqual(await page.evaluate(() => window.loginAnswer), ['method', 'copy_code']);
+  assert.ok(await page.getByText(i18n.login.googleDisclosure).isVisible());
+  assert.ok(await page.getByPlaceholder(i18n.login.pasteCode).isVisible());
 });

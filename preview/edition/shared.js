@@ -22,7 +22,7 @@ function decorateTools(nodes,details=[]) {
     status.dataset.status=part.status;
     status.replaceChildren(part.status==='running'?ui.createSpinner():ui.iconEl(symbols[part.status]));
     const file=part.args?.file;
-    head.replaceChildren(ui.iconEl('fileText'),el('span','tool-name',({read:'读取文件',search:'搜索',edit:'编辑文件',write:'写入文件'})[part.name]||part.name),
+    head.replaceChildren(ui.iconEl('fileText'),el('span','tool-name',({read:screenText.readFile,search:i18n.ui.search,edit:screenText.editFile,write:screenText.writeFile})[part.name]||part.name),
       el('span','tool-target',file||''),status,head.querySelector('.ui-details-chev'));
     if(file && part.name==='read' && Object.keys(part.args).length===1) {
       panel.querySelector('.ui-details-body').textContent=part.text;
@@ -52,7 +52,7 @@ function confirmAction(label,options){
   panel.prepend(symbol);
 }
 function discardChanges(title){
-  return new Promise(resolve=>confirmAction('放弃修改',{
+  return new Promise(resolve=>confirmAction(screenText.discard,{
     title,onConfirm:()=>resolve(true),onCancel:()=>resolve(false),
   }));
 }
