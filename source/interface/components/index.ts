@@ -1068,7 +1068,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
   };
 }
 
-export function createSelect<V extends string>(config: ChoiceOptions<V> & {disabled?: boolean}) {
+export function createSelect<V extends string>(config: ChoiceOptions<V> & {disabled?: boolean; fallbackLabel?: string}) {
   const { options, value, label = '', onChange, disabled = false } = config;
   let current = value;
   const trigger = el('button', 'ui-select-trigger');
@@ -1082,7 +1082,7 @@ export function createSelect<V extends string>(config: ChoiceOptions<V> & {disab
   trigger.append(text, caret);
   function sync() {
     const hit = options.find(opt => opt.value === current);
-    text.textContent = hit ? hit.label : '';
+    text.textContent = hit?.label ?? config.fallbackLabel ?? '';
     trigger.querySelector('.ui-provider-icon')?.remove();
     if (hit?.providerId) trigger.prepend(providerIcon(hit.providerId));
   }

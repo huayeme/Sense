@@ -815,6 +815,13 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { backgro
 @container catalog (min-width: 39rem) {
   .ui-model-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
   .ui-model-card, .ui-model-facts { row-gap: 0.375rem; }
+  @supports (grid-template-rows: subgrid) {
+    /* Share the heading, optional ID, capabilities, limits and prices within each row. */
+    .ui-model-card { grid-row: span 5; grid-template-rows: subgrid; align-items: start; }
+    .ui-model-capabilities { grid-row: 3; }
+    .ui-model-facts { grid-row: 4; }
+    .ui-model-facts + .ui-model-facts { grid-row: 5; }
+  }
   .ui-model-facts { column-gap: var(--sp-4); }
 }
 @container catalog (min-width: 59rem) {

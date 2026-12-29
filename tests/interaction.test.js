@@ -111,15 +111,27 @@ test('shared controls and global search are independent of the page and viewport
     assert.deepEqual(before, after);
     assert.deepEqual(menus[0], menus[1]);
     assert.deepEqual(menus[0].slice(1), [true, true, true]);
-    await page.evaluate(async mobile => {
+    const hints = await page.evaluate(async mobile => {
       const { createSettings } = await import('/interface/features/settings.js');
-      const { settingsModal } = createSettings({
-        app: document.getElementById('app'), mobile, actions: {},
+      const catalog = { status: 'ready', providers: [] };
+      const { settingsModal, composerModel } = createSettings({
+        app: document.getElementById('app'), mobile, catalog,
+        actions: { enabledModels: p => p.models.filter(m => m.enabled) },
         preferences: { profile: { displayName: 'User' }, appearance: { theme: 'light', tools: 'expanded' } },
         workspaces: { current: { name: 'Workspace' } },
       });
       settingsModal.open();
+      const hints = [composerModel().hint];
+      const provider = { connected: true, models: [] };
+      catalog.providers.push(provider);
+      hints.push(composerModel().hint);
+      provider.models.push({ enabled: false, selected: false });
+      hints.push(composerModel().hint);
+      provider.models[0].selected = true;
+      return [...hints, composerModel().hint];
     }, width < 860);
+    assert.deepEqual(hints, [i18n.errors.noModel, i18n.custom.noModels, i18n.errors.noEnabledModel,
+      i18n.errors.enabledModelsUnavailable]);
     const rail = page.locator('.ui-settings-nav');
     const items = rail.locator('.ui-nav-item');
     const labels = i18n.settings;

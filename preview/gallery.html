@@ -91,6 +91,7 @@ function watchLayout(root, inspect) {
 }
 
 
+const hasModelPrice = model => ['input','output','cacheRead','cacheWrite'].some(key => Number.isFinite(model.cost?.[key]));
 // Insert provider preview
 // Insert settings preview
 const params = new URLSearchParams(location.search);

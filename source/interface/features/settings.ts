@@ -3,7 +3,7 @@ import type { createWorkspaceView } from './workspace.ts';
 import type { Setting } from './settings-index.ts';
 import { i18n } from '../i18n/index.ts';
 import { applyTheme, encodeAvatar } from '../preferences.ts';
-import { providerSettings } from './providers.ts';
+import { isModelEnabled, providerSettings } from './providers.ts';
 import { unavailable } from '../unavailable.ts';
 import {
   createActionBar,
@@ -40,7 +40,7 @@ export function createSettings({
   app, mobile, workspaces, syncModel, preferences, actions, catalog,
   syncProfile, syncAppearance, confirmDiscardChanges, renderPrivacy, showHistory, confirmLogout,
 }: SettingsOptions) {
-  const { enabledModels } = actions;
+  const { enabledModels: availableModels } = actions;
   const { profile: profileState, appearance } = preferences;
   let avatarBusy = false;
 
@@ -110,7 +110,7 @@ export function createSettings({
 
   const modelGroups = () => catalog.providers.filter(p => p.connected).map(p => ({
     label: p.name,
-    items: enabledModels(p).map(m => ({
+    items: availableModels(p).map(m => ({
       value: p.id + '/' + m.id, providerId: p.id,
       levels: m.thinking ? THINKING_LEVEL_OPTIONS.filter(option => option.value !== 'auto' && m.levels.includes(option.value)) : [],
       label: m.name || m.id, ref: { provider: p.id, id: m.id },
@@ -120,8 +120,13 @@ export function createSettings({
     if (catalog.status === 'loading') return { loading: true, label: '' };
     if (catalog.status === 'error') return { label: i18n.custom.reload, hint: i18n.chat.catalogFailed };
     const groups = modelGroups();
-    if (!groups.length) return { label: i18n.chat.configureModel,
-      hint: catalog.providers.some(p => p.connected) ? i18n.errors.noEnabledModel : i18n.errors.noModel };
+    if (!groups.length) {
+      const connected = catalog.providers.filter(p => p.connected);
+      const hint = !connected.length ? i18n.errors.noModel
+        : connected.some(p => p.models.some(isModelEnabled)) ? i18n.errors.enabledModelsUnavailable
+        : connected.some(p => p.models.length) ? i18n.errors.noEnabledModel : i18n.custom.noModels;
+      return { label: i18n.chat.configureModel, hint };
+    }
     const selected = actions.resolveModel(selection);
     const choice = selected && groups.flatMap(group => group.items).find(item =>
       item.ref.provider === selected.provider && item.ref.id === selected.id);
@@ -312,7 +317,7 @@ export function createSettings({
         await loadCatalog();
       }
     }
-    const selectable = connectedProviders.filter(p => enabledModels(p).length);
+    const selectable = connectedProviders.filter(p => availableModels(p).length);
     if (!selectable.some(p => p.id === defaultModelState.provider)) {
       defaultModelState.provider = '';
       defaultModelState.model = '';
@@ -341,12 +346,10 @@ export function createSettings({
       modelRow?.remove();
       const provider = connectedProviders.find(p => p.id === defaultModelState.provider);
       if (!provider) return;
-      const providerModels = enabledModels(provider).map(m => ({ value: m.id, label: m.name || m.id }));
-      if (!providerModels.some(m => m.value === defaultModelState.model)) {
-        defaultModelState.model = providerModels[0]?.value || '';
-      }
+      const providerModels = availableModels(provider).map(m => ({ value: m.id, label: m.name || m.id }));
+      if (!defaultModelState.model) defaultModelState.model = providerModels[0]?.value || '';
       const defModel = createSelect({
-        value: defaultModelState.model,
+        value: defaultModelState.model, fallbackLabel: i18n.models.defaultUnavailable,
         disabled: catalog.readOnly || !providerModels.length,
         options: providerModels.length ? providerModels : [{ value: '', label: i18n.custom.noModels }],
         onChange(next) {

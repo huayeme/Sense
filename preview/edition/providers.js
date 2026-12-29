@@ -258,7 +258,8 @@ function providerPreview(page,background,getSelection) {
       setFilter('all');
       filterButton.focus({preventScroll:true});
     }});
-    const legend=box('model-legend',totals,activeFilter,caption(screenText.unitPrice+rateUnit));
+    const unit=caption(screenText.unitPrice+rateUnit);
+    const legend=box('model-legend',totals,activeFilter,unit);
     const list=box('model-list');
     details.append(toolbar,legend,list);
     touchTargets(toolbar);
@@ -284,7 +285,9 @@ function providerPreview(page,background,getSelection) {
       if (!result.length) {
         list.append(ui.createEmptyState({title:p.models.length ? i18n.providers.noMatches : i18n.providers.noModels}));
       }
-      for (const [index,m] of result.slice(0,listLimit).entries()) {
+      const visible = result.slice(0,listLimit);
+      unit.hidden = !visible.some(hasModelPrice);
+      for (const [index,m] of visible.entries()) {
         const enabled = !!m.enabled;
         function toggleModel(next){
           const apply = () => {
@@ -331,7 +334,7 @@ function providerPreview(page,background,getSelection) {
       features:capabilitiesFor(m),
       limits:[tokenLimit(catalogText.context,m.contextWindow),tokenLimit(i18n.models.maxOutput,m.maxTokens)],
       thinking:!m.thinking?screenText.noThinking:levels.length?levels.join(i18n.ui.listSeparator):catalogText.providerDefined,
-      rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key]??i18n.ui.missing)})),
+      rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost?.[key]??i18n.ui.missing)})),
     };
   }
   function metric({label,value,hint}){
@@ -375,6 +378,7 @@ function providerPreview(page,background,getSelection) {
       const summary=box('model-summary',metric({label:i18n.models.capabilities,value:features.map(key=>capabilityTypes[key][1]).join(i18n.ui.listSeparator)}),
         ...limits.map(item=>metric({...item,value:item.hint})),metric({label:i18n.chat.thinking,value:thinking}));
       const pricing=box('model-pricing',el('h4','t-heading',i18n.models.pricing),...rates.map(metric));
+      pricing.firstElementChild.hidden=!hasModelPrice(m);
       const actions=box('model-actions');
       const apply=change=>{close();change();refresh();};
       if(m.manual)actions.append(button(catalogText.editModel,{icon:'edit',variant:'ghost',onClick:()=>{close();editModel(p,m);}}));

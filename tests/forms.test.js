@@ -144,11 +144,15 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       connection: 'apikey', supports: ['apikey'], canAddModels: true, models: [
         { id: 'built-in', name: 'Built-in', image: true, thinking: true, contextWindow: 128000, maxTokens: 8192,
           enabled: true, cost: { input: 1.32, output: 3.96, cacheRead: 0.044, cacheWrite: 0 } },
-        { id: 'manual', name: 'LongName'.repeat(12), manual: true, enabled: false, contextWindow: 4096, maxTokens: 512 },
+        { id: 'manual', name: 'LongName'.repeat(12), manual: true, selected: true, enabled: false, contextWindow: 4096, maxTokens: 512 },
       ] };
     const actions = {
       logout: async () => { provider.connected = provider.removable = false; },
-      changeProvider: async ({ modelId, enabled }) => { provider.models.find(m => m.id === modelId).enabled = enabled; },
+      changeProvider: async ({ modelId, enabled }) => {
+        const model = provider.models.find(m => m.id === modelId);
+        model.selected = enabled;
+        model.enabled = enabled && !model.manual;
+      },
     };
     const modal = createNavigationModal({
       title: 'Settings', background: host, categories: [{ id: 'models', label: 'Models' }],
@@ -159,6 +163,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     });
     modal.open();
   });
+  assert.ok((await rows.first().innerText()).includes(i18n.providers.enabledCount(2, 2)));
   await rows.first().click();
   const cards = page.locator('.ui-model-card');
   assert.equal(await cards.count(), 2);
@@ -176,22 +181,42 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
     }, width <= 860);
     assert.ok(fits, `model layout at ${width}`);
   }
+  const unit = page.getByText(i18n.models.priceUnit, { exact: true });
+  const query = page.locator('.ui-model-catalog input[type=search]');
+  assert.ok(await unit.isVisible());
+  assert.ok(await cards.last().getByRole('switch').isChecked());
+  assert.ok(await cards.last().getByText(i18n.models.unavailable).isVisible());
+  assert.ok(await page.getByText(i18n.providers.enabledCount(2, 2), { exact: true }).last().isVisible());
+  await query.fill('manual');
+  assert.equal(await cards.count(), 1);
+  assert.ok(await unit.isHidden());
+  await query.fill('not-a-model');
+  assert.equal(await cards.count(), 0);
+  assert.ok(await unit.isHidden());
+  await query.fill('');
+  assert.ok(await unit.isVisible());
   // Vary the actual content width without changing the viewport or device mode.
   const grid = await page.locator('.ui-model-catalog').evaluate(panel => {
     const list = panel.querySelector('.ui-model-list');
     const results = [38, 39, 58, 59, 60].map(width => {
       panel.style.width = `${width}rem`;
-      return [list, ...list.querySelectorAll('.ui-model-facts')].map(node =>
-        getComputedStyle(node).gridTemplateColumns.split(' ').length);
+      const columns = node => getComputedStyle(node).gridTemplateColumns.split(' ').length;
+      const positions = [...list.children].map(card => [...card.querySelectorAll('.ui-model-capabilities, .ui-model-facts')]
+        .map(node => node.getBoundingClientRect().top));
+      return [columns(list), ...[...list.querySelectorAll('.ui-model-facts')].map(columns),
+        positions[0].every((y, i) => y === positions[1][i])];
     });
     panel.style.removeProperty('width');
     return results;
   });
-  assert.deepEqual(grid, [1, 2, 2, 3, 3].map(columns => [columns, 2, 2, 2, 2]));
+  assert.deepEqual(grid, [1, 2, 2, 3, 3].map(columns => [columns, 2, 2, 2, 2, columns > 1]));
   await cards.first().locator('h4').click();
   assert.equal(await page.locator('.ui-modal-subpage').count(), 1);
   await page.locator('.ui-search-filter').click();
   await page.locator('.ui-menu-item').filter({ hasText: i18n.providers.connectedModels }).click();
+  assert.equal(await cards.count(), 2);
+  await cards.last().locator('.ui-switch').click();
+  await cards.last().getByText(i18n.models.unavailable).waitFor({ state: 'hidden' });
   assert.equal(await cards.count(), 1);
   await cards.first().locator('.ui-switch').click();
   await page.locator('.ui-model-list .ui-empty').waitFor();

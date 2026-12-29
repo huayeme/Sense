@@ -107,6 +107,15 @@ function batchFields(container: HTMLElement) {
   };
 }
 
+// selected is the saved switch; enabled also requires runtime availability.
+export function isModelEnabled(model: Model) {
+  return model.selected ?? model.enabled;
+}
+
+function enabledCount(models: Model[]) {
+  return text.enabledCount(models.filter(isModelEnabled).length, models.length);
+}
+
 function formatTokens(tokens: number) {
   if (tokens >= 1_000_000) return modelsText.millions(Number((tokens / 1_000_000).toFixed(1)));
   if (tokens >= 1_000) return modelsText.thousands(Number((tokens / 1_000).toFixed(1)));
@@ -489,7 +498,8 @@ export function providerSettings(
         }
         const summary = el('div', 'ui-model-summary t-caption');
         const count = el('span');
-        summary.append(count, el('span', '', modelsText.priceUnit));
+        const unit = el('span', '', modelsText.priceUnit);
+        summary.append(count, unit);
         panel.append(connection, toolbar, summary, list);
         container.append(panel);
         if (p.custom) {
@@ -511,17 +521,18 @@ export function providerSettings(
           list.replaceChildren();
           const q = query.trim().toLowerCase();
           const matched = provider.models.filter(m => `${m.name} ${m.id}`.toLowerCase().includes(q) &&
-            (filter === 'all' || (filter === 'active' && m.enabled) || (filter === 'vision' && m.image) ||
+            (filter === 'all' || (filter === 'active' && isModelEnabled(m)) || (filter === 'vision' && m.image) ||
              (filter === 'reasoning' && m.thinking) || (filter === 'manual' && (m.manual || provider.custom))));
           const category = options.find(item => item.value === filter)!;
           filterButton.ariaPressed = String(filter !== 'all');
           filterButton.title = filterButton.ariaLabel = i18n.ui.withMeta(modelsText.filter, category.label);
-          count.textContent = filter === 'all' ? text.enabledCount(matched.filter(m => m.enabled).length, matched.length)
+          count.textContent = filter === 'all' ? enabledCount(matched)
             : i18n.ui.withMeta(category.label, String(matched.length));
+          unit.hidden = !matched.some(model => prices.some(([key]) => Number.isFinite(model.cost?.[key])));
           if (focusId && !matched.some(m => m.id === focusId)) search.input.focus({ preventScroll: true });
           if (!matched.length) return list.append(createEmptyState({ title: q || filter !== 'all' ? text.noMatches : text.noModels }));
           for (const model of matched) {
-            const checked = provider.connected && (model.selected ?? model.enabled);
+            const checked = isModelEnabled(model);
             const toggle = createSwitch({
               label: `${text.enabled} ${model.name}`, checked, disabled: catalog.readOnly || !provider.connected, async onChange(enabled) {
                 if (toggling) { toggle.input.checked = checked; return; }
@@ -548,6 +559,7 @@ export function providerSettings(
             if (model.thinking) capabilities.push({ icon: 'brain', label: i18n.settings.thinking });
             const states = [];
             if (catalog.defaultModel?.provider === id && catalog.defaultModel.id === model.id) states.push(modelsText.default);
+            if (checked && !model.enabled) states.push(modelsText.unavailable);
             if (model.manual && !provider.custom) states.push(text.manualModel);
             list.append(createModelCard({
               name: model.name, id: model.id, states, controls, capabilities,
@@ -582,7 +594,7 @@ export function providerSettings(
         const query = nameMatch ? '' : q;
         const methods = p.supports.map(method => methodLabel(p, method)).join(' / ');
         const detail = hits[0]?.name ?? (p.connected
-          ? text.enabledCount(p.models.filter(m => m.enabled).length, p.models.length)
+          ? enabledCount(p.models)
           : methods || (p.custom ? text.apiKey : text.noConnectionMethod));
         const row = createProviderLink(p.id, p.name, detail, () => {
           if (p.connected) openProvider(p.id, query);

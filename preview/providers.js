@@ -249,11 +249,12 @@ function providerPreview(page,background,getSelection) {
     const totals = caption(count(p));
     const activeFilter = button(filterNames[filter],{icon:'close',variant:'ghost',onClick:()=>setFilter('all')});
     const legend = box('provider-between model-legend',box('totals-slot',totals),box('filter-slot',activeFilter));
+    const unit = caption(rateUnit);
     const list = box('model-list');
     if (mobile) {
       list.classList.add('ledger-results');
       legend.classList.add('pv-ledger-meta');
-      legend.append(caption(rateUnit));
+      legend.append(unit);
     }
     details.append(toolbar,legend,list);
     function renderList(keepPosition=false) {
@@ -269,7 +270,9 @@ function providerPreview(page,background,getSelection) {
       if (!result.length) {
         list.append(ui.createEmptyState({title:p.models.length ? i18n.providers.noMatches : i18n.providers.noModels}));
       }
-      for (const m of result.slice(0,listLimit)) {
+      const visible = result.slice(0,listLimit);
+      unit.hidden = !visible.some(hasModelPrice);
+      for (const m of visible) {
         const enabled = !!m.enabled;
         const toggle = ui.createSwitch({label:catalogText.enable(m.name),checked:enabled,onChange:next=>{
           const apply = () => {
@@ -300,8 +303,8 @@ function providerPreview(page,background,getSelection) {
             if(m.id!==m.name) info.append(el('code','pv-phone-id',m.id));
             info.append(field(i18n.models.capabilities,abilities.join(i18n.ui.listSeparator)),
               field(context.label,context.hint),field(max.label,max.hint),field(i18n.chat.thinking,levels),
-              el('h3','t-section',i18n.models.pricing),
-              ...Object.entries(rateLabels).map(([key,label])=>field(label,String(m.cost[key] ?? i18n.ui.missing))));
+              ...(hasModelPrice(m) ? [el('h3','t-section',i18n.models.pricing)] : []),
+              ...Object.entries(rateLabels).map(([key,label])=>field(label,String(m.cost?.[key] ?? i18n.ui.missing))));
             const actions = box('pv-phone-actions');
             const apply = change => { change(); close(); changed(); renderList(true); };
             if (enabled) actions.append(
@@ -315,7 +318,7 @@ function providerPreview(page,background,getSelection) {
             name:m.name,toggle:toggle.root,open,features:capabilitiesFor(m).map(capabilityIcon),
             states:[m.manual && i18n.providers.manualModel,preferred===m && catalogText.defaultShort,selection().model===m && catalogText.current].filter(Boolean),
             limits:[context,tokenLimit(i18n.models.maxOutput,m.maxTokens)],
-            rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
+            rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost?.[key] ?? i18n.ui.missing)})),
           });
           item.dataset.modelId=m.id;
           list.append(item);
@@ -340,8 +343,8 @@ function providerPreview(page,background,getSelection) {
           title:m.name, identifier:m.id, badges, controls, actions,
           features:capabilitiesFor(m).map(key=>capabilityIcon(key)),
           limits:[tokenLimit(catalogText.context,m.contextWindow),tokenLimit(i18n.models.maxOutput,m.maxTokens)],
-          detail:{label:i18n.chat.thinking,value:levels}, unit:{label:catalogText.price,value:rateUnit},
-          rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost[key] ?? i18n.ui.missing)})),
+          detail:{label:i18n.chat.thinking,value:levels}, unit:hasModelPrice(m) ? {label:catalogText.price,value:rateUnit} : null,
+          rates:Object.entries(rateLabels).map(([key,label])=>({label,value:String(m.cost?.[key] ?? i18n.ui.missing)})),
         });
         record.dataset.modelId = m.id;
         list.append(record);

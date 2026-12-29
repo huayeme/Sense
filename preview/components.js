@@ -204,7 +204,7 @@ export function summaryCard({title, identifier, badges, controls, actions, featu
   card.append(
     box('pv-card-specs', box('pv-card-features', ...features), ...limits.map(item => fact('pv-card-limit', item))),
     fact('pv-card-detail', detail),
-    box('pv-card-footer', fact('pv-card-unit', unit), box('pv-card-rates', ...rates.map(item => fact('pv-card-rate', item)))),
+    box('pv-card-footer', ...(unit ? [fact('pv-card-unit', unit)] : []), box('pv-card-rates', ...rates.map(item => fact('pv-card-rate', item)))),
   );
   return box('pv-card-container', card);
 }
