@@ -279,7 +279,6 @@ function composer(mode) {
     archived:false, loading:mode === 'busy', waiting:mode === 'busy', blocked:mode === 'busy',
     running:mode === 'stop', compacting:false, canStop:true};
   const control = createComposer({dropTarget, attachments, empty:mode === 'empty',
-    mobile:document.documentElement.hasAttribute('data-mobile'),
     onDraft(text) { state.draft = text; },
     onSend() { state.running = true; control.update(state); },
     onStop() { state.running = false; control.update(state); },

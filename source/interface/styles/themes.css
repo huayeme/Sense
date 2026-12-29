@@ -197,8 +197,7 @@ html:root {
     background: var(--desk-wash);
     color: var(--desk-ink);
   }
-  & .sense-side-new .ui-btn { --interaction-rest: var(--bg-panel); border-color: var(--border); }
-  & .sense-side-new .ui-icon, & .ui-settings .ui-nav-item[aria-current="page"] .ui-icon { color: var(--desk-ink); }
+  & .ui-settings .ui-nav-item[aria-current="page"] .ui-icon { color: var(--desk-ink); }
   & .sense-msg-user > span { background: var(--bg-item-hover); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail { background: var(--bg-subtle); }
   &:not([data-mobile]) .ui-settings .ui-nav-item { --interaction-selected: var(--bg-panel); }

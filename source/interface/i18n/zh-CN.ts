@@ -286,7 +286,6 @@ export default {
     assistant: '助手',
     messages: '消息内容',
     global: '全局搜索',
-    chatPlaceholder: '搜索对话或消息',
     globalPlaceholder: '搜索对话、消息或设置',
   },
   settings: {

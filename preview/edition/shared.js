@@ -1,9 +1,6 @@
 // Keep drafts, caret, attachments and focus intact when the viewport changes.
 function editionComposer(options) {
-  const composer=createComposer({...options,mobile:false});
-  const input=composer.root.querySelector('.ui-message-input');
-  const handleKey=input.onkeydown;
-  input.onkeydown=event=>{ if (!compactScreen.matches) handleKey(event); };
+  const composer=createComposer(options);
   options.attachments.addButton.classList.add('attach-button');
   composer.root.querySelector('.ui-thinking-btn').prepend(ui.iconEl('brain','thinking-mark'));
   return composer;

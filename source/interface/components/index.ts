@@ -5,7 +5,7 @@ import { ICONS } from '../icons/index.ts';
 type Attachment = NonNullable<Turn['attachments']>[number];
 
 interface ButtonOptions {
-  variant?: 'primary' | 'danger' | 'destructive' | 'ghost'; icon?: string; disabled?: boolean; loading?: boolean;
+  variant?: 'primary' | 'danger' | 'destructive' | 'ghost' | 'new-chat' | 'secondary' | 'plain'; icon?: string; disabled?: boolean; loading?: boolean;
   type?: 'button' | 'submit' | 'reset'; onClick?: (event: MouseEvent) => void;
   popup?: 'listbox' | 'dialog';
 }
@@ -148,8 +148,8 @@ export function providerIcon(id: string, className = '') {
 }
 
 export function createButton(label: string, config?: ButtonOptions) {
-  const { variant, ...options } = config ?? {};
-  return makeButton(label, variant ? `ui-btn ${variant}` : 'ui-btn', options);
+  const { variant = 'secondary', ...options } = config ?? {};
+  return makeButton(label, `ui-btn ${variant}`, options);
 }
 
 export function createAccessSubmit(label: string) {
@@ -163,19 +163,31 @@ function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 
   btn.type = type;
   setPopup(btn, popup);
 
-  function renderContent(isLoading: boolean) {
-    btn.replaceChildren();
-    if (isLoading) btn.append(createSpinner());
-    else if (icon) btn.append(iconEl(icon));
-    if (caption.textContent) btn.append(caption);
-    btn.dataset.loading = isLoading ? 'true' : 'false';
-    btn.disabled = disabled || isLoading;
+  if (icon) btn.append(iconEl(icon));
+  if (label) btn.append(caption);
+  btn.disabled = disabled;
+  let spinner: HTMLElement | undefined;
+  let wasDisabled = disabled;
+  function setLoading(busy: boolean) {
+    if (busy === !!spinner) return;
+    if (busy) {
+      wasDisabled = btn.disabled;
+      spinner = createSpinner();
+      btn.append(spinner);
+      btn.setAttribute('aria-busy', 'true');
+    } else {
+      spinner?.remove();
+      spinner = undefined;
+      btn.removeAttribute('aria-busy');
+    }
+    btn.dataset.loading = String(busy);
+    btn.disabled = busy || wasDisabled;
   }
 
-  renderContent(loading);
+  setLoading(loading);
   if (onClick) btn.onclick = onClick;
   return Object.assign(btn, {
-    setLoading: renderContent,
+    setLoading,
     setLabel(next: string) { caption.textContent = next; },
   });
 }
@@ -398,7 +410,7 @@ export function createPageControl(label: string, onClick: () => void) {
 export function createTimelinePlaceholder(loading: boolean, retry: () => void) {
   if (!loading) {
     const root = el('div', 'ui-timeline-failure');
-    root.append(createStatus(i18n.chat.loadFailed), createButton(i18n.chat.retry, { onClick: retry }));
+    root.append(createStatus(i18n.chat.loadFailed), createButton(i18n.chat.retry, { variant: 'plain', onClick: retry }));
     return root;
   }
   const root = el('div', 'ui-timeline-skeleton');
@@ -420,7 +432,7 @@ export function createInlineEditor({ label, text, onSave, onClose }: {
   input.ariaLabel = label;
   input.rows = 3;
   input.value = text;
-  const cancel = createButton(i18n.chat.cancel, { onClick: onClose });
+  const cancel = createButton(i18n.chat.cancel, { variant: 'plain', onClick: onClose });
   const send = createButton(i18n.chat.send, { variant: 'primary', disabled: true,
     onClick: () => onSave(input.value.trim()) });
   input.oninput = () => { send.disabled = !input.value.trim() || input.value.trim() === text; };
@@ -730,7 +742,7 @@ export function createLoginStage(id: string, name: string) {
 }
 
 export function createLoginChoice(icon: string, label: string, onClick: () => void) {
-  const button = createButton(label, { icon, onClick });
+  const button = createButton(label, { variant: 'plain', icon, onClick });
   button.classList.add('ui-login-choice');
   button.append(iconEl('chevronRight'));
   return button;
@@ -847,12 +859,10 @@ function bindMenuEvents() {
   }, true);
 }
 
-const MENU_MAX_WIDTH_RATIO = 1.6;
-
 export function openPopoverMenu<T extends MenuItem>(config: {
   trigger: HTMLElement; groups: {items: T[]; label?: string; dividerBefore?: boolean}[]; value?: string;
   // Keep horizontal alignment on the trigger while clearing a larger control vertically.
-  verticalAnchor?: HTMLElement;
+  verticalAnchor?: HTMLElement; alignItems?: 'center';
   searchable?: boolean; searchPlaceholder?: string; above?: boolean; onSelect(item: T): void;
 }) {
   const mobile = isMobile();
@@ -862,16 +872,12 @@ export function openPopoverMenu<T extends MenuItem>(config: {
   closeMenu();
   const menu = el('div', 'ui-menu');
   menu.setAttribute('role', 'listbox');
-  if (trigger.classList.contains('ui-thinking-btn')) menu.classList.add('ui-thinking-menu');
+  if (config.alignItems) menu.dataset.align = config.alignItems;
   let query = '';
   let optionBtns: HTMLButtonElement[] = [];
   let activeIndex = -1;
 
   const listEl = el('div', 'ui-menu-list');
-  const type = getComputedStyle(trigger);
-  for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'] as const) {
-    listEl.style[key] = type[key];
-  }
 
   function revealOption() {
     const option = optionBtns[activeIndex];
@@ -905,8 +911,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
     const viewport = window.visualViewport;
     const start = (viewport?.offsetLeft ?? 0) + margin;
     const available = Math.max(0, (viewport?.width ?? window.innerWidth) - 2 * margin);
-    const limit = trigger.classList.contains('ui-icon-btn') ? available : Math.min(available, rect.width * MENU_MAX_WIDTH_RATIO);
-    menu.style.width = `${Math.min(limit, Math.max(rect.width, contentWidth))}px`;
+    menu.style.width = `${Math.min(available, contentWidth)}px`;
     const width = menu.getBoundingClientRect().width;
     const centered = rect.left + (rect.width - width) / 2;
     menu.style.left = `${Math.max(start, Math.min(centered, start + available - width))}px`;
@@ -1568,7 +1573,7 @@ export function openConfirmDialog({ title, description = '', tone = 'danger', on
   }
   const overlay = createOverlay(dialog, () => dismiss());
   const actions = el('div', 'ui-dialog-actions');
-  const cancel = createButton(i18n.chat.cancel, { onClick: () => dismiss() });
+  const cancel = createButton(i18n.chat.cancel, { variant: 'plain', onClick: () => dismiss() });
   const confirm = createButton(i18n.ui.confirm, { variant: tone, onClick: () => dismiss(true) });
   actions.append(cancel, confirm);
   dialog.append(actions);

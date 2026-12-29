@@ -63,7 +63,6 @@ html:root .ui-settings {
       & .ui-row { padding-block: 12px; min-height: 54px; }
       & .ui-avatar { width: 76px; height: 76px; font-size: 28px; font-weight: 500; }
       & .ui-row-control:has(.ui-avatar) { width: min(60%, 16rem); gap: 12px; }
-      & .ui-row-control > .ui-btn { width: auto; min-width: 64px; }
       & .ui-row-compact .ui-row-control { width: min(60%, 16rem); }
       & .ui-input:not(:focus) { border-color: transparent; }
     }

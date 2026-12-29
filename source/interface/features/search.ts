@@ -38,7 +38,7 @@ export function mountSearch({
       const turns = s.turns ?? [];
       const detail = s.detail ?? turns.at(-1)?.question ?? '';
       return { ...s, title: s.title ?? '', idx, turns, detail };
-    }).filter(s => !mobile || !s.archived);
+    });
     const titleHits: Hit[] = [];
     const msgHits: Hit[] = [];
     for (const s of sessions) {
@@ -58,7 +58,7 @@ export function mountSearch({
       }
     }
 
-    const settingHits = mobile ? [] : searchableSettings
+    const settingHits = searchableSettings
       .filter(s => matchText(s.title))
       .slice(0, 6)
       .map(s => ({ type: 'setting' as const, ...s, icon: settingIcons[s.catId] }));
@@ -95,7 +95,6 @@ export function mountSearch({
   const triggerGlobalSearch = () => {
     openGlobalSearchDialog({
       title: i18n.search.global,
-      placeholder: mobile ? i18n.search.chatPlaceholder : i18n.search.globalPlaceholder,
       search: runGlobalSearch,
       onSelect: handleGlobalSearchSelect,
     });

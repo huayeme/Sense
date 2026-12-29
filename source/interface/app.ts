@@ -70,7 +70,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   syncWorkspaceName();
   const sideHead = createTopbar([workspaceName], [collapseSideBtn], 'sidebar');
 
-  const newBtn = createButton(i18n.chat.create, { icon: 'newChat', onClick: startBlankChat });
+  const newBtn = createButton(i18n.chat.create, { variant: 'new-chat', icon: 'newChat', onClick: startBlankChat });
   const newAction = el('div', 'sense-side-new');
   newAction.append(newBtn);
   function startBlankChat() {
@@ -249,7 +249,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const chatTitle = el('span', 't-heading', i18n.chat.newTitle);
 
   const globalSearchBtn = createIconButton('search', {
-    label: mobile ? i18n.chat.search : i18n.chat.shortcut,
+    label: mobile ? i18n.search.global : i18n.chat.shortcut,
     onClick: () => triggerGlobalSearch(), popup: 'dialog', shortcut: 'Control+K Meta+K',
   });
   const chatTop = createTopbar([expandSideBtn, chatTitle], [globalSearchBtn], 'chat');
@@ -374,7 +374,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     }
     type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
     const composer = createComposer<ModelChoice, {value: Thinking; label: string}>({
-      dropTarget: pane, attachments, mobile: !!mobile, empty: draft,
+      dropTarget: pane, attachments, empty: draft,
       onDraft: text => actions.draft(item, text),
       onSend: (text, files) => { void sendMessage(item, text, files); },
       onStop: () => { void stopReply(item); },

@@ -338,7 +338,7 @@ function initViewer(root: HTMLElement) {
   viewer.id = 'image-view';
   viewer.ariaLabel = labels.viewer;
   const toolbar = el('div', 'ui-media-tools ui-media-surface');
-  const zoom = createButton('');
+  const zoom = createButton('', { variant: 'plain' });
   zoom.setAttribute('aria-pressed', 'false');
   const close = createIconButton('close', { label: i18n.ui.closeImage });
   close.autofocus = true;

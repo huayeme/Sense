@@ -26,7 +26,6 @@
   --w-setting-long: 35.5rem;
   --w-count: 6rem;
   --search-inset: var(--sp-2);
-  --w-button: 4rem;
   --gap-actions: var(--sp-4);
   --pad-panel-x: var(--sp-6);
   --h-session:2.5rem;
@@ -156,8 +155,7 @@ html[data-mobile] :is(.ui-field-label, .ui-row:has(.ui-input,.ui-textarea) .ui-r
 .markdown, .ui-message-input { line-height: var(--lh-heading); }
 .markdown :is(pre, code), code, pre { font-size: var(--fs-mono); line-height: var(--lh-body); }
 .ui-topbar-sidebar { padding-inline-end:var(--sp-1); }
-.ui-btn { min-width:min(100%, var(--w-button)); height:auto; min-height:var(--h-md); padding-block:var(--sp-1); }
-.ui-btn-label { white-space:normal; overflow-wrap:anywhere; text-wrap:balance; }
+.ui-btn-label { text-wrap:balance; }
 .ui-access-submit { font-weight: var(--fw-medium); --ring: inherit; }
 .ui-access-submit:enabled:not(:focus-visible) { box-shadow: none; }
 .ui-segmented { min-width:0; max-width:100%; height:var(--h-md); padding:var(--sp-half); }
@@ -165,11 +163,6 @@ html[data-mobile] :is(.ui-field-label, .ui-row:has(.ui-input,.ui-textarea) .ui-r
 .ui-select-trigger .ui-select-caret { flex:none; }
 .ui-select-trigger:enabled:active { background:var(--bg-item-pressed); }
 .ui-segmented > button { border-radius: calc(var(--r-control) - 2px); }
-.ui-btn:is(.primary, .ui-access-submit, .danger)[data-loading="true"] { opacity: 1; }
-.ui-btn[data-loading="true"] .ui-btn-label { opacity: 0; }
-.ui-btn[data-loading="true"] .ui-spinner { position: absolute; inset: 0; margin: auto; }
-.ui-btn[data-loading="true"][data-leading]::before,
-.ui-btn[data-loading="true"][data-trailing]::after { content: ''; flex: none; width: var(--icon-size); }
 .ui-spinner { border-width: 2px; }
 /* Inputs created on a phone keep their label wrapper after resizing to desktop. */
 :is(.ui-search,.ui-input-wrap) > .ui-input-target { display:flex; flex:1; min-width:0; }
@@ -408,7 +401,7 @@ html[data-mobile] .pv-embedded {
   .pv-drilldown[aria-current="true"] { --interaction-selected:var(--interaction-rest, transparent); }
 }
 @container workspace (max-width:340px) {
-  .pv-optional-icon .ui-icon, .pv-optional-icon[data-leading]::before { display:none; }
+  .pv-optional-icon .ui-icon { display:none; }
 }
 
 /* Full-width choice variant of the standard button. */

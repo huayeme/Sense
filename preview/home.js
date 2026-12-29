@@ -170,7 +170,7 @@ function renderChat() {
   body.classList.toggle('empty-mode',empty);
   body.replaceChildren(); foot.replaceChildren(); foot.hidden=empty;
   attachments=ui.createAttachmentBar({above:true,files:active.files});
-  composer=createComposer({dropTarget:pane,attachments,mobile:compact.matches,empty,
+  composer=createComposer({dropTarget:pane,attachments,empty,
     onDraft:text=>{active.draft=text;},onSend:send,onStop(){},onConfigureModel:settings,onUnavailable:ui.showToast});
   quote=composerQuote(composer,active.quote,()=>{active.quote='';});
   bindChoices();

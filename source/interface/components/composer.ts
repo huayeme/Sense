@@ -7,13 +7,22 @@ type Group<T> = { label?: string; items: T[] };
 interface ComposerOptions {
   dropTarget: HTMLElement;
   attachments: ReturnType<typeof createAttachmentBar<File>>;
-  mobile: boolean;
   empty: boolean;
   onDraft(text: string): void;
   onSend(text: string, files: File[]): void;
   onStop(): void;
   onConfigureModel(): void;
   onUnavailable(message: string): void;
+}
+
+// A layout breakpoint says nothing about the keyboard. Preserve native editing
+// for IME events, visible software keyboards and unidentified Enter events.
+function isSendKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.key !== 'Enter') return false;
+  if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (event.code !== 'Enter' && event.code !== 'NumpadEnter') return false;
+  const { virtualKeyboard } = navigator as Navigator & { virtualKeyboard?: { boundingRect: DOMRectReadOnly } };
+  return !virtualKeyboard?.boundingRect.height;
 }
 
 function modelChoice(kind: 'model' | 'thinking') {
@@ -40,7 +49,7 @@ function composerSkeleton() {
 }
 
 export function createComposer<M extends Choice, T extends Choice>({
-  dropTarget, attachments, mobile, empty, onDraft, onSend, onStop, onConfigureModel, onUnavailable,
+  dropTarget, attachments, empty, onDraft, onSend, onStop, onConfigureModel, onUnavailable,
 }: ComposerOptions) {
   const root = el('div', 'ui-message-field ui-composer');
   root.toggleAttribute('data-empty', empty);
@@ -74,9 +83,9 @@ export function createComposer<M extends Choice, T extends Choice>({
 
   input.oninput = () => { onDraft(input.value); syncSend(); };
   input.onkeydown = event => {
-    if (mobile || event.key !== 'Enter' || event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!isSendKey(event)) return;
     event.preventDefault();
-    if (running) return;
+    if (event.repeat || running) return;
     if (!selectedModel && input.value.trim() && hint) return onUnavailable(hint);
     send.click();
   };
@@ -137,7 +146,7 @@ export function createComposer<M extends Choice, T extends Choice>({
     thinking.badge.hidden = !unconfigured;
     thinking.label.textContent = current.label;
     thinking.button.onclick = () => openPopoverMenu({
-      trigger: thinking.button, verticalAnchor: root, above: true, value: current.value, groups: [{ items }], onSelect: onChange,
+      trigger: thinking.button, alignItems: 'center', verticalAnchor: root, above: true, value: current.value, groups: [{ items }], onSelect: onChange,
     });
   }
 

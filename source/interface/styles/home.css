@@ -1,13 +1,6 @@
 html:root .sense-side {
   --r-control: 10px;
   border-right: 0;
-  & .sense-side-new .ui-btn {
-    min-height: 42px;
-    height: auto;
-    justify-content: start;
-    gap: 12px;
-    box-shadow: var(--desk-shadow);
-  }
   & .sense-side-list { gap: 2px; margin-block: 0 12px; }
   & .sense-side-group {
     flex: none;
@@ -53,7 +46,6 @@ html:root .sense-side {
   }
 }
 html:root[data-mobile] .sense-side {
-  & .sense-side-new .ui-btn { min-height: 44px; }
   & .ui-session-row { min-height: 48px; padding-block: 2px; gap: 8px; }
   & .ui-session-title { font-size: 15px; line-height: 24px; }
 }

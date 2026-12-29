@@ -10,25 +10,8 @@ export function box(style, ...children) {
   return node;
 }
 
-// Keep the accessible name and both icon slots while the base button shows its spinner.
-function withBusyState(btn, leading, trailing) {
-  const render = btn.setLoading;
-  if (leading) btn.dataset.leading = '';
-  if (trailing) btn.dataset.trailing = '';
-  btn.setLoading = loading => {
-    render(loading);
-    if (loading) btn.setAttribute('aria-busy', 'true');
-    else {
-      btn.removeAttribute('aria-busy');
-      if (trailing) btn.append(ui.iconEl(trailing, 'pv-trailing'));
-    }
-  };
-  if (trailing || btn.dataset.loading === 'true') btn.setLoading(btn.dataset.loading === 'true');
-  return btn;
-}
-
 export function button(label, {compactIcon, ...options} = {}) {
-  const btn = withBusyState(ui.createButton(label, options), options.icon);
+  const btn = ui.createButton(label, {...options, variant: options.variant ?? 'plain'});
   if (compactIcon) btn.classList.add('pv-optional-icon');
   return btn;
 }
@@ -48,13 +31,14 @@ export function filteredSearch(search, filter) {
 }
 
 export function accessSubmit(label) {
-  return withBusyState(ui.createAccessSubmit(label));
+  return ui.createAccessSubmit(label);
 }
 
 export function choiceButton(icon, label, onClick) {
-  const btn = ui.createButton(label, {icon, onClick});
+  const btn = ui.createButton(label, {variant:'plain',icon, onClick});
   btn.classList.add('pv-choice');
-  return withBusyState(btn, icon, 'chevronRight');
+  btn.append(ui.iconEl('chevronRight', 'pv-trailing'));
+  return btn;
 }
 
 export function dot(tone = '') {

@@ -14,7 +14,7 @@ function panel(app: HTMLElement) {
 }
 
 export function showRetry(app: HTMLElement) {
-  panel(app).append(el('p', 't-body', text.failed), createButton(text.retry, { onClick: () => location.reload() }));
+  panel(app).append(el('p', 't-body', text.failed), createButton(text.retry, { variant: 'plain', onClick: () => location.reload() }));
 }
 
 export function showAccess(app: HTMLElement, setup: boolean, authenticate: Authenticate) {
