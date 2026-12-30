@@ -26,19 +26,23 @@ export function createPrompts(database: DatabaseSync, workspace: string, hasChat
     return row ? { enabled: !!row.enabled, body: String(row.body) } : { enabled: true, body: '' };
   }
 
-  function active(dir: string, id: string) {
-    const prompt = get(dir, id);
+  function active(dir: string, id: string, prompt = get(dir, id)) {
     return prompt.enabled && prompt.body.trim() ? prompt.body : '';
   }
 
+  function preview(id: string, initial?: Prompt) {
+    return { system: active('', ''), project: active(workspace, ''), session: active(workspace, id, initial) };
+  }
+
   return {
+    preview,
     inherit(source: string, target: string) {
       const prompt = get(workspace, source);
       write.run(workspace, target, Number(prompt.enabled), prompt.body);
     },
     forSend(id: string, initial?: Prompt) {
       if (initial) write.run(workspace, id, Number(initial.enabled), initial.body);
-      return { system: active('', ''), project: active(workspace, ''), session: active(workspace, id) };
+      return preview(id, initial);
     },
     async handle(req: IncomingMessage, res: ServerResponse, params: URLSearchParams) {
       const scope = params.get('scope');

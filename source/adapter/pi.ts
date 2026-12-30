@@ -1,7 +1,8 @@
-import type { AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
+import type { BeforeAgentStartEvent, ContextEvent, ExtensionContext, InputEvent, AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
 import { historyPage } from './history-page.ts';
-import { sessionSkills, SkillLoader } from './skill-runtime.ts';
+import { sessionSkills } from './skill-session.ts';
+import { skillRuntime, SkillLoader } from './skill-runtime.ts';
 import { sessionResources } from './skill-sources.ts';
 import { inputEntry, originalInput, originalText, type OriginalInput } from './skill-message.ts';
 import { i18n } from './i18n.ts';
@@ -141,48 +142,62 @@ export class ProviderAuthError extends Error {}
 export class ModelUnavailable extends Error {}
 
 async function connect(cwd: string, manager: Manager) {
-  const resources = await sessionResources(cwd);
+  const resources = await sessionResources(cwd).catch(() => undefined);
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
-  const skills = sessionSkills(cwd);
-  const resourceLoader: SkillLoader = new SkillLoader({
-    cwd, agentDir, settingsManager: resources,
-    // SkillLoader exposes only the checked per-turn snapshot to Pi.
-    noSkills: true,
-    noContextFiles: true,
-    systemPrompt: '',
-    appendSystemPrompt: [],
+  const skills = skillRuntime();
+  function input(event: InputEvent) { return skills.input(event.text); }
+  function context(event: ContextEvent, ctx: ExtensionContext) {
+    if (ctx.model?.input.includes('image')) return;
+    for (const message of event.messages) {
+      if (message.role === 'user' && Array.isArray(message.content)) {
+        message.content = message.content.filter(part => part.type !== 'image');
+      }
+    }
+  }
+  function beforeStart(event: BeforeAgentStartEvent) {
+    if (!instructions) return;
+    if (event.messageType === 'user') skills.beforeStart(event.prompt);
+    const { systemPromptOptions } = event;
+    systemPromptOptions.skills = resourceLoader.getSkills().skills;
+    if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
+    const extra = [instructions.project, instructions.session].filter(Boolean);
+    if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
+  }
+  const resourceLoader = new SkillLoader({
+    cwd, agentDir, settingsManager: resources ?? sdk.SettingsManager.inMemory({}, { projectTrusted: false }),
+    noSkills: true, noContextFiles: true, systemPrompt: '', appendSystemPrompt: [],
     extensionFactories: [pi => {
-      pi.on('input', event => skills.input(event.text));
-      pi.on('context', (event, ctx) => {
-        if (ctx.model?.input.includes('image')) return;
-        for (const message of event.messages) {
-          if (message.role === 'user' && Array.isArray(message.content)) {
-            message.content = message.content.filter(part => part.type !== 'image');
-          }
-        }
-      });
-      pi.on('before_agent_start', event => {
-        if (!instructions) return;
-        if (event.messageType === 'user') skills.beforeStart(event.prompt);
-        const { systemPromptOptions } = event;
-        systemPromptOptions.skills = resourceLoader.active;
-        if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
-        const extra = [instructions.project, instructions.session].filter(Boolean);
-        if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
-      });
+      pi.on('input', input);
+      pi.on('context', context);
+      pi.on('before_agent_start', beforeStart);
     }],
   });
-  await resourceLoader.reload();
+  if (resources) await resourceLoader.reload();
+  else {
+    // Even noSkills triggers Pi's implicit filesystem scan. In isolation mode start
+    // with an empty loader and install only Sense's own hooks, without discovery.
+    const path = '<inline:sense>';
+    const hooks: import('@earendil-works/pi-coding-agent').Extension = {
+      path, resolvedPath: path, sourceInfo: sdk.createSyntheticSourceInfo(path, { source: 'inline' }),
+      tools: new Map(), commands: new Map(), messageRenderers: new Map(), flags: new Map(), shortcuts: new Map(), handlers: new Map(),
+    };
+    hooks.handlers.set('input', [async event => input(event as InputEvent)]);
+    hooks.handlers.set('context', [async (event, ctx) => context(event as ContextEvent, ctx as ExtensionContext)]);
+    hooks.handlers.set('before_agent_start', [async event => beforeStart(event as BeforeAgentStartEvent)]);
+    resourceLoader.getExtensions().extensions.push(hooks);
+  }
   settingsManager.applyOverrides({ images: { autoResize: false } });
   let revision = catalogRevision;
   const { session } = await createAgentSession({ cwd, agentDir, sessionManager: manager, settingsManager, resourceLoader });
+  const scope = await sessionSkills(cwd, session);
   const saved = manager.getBranch().findLast(entry => entry.type === 'custom' && entry.customType === thinkingEntry);
   let thinking: Thinking = saved?.type === 'custom' ? (saved.data as Thinking) ?? 'auto' : 'auto';
   let run: 'sending' | 'stopping' | null = null;
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
+    skills: scope.catalog,
     async branch(turn: string, title: string) {
       // createBranchedSession changes its manager's identity. Never run it on the live manager.
       const path = manager.getSessionFile();
@@ -212,12 +227,12 @@ async function connect(cwd: string, manager: Manager) {
       return options ? historyPage(branch, options, entries => messages(entries, this.busy)) : messages(branch, this.busy);
     },
     async send(text: string, onDelta: (text: string) => void, selection: ModelRef | null, prompts: ChatInstructions,
-      files: Upload[], level: Thinking | undefined, onActivity: (event: Activity) => void): ReturnType<Chat['send']> {
+      files: Upload[], level: Thinking | undefined, onActivity: (event: Activity) => void, onAccepted?: () => void): ReturnType<Chat['send']> {
       instructions = prompts;
       run = 'sending';
       let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined, earlyAbort: Promise<boolean> | undefined;
       try {
-        const prepared = await skills.prepare(session, resourceLoader, text);
+        const prepared = await skills.prepare(session, resourceLoader, scope, text);
         const refresh = revision !== catalogRevision;
         if (refresh) {
           const next = catalogRevision;
@@ -280,17 +295,26 @@ async function connect(cwd: string, manager: Manager) {
             if (update) onActivity(update);
           }
         });
+        let admissionError: unknown;
         await session.prompt(input, {
           images: images.length ? images : undefined,
           expandPromptTemplates: prepared.explicit || !files.length,
           preflightResult(result) {
             skills.preflight(result);
-            if (result === 'started' && run === 'stopping') {
+            if (result !== 'started') return;
+            // Pi calls this after expansion and auth. Throwing inside this callback
+            // would leave its run active forever; abort and propagate after settling.
+            try {
+              if (prepared.explicit && !skills.acceptsMessage()) skills.assertDelivered(false, false);
+              onAccepted?.();
+            } catch (error) { admissionError = error; }
+            if (admissionError || run === 'stopping') {
               earlyAbort = session.abort().then(() => true, () => false);
             }
           },
         });
         if (earlyAbort && !(await earlyAbort)) throw new Error(i18n.errors.abortFailed);
+        if (admissionError) throw admissionError;
         if (rejected) throw new ProviderAuthError();
         if (reason === 'error') throw new Error(i18n.errors.generationFailed);
         if (stopping() || reason === 'aborted') return 'stopped';
@@ -299,6 +323,8 @@ async function connect(cwd: string, manager: Manager) {
       } finally {
         instructions = undefined;
         skills.finish();
+        resourceLoader.active = [];
+        scope.end();
         run = null;
         unsubscribe?.();
       }
@@ -308,7 +334,7 @@ async function connect(cwd: string, manager: Manager) {
       if (!session.isIdle) await session.abort();
     },
     close() {
-      skills.close();
+      scope.close();
       session.dispose();
       return session.modelRuntime.dispose();
     },

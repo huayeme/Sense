@@ -41,12 +41,13 @@ export interface Chat {
   readonly id: string;
   readonly busy: boolean;
   readonly thinking: Thinking;
+  skills(): Promise<SkillCatalog>;
   rename(title: string): Promise<void>;
   branch(turn: string, title: string): Promise<Chat>;
   readonly model: ModelRef | null;
   history(): ChatMessage[];
   history(query: HistoryQuery): HistoryPage | null;
-  send(text: string, onDelta?: (text: string) => void, model?: ModelRef | null, instructions?: ChatInstructions, files?: (Attachment & { path: string })[], level?: Thinking, onActivity?: (event: Activity) => void): Promise<'done' | 'stopped' | 'truncated'>;
+  send(text: string, onDelta?: (text: string) => void, model?: ModelRef | null, instructions?: ChatInstructions, files?: (Attachment & { path: string })[], level?: Thinking, onActivity?: (event: Activity) => void, onAccepted?: () => void): Promise<'done' | 'stopped' | 'truncated'>;
   stop(): Promise<void>;
   close(): Promise<void>;
 }
@@ -105,6 +106,7 @@ export class ChatError extends Error {
 async function invoke<T>(operation: ChatOperation, action: () => Promise<T> | T): Promise<T> {
   try { return await action(); }
   catch (error) {
+    if (error instanceof ChatError) throw error;
     if (error instanceof SkillError) throw new ChatError(error.code, operation);
     if (error instanceof engine.InvalidThinkingLevel) throw new ChatError('INVALID_INPUT', operation);
     if (error instanceof engine.ProviderAuthError) throw new ChatError('PROVIDER_AUTH', operation);
@@ -176,6 +178,10 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     get thinking() { check('history'); return instance.thinking; },
     get busy() { return !closed && instance.busy; },
     history,
+    async skills() {
+      check('skills');
+      return invoke('skills', () => instance.skills());
+    },
     async branch(turn, title) {
       check('create');
       if (instance.busy) throw new ChatError('BUSY', 'create');
@@ -194,14 +200,14 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
       }
       await invoke('history', () => instance.rename(title.trim()));
     },
-    async send(text, onDelta = () => {}, model = null, instructions = {}, files = [], level, onActivity = () => {}) {
+    async send(text, onDelta = () => {}, model = null, instructions = {}, files = [], level, onActivity = () => {}, onAccepted) {
       check('send');
       if (instance.busy) throw new ChatError('BUSY', 'send');
       if (!instructions || typeof instructions !== 'object' || Array.isArray(instructions) ||
           Object.entries(instructions).some(([name, value]) => !['system', 'project', 'session'].includes(name) || typeof value !== 'string')) {
         throw new ChatError('INVALID_INPUT', 'send');
       }
-      if (typeof onActivity !== 'function' || (level !== undefined && !validThinking(level))) throw new ChatError('INVALID_INPUT', 'send');
+      if ((onAccepted !== undefined && typeof onAccepted !== 'function') || typeof onActivity !== 'function' || (level !== undefined && !validThinking(level))) throw new ChatError('INVALID_INPUT', 'send');
       if (!Array.isArray(files) || files.some(file => !file || typeof file.path !== 'string' || !isAbsolute(file.path))) {
         throw new ChatError('INVALID_INPUT', 'send');
       }
@@ -212,7 +218,7 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
         try { onDelta(delta); } catch { onDelta = () => {}; }
       }, model, instructions, files, level, event => {
         try { onActivity(event); } catch { onActivity = () => {}; }
-      }));
+      }, onAccepted));
     },
     async stop() {
       check('stop');
@@ -249,6 +255,11 @@ export async function checkModel(model?: ModelRef | null) {
 export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
   return invoke('skills', () => skills.getSkillCatalog(cwd));
+}
+
+export async function refreshSkills(path: string): Promise<SkillCatalog> {
+  const cwd = await directory(path, 'skills');
+  return invoke('skills', () => skills.getSkillCatalog(cwd, true));
 }
 
 function validSkillKey(value: unknown) {

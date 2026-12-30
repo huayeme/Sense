@@ -1,13 +1,14 @@
 import type { AgentSession, Skill } from '@earendil-works/pi-coding-agent';
 import { agentRuntime } from './runtime.ts';
-import { registerPaths, skillBody, type ExtensionPaths, type SkillDetail } from './skill-catalog.ts';
+import { skillBody, type SkillDetail } from './skill-catalog.ts';
 import { SkillError } from './skill-sources.ts';
+import type { sessionSkills } from './skill-session.ts';
 import { readSkills } from './skill-config.ts';
 
 const { sdk } = await agentRuntime();
 
-export async function getSkillCatalog(cwd: string) {
-  return (await readSkills(cwd)).catalog;
+export async function getSkillCatalog(cwd: string, refresh = false) {
+  return structuredClone((await readSkills(cwd, refresh)).catalog);
 }
 
 export async function getSkill(cwd: string, id: string): Promise<SkillDetail> {
@@ -20,7 +21,7 @@ export async function getSkill(cwd: string, id: string): Promise<SkillDetail> {
 // The command list, Pi's native expander and the model must see the same per-turn snapshot.
 export class SkillLoader extends sdk.DefaultResourceLoader {
   active: Skill[] = [];
-  override getSkills() { return { skills: this.active, diagnostics: [] }; }
+  override getSkills() { return { skills: structuredClone(this.active), diagnostics: [] }; }
 }
 
 function command(text: string) {
@@ -33,9 +34,7 @@ function command(text: string) {
   return { name, input: `/skill:${name}${request ? ` ${request}` : ''}` };
 }
 
-export function sessionSkills(cwd: string) {
-  const sources: ExtensionPaths = { paths: [], failed: false };
-  let unregister: (() => void) | undefined;
+export function skillRuntime() {
   let unsubscribe: (() => void) | undefined;
   let expected: Skill | undefined;
   let failure: SkillError | undefined;
@@ -43,27 +42,13 @@ export function sessionSkills(cwd: string) {
   let expanded = false;
 
   return {
-    async prepare(session: AgentSession, loader: SkillLoader, text: string) {
+    async prepare(session: AgentSession, loader: SkillLoader, scope: Awaited<ReturnType<typeof sessionSkills>>, text: string) {
       const runner = session.extensionRunner;
-      if (runner.hasHandlers('resources_discover')) {
-        sources.failed = false;
-        const off = runner.onError(error => { if (error.event === 'resources_discover') sources.failed = true; });
-        try {
-          const result = await runner.emitResourcesDiscover(cwd, unregister ? 'reload' : 'startup');
-          sources.paths = result.skillPaths.map(({ path, extensionPath }) => ({ path, extensionPath }));
-          unregister ??= registerPaths(cwd, sources);
-        } finally { off(); }
-      } else if (unregister) {
-        unregister();
-        unregister = undefined;
-        sources.paths = [];
-        sources.failed = false;
-      }
-      loader.active = (await readSkills(cwd, sources)).active;
       const request = command(text);
+      loader.active = await scope.begin(!!request);
       if (!request) return { explicit: false, input: text };
       expected = loader.active.find(skill => skill.name === request.name);
-      if (!expected) throw new SkillError('SKILL_UNAVAILABLE');
+      if (!expected || !skillBody(expected)) throw new SkillError('SKILL_UNAVAILABLE');
       // Do not let a namesake extension command consume a skill request before the input event.
       if (runner.getCommand(`skill:${request.name}`)) throw new SkillError('SKILL_CONFLICT');
       unsubscribe = runner.onError(error => {
@@ -110,6 +95,5 @@ export function sessionSkills(cwd: string) {
       started = false;
       expanded = false;
     },
-    close() { unregister?.(); },
   };
 }

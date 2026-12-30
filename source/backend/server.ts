@@ -22,7 +22,7 @@ type Config = Awaited<ReturnType<typeof loadConfig>>;
 export type ChatEvent = Activity | {type: 'chat'; id: string} | {type: 'delta'; text: string}
   | ({type: 'end'; status: Awaited<ReturnType<Chat['send']>>} & Pick<Chat, 'model' | 'thinking'> & HistoryPage);
 
-const statusCodes: Record<string, number> = { INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SEND_FAILED: 502 };
+const statusCodes: Record<string, number> = { INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SKILL_UNAVAILABLE: 422, SKILL_CHANGED: 409, SKILL_SETTINGS: 503, SKILL_CONFLICT: 409, SKILL_INTERRUPTED: 409, SEND_FAILED: 502 };
 
 function authority(address: string, port: number) {
   const host = address.includes(':') ? `[${address}]` : address;
@@ -54,6 +54,9 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   // Correlate a lost stream with one send, not with the conversation or its text.
   // Only keep identifiers and outcomes; losing a receipt means unknown, not failed.
   type Receipt = { id: string; status: 'running' | 'failed' | Awaited<ReturnType<Chat['send']>> };
+  // A reservation prevents duplicate requests without publishing an unaccepted chat.
+  const preparing = new Map<string, Promise<void>>();
+  const pendingDrafts = new Set<string>();
   const activeSends = new Map<string, Receipt>();
   const recentSends = new Map<string, Receipt>();
   const running = new Map<string, ChatSummary>();
@@ -182,6 +185,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     }
     if (req.method === 'GET' && pathname === '/api/send') {
       const key = searchParams.get('key') ?? '';
+      await preparing.get(key);
       return json(res, 200, activeSends.get(key) ?? recentSends.get(key) ?? { status: 'unknown' });
     }
     if (req.method !== 'POST' || !['/api/send', '/api/stop'].includes(pathname)) {
@@ -206,45 +210,75 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     }
     const batch = await uploads.resolve(attachments, id);
     if (!batch) return json(res, 400, { code: 'INVALID_INPUT' });
-    const draft = id === null && batch.chat;
-    if (draft && !uploads.claim(draft)) return json(res, 409, { code: 'BUSY' });
-    let chat;
-    try {
-      chat = id === null ? await createChat(workspace, batch.chat ?? undefined) : await openChat(workspace, id);
-    } catch (error) {
-      if (draft) uploads.release(draft);
-      throw error;
-    }
-    try {
-      if (!send) {
+    if (!send) {
+      const chat = await openChat(workspace, id!);
+      try {
         await chat.stop();
         return json(res, 200, { id, busy: chat.busy });
-      }
-      if (chat.busy || (key && (activeSends.has(key) || recentSends.has(key)))) return json(res, 409, { code: 'BUSY' });
-      const instructions = prompts.forSend(chat.id, initialPrompt);
-      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
-      const push = (event: ChatEvent) => {
-        if (!res.destroyed) res.write(JSON.stringify(event) + '\n');
-      };
+      } finally { releaseLater(chat); }
+    }
+    const draft = id === null ? batch.chat : null;
+    if ((draft && pendingDrafts.has(draft)) || (key && (preparing.has(key) || activeSends.has(key) || recentSends.has(key)))) {
+      return json(res, 409, { code: 'BUSY' });
+    }
+    const admission = Promise.withResolvers<void>();
+    if (key) preparing.set(key, admission.promise);
+    if (draft) pendingDrafts.add(draft);
+    try {
+      const chat = id === null ? await createChat(workspace, batch.chat ?? undefined) : await openChat(workspace, id);
       const receipt: Receipt = { id: chat.id, status: 'running' };
-      if (key) activeSends.set(key, receipt);
-      push({ type: 'chat', id: chat.id });
-      running.set(chat.id, { id: chat.id, title: (message.trim() || batch.files[0].name).slice(0, 64), updatedAt: Date.now() });
+      let accepted = false;
+      const push = (event: ChatEvent) => {
+        if (accepted && !res.destroyed) res.write(JSON.stringify(event) + '\n');
+      };
+      const accept = () => {
+        if (accepted) return;
+        if (draft || initialPrompt) {
+          database.exec('SAVEPOINT accept_send');
+          try {
+            if (draft && !uploads.claim(draft)) throw new ChatError('BUSY', 'send');
+            if (initialPrompt) prompts.forSend(chat.id, initialPrompt);
+            database.exec('RELEASE accept_send');
+          } catch (error) {
+            database.exec('ROLLBACK TO accept_send; RELEASE accept_send');
+            throw error;
+          }
+        }
+        accepted = true;
+        if (key) activeSends.set(key, receipt);
+        admission.resolve();
+        running.set(chat.id, { id: chat.id, title: (message.trim() || batch.files[0].name).slice(0, 64), updatedAt: Date.now() });
+        if (!res.destroyed) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+        push({ type: 'chat', id: chat.id });
+      };
       try {
-        const status = await chat.send(message, delta => push({ type: 'delta', text: delta }), selection, instructions, batch.files, thinking, push);
+        if (chat.busy) return json(res, 409, { code: 'BUSY' });
+        const instructions = prompts.preview(chat.id, initialPrompt);
+        const status = await chat.send(message, delta => push({ type: 'delta', text: delta }), selection,
+          instructions, batch.files, thinking, push, accept);
+        // A non-skill extension command may finish without starting a model request.
+        if (!accepted) accept();
         receipt.status = status;
         push({ type: 'end', status, model: chat.model, thinking: chat.thinking, ...chat.history({})! });
+        res.end();
       } finally {
-        running.delete(chat.id);
-        if (key) {
-          activeSends.delete(key);
-          if (receipt.status === 'running') receipt.status = 'failed';
-          recentSends.set(key, receipt);
-          if (recentSends.size > 128) recentSends.delete(recentSends.keys().next().value!);
+        if (accepted) {
+          running.delete(chat.id);
+          if (key) {
+            activeSends.delete(key);
+            if (receipt.status === 'running') receipt.status = 'failed';
+            recentSends.set(key, receipt);
+            if (recentSends.size > 128) recentSends.delete(recentSends.keys().next().value!);
+          }
         }
+        if (!accepted && id === null && !chat.busy) await chat.close();
+        else releaseLater(chat);
       }
-      res.end();
-    } finally { releaseLater(chat); }
+    } finally {
+      if (draft) pendingDrafts.delete(draft);
+      if (key) preparing.delete(key);
+      admission.resolve();
+    }
   }
 
   const server = createServer((req, res) => {

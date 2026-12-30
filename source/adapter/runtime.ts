@@ -53,7 +53,10 @@ async function initialize(root: string) {
   const agentDir = await localPath(join(base, 'agent'));
   const temp = await localPath(join(base, 'temp'));
   const home = await localPath(join(agentDir, 'home'));
-  for (const name of ['sessions', 'extensions', 'skills', 'prompts', 'themes', 'bin']) {
+  // An unavailable optional skill root is isolated by the resource resolver. Never
+  // follow it, and don't make unrelated chat and model operations depend on it.
+  await localPath(join(agentDir, 'skills')).catch(() => undefined);
+  for (const name of ['sessions', 'extensions', 'prompts', 'themes', 'bin']) {
     await localPath(join(agentDir, name));
   }
   for (const name of ['auth.json', 'settings.json', 'models.json', 'models-store.json', 'mcp.json', 'mcp-auth.json']) {

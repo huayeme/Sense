@@ -1,15 +1,43 @@
-import type { PackageSource, ResolvedResource } from '@earendil-works/pi-coding-agent';
+import type { PackageSource, ResolvedResource, SettingsManager } from '@earendil-works/pi-coding-agent';
+import { randomUUID } from 'node:crypto';
+import { renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, dirname, relative, sep } from 'node:path';
 import { agentRuntime } from './runtime.ts';
-import { discoverSkills, knownPaths, type ExtensionPaths } from './skill-catalog.ts';
-import { localPath, packageManifest, readSettings, SkillError } from './skill-sources.ts';
+import { discoverSkills, invalidateSkills, publicSnapshot } from './skill-catalog.ts';
+import { localPath, packageManifest, readSettings, readSettingsText, settingsPath, SkillError, SourceIndex } from './skill-sources.ts';
 
 const { sdk, agentDir } = await agentRuntime();
 let writes = Promise.resolve();
 
-export async function readSkills(cwd: string, sources?: ExtensionPaths) {
+// Share Pi's lock (including realpath:false for the first write). A process-local
+// queue alone does not serialize another Pi client updating the same settings field.
+const { lockSync } = createRequire(import.meta.resolve('@earendil-works/pi-coding-agent'))('proper-lockfile') as {
+  lockSync(path: string, options: { realpath: false }): () => void;
+};
+
+export async function readSkills(cwd: string, refresh = false) {
   await writes;
-  return discoverSkills(cwd, sources);
+  return publicSnapshot(cwd, refresh);
+}
+
+function replaceSettings(next: ReturnType<SettingsManager['getGlobalSettings']>, field: 'packages' | 'skills') {
+  // SDK reads migrate legacy settings in memory. Persist only our field, not an
+  // incidental migration of transport, retry or other unrelated preferences.
+  const text = readSettingsText()?.replace(/^\uFEFF/, '');
+  const raw: Record<string, unknown> = text ? JSON.parse(text) : {};
+  if (field === 'skills' && raw.skills && !Array.isArray(raw.skills) && next.enableSkillCommands !== undefined) {
+    raw.enableSkillCommands = next.enableSkillCommands;
+  }
+  raw[field] = next[field];
+  const temp = `${settingsPath}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temp, JSON.stringify(raw, null, 2) + '\n', { flag: 'wx', mode: 0o600, flush: true });
+    renameSync(temp, settingsPath);
+  } catch {
+    try { unlinkSync(temp); } catch { /* No staged file. */ }
+    throw new SkillError('SKILL_SETTINGS');
+  }
 }
 
 // Pi applies !globs, then +exact, then -exact. Preserve unrelated rules and explicit sources.
@@ -44,46 +72,43 @@ function configurePackage(resource: ResolvedResource, packages: PackageSource[],
 }
 
 async function change(cwd: string, id: string, enabled: boolean, version?: string) {
-  const sources = knownPaths(cwd);
+  const before = new SourceIndex();
+  before.track(settingsPath);
   const original = readSettings();
-  const current = await discoverSkills(cwd, sources, original);
+  const current = await discoverSkills(cwd, original);
   if (version !== undefined && current.catalog.version !== version) throw new SkillError('SKILL_CHANGED');
   const entry = current.entries.get(id);
   if (!entry) throw new SkillError('NOT_FOUND');
   if (enabled && !entry.skill) throw new SkillError('SKILL_UNAVAILABLE');
   const { resource } = entry;
-  if (resource.enabled === enabled) return current.catalog;
+  if (resource.enabled === enabled) return structuredClone(current.catalog);
   const next = original.getGlobalSettings();
   const packaged = resource.metadata.origin === 'package';
   if (packaged) next.packages = configurePackage(resource, original.getPackages(), enabled);
   else next.skills = override(resource, original.getSkillPaths(), enabled);
 
-  const preview = await discoverSkills(cwd, sources, sdk.SettingsManager.inMemory(next, { projectTrusted: false }));
+  const preview = await discoverSkills(cwd, sdk.SettingsManager.inMemory(next, { projectTrusted: false }));
   if (preview.otherResources !== current.otherResources || preview.entries.size !== current.entries.size ||
       preview.entries.get(id)?.info.enabled !== enabled || current.catalog.skills.some(other =>
         other.id !== id && preview.entries.get(other.id)?.info.enabled !== other.enabled)) throw new SkillError('SKILL_SETTINGS');
 
-  // No await between re-reading the mutable fields and scheduling the field-scoped Pi write.
-  const latest = readSettings();
-  const settings = sdk.SettingsManager.create(cwd, agentDir, { projectTrusted: false });
-  if (settings.drainErrors().length) throw new SkillError('SKILL_SETTINGS');
-  for (const candidate of [latest, settings]) {
-    if (JSON.stringify(candidate.getSkillPaths()) !== JSON.stringify(original.getSkillPaths()) ||
-        JSON.stringify(candidate.getPackages()) !== JSON.stringify(original.getPackages())) throw new SkillError('SKILL_CHANGED');
-  }
-  if (packaged && next.packages) settings.setPackages(next.packages);
-  else if (!packaged && next.skills) settings.setSkillPaths(next.skills);
-  else throw new SkillError('SKILL_SETTINGS');
-  await settings.flush();
-  if (settings.drainErrors().length) throw new SkillError('SKILL_SETTINGS');
-  const saved = await discoverSkills(cwd, sources);
-  if (saved.otherResources !== preview.otherResources || saved.entries.get(id)?.info.enabled !== enabled) throw new SkillError('SKILL_CHANGED');
-  return saved.catalog;
+  if (!before.current() || !current.index.current() || !preview.index.current()) throw new SkillError('SKILL_CHANGED');
+  replaceSettings(next, packaged ? 'packages' : 'skills');
+  invalidateSkills();
+  return structuredClone(preview.catalog);
+}
+
+async function transaction(cwd: string, id: string, enabled: boolean, version?: string) {
+  let release;
+  try { release = lockSync(settingsPath, { realpath: false }); }
+  catch { throw new SkillError('SKILL_SETTINGS'); }
+  try { return await change(cwd, id, enabled, version); }
+  finally { release(); }
 }
 
 // User resources are shared across workspaces. One failed write must not poison the queue.
 export function setSkillEnabled(cwd: string, id: string, enabled: boolean, version?: string) {
-  const pending = writes.then(() => change(cwd, id, enabled, version));
+  const pending = writes.then(() => transaction(cwd, id, enabled, version));
   writes = pending.then(() => {}, () => {});
   return pending;
 }
