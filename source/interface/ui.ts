@@ -17,3 +17,8 @@ export { Combobox, type ComboboxProps, type ComboboxOption } from './components/
 export { Popover, type PopoverProps } from './components/popover.tsx';
 export { Drawer, type DrawerProps } from './components/drawer.tsx';
 export { Accordion, type AccordionProps, type AccordionItem } from './components/accordion.tsx';
+export { Slider, type SliderProps } from './components/slider.tsx';
+export { Progress, type ProgressProps } from './components/progress.tsx';
+export { Separator, type SeparatorProps } from './components/separator.tsx';
+export { Toggle, type ToggleProps } from './components/toggle.tsx';
+export { ToggleGroup, type ToggleGroupProps, type ToggleGroupItem } from './components/toggle-group.tsx';

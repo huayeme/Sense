@@ -1,0 +1,44 @@
+.group {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: var(--sense-space-xs);
+  padding: var(--sense-space-xs);
+  max-inline-size: var(--sense-size-full);
+  min-inline-size: var(--sense-zero);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--sense-radius-lg);
+  background: var(--sense-surface-muted);
+}
+
+.group[data-orientation="vertical"] {
+  flex-direction: column;
+}
+
+.toggle {
+  composes: button from './button.module.css';
+  flex: none;
+}
+
+.toggle[data-pressed] {
+  --button-fill: var(--sense-accent);
+  --button-hover: var(--sense-accent-hover);
+  --button-pressed: var(--sense-accent-pressed);
+  --button-ink: var(--sense-on-accent);
+}
+
+.toggle[data-pressed][data-disabled] {
+  box-shadow: inset var(--sense-zero) var(--sense-zero) var(--sense-zero) var(--sense-border-width-strong) currentColor;
+}
+
+.group .toggle:focus-visible {
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+  box-shadow: var(--sense-shadow-none);
+}
+
+@media (forced-colors: active) {
+  .toggle[data-pressed] {
+    forced-color-adjust: none;
+  }
+}

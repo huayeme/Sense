@@ -1,0 +1,99 @@
+.root {
+  display: grid;
+  grid-template-columns: var(--sense-track-fluid) auto;
+  align-items: center;
+  gap: var(--sense-space-sm);
+  min-inline-size: var(--sense-zero);
+  color: var(--sense-text-default);
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font: var(--sense-type-label);
+}
+
+.value {
+  grid-column: -2;
+  font: var(--sense-type-body);
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
+.track {
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-space-xs);
+  border-radius: var(--sense-radius-pill);
+  background: var(--sense-border-color-default);
+}
+
+.indicator {
+  block-size: var(--sense-size-full);
+  border-radius: inherit;
+  background: var(--sense-accent);
+}
+
+.control {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--sense-target-min);
+  min-inline-size: var(--sense-target-min);
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.thumb {
+  box-sizing: border-box;
+  inline-size: var(--sense-size-xs);
+  aspect-ratio: var(--sense-ratio-square);
+  border: var(--sense-border-width-strong) solid var(--sense-surface-default);
+  border-radius: var(--sense-radius-circle);
+  background: var(--sense-accent);
+  box-shadow: var(--sense-shadow-sm);
+}
+
+@media (hover: hover) {
+  .control:not([data-disabled]):hover .thumb { background: var(--sense-accent-hover); }
+}
+
+.thumb[data-dragging]:not([data-disabled]) { background: var(--sense-accent-pressed); }
+
+.thumb:focus-within {
+  outline: var(--sense-focus-ring);
+  outline-offset: var(--sense-focus-offset);
+  box-shadow: var(--sense-focus-halo);
+}
+
+.root[data-disabled] { color: var(--sense-text-disabled); }
+.control[data-disabled] { cursor: not-allowed; }
+.track[data-disabled] { background: var(--sense-border-color-disabled); }
+.thumb[data-disabled],
+.indicator[data-disabled] { background: var(--sense-text-disabled); }
+
+.progressTrack {
+  composes: track;
+  grid-column: 1 / -1;
+  overflow: hidden;
+}
+
+.indicator[data-indeterminate] {
+  position: relative;
+  inline-size: var(--sense-size-third);
+  inset-inline-start: var(--sense-size-third);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indicator[data-indeterminate] {
+    animation: slide var(--sense-duration-loop) var(--sense-ease-standard) infinite alternate;
+  }
+}
+
+@keyframes slide {
+  from { inset-inline-start: var(--sense-space-none); }
+  to { inset-inline-start: var(--sense-size-two-thirds); }
+}
+
+@media (forced-colors: active) {
+  .track, .thumb, .indicator { forced-color-adjust: none; }
+}

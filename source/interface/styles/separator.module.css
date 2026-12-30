@@ -1,0 +1,11 @@
+.separator {
+  flex: none;
+  align-self: stretch;
+  border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+}
+
+.separator[data-orientation="vertical"] {
+  min-block-size: var(--sense-size-xxs);
+  border-block-start: none;
+  border-inline-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+}
