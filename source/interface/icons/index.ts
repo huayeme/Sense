@@ -2,7 +2,7 @@
 const svg = (body: string) =>
   `<svg class="ui-glyph" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
-export const ICONS: Readonly<Record<string, string>> = Object.freeze({
+const glyphs = Object.freeze({
   layers: svg('<path d="M2.5 7 10 3l7.5 4-7.5 4ZM2.5 10 10 14l7.5-4M2.5 13 10 17l7.5-4"/>'),
 
   sidebar: svg('<rect x="2.75" y="3.5" width="14.5" height="13" rx="3"/><line x1="7.5" y1="3.5" x2="7.5" y2="16.5"/>'),
@@ -99,3 +99,6 @@ export const ICONS: Readonly<Record<string, string>> = Object.freeze({
   logout: svg('<path d="M9.5 3.25H6.75A2.75 2.75 0 0 0 4 6v8a2.75 2.75 0 0 0 2.75 2.75H9.5M13.25 6l4 4-4 4M17.25 10h-9"/>'),
   server: svg('<rect x="3.5" y="4" width="13" height="4.75" rx="2"/><rect x="3.5" y="11.25" width="13" height="4.75" rx="2"/><circle cx="6.5" cy="6.375" r=".85" fill="currentColor" stroke="none"/><circle cx="6.5" cy="13.625" r=".85" fill="currentColor" stroke="none"/>'),
 });
+
+export type IconName = keyof typeof glyphs;
+export const ICONS: Readonly<Record<string, string>> = glyphs;

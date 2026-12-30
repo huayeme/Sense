@@ -1,0 +1,23 @@
+:host {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  vertical-align: middle;
+}
+
+svg {
+  display: block;
+  inline-size: var(--icon-extent);
+  block-size: var(--icon-extent);
+  stroke-width: var(--sense-stroke-normal);
+}
+
+svg[data-size="xs"] { --icon-extent: var(--sense-icon-size-xs); }
+svg[data-size="sm"] { --icon-extent: var(--sense-icon-size-sm); }
+svg[data-size="md"] { --icon-extent: var(--sense-icon-size-md); }
+svg[data-size="lg"] { --icon-extent: var(--sense-icon-size-lg); }
+svg[data-size="xl"] { --icon-extent: var(--sense-icon-size-xl); }
+
+svg[data-tone="default"] { color: var(--sense-icon-default); }
+svg[data-tone="muted"] { color: var(--sense-icon-muted); }
+svg[data-tone="disabled"] { color: var(--sense-icon-disabled); }
