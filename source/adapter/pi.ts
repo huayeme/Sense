@@ -1,7 +1,8 @@
 import type { AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
 import { historyPage } from './history-page.ts';
-import { prepareSkills } from './skill-runtime.ts';
+import { sessionSkills, SkillLoader } from './skill-runtime.ts';
+import { sessionResources } from './skill-sources.ts';
 import { inputEntry, originalInput, originalText, type OriginalInput } from './skill-message.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
@@ -15,7 +16,7 @@ type Upload = Attachment & { path: string };
 
 const { sdk, agentDir } = await agentRuntime();
 const { getSupportedThinkingLevels } = await import('@earendil-works/pi-ai/compat');
-const { createAgentSession, DefaultResourceLoader, SessionManager, ModelRuntime, SettingsManager } = sdk;
+const { createAgentSession, SessionManager, ModelRuntime, SettingsManager } = sdk;
 const modelsPath = join(agentDir, 'models.json');
 let catalogRevision = 0;
 let catalogWrite = Promise.resolve();
@@ -140,17 +141,19 @@ export class ProviderAuthError extends Error {}
 export class ModelUnavailable extends Error {}
 
 async function connect(cwd: string, manager: Manager) {
+  const resources = await sessionResources(cwd);
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
-  let skills: Awaited<ReturnType<typeof prepareSkills>>['active'] = [];
-  const resourceLoader = new DefaultResourceLoader({
-    cwd, agentDir, settingsManager,
-    // Supply only the checked per-turn snapshot instead of a second, stale skill loader.
+  const skills = sessionSkills(cwd);
+  const resourceLoader: SkillLoader = new SkillLoader({
+    cwd, agentDir, settingsManager: resources,
+    // SkillLoader exposes only the checked per-turn snapshot to Pi.
     noSkills: true,
     noContextFiles: true,
     systemPrompt: '',
     appendSystemPrompt: [],
     extensionFactories: [pi => {
+      pi.on('input', event => skills.input(event.text));
       pi.on('context', (event, ctx) => {
         if (ctx.model?.input.includes('image')) return;
         for (const message of event.messages) {
@@ -159,9 +162,11 @@ async function connect(cwd: string, manager: Manager) {
           }
         }
       });
-      pi.on('before_agent_start', ({ systemPromptOptions }) => {
+      pi.on('before_agent_start', event => {
         if (!instructions) return;
-        systemPromptOptions.skills = skills;
+        if (event.messageType === 'user') skills.beforeStart(event.prompt);
+        const { systemPromptOptions } = event;
+        systemPromptOptions.skills = resourceLoader.active;
         if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
         const extra = [instructions.project, instructions.session].filter(Boolean);
         if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
@@ -212,8 +217,7 @@ async function connect(cwd: string, manager: Manager) {
       run = 'sending';
       let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined, earlyAbort: Promise<boolean> | undefined;
       try {
-        const prepared = await prepareSkills(cwd, text);
-        skills = prepared.active;
+        const prepared = await skills.prepare(session, resourceLoader, text);
         const refresh = revision !== catalogRevision;
         if (refresh) {
           const next = catalogRevision;
@@ -241,18 +245,24 @@ async function connect(cwd: string, manager: Manager) {
           thinking = selected;
         }
         const images: Awaited<ReturnType<typeof originalImage>>[] = [];
-        let metadata: OriginalInput | undefined = prepared.explicit ? { text } : undefined;
+        let receivedUser = false;
+        let metadata: OriginalInput | undefined = prepared.explicit || originalText(text) !== text ? { text } : undefined;
         let input = prepared.input;
         if (files.length) {
           const attachments = files.map(({ token, name, type, size }) => ({ token, name, type, size }));
           metadata = { text, attachments };
-          input = [input, i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'))].filter(Boolean).join('\n\n');
+          const paths = i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'));
+          const separator = prepared.explicit && !input.includes(' ') ? ' ' : '\n\n';
+          input = input ? input + separator + paths : paths;
           if (session.model?.input.includes('image') && !settingsManager.getBlockImages()) {
             for (const file of files) if (file.type) images.push(await originalImage(file));
           }
         }
         unsubscribe = session.subscribe(event => {
-          if (metadata && event.type === 'message_end' && event.message.role === 'user') {
+          if (event.type === 'message_end' && event.message.role === 'user') {
+            if (prepared.explicit && !skills.acceptsMessage()) return;
+            receivedUser = true;
+            if (!metadata) return;
             if (!manager.getSessionName() && !manager.getBranch().some(entry => entry.type === 'message' && entry.message.role === 'user')) {
               manager.appendSessionInfo((text.trim() || files[0].name).slice(0, 64));
             }
@@ -272,8 +282,9 @@ async function connect(cwd: string, manager: Manager) {
         });
         await session.prompt(input, {
           images: images.length ? images : undefined,
-          expandPromptTemplates: !prepared.explicit && !files.length,
+          expandPromptTemplates: prepared.explicit || !files.length,
           preflightResult(result) {
+            skills.preflight(result);
             if (result === 'started' && run === 'stopping') {
               earlyAbort = session.abort().then(() => true, () => false);
             }
@@ -283,10 +294,11 @@ async function connect(cwd: string, manager: Manager) {
         if (rejected) throw new ProviderAuthError();
         if (reason === 'error') throw new Error(i18n.errors.generationFailed);
         if (stopping() || reason === 'aborted') return 'stopped';
+        skills.assertDelivered(receivedUser, reason !== undefined);
         return reason === 'length' ? 'truncated' : 'done';
       } finally {
         instructions = undefined;
-        skills = [];
+        skills.finish();
         run = null;
         unsubscribe?.();
       }
@@ -296,6 +308,7 @@ async function connect(cwd: string, manager: Manager) {
       if (!session.isIdle) await session.abort();
     },
     close() {
+      skills.close();
       session.dispose();
       return session.modelRuntime.dispose();
     },

@@ -3,7 +3,8 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import * as engine from './pi.ts';
 import { InvalidProviderConfig } from './provider-config.ts';
-import { SkillError, type SkillCatalog, type SkillDetail } from './skill-catalog.ts';
+import type { SkillCatalog, SkillDetail } from './skill-catalog.ts';
+import { SkillError } from './skill-sources.ts';
 import * as skills from './skill-runtime.ts';
 import { setSkillEnabled as changeSkill } from './skill-config.ts';
 
@@ -52,7 +53,7 @@ export interface Chat {
 
 export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NO_MODEL' | 'MODEL_UNAVAILABLE' | 'PROVIDER_AUTH'
-  | 'SKILL_UNAVAILABLE' | 'SKILL_CHANGED' | 'SKILL_SETTINGS'
+  | 'SKILL_UNAVAILABLE' | 'SKILL_CHANGED' | 'SKILL_SETTINGS' | 'SKILL_CONFLICT' | 'SKILL_INTERRUPTED'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
 export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills';

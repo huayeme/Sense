@@ -1,17 +1,17 @@
-import type { ResolvedResource, SettingsManager, Skill } from '@earendil-works/pi-coding-agent';
+import type { ResolvedResource, Skill } from '@earendil-works/pi-coding-agent';
 import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { lstatSync } from 'node:fs';
+import { basename, dirname, relative, sep } from 'node:path';
 import { agentRuntime } from './runtime.ts';
+import { fileInfo, guardTree, localPath, readLocal, readSettings, resourceSettings, SkillError } from './skill-sources.ts';
 
 const { sdk, agentDir } = await agentRuntime();
-const settingsPath = join(agentDir, 'settings.json');
 
 export type SkillInfo = {
   id: string;
   name: string;
   description: string;
-  source: 'user' | 'package';
+  source: 'user' | 'package' | 'extension';
   location: string;
   enabled: boolean;
   manualOnly: boolean;
@@ -26,120 +26,102 @@ export type SkillCatalog = {
   diagnostics: { id?: string; code: 'unavailable' | 'invalid' | 'warning' | 'conflict'; message: string }[];
 };
 export type SkillDetail = SkillInfo & { body: string };
-export class SkillError extends Error {
-  readonly code: 'NOT_FOUND' | 'SKILL_UNAVAILABLE' | 'SKILL_CHANGED' | 'SKILL_SETTINGS';
-  constructor(code: SkillError['code']) {
-    super(code);
-    this.code = code;
-  }
-}
+export type ExtensionPaths = { paths: { path: string; extensionPath: string }[]; failed: boolean };
 
-function local(path: string) {
-  const name = relative(agentDir, path);
-  return !!name && !isAbsolute(name) && name !== '..' && !name.startsWith(`..${sep}`) && realpathSync(path) === path;
-}
-
-// Check the whole path, not just the final component. Never accept a caller-supplied file name.
-function fileInfo(path: string) {
-  if (!local(path)) throw new SkillError('SKILL_UNAVAILABLE');
-  const info = lstatSync(path, { bigint: true });
-  if (!info.isFile() || info.nlink !== 1n) throw new SkillError('SKILL_UNAVAILABLE');
-  return info;
-}
-
-function readLocal(path: string) {
-  const info = fileInfo(path);
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const opened = fstatSync(fd, { bigint: true });
-    if (opened.dev !== info.dev || opened.ino !== info.ino || opened.nlink !== 1n) throw new SkillError('SKILL_CHANGED');
-    return readFileSync(fd, 'utf8');
-  } finally { closeSync(fd); }
-}
-
-// File-backed SettingsManager takes a filesystem lock even for reads. Catalog queries must not.
-function readSettings() {
-  let raw: string | undefined;
-  try {
-    if (lstatSync(settingsPath, { throwIfNoEntry: false })) raw = readLocal(settingsPath);
-  } catch { throw new SkillError('SKILL_SETTINGS'); }
-  const settings = sdk.SettingsManager.fromStorage({ withLock(_scope, read) { read(raw); } }, { projectTrusted: false });
-  const config = settings.getGlobalSettings();
-  if (settings.drainErrors().length || (config.skills !== undefined &&
-      (!Array.isArray(config.skills) || config.skills.some(item => typeof item !== 'string'))) ||
-      (config.packages !== undefined && !Array.isArray(config.packages))) throw new SkillError('SKILL_SETTINGS');
-  return settings;
-}
-
-async function resources(cwd: string, settings: SettingsManager, diagnostics: SkillCatalog['diagnostics']) {
-  const unavailable = () => {
-    diagnostics.push({ code: 'unavailable', message: 'Skill source missing or outside the agent directory' });
-    return false;
+// Only a live session may run resources_discover. A query reads its last declarations, never
+// constructs an agent, loads an extension, or transfers another session's skills to a send.
+const sessions = new Map<string, Set<ExtensionPaths>>();
+export function registerPaths(cwd: string, sources: ExtensionPaths) {
+  const live = sessions.get(cwd) ?? new Set<ExtensionPaths>();
+  sessions.set(cwd, live);
+  live.add(sources);
+  return () => {
+    live.delete(sources);
+    if (!live.size) sessions.delete(cwd);
   };
-  const skills = settings.getSkillPaths().filter(entry => {
-    if (/^[!+-]|[*?]/.test(entry)) return true;
-    const path = entry.trim().replace(/^~(?=$|[\\/])/, () => join(agentDir, 'home'));
-    try { return (!path.startsWith('file:') && local(resolve(agentDir, path))) || unavailable(); }
-    catch { return unavailable(); }
-  });
-  // Resolve installed packages only. In particular, do not let Pi fall back to running `npm root -g`.
-  const lookup = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager: settings });
-  const packages = settings.getPackages().filter(pkg => {
+}
+
+export function knownPaths(cwd: string): ExtensionPaths {
+  const live = [...(sessions.get(cwd) ?? [])];
+  return { paths: live.flatMap(item => item.paths), failed: live.some(item => item.failed) };
+}
+
+function extensionResources(cwd: string, sources: ExtensionPaths, patterns: string[], unavailable: () => void) {
+  const result: ResolvedResource[] = [];
+  if (sources.failed) unavailable();
+  for (const { path, extensionPath } of sources.paths) {
     try {
-      const source = typeof pkg === 'string' ? pkg : pkg.source;
-      let path;
-      if (source.startsWith('npm:')) {
-        const name = /^((?:@[\w.-]+\/)?[\w.-]+)(?:@.+)?$/.exec(source.slice(4).trim())?.[1];
-        if (!name) return unavailable();
-        path = join(agentDir, 'npm', 'node_modules', name);
-      } else path = lookup.getInstalledPath(source, 'user');
-      return (path && local(path)) || unavailable();
-    } catch { return unavailable(); }
-  });
-  const settingsManager = sdk.SettingsManager.inMemory({ skills, packages }, { projectTrusted: false });
-  const resolver = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager });
-  const resolved = await resolver.resolve(async () => 'skip' as const);
-  return resolved.skills;
+      const root = localPath(path, cwd);
+      guardTree(root);
+      const source = `extension:${basename(extensionPath)}`;
+      let files = [root];
+      if (lstatSync(root).isDirectory()) {
+        const loaded = sdk.loadSkillsFromDir({ dir: root, source });
+        files = [...new Set([...loaded.skills.map(item => item.filePath), ...loaded.diagnostics.flatMap(d => d.path ? [d.path] : [])])];
+      }
+      for (const file of files) {
+        result.push({ path: file, enabled: !patterns.includes(`-${file.split(sep).join('/')}`),
+          metadata: { source, scope: 'temporary', origin: 'top-level', baseDir: dirname(extensionPath) } });
+      }
+    } catch { unavailable(); }
+  }
+  return result;
 }
 
 type Entry = { info: SkillInfo; resource: ResolvedResource; skill?: Skill };
-export type SkillSnapshot = { catalog: SkillCatalog; entries: Map<string, Entry>; active: Skill[] };
-
-export async function discoverSkills(cwd: string, settings = readSettings()): Promise<SkillSnapshot> {
+const revisions = new WeakMap<Skill, string>();
+function fileRevision(info: ReturnType<typeof fileInfo>) {
+  return `${info.dev}:${info.ino}:${info.ctimeNs}:${info.size}`;
+}
+export async function discoverSkills(cwd: string, sources = knownPaths(cwd), settings = readSettings()) {
   const diagnostics: SkillCatalog['diagnostics'] = [];
+  const unavailable = () => { diagnostics.push({ code: 'unavailable', message: 'Unreadable or unsafe skill source' }); };
+  const settingsManager = resourceSettings(cwd, settings, unavailable);
+  const resolver = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager });
+  const resolved = await resolver.resolve(async () => { unavailable(); return 'skip' as const; });
+  const extra = extensionResources(cwd, sources, settings.getSkillPaths(), unavailable);
   const entries = new Map<string, Entry>();
   const winners = new Map<string, string>();
   const active: Skill[] = [];
   const revision = createHash('sha256');
-  // Pi resolves priorities and path overrides first. Parse candidates separately so disabled and
-  // shadowed skills remain manageable, without letting either suppress the first enabled match.
-  for (const resource of await resources(cwd, settings, diagnostics)) {
+  // Resolve path priority before name collisions. An extension cannot revive a disabled file.
+  for (const resource of [...resolved.skills, ...extra]) {
     const path = resource.path;
+    const location = relative(agentDir, path).split(sep).join('/');
+    const id = createHash('sha256').update(process.platform === 'win32' ? location.toLowerCase() : location).digest('hex');
+    if (entries.has(id)) continue;
     let stamp;
     try { stamp = fileInfo(path); }
-    catch {
-      diagnostics.push({ code: 'unavailable', message: 'Unreadable or linked skill file' });
-      continue;
-    }
-    const location = relative(agentDir, path).split(sep).join('/');
-    const id = createHash('sha256').update(location).digest('hex');
-    revision.update(`${id}:${stamp.ino}:${stamp.ctimeNs}:${stamp.size};`);
+    catch { unavailable(); continue; }
     const loaded = sdk.loadSkills({ cwd, agentDir, skillPaths: [path], includeDefaults: false });
     const skill = loaded.skills[0];
-    // Plain Markdown without skill metadata is not a broken skill.
     if (!skill && !loaded.diagnostics.length) continue;
+    revision.update(`${id}:${fileRevision(stamp)};`);
+    const { source, scope, origin, baseDir } = resource.metadata;
     const info: SkillInfo = {
       id, location, name: skill?.name ?? '', description: skill?.description ?? '',
-      source: resource.metadata.origin === 'package' ? 'package' : 'user',
+      source: scope === 'temporary' ? 'extension' : origin === 'package' ? 'package' : 'user',
       enabled: resource.enabled, manualOnly: skill?.disableModelInvocation ?? false,
-      status: !skill ? 'invalid' : resource.enabled ? 'available' : 'disabled',
+      status: resource.enabled ? 'available' : 'disabled',
     };
-    entries.set(id, { info, resource, skill });
-    if (!skill) {
-      diagnostics.push({ id, code: 'invalid', message: 'Invalid skill metadata or missing description' });
+    const entry: Entry = { info, resource };
+    entries.set(id, entry);
+    if (!skill || /[\s"<>\x00-\x1f]/.test(skill.name) || /["<>\r\n]/.test(path)) {
+      info.status = 'invalid';
+      diagnostics.push({ id, code: 'invalid', message: 'Invalid skill metadata, name or path' });
+      continue;
+    }
+    revisions.set(skill, fileRevision(stamp));
+    try {
+      if (!skillBody(skill)) throw new SkillError('SKILL_UNAVAILABLE');
+    } catch {
+      info.status = 'invalid';
+      diagnostics.push({ id, code: 'invalid', message: 'Empty, unreadable or changed skill instructions' });
       continue;
     }
     for (const diagnostic of loaded.diagnostics) diagnostics.push({ id, code: 'warning', message: diagnostic.message });
+    skill.sourceInfo = sdk.createSyntheticSourceInfo(path, { source, scope, origin, baseDir });
+    entry.skill = skill;
     if (!resource.enabled) continue;
     const winner = winners.get(skill.name);
     if (winner) {
@@ -154,12 +136,16 @@ export async function discoverSkills(cwd: string, settings = readSettings()): Pr
   const skills = Array.from(entries.values(), entry => entry.info);
   const suggestCommands = settings.getEnableSkillCommands();
   const version = revision.update(JSON.stringify({ suggestCommands, skills, diagnostics })).digest('hex');
-  return { catalog: { version, suggestCommands, skills, diagnostics }, entries, active };
+  const catalog: SkillCatalog = { version, suggestCommands, skills, diagnostics };
+  const otherResources = JSON.stringify([resolved.extensions, resolved.prompts, resolved.themes]
+    .map(group => group.filter(item => item.enabled).map(item => item.path)));
+  return { catalog, entries, active, otherResources };
 }
 
 export function skillBody(skill: Skill) {
   try {
     const { frontmatter, body } = sdk.parseFrontmatter(readLocal(skill.filePath));
+    if (revisions.get(skill) !== fileRevision(fileInfo(skill.filePath))) throw new SkillError('SKILL_CHANGED');
     const name = typeof frontmatter.name === 'string' && frontmatter.name ? frontmatter.name : basename(skill.baseDir);
     if (name !== skill.name || frontmatter.description !== skill.description ||
         (frontmatter['disable-model-invocation'] === true) !== skill.disableModelInvocation) throw new SkillError('SKILL_CHANGED');
