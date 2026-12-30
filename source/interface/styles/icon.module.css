@@ -1,0 +1,28 @@
+.icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  inline-size: var(--icon-extent);
+  block-size: var(--icon-extent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--sense-icon-stroke);
+  stroke-linecap: var(--sense-icon-linecap);
+  stroke-linejoin: var(--sense-icon-linejoin);
+}
+
+.icon [data-solid] {
+  fill: currentColor;
+  stroke: none;
+}
+
+.icon[data-size="xs"] { --icon-extent: var(--sense-icon-size-xs); }
+.icon[data-size="sm"] { --icon-extent: var(--sense-icon-size-sm); }
+.icon[data-size="md"] { --icon-extent: var(--sense-icon-size-md); }
+.icon[data-size="lg"] { --icon-extent: var(--sense-icon-size-lg); }
+.icon[data-size="xl"] { --icon-extent: var(--sense-icon-size-xl); }
+
+.icon[data-tone="default"] { color: var(--sense-icon-default); }
+.icon[data-tone="muted"] { color: var(--sense-icon-muted); }
+.icon[data-tone="disabled"] { color: var(--sense-icon-disabled); }
+.icon[data-tone="inherit"] { color: inherit; }

@@ -6,3 +6,4 @@ node_modules/
 /agent/
 **/database/sense.db
 **/database/sense.db-*
+/dist/

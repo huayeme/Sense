@@ -1,11 +1,8 @@
-import tokens from './design-tokens.css' with { type: 'css' };
-import icon from './icon.css' with { type: 'css' };
+import styles from './icon.module.css';
 
 export type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-export type IconTone = 'default' | 'muted' | 'disabled';
+export type IconTone = 'default' | 'muted' | 'disabled' | 'inherit';
 
-export function applyIconStyle(root: ShadowRoot, graphic: Element, size: IconSize, tone: IconTone) {
-  root.adoptedStyleSheets = [tokens, icon];
-  graphic.setAttribute('data-size', size);
-  graphic.setAttribute('data-tone', tone);
+export function iconAttributes(size: IconSize, tone: IconTone) {
+  return { className: styles.icon, 'data-size': size, 'data-tone': tone };
 }

@@ -1,0 +1,125 @@
+.button {
+  --button-fill: var(--sense-surface-muted);
+  --button-hover: var(--sense-surface-hover);
+  --button-pressed: var(--sense-surface-pressed);
+  --button-ink: var(--sense-text-default);
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  min-block-size: var(--sense-target-min);
+  min-inline-size: var(--sense-size-xxl);
+  max-inline-size: var(--sense-size-full);
+  margin: var(--sense-space-none);
+  padding: var(--sense-space-sm) var(--sense-space-md);
+  border: none;
+  border-radius: var(--sense-radius-md);
+  background-color: var(--button-fill);
+  color: var(--button-ink);
+  font: var(--sense-type-label);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+.content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sense-space-sm);
+  min-inline-size: var(--sense-zero);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.button[data-icon-only] {
+  flex: none;
+  min-inline-size: var(--sense-target-min);
+  padding: var(--sense-space-none);
+  aspect-ratio: var(--sense-ratio-square);
+}
+
+.button[data-variant="primary"] {
+  --button-fill: var(--sense-accent);
+  --button-hover: var(--sense-accent-hover);
+  --button-pressed: var(--sense-accent-pressed);
+  --button-ink: var(--sense-on-accent);
+}
+
+.button[data-variant="ghost"] {
+  --button-fill: var(--sense-surface-clear);
+}
+
+.button[data-variant="destructive"] {
+  --button-fill: var(--sense-danger-soft);
+  --button-ink: var(--sense-danger);
+}
+
+.button[data-variant="danger"] {
+  --button-fill: var(--sense-danger-fill);
+  --button-hover: var(--sense-danger-fill-hover);
+  --button-pressed: var(--sense-danger-fill-pressed);
+  --button-ink: var(--sense-on-danger);
+}
+
+@media (hover: hover) {
+  .button:where(:not(:disabled, [data-disabled])):hover {
+    background-color: var(--button-hover);
+  }
+}
+
+.button:where(:not(:disabled, [data-disabled])):active {
+  background-color: var(--button-pressed);
+}
+
+.button:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: var(--sense-focus-offset);
+  box-shadow: var(--sense-focus-halo);
+}
+
+.button:is(:disabled, [data-disabled]):not([data-loading]) {
+  color: var(--sense-text-disabled);
+  background-color: var(--sense-surface-disabled);
+  cursor: not-allowed;
+}
+
+.button[data-loading] {
+  cursor: progress;
+}
+
+.button[data-loading] .content {
+  opacity: var(--sense-opacity-hidden);
+}
+
+.button[data-loading]::after {
+  content: '';
+  position: absolute;
+  inset: var(--sense-zero);
+  margin: auto;
+  box-sizing: border-box;
+  inline-size: var(--sense-icon-size-md);
+  block-size: var(--sense-icon-size-md);
+  border: var(--sense-border-width-strong) solid currentColor;
+  border-inline-end-color: var(--sense-surface-clear);
+  border-radius: var(--sense-radius-circle);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button[data-loading]::after {
+    animation: spin var(--sense-duration-loop) var(--sense-ease-linear) infinite;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(var(--sense-angle-turn)); }
+}
+
+@media (forced-colors: active) {
+  .button {
+    outline: var(--sense-border-width-thin) solid currentColor;
+  }
+}

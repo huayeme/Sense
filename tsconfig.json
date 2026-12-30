@@ -5,8 +5,10 @@
     "noEmit": true,
     "target": "ES2024",
     "module": "NodeNext",
+    "jsx": "react-jsx",
     "types": [
-      "node"
+      "node",
+      "vite/client"
     ],
     "strict": true,
     "noImplicitAny": true,
@@ -18,6 +20,8 @@
   "include": [
     "source/**/*.js",
     "source/**/*.ts",
+    "source/**/*.tsx",
+    "vite.config.ts",
     "tests/contracts.ts"
   ],
   "exclude": [
