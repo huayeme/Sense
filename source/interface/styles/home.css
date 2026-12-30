@@ -1,5 +1,4 @@
 html:root .sense-side {
-  --r-control: 10px;
   border-right: 0;
   & .sense-side-list { gap: 2px; margin-block: 0 12px; }
   & .sense-side-group {
@@ -8,8 +7,6 @@ html:root .sense-side {
     font-weight: 500;
     color: var(--fg-muted);
   }
-  & .sense-thread-icon { display: inline-grid; color: var(--fg-muted); }
-  & .sense-thread-icon.favorite { color: var(--favorite-ink); }
   & .sense-side-foot { padding: 14px 4px 2px 12px; }
   & .sense-side-user { font-weight: 500; }
 }
@@ -46,10 +43,9 @@ html:root .sense-chat-pane {
     pointer-events: none;
   }
   & .sense-stream { gap: 16px; }
-  & .sense-msg-user > span, & .markdown { font-size: 16px; line-height: 26px; }
+  & .sense-msg-user > span { font-size: 16px; line-height: 26px; }
   & .sense-msg-user > span { border-bottom-right-radius: 5px; }
   & .sense-msg-ai { gap: 4px; }
-  & .sense-msg-ai .markdown { margin-block: 6px; }
   & .sense-msg-actions { gap: 4px; }
 }
 

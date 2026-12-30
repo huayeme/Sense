@@ -46,7 +46,6 @@
 .sense-side-new { display: grid; flex: none; }
 html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
 .sense-side-group {
-  min-height: var(--h-md);
   padding-left: var(--sp-3);
 }
 .sense-side .sense-side-list { margin-block: var(--gap-control); }
@@ -142,7 +141,6 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
 }
 .sense-msg-user > span {
   max-width: 100%;
-  background: var(--bg-control);
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--r-xl);
   white-space: pre-wrap;

@@ -20,7 +20,7 @@ test(fixture.http, { timeout: 30000 }, async t => {
   const scripts = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
   assert.ok(scripts.includes('/frontend/marked.js'));
   for (const path of [...scripts, '/frontend/main.js', '/frontend/app.js', '/interface/styles/fonts.css',
-    '/interface/components/markdown.css', '/interface/styles/katex.css', '/interface/styles/fonts/KaTeX_Main-Regular.woff2',
+    '/interface/styles/katex.css', '/interface/styles/fonts/KaTeX_Main-Regular.woff2',
     '/interface/icons/providers/openai.svg']) {
     const response = await get(path);
     assert.equal(response.status, 200);

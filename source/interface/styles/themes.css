@@ -4,204 +4,53 @@
   --bg-subtle: #f2f0e9;
   --bg-sidebar: var(--bg-subtle);
   --bg-chat: var(--bg);
-  --bg-panel: #fffefb;
-  --bg-control: #f2f0e9;
-  --bg-button-disabled: var(--bg-control);
-  --fg-button-disabled: #88877f;
-  --fg-send-disabled: #aaa9a3;
-  --bg-control-focus: #fff;
-  --bg-recessed: #f5f4ef;
-  --bg-code: var(--bg-subtle);
 
   --bg-item-hover: #ece9e1;
-  --bg-item-selected: #e4dfd7;
-  --bg-item-pressed: #dedbd1;
-  --fg-item-muted: var(--fg-secondary);
 
   --fg-heading: #242521;
   --fg: #383934;
-  --fg-secondary: #5d6059;
   --fg-muted: #686b64;
-  --fg-on-accent: #ffffff;
-
-  --access-blue: var(--accent);
-  --access-blue-hover: var(--accent-hover);
-  --access-blue-pressed: var(--accent-pressed);
-  --access-action-fg: #ffffff;
-  --ink-btn: var(--accent);
-  --ink-btn-hover: var(--accent-hover);
-  --ink-btn-pressed: var(--accent-pressed);
-  --ink-btn-fg: #ffffff;
-
-  --settings-search: #ebeae4;
-  --secondary-rest: #ebe9e1;
-  --secondary-hover: #e3e0d7;
-  --secondary-pressed: #dcd9ce;
-  --favorite-ink: #956019;
-  --desk-shade: #463c2510;
-  --panel-shade: #4733121b;
-  --search-scrim: rgb(22 22 20 / 26%);
-  --search-shade: #1c211c14;
-  --search-edge: #1c211c08;
-  --desk-ink: #b53829;
-  --desk-wash: #f8e7dd;
 
   --hairline: #e6e3db;
   --border: #3930191a;
-  --border-strong: #39301929;
-  --border-hover: #39301933;
 
   --accent: #1672eb;
-  --accent-hover: #0864d6;
-  --accent-pressed: #294f91;
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--bg));
   --accent-fg: color-mix(in srgb, var(--accent) 80%, black);
-  --accent-fg-pressed: var(--accent-fg);
-
-  --danger-solid: #b53829;
-  --danger-solid-hover: #ab2432;
-  --danger: var(--danger-solid);
-  --danger-hover: var(--danger-solid-hover);
-  --danger-fg: color-mix(in srgb, var(--danger) 85%, black);
-  --danger-fg-pressed: var(--danger-fg);
-  --danger-soft: color-mix(in srgb, var(--danger) 10%, transparent);
-
-  --success: #287052;
-
-  --switch-track: #818181;
-  --switch-on: var(--accent);
-  --switch-thumb: #ffffff;
-
-  --seg-bg: var(--bg-control);
-  --seg-active-bg: #ffffff;
-  --seg-active-fg: var(--fg-heading);
-  --segment-shade: rgb(0 0 0 / 10%);
-  --segment-edge: rgb(0 0 0 / 3.5%);
 
   --scrim: rgba(0, 0, 0, .24);
-  --settings-scrim: rgb(29 24 16 / 22%);
-  --focus-color: var(--accent);
-  --ring: 0 0 0 2px var(--focus-color);
-  --shade-sm: rgb(0 0 0 / 3%);
-  --composer-edge: rgb(0 0 0 / 2.5%);
-  --composer-shade: rgb(0 0 0 / 5.5%);
   --shade-md: rgb(0 0 0 / 8%);
   --edge-md: rgb(0 0 0 / 4%);
-  --modal-shade: rgb(0 0 0 / 18%);
-  --modal-edge: rgb(0 0 0 / 5%);
 }
 
-html[data-theme="dark"],
-.ui-media-surface {
+html[data-theme="dark"] {
   color-scheme: dark;
   --bg: #1b1c1e;
   --bg-subtle: #151618;
   --bg-sidebar: var(--bg-subtle);
   --bg-chat: var(--bg);
-  --bg-panel: #242528;
-  --bg-control: #303236;
-  --bg-button-disabled: #303236;
-  --fg-button-disabled: #93969b;
-  --fg-send-disabled: var(--fg-button-disabled);
-  --settings-search: var(--bg-control);
-  --secondary-rest: var(--bg-control);
-  --secondary-hover: var(--bg-item-hover);
-  --secondary-pressed: var(--bg-item-pressed);
-  --favorite-ink: var(--accent-fg);
-  --desk-shade: var(--shade-sm);
-  --panel-shade: var(--modal-shade);
-  --search-scrim: var(--scrim);
-  --search-shade: rgb(0 0 0 / 30%);
-  --search-edge: transparent;
-  --desk-ink: var(--accent-fg);
-  --desk-wash: var(--accent-soft);
-  --bg-control-focus: #34373c;
-  --bg-recessed: #111214;
-  --bg-code: var(--bg-subtle);
 
   --bg-item-hover: #3c3f45;
-  --bg-item-selected: #484c53;
-  --bg-item-pressed: #53575f;
-  --fg-item-muted: color-mix(in srgb, var(--fg-secondary) 55%, var(--fg));
 
   --fg-heading: var(--fg);
   --fg: #e7e8ea;
-  --fg-secondary: #b7bbc2;
   --fg-muted: #afb2b8;
-  --fg-on-accent: #101722;
-
-  --access-blue: #0a84ff;
-  --access-blue-hover: #2f95ff;
-  --access-blue-pressed: #0a7ae0;
-  --access-action-fg: #070b11;
-  --ink-btn: #e1e3e6;
-  --ink-btn-hover: #f1f2f4;
-  --ink-btn-pressed: var(--ink-btn-hover);
-  --ink-btn-fg: var(--bg-subtle);
 
   --hairline: rgba(255, 255, 255, .08);
   --border: rgba(255, 255, 255, .11);
-  --border-strong: rgba(255, 255, 255, .16);
-  --border-hover: rgba(255, 255, 255, .42);
 
   --accent: #77a9f9;
-  --accent-hover: #91bbfb;
   --accent-soft: rgba(119, 169, 249, .15);
   --accent-fg: #9ac3ff;
-  --accent-fg-pressed: color-mix(in srgb, var(--accent-fg) 75%, white);
-
-  --danger: #f17f83;
-  --danger-hover: #fa979a;
-  --danger-fg: #ff9ca0;
-  --danger-fg-pressed: color-mix(in srgb, var(--danger-fg) 48%, white);
-  --danger-soft: rgba(241, 127, 131, .13);
-
-  --success: #65c79a;
-
-  --switch-track: #6d717a;
-  --switch-on: #447bd6;
-  --switch-thumb: #f3f4f6;
-
-  --seg-bg: var(--bg-subtle);
-  --seg-active-bg: var(--bg-item-selected);
-  --seg-active-fg: #f0f1f3;
-  --segment-shade: rgb(0 0 0 / 28%);
-  --segment-edge: transparent;
 
   --scrim: rgba(0, 0, 0, .54);
-  --settings-scrim: var(--scrim);
-  --focus-color: #a2a9b5;
-  --shade-sm: rgb(0 0 0 / 20%);
-  --composer-edge: transparent;
-  --composer-shade: rgb(0 0 0 / 18%);
   --shade-md: rgb(0 0 0 / 38%);
   --edge-md: var(--hairline);
-  --modal-shade: rgb(0 0 0 / 60%);
-  --modal-edge: var(--border);
 }
 
 /* Shadow geometry is shared; palettes supply only the ink. */
-:root, .ui-media-surface {
-  --desk-shadow: 0 1px 2px var(--desk-shade);
-  --panel-shadow: 0 1px 3px var(--desk-shade), 0 12px 34px -10px var(--panel-shade);
-  --search-shadow: 0 12px 32px var(--search-shade), 0 2px 6px var(--search-edge);
-  --seg-active-shadow: 0 1px 3px var(--segment-shade), 0 0 0 1px var(--segment-edge);
-  --shadow-sm: 0 1px 2px var(--shade-sm);
-  --shadow-composer: 0 2px 4px var(--composer-edge), 0 6px 22px var(--composer-shade);
+:root {
   --shadow-md: 0 6px 24px -4px var(--shade-md), 0 1px 3px var(--edge-md);
-  --shadow-modal: 0 20px 56px -12px var(--modal-shade), 0 0 0 1px var(--modal-edge);
 }
 
-/* Identity and navigation share the same roles in both palettes. */
-html:root {
-  & .ui-avatar:not(.photo), & .ui-search-modal .ui-search-item mark {
-    background: var(--desk-wash);
-    color: var(--desk-ink);
-  }
-  & .ui-settings .ui-nav-item[aria-current="page"] .ui-icon { color: var(--desk-ink); }
-  & .sense-msg-user > span { background: var(--bg-item-hover); }
-  &:not([data-mobile]) .ui-settings .ui-modal-rail { background: var(--bg-subtle); }
-  &:not([data-mobile]) .ui-settings .ui-nav-item { --interaction-selected: var(--bg-panel); }
-  &:not([data-mobile]) .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--bg-panel); }
-  &[data-mobile] .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--settings-search); }
-}
+html:root .sense-msg-user > span { background: var(--bg-item-hover); }
