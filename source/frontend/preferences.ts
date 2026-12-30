@@ -3,7 +3,7 @@ import { watchTheme, preloadAvatar } from '../interface/index.ts';
 import { request, requestJson } from './session.ts';
 
 export async function loadPreferences(): Promise<Preferences> {
-  const { profile, appearance, avatar } = await requestJson('settings', undefined, AbortSignal.timeout(15000));
+  const { profile, appearance, avatar, defaultThinking = 'auto' } = await requestJson('settings', undefined, AbortSignal.timeout(15000));
   const saved = structuredClone({ profile, appearance });
   const writes = new Map<string, Promise<boolean>>();
   watchTheme(appearance);
@@ -40,5 +40,11 @@ export async function loadPreferences(): Promise<Preferences> {
     applyAvatar(result.avatar);
   }
   applyAvatar(avatar);
-  return { profile, appearance, update, setAvatar };
+  return {
+    profile, appearance, update, setAvatar, defaultThinking,
+    async saveThinking(this: Preferences, level) {
+      const saved = await requestJson('default-thinking', { level }, AbortSignal.timeout(15000));
+      this.defaultThinking = saved.level;
+    },
+  };
 }

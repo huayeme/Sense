@@ -113,9 +113,8 @@ export function createSettings({
   const defaultModelState = {
     provider: '',
     model: '',
-    thinking: 'auto' as Thinking,
   };
-  const draftThinking = () => ({ value: defaultModelState.thinking, levels: THINKING_LEVEL_OPTIONS });
+  let savingThinking = false;
 
   const modelGroups = () => catalog.providers.filter(p => p.connected).map(p => ({
     label: p.name,
@@ -380,12 +379,24 @@ export function createSettings({
     }
     syncDefaultModel();
 
+    const levels = composerModel(catalog.defaultModel).choice?.levels ?? [];
+    const options = [THINKING_LEVEL_OPTIONS[0], ...levels];
+    const currentLevel = () => options.find(o => o.value === preferences.defaultThinking)?.value ?? 'auto';
     const defThinking = createSelect({
-      value: defaultModelState.thinking,
-      options: THINKING_LEVEL_OPTIONS,
-      onChange(next) {
-        defaultModelState.thinking = next;
-        syncModel();
+      value: currentLevel(), options, disabled: !levels.length || savingThinking,
+      async onChange(next) {
+        if (savingThinking || next === preferences.defaultThinking) return;
+        savingThinking = defThinking.root.disabled = true;
+        try {
+          await preferences.saveThinking(next);
+          syncModel();
+        } catch {
+          defThinking.setValue(currentLevel());
+          showToast(i18n.settings.saveFailed, 'error');
+        } finally {
+          savingThinking = defThinking.root.disabled = false;
+          if (!defThinking.root.isConnected && settingsModal.getActive() === 'models') settingsModal.refresh();
+        }
       },
     });
     s1.append(
@@ -549,6 +560,6 @@ export function createSettings({
       if (page === systemPromptEntry.page) return loadPrompt(button, actions, 'system');
       if (page === 'prompt') return loadPrompt(button, actions, 'project');
     },
-    settingsModal, openSettingsCategory, composerModel, draftThinking, loadCatalog, revealSetting,
+    settingsModal, openSettingsCategory, composerModel, loadCatalog, revealSetting,
   };
 }

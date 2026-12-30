@@ -154,6 +154,7 @@ async function connect(cwd: string, manager: Manager) {
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
+    rename(title: string) { manager.appendSessionInfo(title); },
     get model() { return ref(session.model); },
     get busy() { return run !== null || !session.isIdle; },
     get thinking() { return thinking; },

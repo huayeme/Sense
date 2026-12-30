@@ -1,4 +1,6 @@
 import type { ConversationActions, Preferences, ViewState } from '../interface/index.ts';
+import { cache } from './cache.ts';
+import { requestJson } from './session.ts';
 import { titles } from '../interface/index.ts';
 
 const initial = Object.freeze({ policy: 'block', status: 'loading', mode: 'empty' });
@@ -11,7 +13,13 @@ export function createState(preferences: Preferences): ViewState {
 
 export function conversationActions(): ConversationActions {
   return {
-    rename(item, title) { item.title = title.trim() || item.title; },
+    async rename(item, title) {
+      if (!item.id) throw new Error('NOT_FOUND');
+      const saved = await requestJson('rename', { id: item.id, title }, AbortSignal.timeout(15000));
+      cache.invalidate('chats');
+      item.title = saved.title;
+      return saved.title;
+    },
     draft(item, text) { item.messageDraft = text; },
     quote(item, text) { item.quoteDraft = text.replace(/\s+/g, ' ').trim(); },
     selectModel(item, model) { item.selection = model; },

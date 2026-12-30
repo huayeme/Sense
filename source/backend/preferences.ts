@@ -132,12 +132,17 @@ async function openSettings(database: DatabaseSync, dataDir: string) {
   };
 }
 
-export async function openPreferences(dataDir: string, database: DatabaseSync) {
+export async function openPreferences(dataDir: string, database: DatabaseSync, validThinking: typeof import('../adapter/index.ts').validThinking) {
   const directory = join(dataDir, 'profile');
   const avatarPath = join(directory, 'avatar.webp');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   if (!(await lstat(directory)).isDirectory()) throw new Error(i18n.settings.invalidFile(directory));
   const settings = await openSettings(database, dataDir);
+  database.exec(`CREATE TABLE IF NOT EXISTS chat_defaults (
+    id INTEGER PRIMARY KEY CHECK(id = 1), thinking TEXT NOT NULL
+  ) STRICT`);
+  const readThinking = database.prepare('SELECT thinking FROM chat_defaults WHERE id=1');
+  const writeThinking = database.prepare('INSERT OR REPLACE INTO chat_defaults VALUES (1, ?)');
   const revision = (image: Buffer | null) => image && createHash('sha256').update(image).digest('hex');
 
   async function readAvatar() {
@@ -156,11 +161,18 @@ export async function openPreferences(dataDir: string, database: DatabaseSync) {
   }
   return async (req: IncomingMessage, res: ServerResponse, path: string, searchParams: URLSearchParams) => {
     const invalid = () => json(res, 400, { code: 'INVALID_INPUT' });
+    if (path === '/api/default-thinking') {
+      if (req.method !== 'POST') return json(res, 405, { code: 'INVALID_INPUT' });
+      const level = (await body(req, settingsLimit))?.level;
+      if (!validThinking(level)) return invalid();
+      writeThinking.run(level);
+      return json(res, 200, { level });
+    }
     if (req.method === 'GET') {
       const avatar = await readAvatar();
       const version = revision(avatar);
       if (path === '/api/settings') {
-        return json(res, 200, { ...settings.read(), avatar: version });
+        return json(res, 200, { ...settings.read(), avatar: version, defaultThinking: readThinking.get()?.thinking });
       }
       const requested = searchParams.get('v');
       if (!avatar || (requested !== null && requested !== version)) return json(res, 404, { code: 'NOT_FOUND' });

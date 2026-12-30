@@ -16,7 +16,8 @@ export interface Routes {
   setup: [{password: string; code: string}, {ok: true}];
   login: [{password: string}, {ok: true}];
   logout: [Record<string, never>, {ok: true}];
-  settings: [undefined | {profile?: {displayName: string}; appearance?: Partial<Preferences['appearance']>}, Pick<Preferences, 'appearance' | 'profile'> & {avatar?: string | null}];
+  settings: [undefined | {profile?: {displayName: string}; appearance?: Partial<Preferences['appearance']>}, Pick<Preferences, 'appearance' | 'profile'> & {avatar?: string | null; defaultThinking?: Thinking}];
+  'default-thinking': [{level: Thinking}, {level: Thinking}];
   avatar: [{avatar: string | null}, {avatar: string | null}];
   models: [undefined, Catalog];
   'provider-login': [{provider: string; method: AuthMethod}, void];
@@ -24,6 +25,7 @@ export interface Routes {
   'provider-logout': [{provider: string}, Catalog];
   'provider-catalog': [ProviderChange, Catalog];
   'default-model': [ModelRef, Catalog];
+  rename: [{id: string; title: string}, {title: string}];
   chats: [undefined, ChatList];
   [path: `chat?${string}`]: [undefined, History & {busy: boolean}];
   [path: `prompt?${string}`]: [undefined | Prompt, Prompt];

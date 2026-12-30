@@ -74,7 +74,9 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const newAction = el('div', 'sense-side-new');
   newAction.append(newBtn);
   function startBlankChat() {
-    selectSession(null);
+    if (state.active.mode === 'empty') sidebar.close();
+    else selectSession(null);
+    focusInput();
   }
 
   const sideList = el('div', 'sense-side-list');
@@ -188,10 +190,11 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const row = createSessionRow({
       mode, mobile: !!mobile, onOpen, onOpenIntent,
       onMenu: mode === 'sidebar' ? trigger => openSessionMenu(item, trigger, row.rename) : undefined,
-      onRename(text: string) {
-        actions.rename(item, text);
+      async onRename(text: string) {
+        const saved = await actions.rename(item, text);
+        sessionViews.get(item)?.();
         if (state.active === item) setSessionTitle(chatTitle, item.title);
-        return item.title;
+        return saved;
       },
     });
     const sync = () => row.sync({
@@ -427,15 +430,10 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         syncModel();
       } });
       const levels = availability.choice?.levels;
-      const selected = levels?.find(option => option.value === item.thinking);
-      if (item.thinking && levels && !selected) actions.setThinking(item, 'auto');
-      const unconfigured = draft && state.catalog.status === 'ready' && !availability.groups;
-      const preference = unconfigured ? draftThinking() : undefined;
-      const options = preference ? preference.levels.filter(option => option.value !== 'auto') : levels ?? [];
-      const items = [automatic, ...options];
-      const current = preference ? item.thinking ?? preference.value : selected?.value;
+      const items = [automatic, ...levels ?? []];
+      const current = actions.resolveThinking(item);
       composer.setThinking({ items, current: items.find(option => option.value === current) ?? automatic,
-        unconfigured, onChange({ value }) {
+        unconfigured: false, onChange({ value }) {
           actions.setThinking(item, value);
           syncModel();
         },
@@ -507,7 +505,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     syncProfile, syncAppearance, confirmDiscardChanges, renderPrivacy, showHistory, confirmLogout,
     closeSidebar: () => sidebar.close(),
   });
-  const { settingsModal, openSettingsCategory, composerModel, draftThinking } = settings;
+  const { settingsModal, openSettingsCategory, composerModel } = settings;
   const triggerGlobalSearch = mountSearch({
     mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings,
   });

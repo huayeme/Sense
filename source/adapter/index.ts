@@ -35,6 +35,7 @@ export interface Chat {
   readonly id: string;
   readonly busy: boolean;
   readonly thinking: Thinking;
+  rename(title: string): Promise<void>;
   readonly model: ModelRef | null;
   history(): ChatMessage[];
   history(query: HistoryQuery): HistoryPage | null;
@@ -161,6 +162,14 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     get thinking() { check('history'); return instance.thinking; },
     get busy() { return !closed && instance.busy; },
     history,
+    async rename(title) {
+      check('history');
+      if (instance.busy) throw new ChatError('BUSY', 'history');
+      if (typeof title !== 'string' || !title.trim() || title.length > 128 || !title.isWellFormed() || /[\x00-\x1f\x7f]/.test(title)) {
+        throw new ChatError('INVALID_INPUT', 'history');
+      }
+      await invoke('history', () => instance.rename(title.trim()));
+    },
     async send(text, onDelta = () => {}, model = null, instructions = {}, files = [], level, onActivity = () => {}) {
       check('send');
       if (instance.busy) throw new ChatError('BUSY', 'send');

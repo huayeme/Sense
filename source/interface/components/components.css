@@ -705,7 +705,14 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   gap: var(--gap-inline);
   margin-block-end: var(--gap-control);
 }
-.ui-search-toolbar > .ui-search { flex: 1; }
+.ui-search-toolbar > .ui-search {
+  font-size: var(--fs-body);
+  flex: 1 1 min(100%, calc(2 * var(--h-md) + var(--sp-1) + var(--search-label, 8ic)));
+}
+.ui-search-toolbar > .ui-search:has(.ui-search-filter) {
+  flex-basis: min(100%, calc(3 * var(--h-md) + var(--sp-3) + var(--search-label, 4ic)));
+}
+.ui-search-toolbar > .ui-btn { margin-inline-start: auto; }
 .ui-modal-subpage-body:has(> .ui-login-stage) {
   display: flex;
   flex-direction: column;
@@ -771,7 +778,7 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { backgro
     --secondary-rest: var(--bg-panel);
     margin: 0;
   }
-  & .ui-search { min-width: 0; flex: 1 1 8rem; --bg-control: var(--settings-search); }
+  & .ui-search { min-width: 0; --bg-control: var(--settings-search); }
 }
 .ui-model-head {
   display: flex;
@@ -930,9 +937,6 @@ html:root {
 .ui-field-list:empty { display: none; }
 .ui-repeatable-fields > .ui-btn { align-self: start; }
 .ui-repeatable-fields > .ui-section-stack > :only-child .ui-section-actions:has(> .ui-remove-field:only-child) { display: none; }
-@container form (max-width: 35rem) {
-  .ui-search-toolbar > .ui-search { flex-basis: 9rem; }
-}
 
 .ui-empty {
   padding-block: var(--sp-4) 0;

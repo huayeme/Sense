@@ -9,10 +9,11 @@ import * as chats from './chat.ts';
 
 export async function startApp(preferences: Preferences, ready: () => void) {
   const state = createState(preferences);
+  let blank = state.active;
   const sessions = state.workspace.sessions;
   const models = modelActions(state.catalog);
   const view = await mount(state, {
-    ...conversationActions(), ...models,
+    ...conversationActions(), ...models, resolveThinking,
     retryWorkspace() {
       if (state.workspace.status !== 'error') return;
       state.workspace.status = 'loading';
@@ -29,6 +30,13 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       await request(`prompt?${promptParams(scope, id)}`, draft, AbortSignal.timeout(15000));
     },
   }, ready);
+
+  function resolveThinking(item: Conversation) {
+    const level = item.thinking ?? (item.mode === 'empty' ? preferences.defaultThinking : 'auto');
+    const ref = models.resolveModel(item.selection ?? item.model);
+    const model = state.catalog.providers.find(p => p.id === ref?.provider)?.models.find(m => m.id === ref?.id);
+    return level !== 'auto' && model?.thinking && model.levels.includes(level) ? level : 'auto';
+  }
 
   function showError(error: unknown) {
     view.showError(error instanceof Error ? error : new Error(String(error)));
@@ -172,6 +180,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
     if (item.id) cache.invalidate(...scope(item));
+    const thinking = resolveThinking(item);
     const quote = item.quoteDraft;
     const question = quote ? `> ${quote}\n\n${text}` : text;
     const turn: Turn = { question, attachments: files, answer: '', parts: [], pending: true };
@@ -191,7 +200,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       const tokens = await chats.upload(files, item.id, item.upload.signal);
       item.upload.signal.throwIfAborted();
       delete item.upload;
-      const result = await chats.send(item.id ?? null, question, model, item.initialPrompt, tokens, item.thinking, id => {
+      const result = await chats.send(item.id ?? null, question, model, item.initialPrompt, tokens, thinking, id => {
         delete item.initialPrompt;
         item.id = id;
         item.accepted = true;
@@ -237,7 +246,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   function selectSession(item: Conversation | null) {
     const previous = state.active;
     view.beforeSelection();
-    state.active = item ?? { mode: 'empty' };
+    if (!item && blank.mode !== 'empty') blank = { mode: 'empty' };
+    state.active = item ?? blank;
     state.active.unread = false;
     remember();
     if (item) loadHistory(item);

@@ -73,7 +73,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (req.method === 'POST' && pathname === '/api/upload') return uploads.upload(req, res, searchParams);
     if (req.method === 'GET' && pathname === '/api/preview') return uploads.preview(res, searchParams.get('token'));
     if (pathname === '/api/prompt') return prompts.handle(req, res, searchParams);
-    if (pathname === '/api/settings' || pathname === '/api/avatar') {
+    if (pathname === '/api/settings' || pathname === '/api/avatar' || pathname === '/api/default-thinking') {
       return preferences(req, res, pathname, searchParams);
     }
     if (req.method === 'GET' && pathname === '/api/models') {
@@ -107,6 +107,15 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       }
       catalog.invalidate();
       return catalog.send(req, res);
+    }
+    if (req.method === 'POST' && pathname === '/api/rename') {
+      const { id, title } = await body(req, 4096) ?? {};
+      if (typeof id !== 'string' || typeof title !== 'string') throw new ChatError('INVALID_INPUT', 'history');
+      const chat = await openChat(workspace, id);
+      try {
+        await chat.rename(title);
+        return json(res, 200, { title: title.trim() });
+      } finally { releaseLater(chat); }
     }
     if (req.method === 'GET' && pathname === '/api/chats') {
       const chats = new Map((await listChats(workspace)).map(row => [row.id, row]));
@@ -194,7 +203,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   let access: ReturnType<typeof createAccess>, prompts: ReturnType<typeof createPrompts>;
   let preferences: Awaited<ReturnType<typeof openPreferences>>, uploads: Awaited<ReturnType<typeof createUploads>>;
   try {
-    preferences = await openPreferences(dataDir, database);
+    preferences = await openPreferences(dataDir, database, validThinking);
     try { access = createAccess(database); }
     catch (error) { throw new Error(i18n.access.storage, { cause: error }); }
     const hasChat = async (id: string) => running.has(id) || (await listChats(workspace)).some(chat => chat.id === id);

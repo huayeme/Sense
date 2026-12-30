@@ -1193,6 +1193,10 @@ export function createRepeatableFields<T extends {root: HTMLElement; focus(): vo
 export function createSearchToolbar(...controls: HTMLElement[]) {
   const toolbar = el('div', 'ui-search-toolbar');
   toolbar.append(...controls);
+  const input = toolbar.querySelector('input[type=search]');
+  if (input instanceof HTMLInputElement) {
+    toolbar.style.setProperty('--search-label', `${Array.from(input.placeholder).length}ic`);
+  }
   return toolbar;
 }
 

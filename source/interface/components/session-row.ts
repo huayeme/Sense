@@ -1,5 +1,5 @@
 import { i18n } from '../i18n/index.ts';
-import { closeMenu, createIconButton, createInput, createSpinner, el, iconEl } from './index.ts';
+import { closeMenu, createIconButton, createInput, createSpinner, el, iconEl, showToast } from './index.ts';
 
 export function setSessionTitle(node: HTMLElement, text = '') {
   node.title = text;
@@ -19,7 +19,7 @@ interface SessionRowOptions {
   onOpen?: () => void;
   onOpenIntent?: (event: PointerEvent) => void;
   onMenu?: (trigger: HTMLButtonElement) => void;
-  onRename?: (text: string) => string | undefined;
+  onRename?: (text: string) => string | undefined | Promise<string>;
 }
 
 export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, onRename }: SessionRowOptions) {
@@ -63,19 +63,37 @@ export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, o
     input.ariaLabel = i18n.chat.title;
     input.value = initial;
     input.onclick = event => event.stopPropagation();
+    input.oninput = () => { input.ariaInvalid = null; };
+    input.maxLength = 128;
+    let returnFocus = false;
     input.onkeydown = event => {
-      if (event.isComposing) return;
+      if (event.isComposing || input.readOnly) return;
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
       if (event.key === 'Escape') input.value = initial;
-      if (event.key === 'Enter' || event.key === 'Escape') {
-        event.preventDefault();
-        input.blur();
-        title.focus({ preventScroll: true });
-      }
+      returnFocus = true;
+      input.blur();
     };
-    input.onblur = () => {
+    input.onblur = async () => {
+      if (input.readOnly) return;
+      const name = input.value.trim();
+      if (name && name !== initial) {
+        input.readOnly = true;
+        input.ariaBusy = 'true';
+        try { setSessionTitle(title, await onRename(name)); }
+        catch {
+          input.readOnly = false;
+          input.ariaBusy = 'false';
+          input.ariaInvalid = 'true';
+          showToast(i18n.chat.renameFailed, 'error');
+          if (returnFocus && input.isConnected) input.focus();
+          returnFocus = false;
+          return;
+        }
+      }
       editing = false;
-      setSessionTitle(title, onRename(input.value));
       input.replaceWith(title);
+      if (returnFocus && document.activeElement === document.body) title.focus({ preventScroll: true });
     };
     title.replaceWith(input);
     input.select();

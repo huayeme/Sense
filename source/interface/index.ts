@@ -34,6 +34,8 @@ export interface Appearance {
   theme: 'system' | 'light' | 'dark'; greeting: boolean; thinking: boolean; tools: 'collapsed' | 'expanded';
 }
 export interface Preferences {
+  defaultThinking: Thinking;
+  saveThinking(level: Thinking): Promise<void>;
   profile: { displayName: string; avatar?: string | null };
   appearance: Appearance;
   update(...args: ['profile', 'displayName', string] | { [K in keyof Appearance]: ['appearance', K, Appearance[K]] }[keyof Appearance]): Promise<boolean>;
@@ -70,7 +72,7 @@ export interface ViewState {
   };
 }
 export interface ConversationActions {
-  rename(item: Conversation, title: string): void;
+  rename(item: Conversation, title: string): Promise<string>;
   draft(item: Conversation, text: string): void;
   quote(item: Conversation, text: string): void;
   selectModel(item: Conversation, model: ModelRef): void;
@@ -90,6 +92,7 @@ export interface Actions extends ConversationActions {
   loadCatalog(force: boolean): Promise<boolean>;
   enabledModels(provider: Provider): Model[];
   changeProvider(change: ProviderChange): Promise<void>;
+  resolveThinking(item: Conversation): Thinking;
   resolveModel(selection?: ModelRef | null): ModelRef | undefined;
   logout(provider: string): Promise<void>;
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
