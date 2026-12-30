@@ -14,7 +14,7 @@ const chats = { workspace: '/workspace', name: 'Office', chats: [{ title: 'Plan'
 const data = {
   me: { authenticated: true, expiresInMs: 600000, csrfToken: 'test' },
   settings: { profile: { displayName: 'User' }, appearance: { theme: 'light', greeting: true, tools: 'collapsed' } },
-  models: catalog, chats, prompt: { enabled: true, body: 'original' },
+  models: catalog, chats, search: [], prompt: { enabled: true, body: 'original' },
 };
 
 test('async entry, page recovery and startup (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {

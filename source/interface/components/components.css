@@ -710,7 +710,7 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   flex: 1 1 min(100%, calc(2 * var(--h-md) + var(--sp-1) + var(--search-label, 8ic)));
 }
 .ui-search-toolbar > .ui-search:has(.ui-search-filter) {
-  flex-basis: min(100%, calc(3 * var(--h-md) + var(--sp-3) + var(--search-label, 4ic)));
+  flex-basis: min(100%, max(calc(2 * var(--h-md) + var(--sp-1) + var(--search-label, 4ic)), calc(3 * var(--h-md) + var(--sp-3) + 1ic)));
 }
 .ui-search-toolbar > .ui-btn { margin-inline-start: auto; }
 .ui-modal-subpage-body:has(> .ui-login-stage) {

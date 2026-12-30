@@ -2164,7 +2164,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     searchField.input.setAttribute('aria-expanded', String(mobile || !!q));
     searchField.input.removeAttribute('aria-activedescendant');
 
-    const pending = config.placeholderView?.(q);
+    const placeholder = config.placeholderView?.(q);
     if (!q && !mobile) {
       resultsWrap.hidden = true;
       fieldWrap.classList.remove('has-results');
@@ -2174,7 +2174,6 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     resultsWrap.hidden = false;
     fieldWrap.classList.add('has-results');
 
-    const placeholder = pending;
     if (placeholder) {
       resultsWrap.append(placeholder);
       return;
