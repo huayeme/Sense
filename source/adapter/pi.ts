@@ -1,6 +1,8 @@
 import type { AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
 import { historyPage } from './history-page.ts';
+import { prepareSkills } from './skill-runtime.ts';
+import { inputEntry, originalInput, originalText, type OriginalInput } from './skill-message.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
 import { open as openFile, stat } from 'node:fs/promises';
@@ -10,7 +12,6 @@ import { describeManagedProvider, enabledModels, manualModel, modelDefaults, mod
   readProviderConfig, updateProviderConfig, writeProviderConfig } from './provider-config.ts';
 
 type Upload = Attachment & { path: string };
-type Metadata = { text: string; attachments: Attachment[] };
 
 const { sdk, agentDir } = await agentRuntime();
 const { getSupportedThinkingLevels } = await import('@earendil-works/pi-ai/compat');
@@ -34,7 +35,7 @@ async function records(cwd: string) {
 
 export async function list(cwd: string) {
   return (await records(cwd)).map(row => ({
-    id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
+    id: row.id, title: row.name || originalText(row.firstMessage), updatedAt: row.modified.getTime(),
   }));
 }
 
@@ -45,7 +46,7 @@ export async function searchSources(cwd: string) {
     const file = await stat(row.path, { bigint: true }).catch(() => null);
     if (!file) return null;
     return {
-      id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
+      id: row.id, title: row.name || originalText(row.firstMessage), updatedAt: row.modified.getTime(),
       revision: `${file.mtimeNs}:${file.size}`,
       read() {
         const manager = SessionManager.open(row.path);
@@ -68,8 +69,6 @@ export async function open(cwd: string, id: string) {
   if (manager.getSessionId() !== id || manager.getCwd() !== cwd) return null;
   return connect(cwd, manager);
 }
-
-const attachmentEntry = 'sense.attachments';
 
 async function originalImage(file: Upload) {
   const handle = await openFile(file.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -94,12 +93,9 @@ function messages(branch: SessionEntry[], busy: boolean): ChatMessage[] {
     const { role, timestamp } = entry.message;
     if (role === 'user') {
       tools.clear();
-      const previous = branch[index - 1];
-      if (previous?.type === 'custom' && previous.customType === attachmentEntry) {
-        const { text, attachments } = previous.data as Metadata;
-        return [{ role, timestamp, text, attachments }];
-      }
-      return [{ role, timestamp, text: output(entry.message.content) }];
+      const original = originalInput(branch[index - 1]);
+      if (original) return [{ role, timestamp, ...original }];
+      return [{ role, timestamp, text: originalText(output(entry.message.content)) }];
     }
     if (role === 'toolResult') {
       const { toolCallId, isError } = entry.message;
@@ -146,8 +142,11 @@ export class ModelUnavailable extends Error {}
 async function connect(cwd: string, manager: Manager) {
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
+  let skills: Awaited<ReturnType<typeof prepareSkills>>['active'] = [];
   const resourceLoader = new DefaultResourceLoader({
     cwd, agentDir, settingsManager,
+    // Supply only the checked per-turn snapshot instead of a second, stale skill loader.
+    noSkills: true,
     noContextFiles: true,
     systemPrompt: '',
     appendSystemPrompt: [],
@@ -162,6 +161,7 @@ async function connect(cwd: string, manager: Manager) {
       });
       pi.on('before_agent_start', ({ systemPromptOptions }) => {
         if (!instructions) return;
+        systemPromptOptions.skills = skills;
         if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
         const extra = [instructions.project, instructions.session].filter(Boolean);
         if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
@@ -187,8 +187,7 @@ async function connect(cwd: string, manager: Manager) {
       const entries = fork.getBranch();
       const index = entries.findIndex(e => e.id === turn && e.type === 'message' && e.message.role === 'user');
       if (index < 0) return null;
-      const previous = entries[index - 1];
-      const end = previous?.type === 'custom' && previous.customType === attachmentEntry ? index - 1 : index;
+      const end = originalInput(entries[index - 1]) ? index - 1 : index;
       const prefix = entries.slice(0, end);
       if (!prefix.some(entry => entry.type === 'message')) {
         const fresh = SessionManager.create(cwd);
@@ -213,6 +212,8 @@ async function connect(cwd: string, manager: Manager) {
       run = 'sending';
       let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined, earlyAbort: Promise<boolean> | undefined;
       try {
+        const prepared = await prepareSkills(cwd, text);
+        skills = prepared.active;
         const refresh = revision !== catalogRevision;
         if (refresh) {
           const next = catalogRevision;
@@ -240,22 +241,22 @@ async function connect(cwd: string, manager: Manager) {
           thinking = selected;
         }
         const images: Awaited<ReturnType<typeof originalImage>>[] = [];
-        let metadata: Metadata | undefined;
-        let input = text;
+        let metadata: OriginalInput | undefined = prepared.explicit ? { text } : undefined;
+        let input = prepared.input;
         if (files.length) {
           const attachments = files.map(({ token, name, type, size }) => ({ token, name, type, size }));
           metadata = { text, attachments };
-          input = [text, i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'))].filter(Boolean).join('\n\n');
+          input = [input, i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'))].filter(Boolean).join('\n\n');
           if (session.model?.input.includes('image') && !settingsManager.getBlockImages()) {
             for (const file of files) if (file.type) images.push(await originalImage(file));
-          }
-          if (!manager.getBranch().some(entry => entry.type === 'message' && entry.message.role === 'user')) {
-            manager.appendSessionInfo((text.trim() || files[0].name).slice(0, 64));
           }
         }
         unsubscribe = session.subscribe(event => {
           if (metadata && event.type === 'message_end' && event.message.role === 'user') {
-            manager.appendCustomEntry(attachmentEntry, metadata);
+            if (!manager.getSessionName() && !manager.getBranch().some(entry => entry.type === 'message' && entry.message.role === 'user')) {
+              manager.appendSessionInfo((text.trim() || files[0].name).slice(0, 64));
+            }
+            manager.appendCustomEntry(inputEntry(metadata), metadata);
             metadata = undefined;
           }
           if (event.type === 'message_end' && event.message.role === 'assistant') {
@@ -271,7 +272,7 @@ async function connect(cwd: string, manager: Manager) {
         });
         await session.prompt(input, {
           images: images.length ? images : undefined,
-          expandPromptTemplates: !files.length,
+          expandPromptTemplates: !prepared.explicit && !files.length,
           preflightResult(result) {
             if (result === 'started' && run === 'stopping') {
               earlyAbort = session.abort().then(() => true, () => false);
@@ -285,6 +286,7 @@ async function connect(cwd: string, manager: Manager) {
         return reason === 'length' ? 'truncated' : 'done';
       } finally {
         instructions = undefined;
+        skills = [];
         run = null;
         unsubscribe?.();
       }

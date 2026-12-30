@@ -3,6 +3,11 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import * as engine from './pi.ts';
 import { InvalidProviderConfig } from './provider-config.ts';
+import { SkillError, type SkillCatalog, type SkillDetail } from './skill-catalog.ts';
+import * as skills from './skill-runtime.ts';
+import { setSkillEnabled as changeSkill } from './skill-config.ts';
+
+export type { SkillCatalog, SkillDetail, SkillInfo } from './skill-catalog.ts';
 
 export interface ChatSummary {
   id: string;
@@ -47,9 +52,10 @@ export interface Chat {
 
 export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NO_MODEL' | 'MODEL_UNAVAILABLE' | 'PROVIDER_AUTH'
+  | 'SKILL_UNAVAILABLE' | 'SKILL_CHANGED' | 'SKILL_SETTINGS'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
-export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel';
+export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills';
 
 export interface ModelRef { provider: string; id: string }
 export interface Catalog {
@@ -98,6 +104,7 @@ export class ChatError extends Error {
 async function invoke<T>(operation: ChatOperation, action: () => Promise<T> | T): Promise<T> {
   try { return await action(); }
   catch (error) {
+    if (error instanceof SkillError) throw new ChatError(error.code, operation);
     if (error instanceof engine.InvalidThinkingLevel) throw new ChatError('INVALID_INPUT', operation);
     if (error instanceof engine.ProviderAuthError) throw new ChatError('PROVIDER_AUTH', operation);
     if (error instanceof engine.ModelUnavailable) throw new ChatError('MODEL_UNAVAILABLE', operation);
@@ -236,6 +243,29 @@ export async function checkModel(model?: ModelRef | null) {
   if (model && !available.some(m => m.provider === model.provider && m.id === model.id)) {
     throw new ChatError('MODEL_UNAVAILABLE', 'model');
   }
+}
+
+export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
+  const cwd = await directory(path, 'skills');
+  return invoke('skills', () => skills.getSkillCatalog(cwd));
+}
+
+function validSkillKey(value: unknown) {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+
+export async function getSkill(path: string, id: string): Promise<SkillDetail> {
+  const cwd = await directory(path, 'skills');
+  if (!validSkillKey(id)) throw new ChatError('INVALID_INPUT', 'skills');
+  return invoke('skills', () => skills.getSkill(cwd, id));
+}
+
+export async function setSkillEnabled(path: string, id: string, enabled: boolean, version?: string): Promise<SkillCatalog> {
+  const cwd = await directory(path, 'skills');
+  if (!validSkillKey(id) || typeof enabled !== 'boolean' || (version !== undefined && !validSkillKey(version))) {
+    throw new ChatError('INVALID_INPUT', 'skills');
+  }
+  return invoke('skills', () => changeSkill(cwd, id, enabled, version));
 }
 
 export async function getCatalog(path: string): Promise<Catalog> {
