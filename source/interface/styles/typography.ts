@@ -14,3 +14,10 @@ export function headingAttributes(variant: HeadingVariant) {
 export const codeAttributes = { className: styles.code };
 export const markAttributes = { className: styles.mark };
 export const timeAttributes = { className: styles.time };
+export const readOnlyTextAttributes = { className: styles.readOnlyText };
+
+export type StatusTone = 'neutral' | 'success' | 'warning' | 'error';
+
+export function statusAttributes(tone: StatusTone) {
+  return { className: styles.status, 'data-tone': tone };
+}

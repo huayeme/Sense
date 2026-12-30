@@ -38,3 +38,8 @@ export { Heading, type HeadingProps, type HeadingVariant } from './components/he
 export { Code, type CodeProps } from './components/code.tsx';
 export { Mark, type MarkProps } from './components/mark.tsx';
 export { Time, type TimeProps } from './components/time.tsx';
+export { Image, type ImageProps } from './components/image.tsx';
+export { Status, type StatusProps, type StatusTone } from './components/status.tsx';
+export { ReadOnlyText, type ReadOnlyTextProps } from './components/read-only-text.tsx';
+export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './components/segmented-control.tsx';
+export { OtpField, type OtpFieldProps } from './components/otp-field.tsx';

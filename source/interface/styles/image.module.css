@@ -1,0 +1,9 @@
+.image {
+  display: block;
+  max-inline-size: var(--sense-size-full);
+  block-size: auto;
+  object-fit: contain;
+  color: var(--sense-text-muted);
+  font: var(--sense-type-secondary);
+  overflow-wrap: anywhere;
+}

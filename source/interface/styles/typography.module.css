@@ -59,3 +59,32 @@
   font-variant-numeric: var(--sense-numerals-data);
   overflow-wrap: anywhere;
 }
+
+.readOnlyText {
+  box-sizing: border-box;
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-target-min);
+  padding: var(--sense-space-sm) var(--sense-space-md);
+  align-content: center;
+  border-radius: var(--sense-radius-md);
+  background: var(--sense-surface-muted);
+  color: var(--sense-text-default);
+  font: var(--sense-type-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sense-space-xs);
+  min-inline-size: var(--sense-zero);
+  overflow-wrap: anywhere;
+  color: var(--sense-text-secondary);
+  font: var(--sense-type-secondary);
+}
+
+.status[data-tone="success"] { color: var(--sense-success); }
+.status[data-tone="warning"] { color: var(--sense-warning); }
+.status[data-tone="error"] { color: var(--sense-danger); }

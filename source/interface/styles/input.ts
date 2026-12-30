@@ -9,6 +9,8 @@ export const inputParts = {
   withAction: { className: styles.withAction },
   action: { className: styles.action },
   file: { className: styles.file },
+  otp: { className: styles.otp },
+  otpSlot: { className: styles.otpSlot },
   description: { className: styles.description },
   error: { className: styles.error },
 };
