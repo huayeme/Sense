@@ -18,3 +18,5 @@ export const progressParts = {
   ...rangeParts,
   track: { className: styles.progressTrack },
 };
+
+export const meterParts = progressParts;

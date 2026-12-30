@@ -1,7 +1,8 @@
 import { Button as BaseButton } from '@base-ui/react/button';
 import type { MouseEventHandler, ReactElement, Ref } from 'react';
-import { buttonAttributes, buttonContent, type ButtonVariant } from '../styles/button.ts';
+import { buttonAttributes, buttonContent, buttonSpinner, type ButtonVariant } from '../styles/button.ts';
 import { Icon, type IconName } from './icon.tsx';
+import { Spinner } from './spinner.tsx';
 
 export type { ButtonVariant };
 
@@ -53,6 +54,7 @@ function buttonElement({
         {icon && <Icon name={icon} tone="inherit" />}
         {!iconOnly && <span>{children}</span>}
       </span>
+      {loading && <span {...buttonSpinner}><Spinner decorative /></span>}
     </BaseButton>
   );
 }

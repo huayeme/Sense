@@ -95,27 +95,12 @@
   opacity: var(--sense-opacity-hidden);
 }
 
-.button[data-loading]::after {
-  content: '';
+.spinner {
   position: absolute;
   inset: var(--sense-zero);
-  margin: auto;
-  box-sizing: border-box;
-  inline-size: var(--sense-icon-size-md);
-  block-size: var(--sense-icon-size-md);
-  border: var(--sense-border-width-strong) solid currentColor;
-  border-inline-end-color: var(--sense-surface-clear);
-  border-radius: var(--sense-radius-circle);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .button[data-loading]::after {
-    animation: spin var(--sense-duration-loop) var(--sense-ease-linear) infinite;
-  }
-}
-
-@keyframes spin {
-  to { transform: rotate(var(--sense-angle-turn)); }
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 
 @media (forced-colors: active) {

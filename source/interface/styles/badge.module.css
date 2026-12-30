@@ -1,0 +1,45 @@
+.badge {
+  display: inline-block;
+  box-sizing: border-box;
+  vertical-align: middle;
+  min-inline-size: var(--sense-size-xs);
+  max-inline-size: var(--sense-size-full);
+  padding: var(--sense-space-xxs) var(--sense-space-sm-nudge);
+  border-radius: var(--sense-radius-pill);
+  background: var(--sense-surface-muted);
+  color: var(--sense-text-default);
+  font: var(--sense-type-secondary);
+  font-weight: var(--sense-weight-medium);
+  font-variant-numeric: var(--sense-numerals-data);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.badge[data-tone="accent"] {
+  background: var(--sense-accent);
+  color: var(--sense-on-accent);
+}
+
+.badge[data-tone="info"] {
+  background: var(--sense-info);
+  color: var(--sense-on-info);
+}
+
+.badge[data-tone="success"] {
+  background: var(--sense-success);
+  color: var(--sense-on-success);
+}
+
+.badge[data-tone="warning"] {
+  background: var(--sense-warning);
+  color: var(--sense-on-warning);
+}
+
+.badge[data-tone="danger"] {
+  background: var(--sense-danger-fill);
+  color: var(--sense-on-danger);
+}
+
+@media (forced-colors: active) {
+  .badge { outline: var(--sense-border-width-thin) solid currentColor; }
+}

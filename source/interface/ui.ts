@@ -23,3 +23,8 @@ export { Separator, type SeparatorProps } from './components/separator.tsx';
 export { Toggle, type ToggleProps } from './components/toggle.tsx';
 export { ToggleGroup, type ToggleGroupProps, type ToggleGroupItem } from './components/toggle-group.tsx';
 export { Avatar, type AvatarProps, type AvatarSize } from './components/avatar.tsx';
+export { Badge, type BadgeProps, type BadgeTone } from './components/badge.tsx';
+export { Spinner, type SpinnerProps, type SpinnerSize } from './components/spinner.tsx';
+export { Skeleton, type SkeletonProps, type SkeletonVariant } from './components/skeleton.tsx';
+export { Meter, type MeterProps } from './components/meter.tsx';
+export { Link, type LinkProps } from './components/link.tsx';

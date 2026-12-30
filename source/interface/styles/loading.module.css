@@ -1,0 +1,61 @@
+.spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  flex: none;
+  vertical-align: middle;
+  inline-size: var(--spinner-size);
+  block-size: var(--spinner-size);
+  border: var(--sense-border-width-strong) solid currentColor;
+  border-inline-end-color: var(--sense-surface-clear);
+  border-radius: var(--sense-radius-circle);
+}
+
+.spinner[role="status"] { color: var(--sense-icon-default); }
+.spinner[data-size="sm"] { --spinner-size: var(--sense-icon-size-sm); }
+.spinner[data-size="md"] { --spinner-size: var(--sense-icon-size-md); }
+.spinner[data-size="lg"] { --spinner-size: var(--sense-icon-size-lg); }
+
+.skeleton {
+  display: block;
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-line-height-md);
+  border-radius: var(--sense-radius-sm);
+  background: var(--sense-surface-selected);
+  pointer-events: none;
+}
+
+.skeleton[data-variant="control"] {
+  block-size: var(--sense-target-min);
+  border-radius: var(--sense-radius-md);
+}
+
+.skeleton[data-variant="avatar"] {
+  flex: none;
+  inline-size: var(--sense-size-md);
+  block-size: var(--sense-size-md);
+  border-radius: var(--sense-radius-circle);
+}
+
+.skeleton[data-variant="icon"] {
+  flex: none;
+  inline-size: var(--sense-icon-size-md);
+  block-size: var(--sense-icon-size-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin var(--sense-duration-loop) var(--sense-ease-linear) infinite; }
+  .skeleton { animation: pulse var(--sense-duration-loop) var(--sense-ease-standard) infinite alternate; }
+}
+
+@keyframes spin {
+  to { transform: rotate(var(--sense-angle-turn)); }
+}
+
+@keyframes pulse {
+  to { background-color: var(--sense-surface-muted); }
+}
+
+@media (forced-colors: active) {
+  .spinner { forced-color-adjust: none; }
+  .skeleton { animation: none; outline: var(--sense-border-width-thin) solid var(--sense-border-color-default); }
+}

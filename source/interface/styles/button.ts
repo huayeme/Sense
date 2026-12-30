@@ -12,3 +12,4 @@ export function buttonAttributes(variant: ButtonVariant, iconOnly: boolean, load
 }
 
 export const buttonContent = { className: styles.content };
+export const buttonSpinner = { className: styles.spinner };

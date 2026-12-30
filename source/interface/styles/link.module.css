@@ -1,0 +1,25 @@
+.link {
+  color: var(--sense-text-link);
+  font: inherit;
+  overflow-wrap: anywhere;
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--sense-underline-width);
+  text-underline-offset: var(--sense-underline-offset);
+  transition: color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+.link[aria-current] {
+  font-weight: var(--sense-weight-semibold);
+}
+
+@media (hover: hover) {
+  .link:hover { color: var(--sense-text-link-hover); }
+}
+
+.link:active { color: var(--sense-text-link-pressed); }
+
+.link:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: var(--sense-focus-offset);
+  box-shadow: var(--sense-focus-halo);
+}
