@@ -11,3 +11,6 @@ export { Tooltip, type TooltipProps } from './components/tooltip.tsx';
 export { Tabs, type TabsProps, type TabItem } from './components/tabs.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './components/radio-group.tsx';
 export { Toast, useToast, type ToastProps, type ToastMessage } from './components/toast.tsx';
+export { Textarea, type TextareaProps } from './components/textarea.tsx';
+export { NumberField, type NumberFieldProps } from './components/number-field.tsx';
+export { Combobox, type ComboboxProps, type ComboboxOption } from './components/combobox.tsx';
