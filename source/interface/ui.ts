@@ -43,3 +43,8 @@ export { Status, type StatusProps, type StatusTone } from './components/status.t
 export { ReadOnlyText, type ReadOnlyTextProps } from './components/read-only-text.tsx';
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './components/segmented-control.tsx';
 export { OtpField, type OtpFieldProps } from './components/otp-field.tsx';
+export { Pre, type PreProps } from './components/pre.tsx';
+export { Blockquote, type BlockquoteProps } from './components/blockquote.tsx';
+export { Emphasis, type EmphasisProps } from './components/emphasis.tsx';
+export { Strong, type StrongProps } from './components/strong.tsx';
+export { Strikethrough, type StrikethroughProps } from './components/strikethrough.tsx';

@@ -21,3 +21,9 @@ export type StatusTone = 'neutral' | 'success' | 'warning' | 'error';
 export function statusAttributes(tone: StatusTone) {
   return { className: styles.status, 'data-tone': tone };
 }
+
+export const preAttributes = { className: styles.pre };
+export const blockquoteAttributes = { className: styles.blockquote };
+export const emphasisAttributes = { className: styles.emphasis };
+export const strongAttributes = { className: styles.strong };
+export const strikethroughAttributes = { className: styles.strikethrough };
