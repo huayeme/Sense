@@ -18,8 +18,34 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
   const oauth = method === 'oauth';
   const text = i18n.login;
   const stage = provider.connected ? null : createLoginStage(provider.id, provider.name);
-  let ctx: PageContext | undefined, section: HTMLElement, status: HTMLElement, prompt: HTMLElement | undefined, done: HTMLButtonElement;
+  let ctx: PageContext | undefined, section: HTMLElement, status: HTMLElement, prompt: HTMLElement | undefined;
+  let done: ReturnType<typeof createButton>;
   let respond: (() => void) | undefined;
+  let interrupted = false, retrying = false, errorNote: HTMLElement | undefined;
+  let activeStep: Extract<LoginEvent, {type: 'prompt'}> | undefined, activeInput: HTMLInputElement | undefined;
+  const remembered = new Map<string, string>();
+  const retryLabel = oauth ? i18n.recovery.authorize : text.reconnect;
+
+  function clearError() {
+    errorNote?.remove();
+    errorNote = undefined;
+  }
+
+  function resetAction() {
+    interrupted = false;
+    retrying = false;
+    done.setLoading(false);
+    done.classList.remove('ui-retry');
+    done.setLabel(oauth ? text.done : text.continue);
+  }
+
+  function showError(message: string) {
+    clearError();
+    errorNote = el('p', 'ui-field-error ui-login-error', message);
+    errorNote.setAttribute('role', 'alert');
+    if (stage && done.parentElement) done.before(errorNote);
+    else section.append(errorNote);
+  }
 
   function showPage() {
     if (ctx) return;
@@ -36,7 +62,10 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
         container.append(stage?.root ?? section);
         const cancel = createButton(i18n.chat.cancel, { onClick: () => page.back() });
         done = createButton(oauth ? text.done : text.continue, {
-          variant: 'primary', onClick: () => respond?.(),
+          variant: 'primary', onClick: () => {
+            if (interrupted) void runAttempt(true);
+            else respond?.();
+          },
         });
         done.hidden = true;
         if (stage) section.append(done);
@@ -49,6 +78,11 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     const copy = loginNotice(event);
     if (!ctx && !event.url && !event.code && !copy.note) return;
     showPage();
+    if (retrying) {
+      clearError();
+      resetAction();
+      if (prompt) prompt.hidden = true;
+    }
     if (copy.status) {
       status.hidden = false;
       status.textContent = copy.status;
@@ -69,7 +103,25 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
 
   async function fail(message: string) {
     if (signal.aborted) return;
-    if (ctx && !await ctx.back()) return;
+    if (ctx) {
+      interrupted = true;
+      retrying = false;
+      done.setLoading(false);
+      done.classList.add('ui-retry');
+      done.setLabel(retryLabel);
+      done.hidden = false;
+      done.disabled = false;
+      status.hidden = true;
+      if (prompt) prompt.hidden = false;
+      if (activeInput) {
+        if (oauth) {
+          activeInput.value = '';
+          activeInput.disabled = true;
+        } else activeInput.disabled = false;
+      }
+      showError(message === text.submitFailed ? message : oauth ? text.interruptedAuth : text.interrupted);
+      return;
+    }
     controller.abort();
     if (finish) finish(message, oauth ? i18n.recovery.authorize : i18n.recovery.connect);
     else showToast(message, 'error');
@@ -77,7 +129,8 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
 
   function ask(step: Extract<LoginEvent, {type: 'prompt'}>) {
     async function submit(value: string) {
-      prompt?.remove();
+      if (!oauth && !step.secret) remembered.set(step.label, value);
+      if (prompt) prompt.hidden = true;
       if (ctx) {
         done.hidden = true;
         status.hidden = false;
@@ -92,7 +145,12 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       return;
     }
     showPage();
+    clearError();
+    resetAction();
+    prompt?.remove();
     prompt = el('div', step.choices ? 'ui-login-options' : '');
+    activeStep = step;
+    activeInput = undefined;
     if (stage) {
       status.hidden = true;
       done.before(prompt);
@@ -119,6 +177,8 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     input.type = step.secret ? 'password' : 'text';
     input.autocomplete = 'off';
     input.placeholder = field.hint || '';
+    if (!oauth && !step.secret) input.value = remembered.get(step.label) ?? '';
+    activeInput = input;
     respond = () => {
       if (step.secret && !input.value.trim()) return input.focus();
       void submit(input.value);
@@ -130,15 +190,32 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       : createSettingRow(field.label, input, { fullWidth: true }));
   }
 
-  login(provider.id, method, signal, event => {
-    if (signal.aborted) return;
-    if (event.type === 'notice') notice(event);
-    if (event.type === 'prompt') ask(event);
-  }).then(async () => {
-    if (signal.aborted) return;
-    finish?.();
-    if (ctx && !await ctx.back()) return;
-    await onSuccess();
-  }, () => fail(oauth ? text.failed : entry ? i18n.providers.connectFailed : text.credentialsFailed)).finally(onFinish);
+  function runAttempt(retry = false) {
+    retrying = true;
+    if (retry) {
+      if (!oauth && activeStep && activeInput && !activeStep.secret) remembered.set(activeStep.label, activeInput.value);
+      if (oauth && activeInput) {
+        activeInput.value = '';
+        activeInput.disabled = true;
+      }
+      if (activeInput) activeInput.disabled = true;
+      clearError();
+      done.classList.remove('ui-retry');
+      done.setLabel(oauth ? text.done : text.continue);
+      done.setLoading(true);
+    }
+    login(provider.id, method, signal, event => {
+      if (signal.aborted) return;
+      if (event.type === 'notice') notice(event);
+      if (event.type === 'prompt') ask(event);
+    }).then(async () => {
+      if (signal.aborted) return;
+      retrying = false;
+      finish?.();
+      if (ctx && !await ctx.back()) return;
+      await onSuccess();
+    }, () => fail(oauth ? text.failed : entry ? i18n.providers.connectFailed : text.credentialsFailed)).finally(onFinish);
+  }
+  runAttempt();
   return controller;
 }

@@ -2021,7 +2021,6 @@ html:root button.ui-retry:not(.ui-wait) { color: var(--danger-fg); background: c
 .ui-entry-error { display: inline-flex; flex: none; }
 .ui-retry > .ui-icon:not(.ui-entry-error,.ui-provider-icon) { display: none; }
 .ui-provider-link.ui-retry .ui-entry-error { order: 1; }
-.ui-placeholder.sidebar .ui-placeholder-line:has(button)::after { content: none; }
 html:root .ui-settings .ui-settings-content:has(> .ui-exception) { display: flex; background: var(--bg); }
 html:root .ui-settings .ui-settings-content:has(> .ui-placeholder) { background: var(--bg-subtle); }
 html[data-mobile] .ui-modal:has(> .ui-modal-body:not([hidden]) .ui-settings-content > .ui-exception) > .ui-modal-head { display: none; }
@@ -2033,31 +2032,52 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-editor-section) { grid-t
 .ui-editor-section { display: flex; flex-direction: column; }
 .ui-editor-section > textarea { flex: 1; resize: none; }
 .ui-topbar.is-pending .ui-topbar-start::after { content: ''; width: 64px; height: 14px; border-radius: 8px; background: var(--bg-item-hover); }
-.ui-placeholder { display: flex; flex-flow: column; gap: 16px; width: 100%; min-height: 0; overflow: hidden; }
-.ui-placeholder-card { display: grid; gap: 12px; background: var(--bg-panel); padding: 16px; border-radius: 16px; }
-.ui-placeholder-line { display: flex; flex: none; align-items: center; justify-content: space-between; height: 20px; }
-.ui-placeholder-line::before, .ui-placeholder-line::after { border-radius: 8px; background: var(--bg-item-hover); }
-.ui-placeholder-line::before { content: ''; width: 32%; height: 10px; }
-.ui-placeholder-line.field::before { width: 100%; height: var(--h-md); }
-.ui-placeholder-line:is(.field,.item,.foot) { height: var(--h-md); }
-.ui-placeholder-line.item::after { content: ''; width: 20%; height: 80%; }
-.ui-placeholder-line.top { height: 52px; }
-.ui-placeholder-line:is(.top,.foot,.tools)::after { content: ''; width: 18px; height: 18px; border-radius: 50%; }
-.ui-placeholder.sidebar { flex: 1; gap: 8px; }
-.ui-placeholder.sidebar .item::after, .ui-placeholder.search .item::after { height: 10px; }
-.ui-placeholder.sidebar .item:nth-child(even)::before { width: 58%; }
-.ui-placeholder.sidebar .foot { margin-top: auto; }
-.ui-placeholder.search { padding: 12px; gap: 6px; }
-.ui-placeholder.home { flex: 1; padding-bottom: min(14vh, 140px); height: 100dvh; padding-inline: 20px; align-items: center; gap: 0; }
-.ui-placeholder.home .top { width: 100%; }
-.ui-placeholder.home .top::before { width: 96px; height: 14px; }
-.ui-placeholder.home > :not(.top) { width: min(100%, 46rem); }
-.ui-placeholder.home .greeting { margin-top: auto; height: 72px; align-items: end; padding: 0 10px 10px; }
-.ui-placeholder.home .greeting::before { height: 24px; width: 44%; }
-.ui-placeholder.home .greeting::after { content: ''; width: 35%; height: 52px; border-radius: 32px; }
-.ui-placeholder.home .ui-placeholder-card { margin-bottom: auto; box-shadow: 0 4px 20px var(--desk-shade); gap: 28px; }
+.ui-placeholder { width: 100%; min-height: 0; overflow: hidden; }
+.ui-placeholder.models,
+.ui-placeholder.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--gap-section);
+}
+.ui-placeholder.search { display: flex; flex-direction: column; }
+.ui-placeholder.sidebar { flex: 1; display: flex; flex-direction: column; }
+.ui-sk { display: block; flex: none; border-radius: 8px; background: var(--bg-item-hover); }
+.ui-sk-icon { border-radius: 6px; }
+.ui-sk-switch { border-radius: var(--r-pill); }
+.ui-sk-avatar { border-radius: 50%; }
+.ui-placeholder.models .ui-row-label:has(> .ui-sk),
+.ui-placeholder.workspace .ui-row-label:has(> .ui-sk) { display: flex; align-items: center; }
+.ui-placeholder .ui-input-wrap > .ui-sk { width: 100%; }
+.ui-row.ui-row-numeric > .ui-row-control { width: var(--w-setting-short); max-width: 60%; }
+.ui-row.ui-row-numeric > .ui-row-control > * { width: 100%; }
+.ui-placeholder.search .ui-search-item-title:has(> .ui-sk) { display: flex; align-items: center; }
+.ui-placeholder.search .ui-search-item { min-height: var(--h-md); }
+.ui-placeholder.models .ui-search-item-title:has(> .ui-sk),
+.ui-placeholder.models .ui-search-item-detail:has(> .ui-sk) { display: flex; align-items: center; }
+.ui-placeholder.models .sk-search-field { flex: 1; min-width: 0; height: var(--h-md); }
+.ui-placeholder.workspace .sk-copy {
+  position: absolute;
+  inset-inline-end: var(--sp-2);
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+}
+.ui-placeholder.sidebar .ui-session-main .t-meta { margin-inline-start: auto; }
+.ui-placeholder.sidebar .sk-user { flex: 1; }
+.ui-placeholder.home .sk-greeting-title { width: 9.5rem; height: 20px; }
+.ui-placeholder.home .sk-greeting { display: flex; flex: none; align-items: end; justify-content: space-between; width: min(100%, var(--w-chat)); gap: 16px; padding: 0 20px 24px 8px; }
+.ui-placeholder.home .sk-desk { width: clamp(188px, 37%, 276px); aspect-ratio: 342 / 146; height: auto; margin-bottom: -25px; border-radius: var(--r-lg); }
+@media (max-width: 53.75em) {
+  html:root .sense-chat-pane .ui-placeholder.home .sk-greeting { padding: 0 8px 16px 4px; gap: 6px; }
+  html:root .sense-chat-pane .ui-placeholder.home .sk-desk { width: 42%; margin-bottom: -17px; }
+}
+@media (max-height: 540px) { html:root .sense-chat-pane .ui-placeholder.home .sk-desk { display: none; } }
+html:not([data-mobile]) .ui-placeholder.home .sk-greeting-title { width: 14rem; height: 30px; }
+.ui-placeholder.home .sk-home-input { width: 100%; height: clamp(1.5rem, 8dvh, 2.5rem); border-radius: var(--r-sm); }
 @media (prefers-reduced-motion: no-preference) {
-  .ui-placeholder-line::before, .ui-placeholder-line::after { animation: ui-skeleton-pulse 1.4s ease-in-out infinite alternate; }
+  .ui-sk { animation: ui-skeleton-pulse 1.4s ease-in-out infinite alternate; }
 }
 .ui-exception { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; padding: 24px 12px 10vh; overflow: auto; gap: 8px; }
 #app > .ui-exception { height: 100dvh; }
@@ -2065,3 +2085,6 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-editor-section) { grid-t
 .ui-exception .t-body { color: var(--fg-secondary); }
 .ui-exception > div { display: flex; gap: 8px; margin-top: 16px; }
 .ui-exception button { min-width: 80px; }
+
+body:has(> .ui-backdrop) .sense-side > .ui-exception { display: none; }
+.ui-login-error { display: block; }

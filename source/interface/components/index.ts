@@ -137,34 +137,233 @@ export function entryFailure(button: HTMLButtonElement, failure: string, caption
   button.prepend(error);
 }
 
+function skBar(width: string, height: string | number = 10) {
+  const bar = el('span', 'ui-sk');
+  bar.style.width = width;
+  bar.style.height = typeof height === 'number' ? `${height}px` : height;
+  return bar;
+}
+
+function skControl() {
+  const wrap = el('div', 'ui-input-wrap');
+  const fill = el('span', 'ui-sk');
+  fill.style.width = '100%';
+  fill.style.height = 'var(--h-md)';
+  wrap.append(fill);
+  return wrap;
+}
+
+function skButton(width = '4rem') {
+  return skBar(width, 'var(--h-md)');
+}
+
+function skSegmented() {
+  const group = el('div', 'ui-segmented');
+  for (let i = 0; i < 2; i++) {
+    const part = el('span', 'ui-sk');
+    part.style.width = '100%';
+    part.style.height = '100%';
+    group.append(part);
+  }
+  return group;
+}
+
+function skRow(label: string, control: HTMLElement, kind: '' | 'compact' | 'numeric' | 'switch' = '') {
+  const row = el('div', 'ui-row' + (kind === 'compact' ? ' ui-row-compact' : kind === 'switch' ? ' ui-row-switch' : ''));
+  if (kind === 'numeric') row.classList.add('ui-row-numeric');
+  const textWrap = el('div', 'ui-row-text');
+  const labelWrap = el('span', 'ui-row-label');
+  labelWrap.append(skBar(label, 10));
+  textWrap.append(labelWrap);
+  const right = el('div', 'ui-row-control');
+  right.append(control);
+  row.append(textWrap, right);
+  return row;
+}
+
+function skSection(title: string, action?: HTMLElement) {
+  const section = el('div', 'ui-section');
+  const heading = el('h4', 'ui-section-title t-section');
+  heading.append(skBar(title, 12));
+  if (action) {
+    const head = el('div', 'ui-section-head');
+    const actions = el('div', 'ui-section-actions');
+    actions.append(action);
+    head.append(heading, actions);
+    section.append(head);
+  } else section.append(heading);
+  return section;
+}
+
+function skProviderRow() {
+  const row = el('div', 'ui-search-item ui-provider-link');
+  const icon = skBar('var(--provider-icon-lg)', 'var(--provider-icon-lg)');
+  icon.classList.add('ui-sk-icon');
+  const copy = el('span', 'ui-search-item-copy');
+  const title = el('span', 'ui-search-item-title');
+  title.append(skBar('5rem', 10));
+  const detail = el('span', 'ui-search-item-detail');
+  detail.append(skBar('4rem', 8));
+  copy.append(title, detail);
+  const arrow = skBar('10px', '16px');
+  row.append(icon, copy, arrow);
+  return row;
+}
+
+function skChatTop() {
+  const topbar = el('header', 'ui-topbar ui-topbar-chat');
+  const start = el('div', 'ui-topbar-start');
+  start.append(skBar('var(--h-md)', 'var(--h-md)'), skBar('3rem', 14));
+  const end = el('div', 'ui-topbar-end');
+  end.append(skBar('var(--h-md)', 'var(--h-md)'));
+  topbar.append(start, end);
+  return topbar;
+}
+
+function skComposer() {
+  const card = el('div', 'ui-message-field ui-composer');
+  card.setAttribute('data-empty', '');
+  const input = el('span', 'ui-sk sk-home-input');
+  const bar = el('div', 'ui-composer-bar');
+  const left = el('div', 'ui-composer-left');
+  left.append(skBar('var(--h-md)', 'var(--h-md)'), skBar('5.25rem', 'var(--h-md)'));
+  const right = el('div', 'ui-composer-right');
+  right.append(skBar('var(--h-md)', 'var(--h-md)'));
+  bar.append(left, right);
+  card.append(input, bar);
+  return card;
+}
+
 export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace' | 'search',
   options: { top?: HTMLElement; foot?: HTMLElement; omitHeader?: boolean } = {}) {
-  const root = el('div', 'ui-placeholder ' + kind);
+  const root = el('div', 'ui-placeholder ui-skeleton ' + kind);
   root.setAttribute('role', 'status');
   root.ariaLabel = i18n.chat.loading;
-  const line = (name = '') => el('div', 'ui-placeholder-line ' + name);
-  const panel = (...rows: HTMLElement[]) => {
-    const card = el('div', 'ui-placeholder-card');
-    card.append(...rows);
-    return card;
-  };
+
   if (kind === 'home') {
-    if (!options.omitHeader) root.append(line('top'));
-    root.append(line('greeting'), panel(line(), line('tools')));
+    const standalone = !options.omitHeader;
+    if (standalone) {
+      root.classList.add('sense-chat-pane');
+      root.append(skChatTop());
+    } else root.classList.add('sense-chat-body', 'empty-mode');
+    const body = standalone ? el('div', 'sense-chat-body empty-mode') : root;
+    const greeting = el('div', 'sk-greeting');
+    const title = el('span', 'ui-sk sk-greeting-title');
+    const desk = el('span', 'ui-sk sk-desk');
+    greeting.append(title, desk);
+    body.append(greeting, skComposer());
+    if (standalone) root.append(body);
   }
+
   if (kind === 'sidebar') {
-    const top = line('top'), foot = line('foot');
-    if (options.top) top.append(options.top);
+    const topbar = el('header', 'ui-topbar ui-topbar-sidebar');
+    const start = el('div', 'ui-topbar-start');
+    start.append(skBar('4.5rem', 14));
+    const end = el('div', 'ui-topbar-end');
+    if (options.top) end.append(options.top);
+    else end.append(skBar('var(--h-md)', 'var(--h-md)'));
+    topbar.append(start, end);
+    const create = el('div', 'sense-side-new');
+    create.append(skBar('100%', 'var(--h-md)'));
+    const list = el('div', 'sense-side-list');
+    const group = el('div', 'sense-side-group t-group');
+    group.append(skBar('2.5rem', 10));
+    const row = el('div', 'ui-session-row');
+    row.setAttribute('data-sidebar', '');
+    const icon = skBar('18px', '18px');
+    icon.classList.add('ui-sk-icon');
+    const main = el('span', 'ui-session-main');
+    const title = el('span', 'ui-session-title');
+    title.append(skBar('55%', 10));
+    const time = el('span', 't-meta');
+    time.append(skBar('3.25rem', 10));
+    main.append(title, time);
+    const actions = el('span', 'ui-session-actions');
+    actions.append(skBar('18px', '18px'));
+    row.append(icon, main, actions);
+    list.append(group, row);
+    const foot = el('div', 'sense-side-foot');
+    const avatar = skBar('var(--h-md)', 'var(--h-md)');
+    avatar.classList.add('ui-sk-avatar');
+    const user = skBar('4rem', 12);
+    user.classList.add('sk-user');
+    foot.append(avatar, user);
     if (options.foot) foot.append(options.foot);
-    root.append(top, line('field'), line());
-    for (let i = 0; i < 9; i++) root.append(line('item'));
-    root.append(foot);
+    foot.append(skBar('var(--h-md)', 'var(--h-md)'));
+    root.append(topbar, create, list, foot);
   }
-  if (kind === 'models') root.append(line('field'), line(), panel(line('item')),
-    panel(line(), line(), line('field'), line(), line('field'), line('item')), panel(line(), line('item'), line('field')));
-  if (kind === 'workspace') root.append(panel(line('item'), line('item'), line(), line('field'), line('item')),
-    panel(line(), line('item'), line('item'), line('item')));
-  if (kind === 'search') root.append(line(), line('item'), line('item'));
+
+  if (kind === 'models') {
+    const directory = el('section');
+    directory.dataset.settingKey = 'provider';
+    const toolbar = el('div', 'ui-search-toolbar');
+    const search = skBar('100%', 'var(--h-md)');
+    search.classList.add('sk-search-field');
+    toolbar.append(search, skButton('6.75rem'));
+    const stack = el('div', 'ui-section-stack');
+    const group = el('section', 'ui-directory-group');
+    const label = el('h4', 't-section');
+    label.append(skBar('3rem', 10));
+    const rows = el('div', 'ui-section');
+    rows.append(skProviderRow());
+    group.append(label, rows);
+    stack.append(group);
+    directory.append(toolbar, stack);
+    const defaults = skSection('5.25rem');
+    defaults.append(
+      skRow('4.5rem', skControl()),
+      skRow('6.25rem', skControl()),
+      skRow('5rem', skButton()),
+    );
+    const compression = skSection('7rem');
+    const toggle = skBar('38px', '22px');
+    toggle.classList.add('ui-sk-switch');
+    compression.append(
+      skRow('4rem', toggle, 'switch'),
+      skRow('8rem', skControl(), 'numeric'),
+      skRow('11.5rem', skControl(), 'numeric'),
+    );
+    root.append(directory, defaults, compression);
+  }
+
+  if (kind === 'workspace') {
+    const info = skSection('5.25rem', skButton());
+    const path = skControl();
+    const copy = skBar('18px', '18px');
+    copy.classList.add('sk-copy');
+    path.append(copy);
+    const count = skBar('1rem', 12);
+    info.append(
+      skRow('2.5rem', skControl(), 'compact'),
+      skRow('2.5rem', path),
+      skRow('4.5rem', count),
+    );
+    const project = skSection('4.5rem');
+    project.append(
+      skRow('4.5rem', skSegmented(), 'compact'),
+      skRow('5rem', skButton()),
+      skRow('5.5rem', skButton()),
+    );
+    root.append(info, project);
+  }
+
+  if (kind === 'search') {
+    const group = el('div', 'ui-search-group');
+    const label = el('div', 'ui-search-group-title t-group');
+    label.append(skBar('2.5rem', 10));
+    const row = el('div', 'ui-search-item');
+    const icon = skBar('18px', '18px');
+    icon.classList.add('ui-sk-icon');
+    const copy = el('span', 'ui-search-item-copy');
+    const title = el('span', 'ui-search-item-title');
+    title.append(skBar('4.5rem', 10));
+    copy.append(title);
+    const meta = skBar('3.25rem', 10);
+    meta.classList.add('sk-meta');
+    row.append(icon, copy, meta);
+    group.append(label, row);
+    root.append(group);
+  }
   return root;
 }
 

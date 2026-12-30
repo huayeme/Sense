@@ -287,6 +287,8 @@ export default {
     instructions: '输入授权信息',
     continue: '继续',
     failed: '授权未完成，请重试',
+    interrupted: '连接已中断，配置名称已保留。',
+    interruptedAuth: '授权已中断，请重新获取授权码。',
   },
   prompts: {
     enable: (label: string) => `启用${label}`,
