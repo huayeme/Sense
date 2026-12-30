@@ -1,5 +1,5 @@
 import { Button as BaseButton } from '@base-ui/react/button';
-import type { MouseEventHandler, Ref } from 'react';
+import type { MouseEventHandler, ReactElement, Ref } from 'react';
 import { buttonAttributes, buttonContent, type ButtonVariant } from '../styles/button.ts';
 import { Icon, type IconName } from './icon.tsx';
 
@@ -18,10 +18,22 @@ export type ButtonProps = {
   | { children?: never; icon: IconName; 'aria-label': string }
 );
 
-export function Button({
+export type ButtonTrigger = ReactElement<ButtonProps, typeof Button>;
+
+export function Button(props: ButtonProps) {
+  return buttonElement(props);
+}
+
+export function triggerElement(trigger: ButtonTrigger, mode: 'button' | 'tooltip' | 'disabled' = 'button') {
+  if (trigger.type !== Button) throw new TypeError('Expected a Button trigger');
+  if (mode === 'tooltip') return buttonElement(trigger.props, true);
+  return buttonElement({ ...trigger.props, type: 'button', disabled: mode === 'disabled' || trigger.props.disabled });
+}
+
+function buttonElement({
   children, icon, variant = 'secondary', type = 'button', disabled = false,
   loading = false, onClick, ref, 'aria-label': label, 'aria-describedby': description,
-}: ButtonProps) {
+}: ButtonProps, tooltip = false) {
   const iconOnly = !children?.trim();
   if (iconOnly && (!icon || !label?.trim())) throw new TypeError('An icon button requires an icon and an accessible name');
 
@@ -32,9 +44,9 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
-      focusableWhenDisabled={loading}
+      focusableWhenDisabled={loading || (tooltip && disabled)}
       aria-label={label}
-      aria-describedby={description}
+      {...(description && { 'aria-describedby': description })}
       aria-busy={loading || undefined}
     >
       <span {...buttonContent}>

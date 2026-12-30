@@ -1,4 +1,5 @@
-import { createContext, useContext, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Tooltip } from '@base-ui/react/tooltip';
 import './design-tokens.css';
 import styles from './theme.module.css';
 
@@ -12,10 +13,18 @@ const PortalContainer = createContext<RefObject<HTMLDivElement | null> | null>(n
 
 export function ThemeProvider({ theme, platform, children }: ThemeProviderProps) {
   const container = useRef<HTMLDivElement>(null);
+  const [delay, setDelay] = useState<number>();
+  useLayoutEffect(() => {
+    if (!container.current) return;
+    const time = getComputedStyle(container.current).getPropertyValue('--sense-delay-intent').trim();
+    if (time) setDelay(parseFloat(time) * (time.endsWith('ms') ? 1 : 1000));
+  }, [theme, platform]);
   return (
     <div data-sense-theme={theme} data-platform={platform}>
       <PortalContainer value={container}>
-        <div className={styles.content}>{children}</div>
+        <Tooltip.Provider delay={delay}>
+          <div className={styles.content}>{children}</div>
+        </Tooltip.Provider>
       </PortalContainer>
       <div ref={container} />
     </div>
