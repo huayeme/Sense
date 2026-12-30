@@ -127,3 +127,29 @@
   text-decoration-line: line-through;
   text-decoration-thickness: var(--sense-underline-width);
 }
+
+.superscript,
+.subscript {
+  font-size: var(--sense-size-three-quarters);
+  line-height: var(--sense-zero);
+}
+
+.superscript { vertical-align: super; }
+.subscript { vertical-align: sub; }
+
+.inlineQuote {
+  quotes: auto;
+  overflow-wrap: anywhere;
+}
+
+.abbreviation {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: var(--sense-underline-width);
+  text-underline-offset: var(--sense-underline-offset);
+}
+
+.bidiIsolate {
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}

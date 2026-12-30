@@ -48,3 +48,8 @@ export { Blockquote, type BlockquoteProps } from './components/blockquote.tsx';
 export { Emphasis, type EmphasisProps } from './components/emphasis.tsx';
 export { Strong, type StrongProps } from './components/strong.tsx';
 export { Strikethrough, type StrikethroughProps } from './components/strikethrough.tsx';
+export { Superscript, type SuperscriptProps } from './components/superscript.tsx';
+export { Subscript, type SubscriptProps } from './components/subscript.tsx';
+export { InlineQuote, type InlineQuoteProps } from './components/inline-quote.tsx';
+export { Abbreviation, type AbbreviationProps } from './components/abbreviation.tsx';
+export { BidiIsolate, type BidiIsolateProps } from './components/bidi-isolate.tsx';
