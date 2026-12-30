@@ -172,6 +172,27 @@ async function connect(cwd: string, manager: Manager) {
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
+    async branch(turn: string, title: string) {
+      // createBranchedSession changes its manager's identity. Never run it on the live manager.
+      const path = manager.getSessionFile();
+      if (!path) return null;
+      const fork = SessionManager.open(path);
+      if (fork.getSessionId() !== manager.getSessionId() || fork.getCwd() !== cwd) return null;
+      const entries = fork.getBranch();
+      const index = entries.findIndex(e => e.id === turn && e.type === 'message' && e.message.role === 'user');
+      if (index < 0) return null;
+      const previous = entries[index - 1];
+      const end = previous?.type === 'custom' && previous.customType === attachmentEntry ? index - 1 : index;
+      const prefix = entries.slice(0, end);
+      if (!prefix.some(entry => entry.type === 'message')) {
+        const fresh = SessionManager.create(cwd);
+        fresh.appendSessionInfo(title);
+        return connect(cwd, fresh);
+      }
+      fork.createBranchedSession(prefix.at(-1)!.id);
+      fork.appendSessionInfo(title);
+      return connect(cwd, fork);
+    },
     rename(title: string) { manager.appendSessionInfo(title); },
     get model() { return ref(session.model); },
     get busy() { return run !== null || !session.isIdle; },

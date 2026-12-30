@@ -50,6 +50,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   const assets = createAssets(markdownScripts);
   const catalog = catalogCache(() => getCatalog(workspace));
   const logins = createLogins(catalog.invalidate, workspace);
+  const branches = new Map<string, Promise<string>>();
   const running = new Map<string, ChatSummary>();
   const idle = new Map<Chat, NodeJS.Timeout>();
   function releaseLater(chat: Chat) {
@@ -114,6 +115,36 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       if (typeof query !== 'string' || !query.trim() || query.length > 512) throw new ChatError('INVALID_INPUT', 'history');
       const hits = await search(query);
       return json(res, 200, hits);
+    }
+    if (req.method === 'POST' && pathname === '/api/branch') {
+      const { id, turn, title, key } = await body(req, 4096) ?? {};
+      if (typeof id !== 'string' || !id || typeof turn !== 'string' || !/^[\w-]{1,128}$/.test(turn) ||
+          typeof title !== 'string' || !title.trim() || title.length > 128 || !title.isWellFormed() ||
+          typeof key !== 'string' || !/^[a-f0-9-]{32,36}$/.test(key)) throw new ChatError('INVALID_INPUT', 'create');
+      const token = JSON.stringify([id, turn, key]);
+      const create = async () => {
+        const source = await openChat(workspace, id);
+        try {
+          const page = source.history({ limit: 1, around: turn });
+          if (page?.paging.ids[0] !== turn || page.messages[0]?.role !== 'user') throw new ChatError('NOT_FOUND', 'create');
+          const tokens = page.messages[0].attachments?.map(file => file.token) ?? [];
+          if (!await uploads.resolve(tokens, id)) throw new ChatError('INVALID_INPUT', 'create');
+          const fork = await source.branch(turn, title.trim().replace(/\s+/g, ' '));
+          try {
+            const earlier = fork.history().flatMap(m => m.attachments?.map(file => file.token) ?? []);
+            uploads.inherit(source.id, fork.id, [...earlier, ...tokens]);
+            prompts.inherit(source.id, fork.id);
+            return fork.id;
+          } finally { releaseLater(fork); }
+        } finally { releaseLater(source); }
+      };
+      if (!branches.has(token)) {
+        branches.set(token, create().catch(error => { branches.delete(token); throw error; }));
+        setTimeout(() => branches.delete(token), 240_000).unref();
+      }
+      const fork = await openChat(workspace, (await branches.get(token))!);
+      try { return json(res, 200, { id: fork.id, ...fork.history({}) }); }
+      finally { releaseLater(fork); }
     }
     if (req.method === 'POST' && pathname === '/api/rename') {
       const { id, title } = await body(req, 4096) ?? {};

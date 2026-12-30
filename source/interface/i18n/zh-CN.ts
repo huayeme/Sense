@@ -149,6 +149,7 @@ export default {
     quote: '引用消息',
     clearQuote: '取消引用',
     editQuestion: '编辑提问',
+    sendInNewChat: '在新对话中发送',
     cancel: '取消',
     send: '发送',
     quoteQuestion: '引用提问',

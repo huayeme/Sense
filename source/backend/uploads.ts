@@ -49,6 +49,12 @@ export async function createUploads(database: DatabaseSync, dataDir: string, wor
     name TEXT NOT NULL, size INTEGER NOT NULL, type TEXT NOT NULL,
     draft INTEGER NOT NULL CHECK(draft IN (0,1)), UNIQUE(workspace,chat,name)
   ) STRICT`);
+  database.exec(`CREATE TABLE IF NOT EXISTS inherited_uploads (
+    workspace TEXT, chat TEXT, token TEXT REFERENCES uploads(token) ON DELETE CASCADE,
+    PRIMARY KEY (workspace,chat,token)
+  ) STRICT`);
+  const inherited = database.prepare('SELECT 1 FROM inherited_uploads WHERE workspace=? AND chat=? AND token=?');
+  const grant = database.prepare('INSERT OR IGNORE INTO inherited_uploads VALUES(?,?,?)');
   const find = database.prepare('SELECT * FROM uploads WHERE workspace=? AND token=?');
   const owner = database.prepare('SELECT draft FROM uploads WHERE workspace=? AND chat=? LIMIT 1');
   const add = database.prepare('INSERT INTO uploads(token,workspace,chat,name,size,type,draft) VALUES(?,?,?,?,?,?,?)');
@@ -102,12 +108,12 @@ export async function createUploads(database: DatabaseSync, dataDir: string, wor
   async function resolve(tokens: unknown, id: string | null) {
     if (!Array.isArray(tokens) || new Set(tokens).size !== tokens.length) return null;
     const files: (Attachment & {path: string})[] = [];
-    let chat = id, dir;
+    let chat = id;
     for (const token of tokens) {
       const row = typeof token === 'string' && find.get(key, token) as Upload | undefined;
-      if (!row || !validName(row.name) || (chat && row.chat !== chat) || !!row.draft !== (id === null)) return null;
-      chat = row.chat;
-      dir ??= await folder(chat);
+      if (!row || !validName(row.name) || (chat && row.chat !== chat && (!id || !inherited.get(key, id, token))) || !!row.draft !== (id === null)) return null;
+      chat ??= row.chat;
+      const dir = await folder(row.chat);
       const path = join(dir, row.name);
       const stat = await lstat(path);
       if (!stat.isFile() || stat.nlink !== 1 || stat.size !== row.size) return null;
@@ -130,5 +136,11 @@ export async function createUploads(database: DatabaseSync, dataDir: string, wor
   }
 
   const release = database.prepare('UPDATE uploads SET draft=1 WHERE workspace=? AND chat=?');
-  return { upload, resolve, preview, claim: (chat: string) => claim.run(key, chat).changes > 0, release: (chat: string) => release.run(key, chat) };
+  function inherit(source: string, target: string, tokens: string[]) {
+    for (const token of tokens) {
+      const row = find.get(key, token);
+      if (row && !row.draft && (row.chat === source || inherited.get(key, source, token))) grant.run(key, target, token);
+    }
+  }
+  return { upload, resolve, preview, inherit, claim: (chat: string) => claim.run(key, chat).changes > 0, release: (chat: string) => release.run(key, chat) };
 }

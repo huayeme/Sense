@@ -1,3 +1,4 @@
+import type { DraftFile } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { beginEntry, createAttachmentBar, el, iconEl, openPopoverMenu, providerIcon } from './index.ts';
 
@@ -6,10 +7,10 @@ type Group<T> = { label?: string; items: T[] };
 
 interface ComposerOptions {
   dropTarget: HTMLElement;
-  attachments: ReturnType<typeof createAttachmentBar<File>>;
+  attachments: ReturnType<typeof createAttachmentBar<DraftFile>>;
   empty: boolean;
   onDraft(text: string): void;
-  onSend(text: string, files: File[]): void;
+  onSend(text: string, files: DraftFile[]): void;
   onStop(): void;
   onConfigureModel(): void | Promise<void>;
   onUnavailable(message: string): void;

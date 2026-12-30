@@ -756,8 +756,8 @@ export function createTimelinePlaceholder(loading: boolean, retry: () => void) {
   return root;
 }
 
-export function createInlineEditor({ label, text, onSave, onClose }: {
-  label: string; text: string; onSave(text: string): void; onClose(): void;
+export function createInlineEditor({ label, text, action = i18n.chat.send, onSave, onClose }: {
+  label: string; text: string; action?: string; onSave(text: string): void | Promise<void>; onClose(): void;
 }) {
   const root = createGroup();
   const input = createTextarea();
@@ -765,11 +765,21 @@ export function createInlineEditor({ label, text, onSave, onClose }: {
   input.rows = 3;
   input.value = text;
   const cancel = createButton(i18n.chat.cancel, { variant: 'plain', onClick: onClose });
-  const send = createButton(i18n.chat.send, { variant: 'primary', disabled: true,
-    onClick: () => onSave(input.value.trim()) });
+  const send = createButton(action, { variant: 'primary', disabled: true,
+    async onClick() {
+      if (input.readOnly) return;
+      input.readOnly = cancel.disabled = true;
+      send.setLoading(true);
+      try { await onSave(input.value.trim()); }
+      finally {
+        input.readOnly = cancel.disabled = false;
+        send.setLoading(false);
+        if (input.isConnected) input.focus();
+      }
+    } });
   input.oninput = () => { send.disabled = !input.value.trim() || input.value.trim() === text; };
   root.onkeydown = event => {
-    if (event.key !== 'Escape' || event.isComposing) return;
+    if (event.key !== 'Escape' || event.isComposing || input.readOnly) return;
     event.preventDefault();
     onClose();
   };

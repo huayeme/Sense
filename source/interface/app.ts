@@ -1,4 +1,4 @@
-import type { ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
+import type { DraftFile, ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
 import { deskDrawing } from './icons/desk.ts';
 import { errorText } from './errors.ts';
 import { createTimeline } from './features/timeline.ts';
@@ -302,13 +302,19 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const idleActions: HTMLButtonElement[] = [];
   let closePromptEditor: (() => void) | null;
 
-  function openPromptEditor(message: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
+  function openPromptEditor(turn: Turn, message: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
     closePromptEditor?.();
     const previousScroll = chatBody.scrollTop;
     const atBottom = chatBody.scrollHeight - chatBody.clientHeight - previousScroll <= 1;
+    const source = state.active;
     const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: text.textContent,
-      onSave: () => unavailable(i18n.chat.editQuestion), onClose: () => close(true) });
+      action: i18n.chat.sendInNewChat,
+      async onSave(value) {
+        try { await actions.editQuestion(source, turn, value, () => wrapper.isConnected); }
+        catch (error) { showToast(errorText(error as Error), 'error'); }
+      }, onClose: () => close(true) });
     const wrapper = el('div', 'sense-edit-question');
+    if (turn.attachments?.length) wrapper.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
     wrapper.append(editor.root);
     function close(restoreFocus = false) {
       wrapper.replaceWith(message);
@@ -333,7 +339,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       label: i18n.chat.quoteQuestion, onClick: () => setQuote(promptText.textContent),
     });
     const editPrompt = createIconButton('edit', {
-      label: i18n.chat.editQuestion, onClick: () => openPromptEditor(user, promptText, editPrompt),
+      label: i18n.chat.editQuestion, onClick: () => openPromptEditor(turn, user, promptText, editPrompt),
     });
     const forkPrompt = createIconButton('fork', {
       label: i18n.chat.branchQuestion, onClick: () => unavailable(i18n.unsupported.branch),
@@ -397,17 +403,22 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     syncAnswerAppearance(chatBody, appearance);
   }
 
-  const attachmentDrafts = new WeakMap<Conversation, ReturnType<typeof createAttachmentBar<File>>>();
+  const attachmentDrafts = new WeakMap<Conversation, ReturnType<typeof createAttachmentBar<DraftFile>>>();
+
+  function filesFor(item: Conversation) {
+    let attachments = attachmentDrafts.get(item);
+    if (!attachments) {
+      attachments = createAttachmentBar<DraftFile>({ above: true });
+      attachmentDrafts.set(item, attachments);
+    }
+    return attachments;
+  }
 
   function buildComposer() {
     const item = state.active;
     const draft = item.mode === 'empty';
     const placeholder = draft ? i18n.chat.placeholder : i18n.chat.followUp;
-    let attachments = attachmentDrafts.get(item);
-    if (!attachments) {
-      attachments = createAttachmentBar({ above: true });
-      attachmentDrafts.set(item, attachments);
-    }
+    const attachments = filesFor(item);
     type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
     const composer = createComposer<ModelChoice, {value: Thinking; label: string}>({
       dropTarget: pane, attachments, empty: draft,
@@ -546,7 +557,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       }
     },
     restoreFiles(item, files) {
-      const draft = attachmentDrafts.get(item)!;
+      const draft = filesFor(item);
       const pending = draft.files;
       draft.clear();
       draft.addFiles([...files, ...pending]);

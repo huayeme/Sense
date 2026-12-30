@@ -1,8 +1,8 @@
-import type { Preferences, PromptScope, Conversation, Direction, Turn } from '../interface/index.ts';
+import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile } from '../interface/index.ts';
 import type { History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
-import { logoutSite, requestJson, request } from './session.ts';
+import { logoutSite, requestJson, request, requestId } from './session.ts';
 import { createState, conversationActions } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
@@ -37,7 +37,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       view.syncWorkspace();
       void loadWorkspace();
     },
-    selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, logoutSite,
+    selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, editQuestion, logoutSite,
     login: chats.login, answer: chats.answer,
     readPrompt: (scope, id, signal) => {
       const timeout = AbortSignal.timeout(15000);
@@ -189,10 +189,32 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     catch (error) { showError(error); }
   }
 
-  async function sendMessage(item: Conversation, text: string, files: File[]) {
+  const edits = new WeakMap<Turn, string>();
+  async function editQuestion(source: Conversation, turn: Turn, text: string, active: () => boolean) {
+    const model = models.resolveModel(source.selection ?? source.model);
+    if (!source.id || !turn.id || source.sending || !source.turns?.includes(turn)) throw new Error('BUSY');
+    if (!model) throw new Error('MODEL_UNAVAILABLE');
+    const thinking = resolveThinking(source);
+    const key = edits.get(turn) ?? requestId();
+    edits.set(turn, key);
+    const title = Array.from(text.replace(/\s+/g, ' ')).slice(0, 64).join('');
+    const page = await requestJson('branch', { id: source.id, turn: turn.id, title, key }, AbortSignal.timeout(30000));
+    edits.delete(turn);
+    const item: Conversation = { id: page.id, title, mode: 'chat', model, thinking,
+      turns: chats.toTurns(page.messages, page.paging.ids), before: page.paging.before };
+    if (active() && state.active === source) {
+      view.beforeSelection();
+      state.active = item;
+      remember();
+      view.afterSelection(source);
+    }
+    await sendMessage(item, text, turn.attachments ?? []);
+  }
+
+  async function sendMessage(item: Conversation, text: string, files: DraftFile[]) {
     if (item.sending || item.loading || (!text && !files.length)) return;
     const model = models.resolveModel(item.selection ?? item.model);
-    view.prepareSend(item, model);
+    if (state.active === item) view.prepareSend(item, model);
     if (!model) return;
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
@@ -210,8 +232,10 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     if (index >= 0) sessions.splice(index, 1);
     sessions.unshift(item);
     view.renderSessions();
-    view.renderAppFrame(false, true);
-    view.focusComposer();
+    if (item === state.active) {
+      view.renderAppFrame(false, true);
+      view.focusComposer();
+    }
     try {
       item.upload = new AbortController();
       const tokens = await chats.upload(files, item.id, item.upload.signal);

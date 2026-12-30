@@ -32,6 +32,10 @@ export function createPrompts(database: DatabaseSync, workspace: string, hasChat
   }
 
   return {
+    inherit(source: string, target: string) {
+      const prompt = get(workspace, source);
+      write.run(workspace, target, Number(prompt.enabled), prompt.body);
+    },
     forSend(id: string, initial?: Prompt) {
       if (initial) write.run(workspace, id, Number(initial.enabled), initial.body);
       return { system: active('', ''), project: active(workspace, ''), session: active(workspace, id) };

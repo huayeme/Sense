@@ -36,6 +36,7 @@ export interface Chat {
   readonly busy: boolean;
   readonly thinking: Thinking;
   rename(title: string): Promise<void>;
+  branch(turn: string, title: string): Promise<Chat>;
   readonly model: ModelRef | null;
   history(): ChatMessage[];
   history(query: HistoryQuery): HistoryPage | null;
@@ -130,7 +131,7 @@ export async function createChat(path: string, reservedId?: string): Promise<Cha
   const cwd = await directory(path, 'create');
   const instance = await invoke('create', () => engine.create(cwd, reservedId));
   const key = keyOf(cwd, instance.id);
-  const chat = handle(instance, key);
+  const chat = handle(instance, key, cwd);
   live.set(key, Promise.resolve(chat));
   return chat;
 }
@@ -142,14 +143,14 @@ export async function openChat(path: string, id: string): Promise<Chat> {
   if (!live.has(key)) {
     const pending = invoke('open', () => engine.open(cwd, id)).then(instance => {
       if (!instance) throw new ChatError('NOT_FOUND', 'open');
-      return handle(instance, key);
+      return handle(instance, key, cwd);
     }).catch((err: unknown) => { live.delete(key); throw err; });
     live.set(key, pending);
   }
   return live.get(key)!;
 }
 
-function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string): Chat {
+function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string, cwd: string): Chat {
   let closed = false;
   function check(operation: ChatOperation) {
     if (closed) throw new ChatError('CLOSED', operation);
@@ -167,6 +168,16 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     get thinking() { check('history'); return instance.thinking; },
     get busy() { return !closed && instance.busy; },
     history,
+    async branch(turn, title) {
+      check('create');
+      if (instance.busy) throw new ChatError('BUSY', 'create');
+      const fork = await invoke('create', () => instance.branch(turn, title));
+      if (!fork) throw new ChatError('NOT_FOUND', 'create');
+      const forkKey = keyOf(cwd, fork.id);
+      const chat = handle(fork, forkKey, cwd);
+      live.set(forkKey, Promise.resolve(chat));
+      return chat;
+    },
     async rename(title) {
       check('history');
       if (instance.busy) throw new ChatError('BUSY', 'history');

@@ -50,6 +50,7 @@ export interface Turn {
   summary?: string; quote?: string; id?: string; question?: string; answer: string; parts: Part[]; pending?: boolean;
   attachments?: (File | { name: string; type: string; size: number; token: string; previewUrl: string })[];
 }
+export type DraftFile = NonNullable<Turn['attachments']>[number];
 export interface Conversation {
   starred?: boolean; detail?: string; role?: string;
   mode: 'empty' | 'chat'; id?: string; title?: string; time?: string; turns?: Turn[];
@@ -90,7 +91,8 @@ export interface Actions extends ConversationActions {
   warmRecent(): void;
   scope(item: Conversation): (string | undefined)[];
   stopReply(item: Conversation): Promise<void>;
-  sendMessage(item: Conversation, text: string, files: File[]): Promise<void>;
+  editQuestion(source: Conversation, turn: Turn, text: string, active: () => boolean): Promise<void>;
+  sendMessage(item: Conversation, text: string, files: DraftFile[]): Promise<void>;
   logoutSite(): Promise<void>;
   loadCatalog(force: boolean): Promise<boolean>;
   enabledModels(provider: Provider): Model[];
@@ -119,7 +121,7 @@ export interface View {
   beforeSelection(): void;
   afterSelection(previous: Conversation): void;
   prepareSend(item: Conversation, model: ModelRef | undefined): void;
-  restoreFiles(item: Conversation, files: File[]): void;
+  restoreFiles(item: Conversation, files: DraftFile[]): void;
   focusComposer(): void;
   updateAnswer(turn: Turn, part: Part): void;
   showError(error: Error): void;

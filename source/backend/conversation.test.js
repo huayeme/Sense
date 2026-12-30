@@ -33,4 +33,31 @@ test('conversation persistence and history operations', async t => {
   assert.equal(around.paging.ids[0], hit.turn);
   await send(id, '\u94f6\u674f');
   assert.equal((await search('\u674f'))[0].id, id);
+  const prompt = { enabled: true, body: 'branch-specific-context' };
+  await request(`/api/prompt?scope=session&id=${id}`, prompt);
+  const { token } = await (await request(`/api/upload?id=${id}&name=doc.txt`, Buffer.from('doc'),
+    { 'Content-Type': 'application/octet-stream' })).json();
+  const original = await send(id, 'old message', { attachments: [token] });
+  const turn = original.paging.ids.at(-1);
+  await send(id, 'later question');
+  async function branch(turn, key) {
+    const response = await request('/api/branch', { id, turn, key: key.repeat(32), title: 'edited' });
+    const data = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(data));
+    return data;
+  }
+  const [fork, again] = await Promise.all([branch(turn, 'a'), branch(turn, 'a')]);
+  assert.equal(fork.id, again.id);
+  assert.notEqual(fork.id, id);
+  assert.deepEqual(fork.paging.ids, original.paging.ids.slice(0, -1));
+  const edited = await send(fork.id, 'edited', { attachments: [token] });
+  assert.equal(edited.messages.at(-2).attachments[0].token, token);
+  assert.deepEqual(await (await request(`/api/prompt?scope=session&id=${fork.id}`)).json(), prompt);
+  assert.equal(JSON.stringify(requests.at(-1)).includes('later question'), false);
+  assert.equal(JSON.stringify(requests.at(-1)).includes('old message'), false);
+  const first = await branch(hit.turn, 'b');
+  assert.deepEqual(first.messages, []);
+  assert.equal((await request('/api/send', {id:first.id, text:'unrelated', model, attachments:[token]})).status, 400);
+  assert.equal((await send(first.id, 'replacement')).paging.ids.length, 1);
+  assert.equal((await (await request(`/api/chat?id=${id}`)).json()).messages.at(-2).text, 'later question');
 });

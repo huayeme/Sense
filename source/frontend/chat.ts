@@ -1,4 +1,4 @@
-import type { Actions, LoginEvent, Conversation, Direction, Turn, Part, ModelRef, Prompt, Thinking } from '../interface/index.ts';
+import type { DraftFile, Actions, LoginEvent, Conversation, Direction, Turn, Part, ModelRef, Prompt, Thinking } from '../interface/index.ts';
 import type { Activity, End, History, Message, Routes } from './api.d.ts';
 import { cache } from './cache.ts';
 import { request, requestJson } from './session.ts';
@@ -22,10 +22,14 @@ export function historyOf(scope: (string | undefined)[], direction: Direction | 
 
 const uploaded = new WeakMap<File, Routes[`upload?${string}`][1]>();
 
-export async function upload(files: File[], id: string | undefined, signal: AbortSignal) {
+export async function upload(files: DraftFile[], id: string | undefined, signal: AbortSignal) {
   const tokens: string[] = [];
-  let chat = id ?? files.map(file => uploaded.get(file)?.chat).find(Boolean);
+  let chat = id ?? files.map(file => file instanceof File ? uploaded.get(file)?.chat : undefined).find(Boolean);
   for (const file of files) {
+    if (!(file instanceof File)) {
+      tokens.push(file.token);
+      continue;
+    }
     let record = uploaded.get(file);
     if (!record || record.chat !== chat) {
       const params = new URLSearchParams({ name: file.name });
