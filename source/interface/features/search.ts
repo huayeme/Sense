@@ -72,7 +72,8 @@ export function mountSearch({
       { label: i18n.chat.conversation, icon: 'chat', items: titleHits, ...listState },
       { label: i18n.chat.systemSettings, icon: 'settings', items: settingHits },
       { label: i18n.search.messages, icon: 'fileText', items: msgHits, loading: status === 'loading',
-        failure: status === 'failed' ? { label: i18n.search.historyFailed, retry: retryHistory } : undefined },
+        failure: status === 'partial' ? { label: i18n.search.historyPartial, retry: retryHistory }
+          : status === 'failed' ? { label: i18n.search.historyFailed, retry: retryHistory } : undefined },
     ];
   }
 
@@ -113,7 +114,7 @@ export function mountSearch({
 
   let refresh: (() => void) | undefined;
   let controller: AbortController | undefined, timer: ReturnType<typeof setTimeout>;
-  let last = '', status: 'loading' | 'ready' | 'failed' = 'ready', matches: SearchMatch[] = [];
+  let last = '', status: 'loading' | 'ready' | 'partial' | 'failed' = 'ready', matches: SearchMatch[] = [];
   function reset() {
     clearTimeout(timer);
     controller?.abort();
@@ -122,12 +123,12 @@ export function mountSearch({
     status = 'ready';
   }
   function retryHistory() {
-    reset();
+    updateHistory(last, true);
     refresh?.();
   }
-  function updateHistory(query: string) {
-    if (last === query) return;
-    reset();
+  function updateHistory(query: string, retry = false) {
+    if (last === query && !retry) return;
+    if (!retry) reset();
     if (!query) return;
     last = query;
     status = 'loading';
@@ -136,10 +137,11 @@ export function mountSearch({
       try {
         const results = await actions.searchMessages(query, signal);
         if (signal.aborted) return;
-        matches = results;
-        status = 'ready';
+        matches = results.hits;
+        status = results.partial ? 'partial' : 'ready';
       } catch {
         if (signal.aborted) return;
+        matches = [];
         status = 'failed';
       }
       refresh?.();

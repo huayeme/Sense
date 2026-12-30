@@ -55,6 +55,8 @@ export interface Conversation {
   starred?: boolean; detail?: string; role?: string;
   mode: 'empty' | 'chat'; id?: string; title?: string; time?: string; turns?: Turn[];
   generation?: 'running' | 'error' | 'done' | 'truncated' | 'stopped' | null;
+  questionDrafts?: Map<string, { text: string; submitting?: boolean }>;
+  editingTurn?: string;
   initialPrompt?: Prompt; messageDraft?: string; quoteDraft?: string; archived?: boolean;
   unread?: boolean; loading?: boolean; sending?: boolean; compaction?: boolean;
   before?: string | null; after?: string | null; paging?: Direction | null;
@@ -82,7 +84,7 @@ export interface ConversationActions {
 }
 export interface SearchMatch { id: string; title: string; updatedAt: number; turn: string; role: 'user' | 'assistant' | 'title'; text: string }
 export interface Actions extends ConversationActions {
-  searchMessages(query: string, signal: AbortSignal): Promise<SearchMatch[]>;
+  searchMessages(query: string, signal: AbortSignal): Promise<{hits: SearchMatch[]; partial: boolean}>;
   locate(item: Conversation, turn: string, signal: AbortSignal): Promise<() => void>;
   retryWorkspace(): void;
   selectSession(item: Conversation | null): void;

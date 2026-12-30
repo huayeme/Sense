@@ -16,7 +16,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   const models = modelActions(state.catalog);
   const view = await mount(state, {
     ...conversationActions(), ...models, resolveThinking,
-    searchMessages: (query, signal) => requestJson('search', { query }, AbortSignal.any([signal, AbortSignal.timeout(30000)])),
+    async searchMessages(query, signal) {
+      let partial = false;
+      const hits = await requestJson('search', { query }, AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+        (_, headers) => { partial = headers.has('X-Search-Partial'); });
+      return { hits, partial };
+    },
     async locate(item, turn, signal) {
       if (item.turns?.some(t => t.id === turn)) return () => selectSession(item);
       const params = new URLSearchParams({ id: item.id!, around: turn });

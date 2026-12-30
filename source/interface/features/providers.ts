@@ -178,8 +178,9 @@ export function providerSettings(
     };
     const account = p.id === 'anthropic' ? login.claude : login.signIn(accounts[p.id] || p.name);
     const connected = async () => {
+      const current = modal.captureNavigation();
       if (!await refreshProvider(p.id)) return;
-      if (lookup(p.id)?.connected && modal.isOpen() && modal.getActive() === 'models') openProvider(p.id, query);
+      if (current() && lookup(p.id)?.connected) openProvider(p.id, query);
     };
     if (!catalog.readOnly && !p.custom && apiKey && !oauth && ['amazon-bedrock', 'google-vertex'].includes(p.id)) {
       openLogin(actions, modal, p, 'apikey', '', connected, undefined, entry);
@@ -626,6 +627,7 @@ export function providerSettings(
     });
   }
 
+  let refreshResults: (() => void) | undefined;
   function render() {
     const { root, results } = createProviderDirectory({
       value: directoryQuery, readOnly: catalog.readOnly, onAdd: () => openCustom(),
@@ -660,8 +662,9 @@ export function providerSettings(
       }
       if (!results.childElementCount) results.append(createEmptyState({ title: q ? custom.noMatches : custom.none }));
     }
+    refreshResults = showResults;
     showResults();
     return root;
   }
-  return { render };
+  return { render, refreshResults: () => refreshResults?.() };
 }

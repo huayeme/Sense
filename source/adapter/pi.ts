@@ -18,6 +18,11 @@ const { createAgentSession, DefaultResourceLoader, SessionManager, ModelRuntime,
 const modelsPath = join(agentDir, 'models.json');
 let catalogRevision = 0;
 let catalogWrite = Promise.resolve();
+function writeCatalog<T>(action: (runtime: Runtime) => Promise<T>) {
+  const update = catalogWrite.then(() => withRuntime(action));
+  catalogWrite = update.then(() => {}, () => {});
+  return update;
+}
 
 function settingsFor(cwd: string) {
   return SettingsManager.create(cwd, agentDir, { projectTrusted: false });
@@ -37,7 +42,8 @@ export async function list(cwd: string) {
 export async function searchSources(cwd: string) {
   const rows = await records(cwd);
   return Promise.all(rows.map(async row => {
-    const file = await stat(row.path, { bigint: true });
+    const file = await stat(row.path, { bigint: true }).catch(() => null);
+    if (!file) return null;
     return {
       id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
       revision: `${file.mtimeNs}:${file.size}`,
@@ -355,7 +361,7 @@ export function catalog(cwd: string | null) {
 }
 
 export function updateCatalog(cwd: string, input: Record<string, unknown>) {
-  const update = catalogWrite.then(() => withRuntime(async runtime => {
+  return writeCatalog(async runtime => {
     if (runtime.getError()) throw new Error('Pi provider configuration could not be loaded');
     const config = await readProviderConfig(modelsPath, true);
     const providers = runtime.getProviders().map(provider => ({
@@ -374,9 +380,7 @@ export function updateCatalog(cwd: string, input: Record<string, unknown>) {
         if (settings.drainErrors().length) throw new Error(i18n.errors.settingsFailed);
       }
     }
-  }));
-  catalogWrite = update.catch(() => {});
-  return update;
+  });
 }
 
 export function login(provider: string, method: 'oauth' | 'apikey', interaction: LoginInteraction, cwd?: string) {
@@ -424,7 +428,7 @@ export function login(provider: string, method: 'oauth' | 'apikey', interaction:
 }
 
 export function logout(provider: string, keyOnly = false) {
-  return withRuntime(async runtime => {
+  return writeCatalog(async runtime => {
     const entry = (await runtime.listCredentials()).find(c => c.providerId === provider);
     if (!entry || (keyOnly && entry.type !== 'api_key')) return false;
     await runtime.logout(provider);
@@ -434,7 +438,7 @@ export function logout(provider: string, keyOnly = false) {
 }
 
 export function setDefault(cwd: string, model: ModelRef) {
-  return withRuntime(async runtime => {
+  return writeCatalog(async runtime => {
     if (!modelSelected(enabledModels(await readProviderConfig(modelsPath)), model.provider, model.id)) return false;
     if (!runtime.getAvailableSnapshot().some(m => m.provider === model.provider && m.id === model.id)) return false;
     const settings = settingsFor(cwd);

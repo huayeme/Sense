@@ -308,17 +308,35 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const idleActions: HTMLButtonElement[] = [];
   let closePromptEditor: (() => void) | null;
 
-  function openPromptEditor(turn: Turn, message: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
+  function openPromptEditor(turn: Turn, message: HTMLElement, trigger: HTMLElement, restore = false) {
+    const source = state.active;
+    const id = turn.id;
+    if (!id || !turn.question || source.archived || source.sending || source.generation === 'running' || source.compaction) return;
+    const drafts = source.questionDrafts ??= new Map();
+    const draft = drafts.get(id) ?? { text: turn.question };
+    if (draft.submitting) return;
     closePromptEditor?.();
     const previousScroll = chatBody.scrollTop;
     const atBottom = chatBody.scrollHeight - chatBody.clientHeight - previousScroll <= 1;
-    const source = state.active;
-    const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: text.textContent,
-      action: i18n.ui.confirm,
+    source.editingTurn = id;
+    drafts.set(id, draft);
+    function discard() {
+      drafts.delete(id);
+      if (source.editingTurn === id) delete source.editingTurn;
+    }
+    const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: turn.question, draft: draft.text,
+      action: i18n.ui.confirm, onInput(value) { draft.text = value; },
       async onSave(value) {
-        try { await actions.editQuestion(source, turn, value, () => wrapper.isConnected); }
-        catch (error) { showToast(errorText(error as Error), 'error'); }
-      }, onClose: () => close(true) });
+        draft.submitting = true;
+        try {
+          await actions.editQuestion(source, turn, value, () => wrapper.isConnected);
+          discard();
+        } catch (error) {
+          draft.submitting = false;
+          if (source === state.active && !wrapper.isConnected && source.editingTurn === id) renderAppFrame(true);
+          showToast(errorText(error as Error), 'error');
+        }
+      }, onClose() { discard(); close(true); } });
     const wrapper = el('div', 'sense-edit-question');
     if (turn.attachments?.length) wrapper.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
     wrapper.append(editor.root);
@@ -331,6 +349,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
 
     closePromptEditor = close;
     message.replaceWith(wrapper);
+    if (restore) return;
     editor.focus();
     if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
     wrapper.scrollIntoView({ block: 'nearest', container: 'nearest', behavior: 'instant' });
@@ -345,7 +364,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       label: i18n.chat.quoteQuestion, onClick: () => setQuote(promptText.textContent),
     });
     const editPrompt = createIconButton('edit', {
-      label: i18n.chat.editQuestion, onClick: () => openPromptEditor(turn, user, promptText, editPrompt),
+      label: i18n.chat.editQuestion, onClick: () => openPromptEditor(turn, user, editPrompt),
     });
     const forkPrompt = createIconButton('fork', {
       label: i18n.chat.branchQuestion, onClick: () => unavailable(i18n.unsupported.branch),
@@ -374,7 +393,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     if (turn.quote) user.prepend(createQuoteBar(turn.quote).root);
     user.hidden = !turn.question && !turn.attachments?.length;
     replyActions.hidden = !!turn.pending || !turn.answer;
-    return { user, reply,
+    return { user, reply, restoreEditor: () => openPromptEditor(turn, user, editPrompt, true),
       writable: [quotePrompt, editPrompt, forkPrompt, quoteReply, regenerateReply, forkReply],
       idle: [editPrompt, forkPrompt, regenerateReply, forkReply] };
   }
@@ -432,7 +451,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       onSend: (text, files) => { void sendMessage(item, text, files); },
       onStop: () => { void stopReply(item); },
       onConfigureModel: () => {
-        if (state.catalog.status === 'error' || state.catalog.refreshFailed) return settings.loadCatalog();
+        if (state.catalog.status === 'error') return settings.loadCatalog();
         void openSettingsCategory('models');
       },
       onUnavailable: hint => showToast(hint),
@@ -442,7 +461,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     syncModel = () => {
       syncHome();
       const availability = composerModel(item.selection ?? item.model);
-      composer.setModel({ ...availability, retry: state.catalog.status === 'error' || state.catalog.refreshFailed, onChange(choice) {
+      composer.setModel({ ...availability, onChange(choice) {
         actions.selectModel(item, choice.ref);
         syncModel();
       } });
@@ -480,8 +499,8 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const { mode } = item;
     const same = mounted === item && mountedMode === mode;
     const position = follow ? null : (same && preserve && timeline.capture()) || timeline.saved(item);
+    closePromptEditor?.();
     if (!same) {
-      closePromptEditor = null;
       chatFoot.replaceChildren(quoteBar.root);
       mounted = item;
       mountedMode = mode;
@@ -510,6 +529,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       }
       if (same) syncComposer();
       else chatFoot.append(buildComposer());
+      if (item.editingTurn) timeline.restoreEditor(item.editingTurn);
     }
     enhanceMarkdown(chatBody);
     syncReadOnly();

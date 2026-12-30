@@ -79,8 +79,9 @@ export function createSettings({
     settingsModal.reveal(item.key ?? item.page!);
   }
 
+  let pendingDefault: ModelRef | undefined;
   function syncCatalog() {
-    if (catalog.status === 'ready') {
+    if (!pendingDefault && catalog.status === 'ready') {
       defaultModelState.provider = catalog.defaultModel?.provider ?? '';
       defaultModelState.model = catalog.defaultModel?.id ?? '';
     }
@@ -92,11 +93,17 @@ export function createSettings({
   }
   async function refreshCatalog(force: boolean) {
     const active = () => settingsModal.isOpen() && settingsModal.getActive() === 'models';
-    const restore = active() ? settingsModal.showPlaceholder('models') : undefined;
+    const restore = active() ? settingsModal.showPlaceholder(modelsPlaceholder()) : undefined;
     try {
       if (!await actions.loadCatalog(force)) return;
       syncCatalog();
-      if (active() && !catalog.refreshFailed) settingsModal.refresh();
+      if (settingsModal.getActive() === 'models' && !catalog.refreshFailed) {
+        // A newer visit may already be editing the directory. Update data in place.
+        if (defaults?.parentElement) {
+          providerDirectory?.refreshResults();
+          refreshDefaults();
+        } else settingsModal.refresh();
+      }
     } finally { restore?.(); }
   }
   const THINKING_LEVEL_OPTIONS: {value: Thinking; label: string}[] = [
@@ -126,7 +133,7 @@ export function createSettings({
   })).filter(group => group.items.length);
   function composerModel(selection?: ModelRef | null) {
     if (catalog.status === 'loading') return { loading: true, label: '' };
-    if (catalog.status === 'error' || catalog.refreshFailed) return { label: i18n.recovery.models, hint: i18n.chat.catalogFailed };
+    if (catalog.status === 'error') return { retry: true, label: i18n.recovery.models, hint: i18n.chat.catalogFailed };
     const groups = modelGroups();
     if (!groups.length) {
       const connected = catalog.providers.filter(p => p.connected);
@@ -309,6 +316,13 @@ export function createSettings({
   }
 
   let providerDirectory: ReturnType<typeof providerSettings> | undefined;
+  let defaults: HTMLElement | undefined;
+  function refreshDefaults() {
+    if (!defaults?.parentElement) return;
+    const old = defaults;
+    defaults = defaultSection();
+    old.replaceWith(defaults);
+  }
   function renderModelsPane(content: HTMLElement) {
     content.replaceChildren();
     syncModel();
@@ -316,21 +330,43 @@ export function createSettings({
     if (catalog.status !== 'ready') {
       content.append(catalog.status === 'error'
         ? createException('failed', () => loadCatalog(), returnHome)
-        : createSkeleton('models'));
+        : modelsPlaceholder());
       return;
     }
+    providerDirectory ??= providerSettings(actions, catalog, settingsModal, syncCatalog, loadCatalog);
+    const sections = modelSections();
+    defaults = sections[0];
+    content.append(providerDirectory.render(), ...sections);
+  }
+
+  function modelsPlaceholder() {
+    const root = createSkeleton('models');
+    for (const section of modelSections()) {
+      section.inert = true;
+      root.append(section);
+    }
+    return root;
+  }
+
+  function modelSections() {
+    return [defaultSection(), compressionSection()];
+  }
+
+  function defaultSection() {
     const connectedProviders = catalog.providers.filter(p => p.connected || p.removable);
     async function persistDefault() {
       const { provider, model: id } = defaultModelState;
       if (!id) return;
-      try {
-        await actions.saveDefault({ provider, id });
-        syncCatalog();
-        if (settingsModal.getActive() === 'models') settingsModal.refresh();
-      } catch {
-        syncCatalog();
-        if (settingsModal.getActive() === 'models') settingsModal.refresh();
-        showToast(i18n.custom.defaultFailed, 'error');
+      const choice = pendingDefault = { provider, id };
+      try { await actions.saveDefault(choice); }
+      catch {
+        if (pendingDefault === choice) showToast(i18n.custom.defaultFailed, 'error');
+      } finally {
+        if (pendingDefault === choice) {
+          pendingDefault = undefined;
+          syncCatalog();
+          refreshDefaults();
+        }
       }
     }
     const selectable = connectedProviders.filter(p => availableModels(p).length);
@@ -361,9 +397,9 @@ export function createSettings({
     function syncDefaultModel() {
       modelRow?.remove();
       const provider = connectedProviders.find(p => p.id === defaultModelState.provider);
-      if (!provider) { target('defaultModel', s1); return; }
+      if (!provider && catalog.status === 'ready') { target('defaultModel', s1); return; }
       delete s1.dataset.settingKey;
-      const providerModels = availableModels(provider).map(m => ({ value: m.id, label: m.name || m.id }));
+      const providerModels = (provider ? availableModels(provider) : []).map(m => ({ value: m.id, label: m.name || m.id }));
       if (!defaultModelState.model) defaultModelState.model = providerModels[0]?.value || '';
       const defModel = createSelect({
         value: defaultModelState.model, fallbackLabel: i18n.models.defaultUnavailable,
@@ -409,6 +445,10 @@ export function createSettings({
       }))),
     );
 
+    return s1;
+  }
+
+  function compressionSection() {
     const sCompact = target('compression', createFormSection(i18n.settings.compression));
     const tokenInputs: HTMLInputElement[] = [];
     function tokenRow(label: string, key: 'reserveTokens' | 'keepRecentTokens') {
@@ -441,8 +481,7 @@ export function createSettings({
     sCompact.append(target('autoCompress', compactToggle.root), ...tokenRows);
     syncTokenRows();
 
-    providerDirectory ??= providerSettings(actions, catalog, settingsModal, syncCatalog, loadCatalog);
-    content.append(providerDirectory.render(), s1, sCompact);
+    return sCompact;
   }
 
   function renderAdvancedPane(content: HTMLElement) {

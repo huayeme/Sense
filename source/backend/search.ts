@@ -13,13 +13,18 @@ export function createSearch(db: DatabaseSync, sources: () => ReturnType<typeof 
     remove.run(id);
   }
   async function refresh() {
-    const rows = await sources();
+    const entries = await sources();
+    const rows = entries.filter(row => row !== null);
     const current = new Map(rows.map(row => [row.id, row]));
     for (const id of revisions.keys()) if (!current.has(id)) discard(id);
     for (const row of rows) {
       if (revisions.get(row.id) === row.revision) continue;
-      const { messages, paging } = row.read();
+      // Never serve a previous revision after losing access to this record.
       discard(row.id);
+      let page;
+      try { page = row.read(); }
+      catch { current.delete(row.id); continue; }
+      const { messages, paging } = page;
       const add = (turn: string, role: string, content: string) => {
         if (content) insert.run(row.id, turn, role, content, content.toLowerCase());
       };
@@ -38,18 +43,20 @@ export function createSearch(db: DatabaseSync, sources: () => ReturnType<typeof 
       if (answer) add(paging.ids[index], 'assistant', answer);
       revisions.set(row.id, row.revision);
     }
-    return current;
+    if (entries.length && !current.size) throw new Error('HISTORY_UNAVAILABLE');
+    return { rows: current, partial: current.size < entries.length };
   }
   let pending: ReturnType<typeof refresh> | undefined;
   return async (query: string) => {
-    const rows = await (pending ??= refresh().finally(() => { pending = undefined; }));
+    const { rows, partial } = await (pending ??= refresh().finally(() => { pending = undefined; }));
     const words = [...new Set(query.toLowerCase().trim().split(/\s+/))];
     const match = db.prepare(`SELECT chat,turn,role,content FROM searchable WHERE ${words.map(() => 'instr(folded,?)>0').join(' AND ')}`);
-    return match.all(...words).map(hit => {
+    const hits = match.all(...words).map(hit => {
       const { id, title, updatedAt } = rows.get(String(hit.chat))!;
       const content = String(hit.content);
       const start = Math.max(0, content.toLowerCase().indexOf(words[0]) - 12);
       return { id, title, updatedAt, turn: hit.turn, role: hit.role, text: content.slice(start, start + 160) };
     }).sort((a, b) => b.updatedAt - a.updatedAt);
+    return { hits, partial };
   };
 }

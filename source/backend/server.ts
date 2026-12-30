@@ -113,7 +113,8 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (req.method === 'POST' && pathname === '/api/search') {
       const query = (await body(req, 8192))?.query;
       if (typeof query !== 'string' || !query.trim() || query.length > 512) throw new ChatError('INVALID_INPUT', 'history');
-      const hits = await search(query);
+      const { hits, partial } = await search(query);
+      if (partial) res.setHeader('X-Search-Partial', '1');
       return json(res, 200, hits);
     }
     if (req.method === 'POST' && pathname === '/api/branch') {

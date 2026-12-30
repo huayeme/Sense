@@ -3,7 +3,7 @@ import { createPageControl, el } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 
 type Position = {bottom?: boolean; top?: number; anchor?: string; offset?: number};
-type Row = { user: HTMLElement; reply: HTMLElement; writable: HTMLButtonElement[]; idle: HTMLButtonElement[] };
+type Row = { restoreEditor(): void; user: HTMLElement; reply: HTMLElement; writable: HTMLButtonElement[]; idle: HTMLButtonElement[] };
 interface Timeline {
   item: Conversation; stream: HTMLElement; nodes: Map<Turn, Row>; anchors: HTMLElement[];
   before: ReturnType<typeof createPageControl>; after: ReturnType<typeof createPageControl>;
@@ -109,5 +109,9 @@ export function createTimeline(body: HTMLElement, active: () => Conversation, sc
   }, { passive: true });
   window.addEventListener('pagehide', save);
   function clearInactive() { recent.clear(); }
-  return { render, loading, capture, restore, saved, save, clearInactive };
+  function restoreEditor(id: string) {
+    const turn = view?.item.turns?.find(turn => turn.id === id);
+    if (turn) view?.nodes.get(turn)?.restoreEditor();
+  }
+  return { render, loading, capture, restore, saved, save, clearInactive, restoreEditor };
 }

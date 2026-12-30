@@ -88,7 +88,7 @@ test('shared controls and global search are independent of the page and viewport
       const host = document.getElementById('app');
       const sessions = [{ title: 'Archive', archived: true, turns: [{ question: 'Question', answer: 'Reply' }] }];
       window.search = mountSearch({ mobile, side: { hidden: true }, sidebar: { close() {} }, chatBody: host,
-        actions: { searchMessages: async () => [] },
+        actions: { searchMessages: async () => ({ hits: [], partial: false }) },
         workspaces: { current: { status: 'ready', sessions } }, sessionMeta: () => '', selectSession: item => window.selected = item.title,
         settings: { openSettingsCategory: id => { window.selected = id; return true; }, revealSetting() {} } });
       window.sent = [];

@@ -86,12 +86,12 @@ export async function readSession(signal = AbortSignal.timeout(15000)) {
 }
 
 export function requestJson<K extends JsonPath>(path: K, data: Routes[K][0], signal?: AbortSignal,
-  apply?: (result: Routes[K][1]) => void): Promise<Routes[K][1]> {
+  apply?: (result: Routes[K][1], headers: Headers) => void): Promise<Routes[K][1]> {
   return perform(path, data, signal, async (response, stage) => {
     stage('parse');
     const result: Routes[K][1] = await response.json();
     stage('render');
-    apply?.(result);
+    apply?.(result, response.headers);
     return result;
   });
 }

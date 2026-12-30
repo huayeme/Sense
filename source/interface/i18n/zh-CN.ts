@@ -312,6 +312,7 @@ export default {
     assistant: '助手',
     messages: '消息内容',
     historyFailed: '历史消息加载失败',
+    historyPartial: '部分历史消息未能检索',
     global: '全局搜索',
     globalPlaceholder: '搜索对话、消息或设置',
   },

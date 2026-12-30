@@ -16,17 +16,36 @@ export function modelActions(catalog: ViewState['catalog']) {
     }
     return true;
   }
-  async function logout(provider: string) {
-    const data = await requestJson('provider-logout', { provider });
-    apply(cache.put(['models'], data));
+  // Every mutation returns a full snapshot. Serialize the request, not just its response.
+  let writes = Promise.resolve();
+  type DefaultWrite = { model: ModelRef; task: Promise<void> };
+  let queuedDefault: DefaultWrite | undefined;
+  function write(send: () => Promise<Catalog>) {
+    queuedDefault = undefined;
+    const task = writes.then(async () => {
+      apply(cache.put(['models'], await send()));
+    });
+    writes = task.catch(() => {});
+    return task;
   }
-  async function changeProvider(change: ProviderChange) {
-    const data = await requestJson('provider-catalog', change, AbortSignal.timeout(15000));
-    apply(cache.put(['models'], data));
+  function logout(provider: string) {
+    return write(() => requestJson('provider-logout', { provider }, AbortSignal.timeout(15000)));
   }
-  async function saveDefault(model: ModelRef) {
-    const data = await requestJson('default-model', model);
-    apply(cache.put(['models'], data));
+  function changeProvider(change: ProviderChange) {
+    return write(() => requestJson('provider-catalog', change, AbortSignal.timeout(15000)));
+  }
+  function saveDefault(model: ModelRef) {
+    // Coalesce only adjacent choices that have not yet reached the server.
+    if (queuedDefault) {
+      queuedDefault.model = model;
+      return queuedDefault.task;
+    }
+    const choice: DefaultWrite = { model, task: write(() => {
+      if (queuedDefault === choice) queuedDefault = undefined;
+      return requestJson('default-model', choice.model, AbortSignal.timeout(15000));
+    }) };
+    queuedDefault = choice;
+    return choice.task;
   }
   function enabledModels(provider: Provider) {
     return provider.models.filter(model => model.enabled);

@@ -169,9 +169,8 @@ function skSegmented() {
   return group;
 }
 
-function skRow(label: string, control: HTMLElement, kind: '' | 'compact' | 'numeric' | 'switch' = '') {
-  const row = el('div', 'ui-row' + (kind === 'compact' ? ' ui-row-compact' : kind === 'switch' ? ' ui-row-switch' : ''));
-  if (kind === 'numeric') row.classList.add('ui-row-numeric');
+function skRow(label: string, control: HTMLElement, kind: '' | 'compact' = '') {
+  const row = el('div', 'ui-row' + (kind === 'compact' ? ' ui-row-compact' : ''));
   const textWrap = el('div', 'ui-row-text');
   const labelWrap = el('span', 'ui-row-label');
   labelWrap.append(skBar(label, 10));
@@ -295,23 +294,10 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
   }
 
   if (kind === 'models') {
+    root.classList.add('ui-section-stack');
     const { root: directory, results } = createProviderDirectory();
     results.append(createDirectoryGroup(skBar('3rem', 10), [skProviderRow()]));
-    const defaults = skSection('5.25rem');
-    defaults.append(
-      skRow('4.5rem', skControl()),
-      skRow('6.25rem', skControl()),
-      skRow('5rem', skButton()),
-    );
-    const compression = skSection('7rem');
-    const toggle = skBar('38px', '22px');
-    toggle.classList.add('ui-sk-switch');
-    compression.append(
-      skRow('4rem', toggle, 'switch'),
-      skRow('8rem', skControl(), 'numeric'),
-      skRow('11.5rem', skControl(), 'numeric'),
-    );
-    root.append(directory, defaults, compression);
+    root.append(directory);
   }
 
   if (kind === 'workspace') {
@@ -740,14 +726,15 @@ export function createTimelinePlaceholder(loading: boolean, retry: () => void) {
   return root;
 }
 
-export function createInlineEditor({ label, text, action = i18n.chat.send, onSave, onClose }: {
+export function createInlineEditor({ label, text, draft = text, onInput, action = i18n.chat.send, onSave, onClose }: {
+  draft?: string; onInput?(value: string): void;
   label: string; text: string; action?: string; onSave(text: string): void | Promise<void>; onClose(): void;
 }) {
   const root = createGroup();
   const input = createTextarea();
   input.ariaLabel = label;
   input.rows = 3;
-  input.value = text;
+  input.value = draft;
   const cancel = createButton(i18n.chat.cancel, { variant: 'plain', onClick: onClose });
   const send = createButton(action, { variant: 'primary', disabled: true,
     async onClick() {
@@ -761,7 +748,9 @@ export function createInlineEditor({ label, text, action = i18n.chat.send, onSav
         if (input.isConnected) input.focus();
       }
     } });
-  input.oninput = () => { send.disabled = !input.value.trim() || input.value.trim() === text; };
+  function sync() { send.disabled = !input.value.trim() || input.value.trim() === text; }
+  input.oninput = () => { onInput?.(input.value); sync(); };
+  sync();
   root.onkeydown = event => {
     if (event.key !== 'Escape' || event.isComposing || input.readOnly) return;
     event.preventDefault();
@@ -1718,11 +1707,10 @@ function buildSplitPane(config: SplitPane) {
   }
 
   // Park the original form rather than rebuilding it on a failed refresh.
-  function showPlaceholder(kind: 'models' | 'workspace') {
+  function showPlaceholder(skeleton: HTMLElement) {
     const saved = [...content.childNodes];
     const top = content.scrollTop;
     const focus = document.activeElement;
-    const skeleton = createSkeleton(kind);
     content.replaceChildren(skeleton);
     return () => {
       if (skeleton.parentElement !== content) return;
@@ -1874,6 +1862,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   });
   async function requestClose() {
     if (!await canLeave()) return;
+    navigation++;
     clearSubpages();
     if (mobile) {
       rootPane.select(null, { resetSearch: true });
@@ -1907,7 +1896,15 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     modal.setAttribute('aria-label', currentTitle);
   }
 
+  // A route name can be revisited. Only the originating visit may continue navigation.
+  let navigation = 0;
+  function captureNavigation() {
+    const visit = navigation;
+    return () => overlay.isOpen() && visit === navigation;
+  }
+
   function syncBodies() {
+    navigation++;
     rootPane.root.hidden = stack.length > 0;
     stack.forEach((entry, index) => {
       entry.el.hidden = index !== stack.length - 1;
@@ -1996,6 +1993,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   async function select(id: string | null) {
     if (!stack.length && id === rootPane.getActive()) return true;
     if (!await canLeave()) return false;
+    navigation++;
     clearSubpages();
     rootPane.select(id);
     syncHeader();
@@ -2019,7 +2017,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   syncHeader();
 
   return {
-    open: () => overlay.open(), isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage,
+    open: () => overlay.open(), isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage, captureNavigation,
     refresh: rootPane.refresh, getActive: rootPane.getActive, showPlaceholder: rootPane.showPlaceholder,
   };
 }
