@@ -1,0 +1,16 @@
+import styles from './typography.module.css';
+
+export type TextVariant = 'body' | 'label' | 'secondary' | 'caption';
+export type HeadingVariant = 'display' | 'heading' | 'title' | 'subtitle';
+
+export function textAttributes(variant: TextVariant) {
+  return { className: styles.text, 'data-variant': variant };
+}
+
+export function headingAttributes(variant: HeadingVariant) {
+  return { className: styles.heading, 'data-variant': variant };
+}
+
+export const codeAttributes = { className: styles.code };
+export const markAttributes = { className: styles.mark };
+export const timeAttributes = { className: styles.time };

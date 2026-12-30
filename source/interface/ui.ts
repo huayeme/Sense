@@ -33,3 +33,8 @@ export { Kbd, type KbdProps } from './components/kbd.tsx';
 export { FileInput, type FileInputProps } from './components/file-input.tsx';
 export { PasswordField, type PasswordFieldProps } from './components/password-field.tsx';
 export { SearchField, type SearchFieldProps } from './components/search-field.tsx';
+export { Text, type TextProps, type TextVariant } from './components/text.tsx';
+export { Heading, type HeadingProps, type HeadingVariant } from './components/heading.tsx';
+export { Code, type CodeProps } from './components/code.tsx';
+export { Mark, type MarkProps } from './components/mark.tsx';
+export { Time, type TimeProps } from './components/time.tsx';
