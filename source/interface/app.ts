@@ -507,7 +507,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   });
   const { settingsModal, openSettingsCategory, composerModel } = settings;
   const triggerGlobalSearch = mountSearch({
-    mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings,
+    mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
   });
   renderAppFrame();
   return {
@@ -526,6 +526,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     pageLoading: timeline.loading,
     savedAnchor: item => timeline.saved(item)?.anchor?.split(':')[0],
     beforeSelection() {
+      CSS.highlights?.delete('sense-match');
       sidebar.close();
       closePromptEditor?.();
       timeline.save();

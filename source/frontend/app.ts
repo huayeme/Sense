@@ -14,6 +14,23 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   const models = modelActions(state.catalog);
   const view = await mount(state, {
     ...conversationActions(), ...models, resolveThinking,
+    searchMessages: (query, signal) => requestJson('search', { query }, AbortSignal.any([signal, AbortSignal.timeout(30000)])),
+    async locate(item, turn, signal) {
+      if (item.turns?.some(t => t.id === turn)) return () => selectSession(item);
+      const params = new URLSearchParams({ id: item.id!, around: turn });
+      const page = await requestJson(`chat?${params}`, undefined, AbortSignal.any([signal, AbortSignal.timeout(15000)]));
+      if (!page.paging.ids.includes(turn) || item.sending || item.paging) throw new Error('NOT_FOUND');
+      return () => {
+        if (signal.aborted) return;
+        cache.invalidate(...scope(item));
+        mergeHistory(item, page);
+        item.model = page.model;
+        item.thinking ??= page.thinking;
+        item.generation = page.busy ? 'running' : 'done';
+        if (!page.paging.after) cache.put(scope(item), page);
+        selectSession(item);
+      };
+    },
     retryWorkspace() {
       if (state.workspace.status !== 'error') return;
       state.workspace.status = 'loading';
@@ -248,6 +265,10 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     view.beforeSelection();
     if (!item && blank.mode !== 'empty') blank = { mode: 'empty' };
     state.active = item ?? blank;
+    if (item && !sessions.includes(item)) {
+      sessions.push(item);
+      view.renderSessions();
+    }
     state.active.unread = false;
     remember();
     if (item) loadHistory(item);

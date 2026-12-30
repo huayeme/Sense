@@ -3,7 +3,7 @@ import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage
 import { historyPage } from './history-page.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
-import { open as openFile } from 'node:fs/promises';
+import { open as openFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { agentRuntime } from './runtime.ts';
 import { describeManagedProvider, enabledModels, manualModel, modelDefaults, modelSelected,
@@ -30,6 +30,24 @@ async function records(cwd: string) {
 export async function list(cwd: string) {
   return (await records(cwd)).map(row => ({
     id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
+  }));
+}
+
+// Read saved history without starting an agent or loading workspace extensions.
+export async function searchSources(cwd: string) {
+  const rows = await records(cwd);
+  return Promise.all(rows.map(async row => {
+    const file = await stat(row.path, { bigint: true });
+    return {
+      id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
+      revision: `${file.mtimeNs}:${file.size}`,
+      read() {
+        const manager = SessionManager.open(row.path);
+        if (manager.getSessionId() !== row.id || manager.getCwd() !== cwd) throw new Error('NOT_FOUND');
+        const branch = manager.getBranch();
+        return historyPage(branch, { limit: branch.length }, entries => messages(entries, false))!;
+      },
+    };
   }));
 }
 

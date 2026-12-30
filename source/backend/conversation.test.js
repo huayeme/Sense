@@ -25,4 +25,12 @@ test('conversation persistence and history operations', async t => {
   await (await openChat(cwd, id)).close();
   const list = await (await request('/api/chats')).json();
   assert.equal(list.chats.find(row => row.id === id).title, 'New title');
+  const search = async query => (await request('/api/search', { query })).json();
+  assert.equal((await search('new TITLE'))[0].id, id);
+  const hit = (await search('first question'))[0];
+  assert.equal(hit.role, 'user');
+  const around = await (await request(`/api/chat?id=${id}&around=${hit.turn}`)).json();
+  assert.equal(around.paging.ids[0], hit.turn);
+  await send(id, '\u94f6\u674f');
+  assert.equal((await search('\u674f'))[0].id, id);
 });

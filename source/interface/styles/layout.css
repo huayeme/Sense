@@ -157,6 +157,7 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
 .sense-history { display: flex; height: 100%; flex-direction: column; gap: var(--gap-control); }
 .sense-history-selection { display: flex; align-items: center; gap: var(--gap-inline); }
 .sense-history-list { overscroll-behavior: contain; }
+.sense-stream ::highlight(sense-match) { color: var(--accent-fg); background-color: var(--accent-soft); }
 .sense-stream mark { background: transparent; color: var(--accent-fg); font-weight: var(--fw-medium); }
 
 .sense-session-shield {

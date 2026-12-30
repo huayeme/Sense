@@ -1,4 +1,4 @@
-import type { Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
+import type { SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
 
 export interface Attachment { token: string; name: string; type: string; size: number }
 export type Message = { timestamp: number; attachments?: Attachment[] } & (Part | { role: 'user'; text: string });
@@ -25,6 +25,7 @@ export interface Routes {
   'provider-logout': [{provider: string}, Catalog];
   'provider-catalog': [ProviderChange, Catalog];
   'default-model': [ModelRef, Catalog];
+  search: [{query: string}, SearchMatch[]];
   rename: [{id: string; title: string}, {title: string}];
   chats: [undefined, ChatList];
   [path: `chat?${string}`]: [undefined, History & {busy: boolean}];

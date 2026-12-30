@@ -11,6 +11,7 @@ import { loadConfig } from './config.ts';
 import { openPreferences } from './preferences.ts';
 import { openDatabase } from './database.ts';
 import { createPrompts, validPrompt } from './prompts.ts';
+import { createSearch } from './search.ts';
 import { createUploads } from './uploads.ts';
 import { diagnostics } from './diagnostics.ts';
 import { createAccess } from './access.ts';
@@ -42,7 +43,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   const workspace = await realpath(defaultWorkspace);
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
-    ChatError, checkModel, validModel, validThinking, createChat, openChat, listChats,
+    ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats,
     getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
   const { createLogins } = await import('./login.ts');
@@ -107,6 +108,12 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       }
       catalog.invalidate();
       return catalog.send(req, res);
+    }
+    if (req.method === 'POST' && pathname === '/api/search') {
+      const query = (await body(req, 8192))?.query;
+      if (typeof query !== 'string' || !query.trim() || query.length > 512) throw new ChatError('INVALID_INPUT', 'history');
+      const hits = await search(query);
+      return json(res, 200, hits);
     }
     if (req.method === 'POST' && pathname === '/api/rename') {
       const { id, title } = await body(req, 4096) ?? {};
@@ -200,6 +207,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   });
   const database = await openDatabase(dataDir);
   const log = await diagnostics(dataDir);
+  const search = createSearch(database, () => searchSources(workspace));
   let access: ReturnType<typeof createAccess>, prompts: ReturnType<typeof createPrompts>;
   let preferences: Awaited<ReturnType<typeof openPreferences>>, uploads: Awaited<ReturnType<typeof createUploads>>;
   try {

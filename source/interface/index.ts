@@ -79,7 +79,10 @@ export interface ConversationActions {
   setThinking(item: Conversation, level: Thinking): void;
   preparePrompt(item: Conversation, prompt: Prompt): void;
 }
+export interface SearchMatch { id: string; title: string; updatedAt: number; turn: string; role: 'user' | 'assistant' | 'title'; text: string }
 export interface Actions extends ConversationActions {
+  searchMessages(query: string, signal: AbortSignal): Promise<SearchMatch[]>;
+  locate(item: Conversation, turn: string, signal: AbortSignal): Promise<() => void>;
   retryWorkspace(): void;
   selectSession(item: Conversation | null): void;
   loadHistory(item: Conversation): void;

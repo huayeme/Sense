@@ -37,7 +37,7 @@ export interface SearchOptions<T extends SearchItem = SearchItem> {
   title?: string; placeholder?: string; initialQuery?: string;
   search: (query: string) => { label: string; icon?: string; items: T[] }[];
   prepare?(item: T, button: HTMLButtonElement, select: () => void): boolean;
-  placeholderView?(): HTMLElement | undefined;
+  placeholderView?(query: string): HTMLElement | undefined;
   onSelect: (item: T) => void; onClose?: () => void;
 }
 export interface SearchItem { title: string; detail?: string; meta?: string; icon?: string }
@@ -2154,6 +2154,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     searchField.input.setAttribute('aria-expanded', String(mobile || !!q));
     searchField.input.removeAttribute('aria-activedescendant');
 
+    const pending = config.placeholderView?.(q);
     if (!q && !mobile) {
       resultsWrap.hidden = true;
       fieldWrap.classList.remove('has-results');
@@ -2163,7 +2164,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     resultsWrap.hidden = false;
     fieldWrap.classList.add('has-results');
 
-    const placeholder = config.placeholderView?.();
+    const placeholder = pending;
     if (placeholder) {
       resultsWrap.append(placeholder);
       return;

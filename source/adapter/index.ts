@@ -118,6 +118,11 @@ export async function listChats(path: string): Promise<ChatSummary[]> {
   return invoke('list', () => engine.list(cwd));
 }
 
+export async function searchSources(path: string) {
+  const cwd = await directory(path, 'history');
+  return invoke('history', () => engine.searchSources(cwd));
+}
+
 const live = new Map<string, Promise<Chat>>();
 const keyOf = (cwd: string, id: string) => JSON.stringify([cwd, id]);
 
