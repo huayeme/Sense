@@ -313,7 +313,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const atBottom = chatBody.scrollHeight - chatBody.clientHeight - previousScroll <= 1;
     const source = state.active;
     const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: text.textContent,
-      action: i18n.chat.sendInNewChat,
+      action: i18n.ui.confirm,
       async onSave(value) {
         try { await actions.editQuestion(source, turn, value, () => wrapper.isConnected); }
         catch (error) { showToast(errorText(error as Error), 'error'); }
