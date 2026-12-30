@@ -1,0 +1,54 @@
+.field,
+.group {
+  display: grid;
+  grid-template-columns: var(--sense-grid-single);
+  justify-items: start;
+  gap: var(--sense-space-sm);
+  min-inline-size: var(--sense-zero);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  color: var(--sense-text-default);
+  font: var(--sense-type-label);
+}
+
+.radio {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--sense-size-xs);
+  aspect-ratio: var(--sense-ratio-square);
+  box-sizing: border-box;
+  border: var(--sense-border-width-strong) solid var(--sense-border-color-strong);
+  border-radius: var(--sense-radius-circle);
+  background: var(--sense-surface-default);
+}
+
+.radio[data-checked] {
+  border-color: var(--sense-accent);
+  color: var(--sense-accent);
+}
+
+.indicator {
+  inline-size: var(--sense-size-half);
+  aspect-ratio: var(--sense-ratio-square);
+  border-radius: var(--sense-radius-circle);
+  background: currentColor;
+}
+
+.radio:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: var(--sense-focus-offset);
+  box-shadow: var(--sense-focus-halo);
+}
+
+.radio[data-disabled] {
+  border-color: var(--sense-border-color-disabled);
+  background: var(--sense-surface-disabled);
+  color: var(--sense-text-disabled);
+}
+
+@media (forced-colors: active) {
+  .radio { forced-color-adjust: none; }
+}
