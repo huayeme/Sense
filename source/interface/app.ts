@@ -9,7 +9,7 @@ import { createComposer } from './components/composer.ts';
 import { createSessionRow, setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
 import {
-  createSkeleton, createException, createActionBar,
+  createSkeleton, createException,
   createAttachmentBar,
   createAvatar,
   createCopyButton,
@@ -125,7 +125,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       },
       onRestore: () => unavailable(i18n.unsupported.restore),
       onDelete: deleteSessions,
-      onExport: (trigger, items) => openPopoverMenu({
+      onExport: trigger => openPopoverMenu({
         trigger, above: true, groups: [{ items: exportOptions }],
         onSelect: () => unavailable(i18n.unsupported.export),
       }),

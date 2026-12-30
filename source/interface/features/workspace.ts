@@ -185,7 +185,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
         { value: 'trust', label: i18n.workspace.trusted },
         { value: 'block', label: i18n.workspace.blocked },
       ],
-      onChange(value) {
+      onChange() {
         policy.setValue(ws.policy);
         unavailable(i18n.unsupported.trust);
       },

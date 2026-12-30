@@ -581,12 +581,4 @@ export default {
     open: '打开',
     results: (title: string, count: number) => `${title} · ${count} 条结果`,
   },
-  icons: {
-    navigation: '导航与布局',
-    chat: '对话与输入',
-    editing: '编辑与操作',
-    files: '文件与开发工具',
-    models: '模型、外观与系统',
-    account: '账户、安全与连接',
-  },
 };

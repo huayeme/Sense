@@ -1,5 +1,3 @@
-import { i18n } from '../i18n/index.ts';
-
 // Draw around (10, 10). Keep the stroke constant; adjust the path, not the SVG size.
 const svg = (body: string) =>
   `<svg class="ui-glyph" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -101,30 +99,3 @@ export const ICONS: Readonly<Record<string, string>> = Object.freeze({
   logout: svg('<path d="M9.5 3.25H6.75A2.75 2.75 0 0 0 4 6v8a2.75 2.75 0 0 0 2.75 2.75H9.5M13.25 6l4 4-4 4M17.25 10h-9"/>'),
   server: svg('<rect x="3.5" y="4" width="13" height="4.75" rx="2"/><rect x="3.5" y="11.25" width="13" height="4.75" rx="2"/><circle cx="6.5" cy="6.375" r=".85" fill="currentColor" stroke="none"/><circle cx="6.5" cy="13.625" r=".85" fill="currentColor" stroke="none"/>'),
 });
-
-export const ICON_GROUPS = Object.freeze([
-  {
-    label: i18n.icons.navigation,
-    icons: ['sidebar', 'panelRight', 'menu', 'moreHorizontal', 'moreVertical', 'chevronUp', 'chevronDown', 'chevronLeft', 'chevronRight', 'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight', 'externalLink'],
-  },
-  {
-    label: i18n.icons.chat,
-    icons: ['newChat', 'chat', 'quote', 'fork', 'send', 'stop', 'sparkles', 'brain', 'paperclip', 'image', 'globe', 'history', 'pin', 'bookmark', 'star', 'archive', 'share'],
-  },
-  {
-    label: i18n.icons.editing,
-    icons: ['plus', 'minus', 'close', 'check', 'checkCircle', 'search', 'filter', 'copy', 'edit', 'trash', 'refresh', 'download', 'upload', 'expand', 'minimize', 'undo'],
-  },
-  {
-    label: i18n.icons.files,
-    icons: ['folder', 'folderOpen', 'file', 'fileText', 'fileCode', 'code', 'terminal', 'command', 'keyboard', 'wrench', 'plug', 'database'],
-  },
-  {
-    label: i18n.icons.models,
-    icons: ['settings', 'sliders', 'palette', 'cpu', 'bolt', 'sun', 'moon', 'monitor', 'contrast', 'bell', 'help', 'info', 'alert', 'clock'],
-  },
-  {
-    label: i18n.icons.account,
-    icons: ['user', 'users', 'shield', 'shieldCheck', 'lock', 'unlock', 'key', 'eye', 'eyeOff', 'link', 'logout', 'server'],
-  },
-]);

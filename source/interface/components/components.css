@@ -1142,26 +1142,6 @@ html:root {
   overflow-y: auto;
 }
 
-.ui-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-body);
-}
-.ui-table th {
-  padding: var(--sp-2) 0;
-  text-align: left;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-regular);
-  color: var(--fg-secondary);
-  border-bottom: 1px solid var(--hairline);
-}
-.ui-table td {
-  padding: var(--gap-item) 0;
-  color: var(--fg);
-  border-bottom: 1px solid var(--hairline);
-}
-.ui-table tr:last-child td { border-bottom: 0; }
-
 .ui-details {
   font-size: var(--fs-caption);
   font-weight: var(--fw-medium);
@@ -1444,14 +1424,6 @@ html:root .ui-backdrop:has(> .ui-search-modal) {
 .ui-dot.muted { background: var(--fg-muted); opacity: .5; }
 .ui-dot.accent { background: var(--accent); }
 .ui-dot.danger { background: var(--danger); }
-.ui-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gap-inline);
-  font-size: var(--fs-caption);
-  line-height: 1.2;
-  color: var(--fg-secondary);
-}
 .ui-badge {
   display: inline-flex;
   align-items: center;
