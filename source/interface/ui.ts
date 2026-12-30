@@ -14,3 +14,6 @@ export { Toast, useToast, type ToastProps, type ToastMessage } from './component
 export { Textarea, type TextareaProps } from './components/textarea.tsx';
 export { NumberField, type NumberFieldProps } from './components/number-field.tsx';
 export { Combobox, type ComboboxProps, type ComboboxOption } from './components/combobox.tsx';
+export { Popover, type PopoverProps } from './components/popover.tsx';
+export { Drawer, type DrawerProps } from './components/drawer.tsx';
+export { Accordion, type AccordionProps, type AccordionItem } from './components/accordion.tsx';
