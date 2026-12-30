@@ -42,12 +42,14 @@ export interface Chat {
   readonly busy: boolean;
   readonly thinking: Thinking;
   skills(): Promise<SkillCatalog>;
+  skill(id: string): Promise<SkillDetail>;
+  refreshSkills(): Promise<SkillCatalog>;
   rename(title: string): Promise<void>;
   branch(turn: string, title: string): Promise<Chat>;
   readonly model: ModelRef | null;
   history(): ChatMessage[];
   history(query: HistoryQuery): HistoryPage | null;
-  send(text: string, onDelta?: (text: string) => void, model?: ModelRef | null, instructions?: ChatInstructions, files?: (Attachment & { path: string })[], level?: Thinking, onActivity?: (event: Activity) => void, onAccepted?: () => void): Promise<'done' | 'stopped' | 'truncated'>;
+  send(text: string, onDelta?: (text: string) => void, model?: ModelRef | null, instructions?: ChatInstructions, files?: (Attachment & { path: string })[], level?: Thinking, onActivity?: (event: Activity) => void, onAccepted?: (publish: () => void) => void): Promise<'done' | 'stopped' | 'truncated'>;
   stop(): Promise<void>;
   close(): Promise<void>;
 }
@@ -181,6 +183,16 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     async skills() {
       check('skills');
       return invoke('skills', () => instance.skills());
+    },
+    async skill(id) {
+      check('skills');
+      if (!validSkillKey(id)) throw new ChatError('INVALID_INPUT', 'skills');
+      return invoke('skills', () => instance.skill(id));
+    },
+    async refreshSkills() {
+      check('skills');
+      if (instance.busy) throw new ChatError('BUSY', 'skills');
+      return invoke('skills', () => instance.skills(true));
     },
     async branch(turn, title) {
       check('create');

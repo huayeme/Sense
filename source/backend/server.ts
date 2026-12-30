@@ -51,6 +51,8 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   const catalog = catalogCache(() => getCatalog(workspace));
   const logins = createLogins(catalog.invalidate, workspace);
   const branches = new Map<string, Promise<string>>();
+  // A preview has a reserved ID but owns no uploads, prompts or durable history.
+  const previews = new Map<string, { source: string; tokens: string[]; token: string }>();
   // Correlate a lost stream with one send, not with the conversation or its text.
   // Only keep identifiers and outcomes; losing a receipt means unknown, not failed.
   type Receipt = { id: string; status: 'running' | 'failed' | Awaited<ReturnType<Chat['send']>> };
@@ -66,7 +68,10 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (chat.busy) return idle.delete(chat);
     idle.set(chat, setTimeout(() => {
       idle.delete(chat);
-      if (!chat.busy) chat.close().catch(() => console.error(i18n.server.releaseFailed));
+      if (!chat.busy) {
+        previews.delete(chat.id);
+        chat.close().catch(() => console.error(i18n.server.releaseFailed));
+      }
     }, 300_000).unref());
   }
 
@@ -130,6 +135,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       if (typeof id !== 'string' || !id || typeof turn !== 'string' || !/^[\w-]{1,128}$/.test(turn) ||
           typeof title !== 'string' || !title.trim() || title.length > 128 || !title.isWellFormed() ||
           typeof key !== 'string' || !/^[a-f0-9-]{32,36}$/.test(key)) throw new ChatError('INVALID_INPUT', 'create');
+      if (previews.has(id)) throw new ChatError('BUSY', 'create');
       const token = JSON.stringify([id, turn, key]);
       const create = async () => {
         const source = await openChat(workspace, id);
@@ -141,15 +147,15 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
           const fork = await source.branch(turn, title.trim().replace(/\s+/g, ' '));
           try {
             const earlier = fork.history().flatMap(m => m.attachments?.map(file => file.token) ?? []);
-            uploads.inherit(source.id, fork.id, [...earlier, ...tokens]);
-            prompts.inherit(source.id, fork.id);
+            previews.set(fork.id, { source: source.id, tokens: [...earlier, ...tokens], token });
             return fork.id;
           } finally { releaseLater(fork); }
         } finally { releaseLater(source); }
       };
       if (!branches.has(token)) {
-        branches.set(token, create().catch(error => { branches.delete(token); throw error; }));
-        setTimeout(() => branches.delete(token), 240_000).unref();
+        const pending = create().catch(error => { branches.delete(token); throw error; });
+        branches.set(token, pending);
+        setTimeout(() => { if (branches.get(token) === pending) branches.delete(token); }, 240_000).unref();
       }
       const fork = await openChat(workspace, (await branches.get(token))!);
       try { return json(res, 200, { id: fork.id, ...fork.history({}) }); }
@@ -208,7 +214,12 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
           (model != null && !selection)) return json(res, 400, { code: 'INVALID_INPUT' });
       await checkModel(selection);
     }
-    const batch = await uploads.resolve(attachments, id);
+    const preview = typeof id === 'string' ? previews.get(id) : undefined;
+    if (preview && (!Array.isArray(attachments) || attachments.some(token => !preview.tokens.includes(token)))) {
+      return json(res, 400, { code: 'INVALID_INPUT' });
+    }
+    const batch = await uploads.resolve(attachments, preview?.source ?? id);
+    if (preview && previews.get(id!) !== preview) return json(res, 409, { code: 'BUSY' });
     if (!batch) return json(res, 400, { code: 'INVALID_INPUT' });
     if (!send) {
       const chat = await openChat(workspace, id!);
@@ -231,33 +242,46 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       const push = (event: ChatEvent) => {
         if (accepted && !res.destroyed) res.write(JSON.stringify(event) + '\n');
       };
-      const accept = () => {
+      const accept = (publish: () => void) => {
         if (accepted) return;
-        if (draft || initialPrompt) {
+        if (draft || initialPrompt || preview) {
           database.exec('SAVEPOINT accept_send');
           try {
             if (draft && !uploads.claim(draft)) throw new ChatError('BUSY', 'send');
             if (initialPrompt) prompts.forSend(chat.id, initialPrompt);
+            if (preview) {
+              uploads.inherit(preview.source, chat.id, preview.tokens);
+              prompts.inherit(preview.source, chat.id);
+            }
+            publish();
             database.exec('RELEASE accept_send');
           } catch (error) {
             database.exec('ROLLBACK TO accept_send; RELEASE accept_send');
             throw error;
           }
         }
+        if (preview) previews.delete(chat.id);
         accepted = true;
         if (key) activeSends.set(key, receipt);
         admission.resolve();
         running.set(chat.id, { id: chat.id, title: (message.trim() || batch.files[0].name).slice(0, 64), updatedAt: Date.now() });
-        if (!res.destroyed) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
-        push({ type: 'chat', id: chat.id });
+        // Transport failure after RELEASE is not a rejected admission. The
+        // receipt still lets a reconnecting client recover the accepted send.
+        if (!res.destroyed) {
+          try {
+            res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+            push({ type: 'chat', id: chat.id });
+          } catch { res.destroy(); }
+        }
       };
+      let ownsPreview = false;
       try {
-        if (chat.busy) return json(res, 409, { code: 'BUSY' });
-        const instructions = prompts.preview(chat.id, initialPrompt);
+        if (chat.busy || previews.get(chat.id) !== preview) return json(res, 409, { code: 'BUSY' });
+        ownsPreview = !!preview;
+        const instructions = prompts.preview(preview?.source ?? chat.id, initialPrompt);
         const status = await chat.send(message, delta => push({ type: 'delta', text: delta }), selection,
           instructions, batch.files, thinking, push, accept);
-        // A non-skill extension command may finish without starting a model request.
-        if (!accepted) accept();
+        if (!accepted) throw new ChatError('SEND_FAILED', 'send');
         receipt.status = status;
         push({ type: 'end', status, model: chat.model, thinking: chat.thinking, ...chat.history({})! });
         res.end();
@@ -271,8 +295,15 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
             if (recentSends.size > 128) recentSends.delete(recentSends.keys().next().value!);
           }
         }
-        if (!accepted && id === null && !chat.busy) await chat.close();
-        else releaseLater(chat);
+        if (!accepted && (id === null || ownsPreview) && !chat.busy) {
+          if (preview) {
+            previews.delete(chat.id);
+            branches.delete(preview.token);
+          }
+          clearTimeout(idle.get(chat));
+          idle.delete(chat);
+          await chat.close();
+        } else releaseLater(chat);
       }
     } finally {
       if (draft) pendingDrafts.delete(draft);
@@ -315,7 +346,10 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     database.close();
     for (const [chat, timer] of idle) {
       clearTimeout(timer);
-      if (!chat.busy) chat.close().catch(() => console.error(i18n.server.releaseFailed));
+      if (!chat.busy) {
+        previews.delete(chat.id);
+        chat.close().catch(() => console.error(i18n.server.releaseFailed));
+      }
     }
     idle.clear();
   });

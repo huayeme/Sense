@@ -1,4 +1,4 @@
-import type { ResolvedResource, Skill } from '@earendil-works/pi-coding-agent';
+import type { ResolvedPaths, ResolvedResource, Skill } from '@earendil-works/pi-coding-agent';
 import { createHash } from 'node:crypto';
 import { basename, relative, sep } from 'node:path';
 import { agentRuntime } from './runtime.ts';
@@ -35,6 +35,7 @@ export type SkillSnapshot = {
   catalog: SkillCatalog;
   entries: Map<string, Entry>;
   active: Skill[];
+  paths: ResolvedPaths;
   otherResources: string;
   patterns: string[];
   index: SourceIndex;
@@ -42,7 +43,7 @@ export type SkillSnapshot = {
 
 // Public and session catalogs share one priority/diagnostics algorithm. Extending a
 // snapshot never mutates its entries, including when two sessions disagree on a name.
-type CatalogInput = Pick<SkillSnapshot, 'patterns' | 'otherResources' | 'index'> &
+type CatalogInput = Pick<SkillSnapshot, 'patterns' | 'otherResources' | 'index' | 'paths'> &
   Pick<SkillCatalog, 'diagnostics' | 'suggestCommands'> & { resources: ResolvedResource[] };
 
 export function buildCatalog(cwd: string, input: CatalogInput, previous?: SkillSnapshot, base?: SkillSnapshot): SkillSnapshot {
@@ -110,7 +111,7 @@ export function buildCatalog(cwd: string, input: CatalogInput, previous?: SkillS
   const skills = Array.from(entries.values(), entry => entry.info);
   const version = revision.update(JSON.stringify({ suggestCommands, skills, diagnostics })).digest('hex');
   const catalog: SkillCatalog = { version, suggestCommands, skills, diagnostics };
-  return { catalog, entries, active, otherResources, patterns, index };
+  return { catalog, entries, active, otherResources, patterns, index, paths: input.paths };
 }
 
 export function unavailable(): SkillCatalog['diagnostics'][number] {
@@ -124,7 +125,7 @@ export async function discoverSkills(cwd: string, settings?: ReturnType<typeof r
   const diagnostics: SkillCatalog['diagnostics'] = [];
   const resolved = await resolveSources(cwd, settings, index, () => diagnostics.push(unavailable()));
   const snapshot = buildCatalog(cwd, {
-    resources: resolved.skills, index, diagnostics, otherResources: resolved.otherResources,
+    resources: resolved.paths.skills, paths: resolved.paths, index, diagnostics, otherResources: resolved.otherResources,
     suggestCommands: settings.getEnableSkillCommands(), patterns: settings.getSkillPaths(),
   }, previous);
   if (!index.current()) throw new SkillError('SKILL_CHANGED');
@@ -133,17 +134,23 @@ export async function discoverSkills(cwd: string, settings?: ReturnType<typeof r
 
 // Replace, don't mutate: a send that already acquired a snapshot keeps it until it finishes.
 const cache = new Map<string, Promise<SkillSnapshot>>();
-export function invalidateSkills() { cache.clear(); }
+function evict(cwd: string) {
+  const pending = cache.get(cwd);
+  cache.delete(cwd);
+  void pending?.then(snapshot => snapshot.index.dispose(), () => {});
+}
+export function invalidateSkills() { for (const cwd of cache.keys()) evict(cwd); }
 
 export async function publicSnapshot(cwd: string, refresh = false): Promise<SkillSnapshot> {
-  if (refresh) cache.delete(cwd);
+  if (refresh) evict(cwd);
   for (;;) {
     const cached = cache.get(cwd);
     let previous: SkillSnapshot | undefined;
     if (cached) {
       const current = await cached;
       if (cache.get(cwd) !== cached) continue;
-      if (current.index.current()) return current;
+      if (current.index.fresh()) return current;
+      current.index.dispose();
       previous = current;
       cache.delete(cwd);
     }
@@ -151,7 +158,14 @@ export async function publicSnapshot(cwd: string, refresh = false): Promise<Skil
     cache.set(cwd, pending);
     try {
       const result = await pending;
-      if (cache.get(cwd) === pending) return result;
+      if (cache.get(cwd) === pending) {
+        result.index.observe();
+        if (!result.index.current()) {
+          result.index.dispose();
+          throw new SkillError('SKILL_CHANGED');
+        }
+        return result;
+      }
     } catch (error) {
       if (cache.get(cwd) === pending) cache.delete(cwd);
       throw error;
@@ -171,4 +185,11 @@ export function skillBody(skill: Skill) {
     if (error instanceof SkillError) throw error;
     throw new SkillError('SKILL_UNAVAILABLE');
   }
+}
+
+export function detail(snapshot: SkillSnapshot, id: string): SkillDetail {
+  const entry = snapshot.entries.get(id);
+  if (!entry) throw new SkillError('NOT_FOUND');
+  if (!entry.skill) throw new SkillError('SKILL_UNAVAILABLE');
+  return { ...entry.info, body: skillBody(entry.skill) };
 }

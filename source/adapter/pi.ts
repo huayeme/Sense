@@ -1,9 +1,11 @@
 import type { BeforeAgentStartEvent, ContextEvent, ExtensionContext, InputEvent, AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
+import { previewBranch } from './branch.ts';
 import { historyPage } from './history-page.ts';
 import { sessionSkills } from './skill-session.ts';
 import { skillRuntime, SkillLoader } from './skill-runtime.ts';
-import { sessionResources } from './skill-sources.ts';
+import { useResolvedResources } from './skill-sources.ts';
+import { readSkills } from './skill-config.ts';
 import { inputEntry, originalInput, originalText, type OriginalInput } from './skill-message.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
@@ -141,8 +143,8 @@ export class InvalidThinkingLevel extends Error {}
 export class ProviderAuthError extends Error {}
 export class ModelUnavailable extends Error {}
 
-async function connect(cwd: string, manager: Manager) {
-  const resources = await sessionResources(cwd).catch(() => undefined);
+async function connect(cwd: string, manager: Manager, branch?: NonNullable<ReturnType<typeof previewBranch>>) {
+  const resources = await readSkills(cwd).catch(() => undefined);
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
   const skills = skillRuntime();
@@ -165,7 +167,7 @@ async function connect(cwd: string, manager: Manager) {
     if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
   }
   const resourceLoader = new SkillLoader({
-    cwd, agentDir, settingsManager: resources ?? sdk.SettingsManager.inMemory({}, { projectTrusted: false }),
+    cwd, agentDir, settingsManager: sdk.SettingsManager.inMemory({}, { projectTrusted: false }),
     noSkills: true, noContextFiles: true, systemPrompt: '', appendSystemPrompt: [],
     extensionFactories: [pi => {
       pi.on('input', input);
@@ -173,20 +175,8 @@ async function connect(cwd: string, manager: Manager) {
       pi.on('before_agent_start', beforeStart);
     }],
   });
-  if (resources) await resourceLoader.reload();
-  else {
-    // Even noSkills triggers Pi's implicit filesystem scan. In isolation mode start
-    // with an empty loader and install only Sense's own hooks, without discovery.
-    const path = '<inline:sense>';
-    const hooks: import('@earendil-works/pi-coding-agent').Extension = {
-      path, resolvedPath: path, sourceInfo: sdk.createSyntheticSourceInfo(path, { source: 'inline' }),
-      tools: new Map(), commands: new Map(), messageRenderers: new Map(), flags: new Map(), shortcuts: new Map(), handlers: new Map(),
-    };
-    hooks.handlers.set('input', [async event => input(event as InputEvent)]);
-    hooks.handlers.set('context', [async (event, ctx) => context(event as ContextEvent, ctx as ExtensionContext)]);
-    hooks.handlers.set('before_agent_start', [async event => beforeStart(event as BeforeAgentStartEvent)]);
-    resourceLoader.getExtensions().extensions.push(hooks);
-  }
+  useResolvedResources(resourceLoader, resources?.paths);
+  await resourceLoader.reload();
   settingsManager.applyOverrides({ images: { autoResize: false } });
   let revision = catalogRevision;
   const { session } = await createAgentSession({ cwd, agentDir, sessionManager: manager, settingsManager, resourceLoader });
@@ -198,25 +188,10 @@ async function connect(cwd: string, manager: Manager) {
   return {
     id: session.sessionId,
     skills: scope.catalog,
+    skill: scope.skill,
     async branch(turn: string, title: string) {
-      // createBranchedSession changes its manager's identity. Never run it on the live manager.
-      const path = manager.getSessionFile();
-      if (!path) return null;
-      const fork = SessionManager.open(path);
-      if (fork.getSessionId() !== manager.getSessionId() || fork.getCwd() !== cwd) return null;
-      const entries = fork.getBranch();
-      const index = entries.findIndex(e => e.id === turn && e.type === 'message' && e.message.role === 'user');
-      if (index < 0) return null;
-      const end = originalInput(entries[index - 1]) ? index - 1 : index;
-      const prefix = entries.slice(0, end);
-      if (!prefix.some(entry => entry.type === 'message')) {
-        const fresh = SessionManager.create(cwd);
-        fresh.appendSessionInfo(title);
-        return connect(cwd, fresh);
-      }
-      fork.createBranchedSession(prefix.at(-1)!.id);
-      fork.appendSessionInfo(title);
-      return connect(cwd, fork);
+      const preview = previewBranch(manager, turn, title);
+      return preview ? connect(cwd, preview.manager, preview) : null;
     },
     rename(title: string) { manager.appendSessionInfo(title); },
     get model() { return ref(session.model); },
@@ -227,10 +202,12 @@ async function connect(cwd: string, manager: Manager) {
       return options ? historyPage(branch, options, entries => messages(entries, this.busy)) : messages(branch, this.busy);
     },
     async send(text: string, onDelta: (text: string) => void, selection: ModelRef | null, prompts: ChatInstructions,
-      files: Upload[], level: Thinking | undefined, onActivity: (event: Activity) => void, onAccepted?: () => void): ReturnType<Chat['send']> {
+      files: Upload[], level: Thinking | undefined, onActivity: (event: Activity) => void, onAccepted?: (publish: () => void) => void): ReturnType<Chat['send']> {
       instructions = prompts;
       run = 'sending';
-      let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined, earlyAbort: Promise<boolean> | undefined;
+      let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined;
+      const prompt = session.agent.prompt;
+      let earlyAbort: Promise<boolean> | undefined;
       try {
         const prepared = await skills.prepare(session, resourceLoader, scope, text);
         const refresh = revision !== catalogRevision;
@@ -255,10 +232,6 @@ async function connect(cwd: string, manager: Manager) {
         if (selected !== 'auto' && !available.includes(selected)) throw new InvalidThinkingLevel();
         const defaultLevel = model && settingsManager.getModelThinkingLevel(model.provider, model.id);
         session.setThinkingLevel(selected === 'auto' ? defaultLevel ?? settingsManager.getDefaultThinkingLevel() ?? 'medium' : selected);
-        if (thinking !== selected) {
-          manager.appendCustomEntry(thinkingEntry, selected);
-          thinking = selected;
-        }
         const images: Awaited<ReturnType<typeof originalImage>>[] = [];
         let receivedUser = false;
         let metadata: OriginalInput | undefined = prepared.explicit || originalText(text) !== text ? { text } : undefined;
@@ -295,32 +268,48 @@ async function connect(cwd: string, manager: Manager) {
             if (update) onActivity(update);
           }
         });
-        let admissionError: unknown;
+        let admitted = false;
+        const admit = () => {
+          if (admitted) return;
+          if (prepared.explicit && !skills.acceptsMessage()) skills.assertDelivered(false, false);
+          if (branch) branch.admit(onAccepted);
+          else onAccepted?.(() => {});
+          admitted = true;
+          if (thinking !== selected) {
+            manager.appendCustomEntry(thinkingEntry, selected);
+            thinking = selected;
+          }
+        };
+        // In Pi 1.11 preflightResult runs outside the run's try/finally. Throwing
+        // there strands the session, and abort still emits/persists message_end.
+        // Gate the actual agent call inside that try, before any messages enter it.
+        session.agent.prompt = new Proxy(prompt, {
+          apply(target, receiver, args) {
+            admit();
+            return Reflect.apply(target, receiver, args);
+          },
+        });
         await session.prompt(input, {
           images: images.length ? images : undefined,
           expandPromptTemplates: prepared.explicit || !files.length,
           preflightResult(result) {
             skills.preflight(result);
-            if (result !== 'started') return;
-            // Pi calls this after expansion and auth. Throwing inside this callback
-            // would leave its run active forever; abort and propagate after settling.
-            try {
-              if (prepared.explicit && !skills.acceptsMessage()) skills.assertDelivered(false, false);
-              onAccepted?.();
-            } catch (error) { admissionError = error; }
-            if (admissionError || run === 'stopping') {
-              earlyAbort = session.abort().then(() => true, () => false);
-            }
+            if (result === 'started' && run === 'stopping') earlyAbort = session.abort().then(() => true, () => false);
           },
         });
         if (earlyAbort && !(await earlyAbort)) throw new Error(i18n.errors.abortFailed);
-        if (admissionError) throw admissionError;
+        if (!admitted) {
+          skills.assertDelivered(receivedUser, reason !== undefined);
+          // An extension command can complete without entering the agent loop.
+          admit();
+        }
         if (rejected) throw new ProviderAuthError();
         if (reason === 'error') throw new Error(i18n.errors.generationFailed);
         if (stopping() || reason === 'aborted') return 'stopped';
         skills.assertDelivered(receivedUser, reason !== undefined);
         return reason === 'length' ? 'truncated' : 'done';
       } finally {
+        session.agent.prompt = prompt;
         instructions = undefined;
         skills.finish();
         resourceLoader.active = [];

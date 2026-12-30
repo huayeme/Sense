@@ -210,16 +210,18 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     edits.delete(turn);
     const item: Conversation = { id: page.id, title, mode: 'chat', model, thinking,
       turns: chats.toTurns(page.messages, page.paging.ids), before: page.paging.before };
-    if (active() && state.active === source) {
-      view.beforeSelection();
-      state.active = item;
-      remember();
-      view.afterSelection(source);
-    }
-    await sendMessage(item, text, turn.attachments ?? []);
+    // Keep the editor and its source intact until Pi accepts the edited turn.
+    await sendMessage(item, text, turn.attachments ?? [], () => {
+      if (active() && state.active === source) {
+        view.beforeSelection();
+        state.active = item;
+        remember();
+        view.afterSelection(source);
+      }
+    });
   }
 
-  async function sendMessage(item: Conversation, text: string, files: DraftFile[]) {
+  async function sendMessage(item: Conversation, text: string, files: DraftFile[], publishBranch?: () => void) {
     if (item.sending || item.loading || (!text && !files.length)) return;
     const model = models.resolveModel(item.selection ?? item.model);
     if (state.active === item) view.prepareSend(item, model);
@@ -237,20 +239,25 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     if (!item.id) item.title = (text || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
       accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
-    const index = sessions.indexOf(item);
-    if (index >= 0) sessions.splice(index, 1);
-    sessions.unshift(item);
-    view.renderSessions();
-    if (item === state.active) {
-      view.renderAppFrame(false, true);
-      view.focusComposer();
+    function reveal() {
+      const index = sessions.indexOf(item);
+      if (index >= 0) sessions.splice(index, 1);
+      sessions.unshift(item);
+      publishBranch?.();
+      view.renderSessions();
+      if (item === state.active) {
+        view.renderAppFrame(false, true);
+        view.focusComposer();
+      }
     }
+    if (!publishBranch) reveal();
     const key = requestId();
     function accept(id: string) {
       if (item.accepted) return;
       delete item.initialPrompt;
       item.id = id;
       item.accepted = true;
+      if (publishBranch) reveal();
       if (item === state.active) remember();
       if (item.stopRequested) stopReply(item);
     }
@@ -275,6 +282,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       refreshHistory = true;
       const outcome = !item.upload && !completed && !(error instanceof RequestRejected)
         ? await chats.receipt(key, accept).catch(() => 'unknown' as const) : 'failed';
+      if (publishBranch && !item.accepted) throw error;
       if (outcome !== 'failed' && outcome !== 'unknown') completed = outcome;
       if (completed) {
         // Preserve streamed content even if the subsequent history read fails.
@@ -304,8 +312,10 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         item.unread = item !== state.active;
         if (completed === 'truncated') view.showLengthLimit();
       }
-      view.syncSession(item);
-      if (item === state.active) view.renderAppFrame(true);
+      if (!publishBranch || item.accepted) {
+        view.syncSession(item);
+        if (item === state.active) view.renderAppFrame(true);
+      }
     }
     if (refreshHistory && item.id) await refresh(item, completed);
   }

@@ -1,6 +1,6 @@
 import type { AgentSession, Skill } from '@earendil-works/pi-coding-agent';
 import { agentRuntime } from './runtime.ts';
-import { skillBody, type SkillDetail } from './skill-catalog.ts';
+import { detail, skillBody, type SkillDetail } from './skill-catalog.ts';
 import { SkillError } from './skill-sources.ts';
 import type { sessionSkills } from './skill-session.ts';
 import { readSkills } from './skill-config.ts';
@@ -12,10 +12,7 @@ export async function getSkillCatalog(cwd: string, refresh = false) {
 }
 
 export async function getSkill(cwd: string, id: string): Promise<SkillDetail> {
-  const entry = (await readSkills(cwd)).entries.get(id);
-  if (!entry) throw new SkillError('NOT_FOUND');
-  if (!entry.skill) throw new SkillError('SKILL_UNAVAILABLE');
-  return { ...entry.info, body: skillBody(entry.skill) };
+  return detail(await readSkills(cwd), id);
 }
 
 // The command list, Pi's native expander and the model must see the same per-turn snapshot.

@@ -1,5 +1,5 @@
-import type { PackageSource, ResolvedResource, SettingsManager } from '@earendil-works/pi-coding-agent';
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readdirSync } from 'node:fs';
+import type { PackageSource, ResolvedPaths, ResolvedResource, SettingsManager } from '@earendil-works/pi-coding-agent';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readdirSync, watch, type FSWatcher } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -49,12 +49,51 @@ export const settingsPath = join(agentDir, 'settings.json');
 // invalidates the snapshot without walking or parsing the whole tree on every send.
 export class SourceIndex {
   private stamps = new Map<string, string>();
+  private watchers = new Map<string, FSWatcher>();
+  private expires = 0;
+  private expiry?: NodeJS.Timeout;
   private stamp(path: string) {
     const info = inspect(path);
     return info ? `${info.dev}:${info.ino}:${info.ctimeNs}:${info.size}` : '';
   }
   track(path: string) {
     if (!this.stamps.has(path)) this.stamps.set(path, this.stamp(path));
+  }
+  // Only published snapshots own watches. A directory watch covers replacements as
+  // well as in-place edits. The lease bounds staleness on filesystems losing events.
+  observe() {
+    const lease = 30_000;
+    this.expires = Date.now() + lease;
+    this.expiry = setTimeout(() => this.dispose(), lease).unref();
+    try {
+      for (const path of this.stamps.keys()) {
+        let dir = path;
+        while (dir !== agentDir && !inspect(dir)?.isDirectory()) dir = dirname(dir);
+        if (this.watchers.has(dir)) continue;
+        const watcher = watch(dir, { persistent: false }, (_, name) => {
+          if (!name || dir !== agentDir || this.stamps.has(join(dir, name)) ||
+              [...this.stamps.keys()].some(file => inside(join(dir, name), file))) this.dispose();
+        });
+        watcher.on('error', () => this.dispose());
+        this.watchers.set(dir, watcher);
+      }
+    } catch {
+      this.dispose();
+      // Watch limits or unsupported filesystems: use a short, bounded lease.
+      this.expires = Date.now() + 1000;
+    }
+  }
+  dispose() {
+    clearTimeout(this.expiry);
+    this.expires = 0;
+    for (const watcher of this.watchers.values()) watcher.close();
+    this.watchers.clear();
+  }
+  fresh() {
+    if (Date.now() >= this.expires) return false;
+    try {
+      return !this.stamps.has(settingsPath) || this.stamp(settingsPath) === this.stamps.get(settingsPath);
+    } catch { return false; }
   }
   current() {
     try {
@@ -117,8 +156,8 @@ export function readSettings() {
   } catch { throw new SkillError('SKILL_SETTINGS'); }
 }
 
-// Pi traverses links and reads ignore files *during* resolution, including with noSkills.
-// Preflight the trees before either the catalog resolver or the session loader sees them.
+// A package is a single trust unit. Its manifest and declared resource trees
+// must pass inspection before Pi may resolve its globs or read ignore files.
 function guardTree(path: string, index: SourceIndex, seen = new Set<string>(), glob = false) {
   index.track(path);
   const info = inspect(path);
@@ -176,42 +215,9 @@ function guardPackage(root: string, index: SourceIndex, seen: Set<string>) {
   }
 }
 
-function resourceSettings(cwd: string, settings: SettingsManager, index: SourceIndex, skipped: () => void) {
-  const seen = new Set<string>();
-  for (const dir of [...resourceTypes.map(key => join(agentDir, key)), join(home, '.agents', 'skills')]) {
-    try { guardTree(dir, index, seen); }
-    catch { skipped(); return; } // Never hand unsafe implicit roots to Pi, even with noSkills.
-  }
-  const config = settings.getGlobalSettings();
-  const lookup = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager: settings });
-  for (const key of resourceTypes) {
-    config[key] = (config[key] ?? []).filter(entry => {
-      if (/^[!+-]|[*?]/.test(entry)) return true;
-      try {
-        const path = localPath(entry);
-        index.track(path);
-        if (!inspect(path)) unavailable();
-        guardTree(path, index, seen);
-        return true;
-      } catch { skipped(); return false; }
-    });
-  }
-  config.packages = settings.getPackages().filter((pkg: PackageSource) => {
-    try {
-      const source = typeof pkg === 'string' ? pkg : pkg.source;
-      const root = packageRoot(lookup, source);
-      if (!root) unavailable();
-      guardPackage(root, index, seen);
-      return true;
-    } catch { skipped(); return false; }
-  });
-  return sdk.SettingsManager.inMemory(config, { projectTrusted: false });
-}
-
 export type ExtensionPaths = { paths: { path: string; extensionPath: string }[]; failed: boolean };
 
-// Pi's implicit roots cannot be switched off before resolution. When one is unsafe,
-// use only verified local Markdown files. Never follow a link just to filter it later.
+// One traversal policy for configured, implicit and extension skill roots.
 function localSkills(root: string, index: SourceIndex, skipped: () => void, agents = false) {
   const files: string[] = [];
   function walk(path: string, ignored: (file: string, directory?: boolean) => boolean) {
@@ -229,7 +235,7 @@ function localSkills(root: string, index: SourceIndex, skipped: () => void, agen
         rules.ignores(relative(path, file).split(sep).join('/') + (directory ? '/' : ''));
       const children = readdirSync(path, { withFileTypes: true });
       const declared = join(path, 'SKILL.md');
-      if (children.some(item => item.name === 'SKILL.md') && !skip(declared)) {
+      if (children.some(item => item.name === 'SKILL.md' && item.isFile()) && !skip(declared)) {
         fileInfo(declared);
         index.track(declared);
         files.push(declared);
@@ -254,11 +260,17 @@ function enabled(path: string, base: string, patterns: string[]) {
   const candidates = exact.flatMap(file => [file, relative(base, file), basename(file)]).map(file => file.split(sep).join('/'));
   let include = true, force = false;
   for (const pattern of patterns) {
-    if (pattern.startsWith('!') && candidates.some(file => minimatch(file, pattern.slice(1)))) include = false;
-    if (/^[+-]/.test(pattern) && exact.includes(localPath(pattern.slice(1), base))) {
-      if (pattern.startsWith('-')) return false;
-      force = true;
-    }
+    if (!/^[!+-]/.test(pattern)) continue;
+    const target = pattern.slice(1);
+    try {
+      if (pattern.startsWith('!')) {
+        const glob = (/^(?:~[\\/]|file:)/.test(target) ? localPath(target, base) : target).split(sep).join('/');
+        if (candidates.some(file => minimatch(file, glob))) include = false;
+      } else if (exact.includes(localPath(target, base))) {
+        if (pattern.startsWith('-')) return false;
+        force = true;
+      }
+    } catch { return false; }
   }
   return force || include;
 }
@@ -279,45 +291,144 @@ export function extensionResources(cwd: string, sources: ExtensionPaths, pattern
   return result;
 }
 
-export async function resolveSources(cwd: string, settings: SettingsManager, index: SourceIndex, skipped: () => void) {
-  const manager = resourceSettings(cwd, settings, index, skipped);
-  if (!manager) {
-    const skills: ResolvedResource[] = [];
-    const patterns = settings.getSkillPaths();
-    const add = (root: string, baseDir: string, source: string, agents = false) => {
-      for (const path of localSkills(root, index, skipped, agents)) {
-        skills.push({ path, enabled: enabled(path, baseDir, patterns), metadata: { source, baseDir, scope: 'user', origin: 'top-level' } });
-      }
-    };
-    for (const entry of patterns) if (!/^[!+-]|[*?]/.test(entry)) {
-      try { add(localPath(entry), agentDir, 'local'); } catch { skipped(); }
-    }
-    add(join(agentDir, 'skills'), agentDir, 'auto');
-    add(join(home, '.agents', 'skills'), join(home, '.agents'), 'auto', true);
-    return { skills, otherResources: 'isolated' };
+type ResourceKind = 'extensions' | 'prompts' | 'themes';
+
+// Enumerate implicit resources individually. A bad sibling must not force a new
+// session to lose unrelated commands, templates, themes or package skills.
+function implicitFiles(kind: ResourceKind, index: SourceIndex, skipped: () => void) {
+  const root = join(agentDir, kind);
+  const paths: string[] = [];
+  function add(path: string) {
+    try { fileInfo(path); index.track(path); paths.push(path); }
+    catch { skipped(); }
   }
-  const resolver = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager: manager });
-  const resolved = await resolver.resolve(async () => { skipped(); return 'skip' as const; });
-  const otherResources = JSON.stringify([resolved.extensions, resolved.prompts, resolved.themes]
-    .map(group => group.filter(item => item.enabled).map(item => item.path)));
-  return { skills: resolved.skills, otherResources };
+  function extension(dir: string) {
+    const manifest = join(dir, 'package.json');
+    index.track(dir);
+    index.track(manifest);
+    const declarations = packageManifest(dir)?.extensions;
+    if (declarations?.length) {
+      for (const entry of declarations) {
+        const path = resolve(dir, entry);
+        if (inside(dir, path)) add(path);
+        else skipped();
+      }
+      return true;
+    }
+    for (const name of ['index.ts', 'index.js']) {
+      const path = join(dir, name);
+      if (inspect(path)) { add(path); return true; }
+    }
+    return false;
+  }
+  try {
+    index.track(root);
+    if (!inspect(root)?.isDirectory()) return paths;
+    if (kind === 'extensions') {
+      try { if (extension(root)) return paths; } catch { skipped(); }
+    }
+    const rules = ignore();
+    for (const name of ['.gitignore', '.ignore', '.fdignore']) {
+      const file = join(root, name);
+      if (inspect(file)) { index.track(file); rules.add(readLocal(file)); }
+    }
+    for (const item of readdirSync(root, { withFileTypes: true })) {
+      if (item.name.startsWith('.') || item.name === 'node_modules' || rules.ignores(item.name + (item.isDirectory() ? '/' : ''))) continue;
+      const file = join(root, item.name);
+      if (item.isSymbolicLink()) { skipped(); continue; }
+      if (kind === 'extensions' && item.isDirectory()) {
+        try { extension(file); } catch { skipped(); }
+      } else if (item.isFile() && (kind === 'extensions' ? /\.[jt]s$/.test(item.name) : item.name.endsWith(kind === 'prompts' ? '.md' : '.json'))) add(file);
+    }
+  } catch { skipped(); }
+  return paths;
 }
 
-// Resolve packages only once. Pass Pi the already resolved files, never package specifiers:
-// DefaultResourceLoader.reload() has no onMissing callback and could otherwise install them.
-export async function sessionResources(cwd: string) {
-  const manager = resourceSettings(cwd, readSettings(), new SourceIndex(), () => {});
-  if (!manager) return;
-  const config = manager.getGlobalSettings();
-  if (config.packages?.length) {
-    const resolver = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager: manager });
-    const resolved = await resolver.resolve(async () => 'skip' as const);
-    for (const key of ['extensions', 'prompts', 'themes'] as const) {
-      config[key] = resolved[key].map(item => item.path);
-      for (const item of resolved[key]) if (!item.enabled) config[key].push(`-${item.path}`);
+// Pi 1.11 does not expose an option that stops *resolution* of implicit roots.
+// Keep this SDK-specific seam instance-local. Never fall back to an unchecked scan.
+function explicitResolver(cwd: string, settingsManager: SettingsManager) {
+  const resolver = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager });
+  if (typeof Reflect.get(resolver, 'addAutoDiscoveredResources') !== 'function') unavailable();
+  Object.defineProperty(resolver, 'addAutoDiscoveredResources', { value: () => {} });
+  return resolver;
+}
+
+export async function resolveSources(cwd: string, settings: SettingsManager, index: SourceIndex, skipped: () => void) {
+  const config = settings.getGlobalSettings();
+  const seen = new Set<string>();
+  const lookup = explicitResolver(cwd, settings);
+  config.packages = settings.getPackages().filter((pkg: PackageSource) => {
+    try {
+      const root = packageRoot(lookup, typeof pkg === 'string' ? pkg : pkg.source);
+      if (!root) unavailable();
+      guardPackage(root, index, seen);
+      return true;
+    } catch { skipped(); return false; }
+  });
+  const kinds = ['extensions', 'prompts', 'themes'] as const;
+  for (const key of kinds) {
+    config[key] = (config[key] ?? []).filter(entry => {
+      if (/^[!+-]|[*?]/.test(entry)) return true;
+      try {
+        const path = localPath(entry);
+        guardTree(path, index, seen);
+        return !!inspect(path);
+      } catch { skipped(); return false; }
+    });
+  }
+  // Local skills are resolved below; Pi retains package manifest, version and
+  // filter semantics, without ever installing a missing or mismatched package.
+  config.skills = [];
+  const resolver = explicitResolver(cwd, sdk.SettingsManager.inMemory(config, { projectTrusted: false }));
+  const resolved = await resolver.resolve(async () => { skipped(); return 'skip' as const; });
+  for (const kind of kinds) {
+    const files = new Map<string, ResolvedResource>();
+    const patterns = config[kind] ?? [];
+    for (const item of resolved[kind]) {
+      try { fileInfo(item.path); index.track(item.path); files.set(item.path, item); }
+      catch { skipped(); }
+    }
+    for (const path of implicitFiles(kind, index, skipped)) {
+      if (!files.has(path)) files.set(path, { path, enabled: enabled(path, agentDir, patterns),
+        metadata: { scope: 'user', source: 'auto', origin: 'top-level', baseDir: agentDir } });
+    }
+    resolved[kind] = [...files.values()].sort((a, b) => Number(a.metadata.origin === 'package') - Number(b.metadata.origin === 'package'));
+  }
+  const patterns = settings.getSkillPaths();
+  const skills: ResolvedResource[] = [];
+  function add(root: string, baseDir: string, source: string, agents = false) {
+    for (const path of localSkills(root, index, skipped, agents)) {
+      skills.push({ path, enabled: enabled(path, baseDir, patterns), metadata: { source, baseDir, scope: 'user', origin: 'top-level' } });
     }
   }
-  config.packages = [];
-  config.skills = [];
-  return sdk.SettingsManager.inMemory(config, { projectTrusted: false });
+  for (const entry of patterns) if (!/^[!+-]|[*?]/.test(entry)) {
+    try {
+      const path = localPath(entry);
+      index.track(path);
+      if (!inspect(path)) skipped();
+      else add(path, agentDir, 'local');
+    } catch { skipped(); }
+  }
+  add(join(agentDir, 'skills'), agentDir, 'auto');
+  add(join(home, '.agents', 'skills'), join(home, '.agents'), 'auto', true);
+  // Pi registers package paths before local aliases; an alias must not revive a
+  // disabled package file. Distinct files still compete in local-first order.
+  const packaged = new Set(resolved.skills.map(item => item.path));
+  resolved.skills = [...skills.filter(item => !packaged.has(item.path)), ...resolved.skills];
+  const otherResources = JSON.stringify(kinds.map(key => resolved[key].filter(item => item.enabled).map(item => item.path)));
+  return { paths: resolved, otherResources };
+}
+
+// Reuse the verified paths, not settings that let the loader rediscover them.
+export function useResolvedResources(loader: InstanceType<typeof sdk.DefaultResourceLoader>, paths?: ResolvedPaths) {
+  const resolver = Reflect.get(loader, 'packageManager');
+  if (!(resolver instanceof sdk.DefaultPackageManager)) unavailable();
+  resolver.resolve = async () => {
+    // Recheck executable resources at the point of use, including on cache hits.
+    const ready = (items: ResolvedResource[] = []) => items.filter(item => {
+      try { fileInfo(item.path); return item.enabled; } catch { return false; }
+    });
+    return structuredClone({ skills: [], extensions: ready(paths?.extensions),
+      prompts: ready(paths?.prompts), themes: ready(paths?.themes) });
+  };
 }
