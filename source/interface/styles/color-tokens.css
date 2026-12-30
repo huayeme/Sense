@@ -1,0 +1,193 @@
+/*
+ * 中国传统色 · GB/T 31430-2015《中国传统色色名及色度特性》表 1
+ * https://openstd.samr.gov.cn/bzgk/gb/newGbInfo?hcno=6EE6FE2D911C427227830938D027D447
+ * 注释依次为序号、传统色名（别名）、Y₁₀、x₁₀、y₁₀。拼音重名时加序号，绿写作 lv。
+ * HEX 为屏幕近似值，非国标色号。D65/10° 的 XYZ 按白点比例缩放至 D65/2°，
+ * 转 sRGB 后按通道裁剪、取整。仅给出 Y 的按中性灰处理，金银色取不含镜反射的数据。
+ * 用法：color: var(--sense-palette-cn-molv);
+ */
+:root {
+  /* 褐 */
+  --sense-palette-cn-zheshi: #81543f;        /* 001 赭石（棕黄）           11.3 0.427 0.371 */
+  --sense-palette-cn-zhuanhe: #714e37;       /* 002 砖褐（褐棕、栗壳）      9.3 0.420 0.381 */
+  --sense-palette-cn-hese: #6c4839;          /* 003 褐色                    8.1 0.416 0.365 */
+  --sense-palette-cn-zaohe: #503936;         /* 004 枣褐（咖啡）            4.9 0.376 0.341 */
+  --sense-palette-cn-shumaohe: #9f8f7f;      /* 005 鼠毛褐（灰褐）         28.6 0.347 0.356 */
+  --sense-palette-cn-chahe: #755b36;         /* 006 茶褐                   11.6 0.414 0.408 */
+  --sense-palette-cn-yingbeihe: #604c3d;     /* 007 鹰背褐（黄褐、深棕）    8.0 0.381 0.369 */
+  --sense-palette-cn-yinhe: #c39489;         /* 008 银褐（浅褐）           34.7 0.375 0.346 */
+  --sense-palette-cn-jinghe: #af6665;        /* 009 荆褐（浅红褐）         19.6 0.420 0.333 */
+  --sense-palette-cn-zonghui: #b9a299;       /* 010 棕灰（灰棕）           38.6 0.345 0.344 */
+  --sense-palette-cn-qianzong: #ab7c6f;      /* 011 浅棕                   24.3 0.387 0.351 */
+  --sense-palette-cn-jinzong: #b37561;       /* 012 金棕（棕色）           23.3 0.420 0.360 */
+  --sense-palette-cn-huangzong: #7b5f57;     /* 013 黄棕                   13.1 0.370 0.347 */
+  --sense-palette-cn-zonghong: #6b3f39;      /* 014 棕红                    7.0 0.424 0.345 */
+  --sense-palette-cn-heizong: #52413c;       /* 015 黑棕（棕黑）            5.9 0.363 0.346 */
+
+  /* 红 */
+  --sense-palette-cn-fenbai: #dcc8d7;        /* 016 粉白                   61.7 0.319 0.315 */
+  --sense-palette-cn-fen: #e2bed7;           /* 017 粉                     57.9 0.324 0.303 */
+  --sense-palette-cn-rouhong: #f1c7c7;       /* 018 肉红                   63.9 0.347 0.331 */
+  --sense-palette-cn-ouhong: #efbdba;        /* 019 藕红                   58.2 0.359 0.334 */
+  --sense-palette-cn-feise: #ecb1b5;         /* 020 妃色（妃红、浅粉）     52.7 0.363 0.326 */
+  --sense-palette-cn-fenhong: #e7b3bf;       /* 021 粉红                   52.8 0.349 0.317 */
+  --sense-palette-cn-xueya: #ed9591;         /* 022 血牙（粉胭脂）         41.5 0.409 0.335 */
+  --sense-palette-cn-hehua: #d89fc6;         /* 023 荷花（荷花粉）         43.4 0.333 0.284 */
+  --sense-palette-cn-yinhong: #c17e90;       /* 024 银红（暗粉）           28.2 0.373 0.307 */
+  --sense-palette-cn-taohong: #cf7090;       /* 025 桃红                   26.9 0.394 0.290 */
+  --sense-palette-cn-yanghong: #af5995;      /* 026 洋红                   18.5 0.355 0.246 */
+  --sense-palette-cn-jinhong: #da6b64;       /* 027 金红（橙红）           26.3 0.469 0.339 */
+  --sense-palette-cn-hong: #d35c64;          /* 028 红（赤白）             22.4 0.471 0.321 */
+  --sense-palette-cn-shiliuhong: #d5504a;    /* 029 石榴红                 20.4 0.521 0.337 */
+  --sense-palette-cn-zhuhong: #d05232;       /* 030 硃红（朱红）           19.6 0.543 0.361 */
+  --sense-palette-cn-yinzhu: #b54f4b;        /* 031 银朱（朱砂）           15.9 0.487 0.335 */
+  --sense-palette-cn-haitanghong: #bd3d4e;   /* 032 海棠红                 14.7 0.506 0.311 */
+  --sense-palette-cn-qianhong: #ab4b5e;      /* 033 茜红                   14.5 0.446 0.303 */
+  --sense-palette-cn-xinghong: #b63f48;      /* 034 猩红（丹红）           14.0 0.509 0.320 */
+  --sense-palette-cn-zhu: #c03530;           /* 035 朱（大红）             14.0 0.564 0.335 */
+  --sense-palette-cn-zhehong: #a74230;       /* 036 赭红（黄红）           12.4 0.527 0.354 */
+  --sense-palette-cn-yanhong: #9a3a37;       /* 037 殷红                   10.1 0.510 0.334 */
+  --sense-palette-cn-zaohong: #9d3531;       /* 038 枣红                   10.0 0.531 0.337 */
+  --sense-palette-cn-shenhong: #9f2f3d;      /* 039 深红                    9.7 0.515 0.311 */
+  --sense-palette-cn-muhong: #913335;        /* 040 木红（土红）            8.7 0.510 0.328 */
+  --sense-palette-cn-lianhong: #913138;      /* 041 莲红（暗红）            8.5 0.506 0.319 */
+  --sense-palette-cn-yanzhihong: #91304b;    /* 042 胭脂红                  8.6 0.463 0.286 */
+
+  /* 橙 */
+  --sense-palette-cn-xinghuang: #ff954c;     /* 043 杏黄                   43.7 0.492 0.397 */
+  --sense-palette-cn-juhuang: #ff884a;       /* 044 桔黄                   39.5 0.504 0.386 */
+  --sense-palette-cn-shihuang-045: #e6775b;  /* 045 柿黄                   30.7 0.481 0.361 */
+  --sense-palette-cn-xionghuang: #cf7958;    /* 046 雄黄（橙黄）           27.5 0.460 0.371 */
+  --sense-palette-cn-juhong: #ed5d29;        /* 047 桔红                   26.1 0.558 0.371 */
+
+  /* 黄 */
+  --sense-palette-cn-yase: #fae3d2;          /* 048 牙色（象牙黄）         79.8 0.341 0.348 */
+  --sense-palette-cn-danhuang: #f8e4b0;      /* 049 淡黄                   78.9 0.363 0.385 */
+  --sense-palette-cn-huaihua: #f2e0cf;       /* 050 槐花（乳黄）           77.0 0.338 0.349 */
+  --sense-palette-cn-mihuang-051: #e9e3d5;   /* 051 米黄（米色、米白）     76.9 0.327 0.345 */
+  --sense-palette-cn-nenhuang: #f8df81;      /* 052 嫩黄                   74.5 0.395 0.427 */
+  --sense-palette-cn-mihuang-053: #ffd795;   /* 053 蜜黄（浅黄）           71.9 0.391 0.398 */
+  --sense-palette-cn-huang: #f4c100;         /* 054 黄                     57.4 0.469 0.481 */
+  --sense-palette-cn-qinghuang: #e3c700;     /* 055 青黄                   57.1 0.446 0.492 */
+  --sense-palette-cn-liuhuang: #cec391;      /* 056 柳黄                   54.0 0.362 0.392 */
+  --sense-palette-cn-shihuang-057: #f3be89;  /* 057 石黄                   57.8 0.402 0.388 */
+  --sense-palette-cn-ehuang: #ffb853;        /* 058 鹅黄                   56.9 0.457 0.425 */
+  --sense-palette-cn-minghuang: #f9b92d;     /* 059 明黄                   55.3 0.466 0.452 */
+  --sense-palette-cn-chihuang: #f4b394;      /* 060 赤黄（粉黄）           53.6 0.399 0.364 */
+  --sense-palette-cn-zhonghuang: #f6b61f;    /* 061 中黄                   53.0 0.471 0.456 */
+  --sense-palette-cn-kuihuang: #fa9903;      /* 062 葵黄（大黄、向日葵黄） 43.2 0.509 0.434 */
+  --sense-palette-cn-tuose: #d2a291;         /* 063 驼色（肤色）           41.7 0.377 0.353 */
+  --sense-palette-cn-huihuang: #bd9c70;      /* 064 灰黄                   35.9 0.390 0.391 */
+  --sense-palette-cn-shenhuang: #de8a2d;     /* 065 深黄                   33.8 0.493 0.422 */
+  --sense-palette-cn-tuhuang: #d18c13;       /* 066 土黄                   32.5 0.489 0.444 */
+  --sense-palette-cn-tenghuang: #ce9130;     /* 067 藤黄                   33.6 0.468 0.437 */
+  --sense-palette-cn-qiuxiangse: #b68a4c;    /* 068 秋香色                 28.7 0.430 0.416 */
+  --sense-palette-cn-nihui: #978370;         /* 069 泥灰（土灰）           23.9 0.359 0.361 */
+  --sense-palette-cn-jianghuang: #ab7a3d;    /* 070 姜黄                   22.9 0.447 0.418 */
+  --sense-palette-cn-xianghuang: #815c36;    /* 071 香黄（秋黄）           12.5 0.434 0.403 */
+
+  /* 绿 */
+  --sense-palette-cn-zhilv: #add3b9;         /* 072 枝绿（浅绿）           58.8 0.303 0.363 */
+  --sense-palette-cn-nenlv: #bdd36b;         /* 073 嫩绿                   58.4 0.367 0.458 */
+  --sense-palette-cn-yuse: #bccfa7;          /* 074 玉色（淡绿）           58.2 0.327 0.381 */
+  --sense-palette-cn-yinggelv: #68ceb1;      /* 075 鹦哥绿（蓝绿）         50.5 0.265 0.374 */
+  --sense-palette-cn-sanlv: #8bc9a1;         /* 076 三绿（粉绿）           49.7 0.295 0.387 */
+  --sense-palette-cn-qiancaolv: #b6bc16;     /* 077 浅草绿（嫩草绿色）     46.0 0.411 0.506 */
+  --sense-palette-cn-liulv: #99b776;         /* 078 柳绿                   42.0 0.338 0.427 */
+  --sense-palette-cn-minglv: #82b346;        /* 079 明绿（高绿）           37.3 0.350 0.497 */
+  --sense-palette-cn-shilv: #74bb9e;         /* 080 石绿（青绿）           41.9 0.280 0.377 */
+  --sense-palette-cn-bilv: #33b395;          /* 081 碧绿                   35.3 0.250 0.384 */
+  --sense-palette-cn-huse: #27b2a2;          /* 082 湖色（湖绿、水绿）     34.8 0.239 0.359 */
+  --sense-palette-cn-qiuxianglv: #aca23e;    /* 083 秋香绿                 35.0 0.409 0.465 */
+  --sense-palette-cn-conggenlv: #89aa5c;     /* 084 葱根绿（葱绿）         34.7 0.347 0.454 */
+  --sense-palette-cn-doulv: #8ea077;         /* 085 豆绿                   32.1 0.332 0.396 */
+  --sense-palette-cn-huilv: #889791;         /* 086 灰绿                   29.4 0.304 0.340 */
+  --sense-palette-cn-shalv: #6c9c8a;         /* 087 沙绿（土绿）           28.7 0.285 0.362 */
+  --sense-palette-cn-ailv: #57946d;          /* 088 艾绿                   24.4 0.290 0.409 */
+  --sense-palette-cn-guolv: #569453;         /* 089 果绿                   23.7 0.310 0.462 */
+  --sense-palette-cn-caolv: #6a8f57;         /* 090 草绿                   23.4 0.328 0.440 */
+  --sense-palette-cn-huanglv: #8d8553;       /* 091 黄绿                   23.0 0.378 0.417 */
+  --sense-palette-cn-qingcui: #009855;       /* 092 青翠（翠绿、青翠绿）   22.5 0.254 0.486 */
+  --sense-palette-cn-zumulv: #008d64;        /* 093 祖母绿（翡翠绿）       19.5 0.240 0.429 */
+  --sense-palette-cn-zhonglv: #467742;       /* 094 中绿                   14.9 0.311 0.460 */
+  --sense-palette-cn-guanlv: #00796f;        /* 095 官绿（绿蓝）           14.3 0.220 0.356 */
+  --sense-palette-cn-ganlanlv: #756633;      /* 096 橄榄绿                 13.5 0.406 0.433 */
+  --sense-palette-cn-chalv: #636250;         /* 097 茶绿                   12.0 0.341 0.372 */
+  --sense-palette-cn-pingpolv: #0e6955;      /* 098 蘋婆绿（松柏绿、深绿） 10.9 0.246 0.390 */
+  --sense-palette-cn-molv: #4b6050;          /* 099 墨绿                   10.5 0.304 0.374 */
+  --sense-palette-cn-youlv: #48544b;         /* 100 油绿                    8.2 0.309 0.357 */
+  --sense-palette-cn-zhelv: #52503e;         /* 101 赭绿（棕绿）            7.9 0.349 0.381 */
+  --sense-palette-cn-dalv: #12593b;          /* 102 大绿                    7.6 0.263 0.434 */
+
+  /* 青 */
+  --sense-palette-cn-yuebai: #cce5e3;        /* 103 月白（浅青白）         74.6 0.298 0.333 */
+  --sense-palette-cn-danqing: #cbe5e7;       /* 104 蛋青（鸭蛋青）         74.7 0.295 0.329 */
+  --sense-palette-cn-douqing: #bbdde4;       /* 105 豆青（浅青、深月白）   67.6 0.286 0.322 */
+  --sense-palette-cn-erqing: #6dc9d1;        /* 106 二青（碧玉）           49.7 0.249 0.320 */
+  --sense-palette-cn-shenqing: #6db8d7;      /* 107 深青（青蓝）           42.4 0.241 0.287 */
+  --sense-palette-cn-qing: #63bbc9;          /* 108 青（石青）             42.4 0.244 0.310 */
+  --sense-palette-cn-tianqing: #54acc6;      /* 109 天青                   35.3 0.234 0.290 */
+  --sense-palette-cn-xieqing: #669ca5;       /* 110 蟹青（蟹壳青）         29.2 0.260 0.316 */
+  --sense-palette-cn-zhugenqing: #659aa7;    /* 111 竹根青（土绿蓝）       28.6 0.257 0.309 */
+  --sense-palette-cn-xiaqing: #8097a0;       /* 112 虾青（青灰）           29.1 0.283 0.315 */
+  --sense-palette-cn-zhuanqing: #738b96;     /* 113 砖青（古砖色）         24.4 0.279 0.313 */
+  --sense-palette-cn-heiqing: #72898f;       /* 114 黑青（暗青）           23.4 0.284 0.319 */
+  --sense-palette-cn-huaqing: #556f92;       /* 115 花青（青蓝）           15.3 0.247 0.260 */
+
+  /* 蓝 */
+  --sense-palette-cn-hulan: #9cd3cf;         /* 116 湖蓝（绿蓝）           58.0 0.278 0.335 */
+  --sense-palette-cn-qianlan: #a3d5ee;       /* 117 浅蓝                   61.4 0.265 0.301 */
+  --sense-palette-cn-danlan: #9dc1dd;        /* 118 淡蓝                   50.6 0.268 0.295 */
+  --sense-palette-cn-tianlan: #85c4ec;       /* 119 天蓝                   50.4 0.246 0.279 */
+  --sense-palette-cn-shilan: #43add8;        /* 120 石蓝（碧蓝）           36.1 0.219 0.267 */
+  --sense-palette-cn-lancui: #0094c1;        /* 121 蓝翠（翠蓝）           24.4 0.195 0.253 */
+  --sense-palette-cn-hailan: #0091c8;        /* 122 海蓝                   24.2 0.198 0.238 */
+  --sense-palette-cn-gulan: #0068b1;         /* 123 钴蓝（亮蓝）           12.6 0.177 0.188 */
+  --sense-palette-cn-lanhui: #566d91;        /* 124 蓝灰                   14.9 0.249 0.259 */
+  --sense-palette-cn-baolan: #006f91;        /* 125 宝蓝（宝石蓝）         12.9 0.191 0.253 */
+  --sense-palette-cn-dianlan: #005792;       /* 126 靛蓝                    8.9 0.187 0.195 */
+  --sense-palette-cn-pulan: #205589;         /* 127 普蓝（蓝色）            8.6 0.201 0.208 */
+  --sense-palette-cn-shenlan: #0e516e;       /* 128 深蓝                    7.1 0.207 0.248 */
+  --sense-palette-cn-zanglan: #1c4a5d;       /* 129 藏蓝（藏青）            5.9 0.223 0.271 */
+  --sense-palette-cn-lanhei: #353847;        /* 130 蓝黑                    4.0 0.275 0.276 */
+
+  /* 紫 */
+  --sense-palette-cn-xueqing: #b0aac3;       /* 131 雪青                   42.0 0.299 0.299 */
+  --sense-palette-cn-dingxiangzi: #b4a8ce;   /* 132 丁香紫                 42.1 0.294 0.282 */
+  --sense-palette-cn-fenzi: #9c9bd0;         /* 133 粉紫                   35.2 0.271 0.259 */
+  --sense-palette-cn-danzi: #7f96d2;         /* 134 淡紫                   31.0 0.247 0.245 */
+  --sense-palette-cn-zifen: #9c8cbf;         /* 135 紫粉                   29.5 0.283 0.258 */
+  --sense-palette-cn-qinglian: #8e8ec9;      /* 136 青莲（青紫）           29.2 0.263 0.246 */
+  --sense-palette-cn-ouhe: #8b8297;          /* 137 藕褐（藕合）           23.7 0.302 0.296 */
+  --sense-palette-cn-lianhui: #7f7d93;       /* 138 莲灰（灰紫）           21.2 0.293 0.293 */
+  --sense-palette-cn-zi: #5f5d9e;            /* 139 紫                     12.8 0.242 0.209 */
+  --sense-palette-cn-qiezi: #52435b;         /* 140 茄紫                    6.6 0.301 0.269 */
+  --sense-palette-cn-shenzi: #4a3f69;        /* 141 深紫                    6.0 0.264 0.222 */
+  --sense-palette-cn-jiangzi-142: #854376;   /* 142 绛紫                   10.4 0.345 0.239 */
+  --sense-palette-cn-hongdouzi: #8c3c55;     /* 143 红豆紫（豆沙紫）        9.4 0.425 0.286 */
+  --sense-palette-cn-zihong: #7c3c61;        /* 144 紫红                    8.4 0.371 0.257 */
+  --sense-palette-cn-meiguizi: #6a3e69;      /* 145 玫瑰紫                  7.5 0.320 0.236 */
+  --sense-palette-cn-putaozi: #5f3f69;       /* 146 葡萄紫                  7.0 0.300 0.232 */
+  --sense-palette-cn-zitong: #684751;        /* 147 紫铜（深咖啡、棕紫）    8.1 0.361 0.309 */
+  --sense-palette-cn-dazi: #5f3951;          /* 148 大紫                    5.9 0.347 0.269 */
+  --sense-palette-cn-jiangzi-149: #69363f;   /* 149 酱紫（紫酱）            6.0 0.414 0.309 */
+  --sense-palette-cn-zitan: #5b373e;         /* 150 紫檀                    5.3 0.385 0.313 */
+  --sense-palette-cn-zihei: #46394a;         /* 151 紫黑                    4.7 0.306 0.277 */
+
+  /* 黄 · 金属色 */
+  --sense-palette-cn-jinse: #e3af58;         /* 152 金色                   47.6 0.434 0.426 */
+  --sense-palette-cn-jinhuang: #e09948;      /* 153 金黄                   39.2 0.462 0.418 */
+
+  /* 无彩色系 */
+  --sense-palette-cn-baise: #f2f2f2;         /* 154 白色                   89.0   —     —   */
+  --sense-palette-cn-heise: #383838;         /* 155 黑色                    4.0   —     —   */
+  --sense-palette-cn-baicaoshuang: #454545;  /* 156 百草霜（锅底黑）        6.0   —     —   */
+  --sense-palette-cn-tiehui: #555555;        /* 157 铁灰                    9.0   —     —   */
+  --sense-palette-cn-shenhui: #6c6c6c;       /* 158 深灰                   15.0   —     —   */
+  --sense-palette-cn-shuse: #797979;         /* 159 鼠色（鼠灰）           19.0   —     —   */
+  --sense-palette-cn-laohui: #939393;        /* 160 老灰（中灰）           29.0   —     —   */
+  --sense-palette-cn-qianhui: #b8b8b8;       /* 161 浅灰                   48.0   —     —   */
+  --sense-palette-cn-yinse: #bbbdbe;         /* 162 银色                   50.6 0.312 0.330 */
+  --sense-palette-cn-yinhui: #cbcbcb;        /* 163 银灰                   60.0   —     —   */
+  --sense-palette-cn-yinbai: #c2c4c6;        /* 164 银白                   54.9 0.311 0.328 */
+}
