@@ -31,9 +31,18 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     errorNote = undefined;
   }
 
+  function clearPrompt() {
+    prompt?.remove();
+    prompt = undefined;
+    activeInput = undefined;
+    activeStep = undefined;
+    respond = undefined;
+  }
+
   function resetAction() {
     interrupted = false;
     retrying = false;
+    done.hidden = true;
     done.setLoading(false);
     done.classList.remove('ui-retry');
     done.setLabel(oauth ? text.done : text.continue);
@@ -81,8 +90,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     if (retrying) {
       clearError();
       resetAction();
-      done.hidden = true;
-      if (prompt) prompt.hidden = true;
+      clearPrompt();
     }
     if (copy.status) {
       status.hidden = false;
@@ -117,9 +125,11 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       done.hidden = false;
       done.disabled = false;
       status.hidden = true;
-      if (prompt) prompt.hidden = false;
-      if (activeInput) {
-        if (oauth) {
+      if (!activeInput) clearPrompt();
+      else {
+        respond = undefined;
+        if (prompt) prompt.hidden = false;
+        if (oauth || activeStep?.secret) {
           activeInput.value = '';
           activeInput.disabled = true;
         } else activeInput.disabled = false;
@@ -133,8 +143,11 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
   }
 
   function ask(step: Extract<LoginEvent, {type: 'prompt'}>, attempt: AbortSignal, interrupt: (message: string) => void) {
+    let submitted = false;
     async function submit(value: string) {
-      if (!oauth && !step.secret) remembered.set(step.label, value);
+      if (attempt.aborted || submitted || activeStep !== step) return;
+      submitted = true;
+      if (!oauth && !step.secret && !step.choices) remembered.set(step.label, value);
       if (prompt) prompt.hidden = true;
       if (ctx) {
         done.hidden = true;
@@ -142,8 +155,10 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
         status.textContent = text.waiting;
       }
       try { await answer(step.id, value, attempt); }
-      catch { interrupt(text.submitFailed); }
+      catch { if (activeStep === step) interrupt(text.submitFailed); }
     }
+    clearPrompt();
+    activeStep = step;
     if (!oauth && step.secret && key) {
       void submit(key);
       key = '';
@@ -152,10 +167,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     showPage();
     clearError();
     resetAction();
-    prompt?.remove();
     prompt = el('div', step.choices ? 'ui-login-options' : '');
-    activeStep = step;
-    activeInput = undefined;
     if (stage) {
       status.hidden = true;
       done.before(prompt);
@@ -186,8 +198,9 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     activeInput = input;
     respond = () => {
       if (step.secret && !input.value.trim()) return input.focus();
-      void submit(input.value);
-      input.value = '';
+      const value = input.value;
+      if (oauth || step.secret) input.value = '';
+      void submit(value);
     };
     done.hidden = false;
     input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) done.click(); };
@@ -199,10 +212,6 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     retrying = true;
     if (retry) {
       if (!oauth && activeStep && activeInput && !activeStep.secret) remembered.set(activeStep.label, activeInput.value);
-      if (oauth && activeInput) {
-        activeInput.value = '';
-        activeInput.disabled = true;
-      }
       if (activeInput) activeInput.disabled = true;
       clearError();
       done.classList.remove('ui-retry');

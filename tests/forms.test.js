@@ -345,7 +345,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       window.notifyLogin({ type: 'notice', text: 'Requests on the Google AI Ultra plan follow ...' });
       window.notifyLogin({ type: 'prompt', label: 'Paste the code Anthropic shows after you sign in:', hint: 'code#state', secret: true });
     }, login: (_, __, signal, notify) => {
-      if (window.notifyLogin) {
+      if (window.loginAnswer) {
         window.previousNotice = window.notifyLogin;
         window.notifyLogin = notify;
         notify({ type: 'notice', url: 'https://example.org/verify', code: 'DEVICE-2' });
@@ -377,13 +377,23 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   }
   const choices = page.locator('.ui-login-choice');
   assert.deepEqual(await choices.allTextContents(), [i18n.login.codeLogin, i18n.login.browser]);
+  const retry = page.locator('.ui-modal-subpage .ui-retry');
+  await page.evaluate(() => {
+    window.oldChoice = document.querySelector('.ui-login-choice');
+    window.interruptLogin();
+  });
+  await retry.waitFor({ state: 'visible' });
+  assert.equal(await choices.count(), 0);
+  await retry.click();
+  await page.evaluate(() => window.oldChoice.click());
+  assert.equal(await page.evaluate(() => window.loginAnswer), undefined);
+  assert.equal(await choices.count(), 2);
   await choices.first().click();
   assert.deepEqual(await page.evaluate(() => window.loginAnswer), ['method', 'copy_code']);
   assert.ok(await page.getByText(i18n.login.googleDisclosure).isVisible());
   const code = page.getByPlaceholder(i18n.login.pasteCode);
   await code.fill('temporary');
   await page.evaluate(() => window.notifyLogin({ type: 'notice', url: 'https://example.org/verify', code: 'DEVICE-1' }));
-  const retry = page.locator('.ui-modal-subpage .ui-retry');
   for (const device of ['DEVICE-1', 'DEVICE-2']) {
     assert.ok(await page.getByText(device).isVisible());
     assert.ok(await page.getByText(i18n.login.verify, { exact: true }).isVisible());
@@ -398,6 +408,42 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       await retry.click();
       await page.evaluate(() => window.previousNotice({ type: 'notice', code: 'EXPIRED' }));
       assert.equal(await page.getByText('EXPIRED').count(), 0);
+      assert.equal(await code.count(), 0);
     }
   }
+
+  // A connected provider uses the settings form rather than the sign-in stage.
+  await page.reload();
+  await page.evaluate(async () => {
+    const ui = await import('/interface/components/index.js');
+    const { openLogin } = await import('/interface/features/login.js');
+    const host = document.getElementById('app');
+    host.replaceChildren();
+    const modal = ui.createNavigationModal({ title: 'Settings', background: host, renderContent() {},
+      categories: [{ id: 'models', label: 'Models', icon: 'cpu' }] });
+    modal.open();
+    openLogin({
+      login(_, __, signal, notify) {
+        window.notifyLogin = notify;
+        notify({ type: 'prompt', id: 'profile', label: 'Enter AWS profile name', secret: false });
+        return new Promise((_, reject) => { window.interruptLogin = reject; });
+      },
+      async answer(id, value) { window.loginAnswer = [id, value]; },
+    }, modal, { id: 'amazon-bedrock', name: 'AWS', connected: true }, 'apikey', '');
+  });
+  const field = page.locator('.ui-modal-subpage input');
+  await field.fill('work');
+  await field.press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.loginAnswer), ['profile', 'work']);
+  await page.evaluate(() => window.interruptLogin());
+  await retry.waitFor({ state: 'visible' });
+  assert.equal(await field.inputValue(), 'work');
+  await retry.click();
+  assert.equal(await field.inputValue(), 'work');
+  await page.evaluate(() => window.notifyLogin({ type: 'prompt', id: 'key', label: 'API key', secret: true }));
+  await field.fill('temporary');
+  await page.evaluate(() => window.interruptLogin());
+  await retry.waitFor({ state: 'visible' });
+  assert.equal(await field.inputValue(), '');
+  assert.ok(await field.isDisabled());
 });

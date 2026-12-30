@@ -55,14 +55,16 @@
   --accent-hover: #0864d6;
   --accent-pressed: #294f91;
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--bg));
-  --accent-fg: var(--accent);
+  --accent-fg: color-mix(in srgb, var(--accent) 80%, black);
+  --accent-fg-pressed: var(--accent-fg);
 
   --danger-solid: #b53829;
   --danger-solid-hover: #ab2432;
   --fg-on-danger-solid: #ffffff;
   --danger: var(--danger-solid);
   --danger-hover: var(--danger-solid-hover);
-  --danger-fg: #b53829;
+  --danger-fg: color-mix(in srgb, var(--danger) 85%, black);
+  --danger-fg-pressed: var(--danger-fg);
   --danger-soft: color-mix(in srgb, var(--danger) 10%, transparent);
 
   --success: #287052;
@@ -122,7 +124,7 @@ html[data-theme="dark"],
   --bg-item-hover: #3c3f45;
   --bg-item-selected: #484c53;
   --bg-item-pressed: #53575f;
-  --fg-item-muted: var(--fg-secondary);
+  --fg-item-muted: color-mix(in srgb, var(--fg-secondary) 55%, var(--fg));
 
   --fg-heading: var(--fg);
   --fg: #e7e8ea;
@@ -133,7 +135,7 @@ html[data-theme="dark"],
   --access-blue: #0a84ff;
   --access-blue-hover: #2f95ff;
   --access-blue-pressed: #0a7ae0;
-  --access-action-fg: #101722;
+  --access-action-fg: #070b11;
   --ink-btn: #e1e3e6;
   --ink-btn-hover: #f1f2f4;
   --ink-btn-pressed: var(--ink-btn-hover);
@@ -148,10 +150,12 @@ html[data-theme="dark"],
   --accent-hover: #91bbfb;
   --accent-soft: rgba(119, 169, 249, .15);
   --accent-fg: #9ac3ff;
+  --accent-fg-pressed: color-mix(in srgb, var(--accent-fg) 75%, white);
 
   --danger: #f17f83;
   --danger-hover: #fa979a;
   --danger-fg: #ff9ca0;
+  --danger-fg-pressed: color-mix(in srgb, var(--danger-fg) 48%, white);
   --danger-soft: rgba(241, 127, 131, .13);
 
   --success: #65c79a;

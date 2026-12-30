@@ -562,6 +562,11 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
 @media (hover: hover) {
   :where(.ui-option, .ui-row-link, .ui-details > summary):not(:disabled):hover { --fg-muted: var(--fg-item-muted); }
 }
+:is(.ui-option, .ui-row-link, .ui-details > summary):active {
+  --accent-fg: var(--accent-fg-pressed);
+  --danger-fg: var(--danger-fg-pressed);
+  --fg-muted: var(--fg-item-muted);
+}
 .ui-option[data-active="true"] { --interaction-selected: var(--bg-item-hover); }
 .ui-option:is(.active, [aria-selected="true"], [aria-current="page"], [aria-current="true"]) {
   --interaction-selected: var(--bg-item-selected);
