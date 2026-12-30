@@ -80,7 +80,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   }
 
   const sideList = el('div', 'sense-side-list');
-  const sessionViews = new Map<Conversation, () => void>();
+  const sidebarRows = new WeakMap<Conversation, { row: HTMLElement; sync(): void }>();
   let historyView: ReturnType<typeof openHistory> | null;
   function sessionMeta(item: Conversation) {
     if (item.compaction) return i18n.chat.compacting;
@@ -90,7 +90,6 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   }
 
   function renderSessions() {
-    sessionViews.clear();
     sideList.replaceChildren();
     const visible = workspaces.current.sessions.filter(item => !item.archived);
     const favorites = visible.filter(item => item.starred);
@@ -192,7 +191,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       onMenu: mode === 'sidebar' ? trigger => openSessionMenu(item, trigger, row.rename) : undefined,
       async onRename(text: string) {
         const saved = await actions.rename(item, text);
-        sessionViews.get(item)?.();
+        sidebarRows.get(item)?.sync();
         if (state.active === item) setSessionTitle(chatTitle, item.title);
         return saved;
       },
@@ -206,6 +205,12 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   }
 
   function appendSession(item: Conversation) {
+    const existing = sidebarRows.get(item);
+    if (existing) {
+      existing.sync();
+      sideList.append(existing.row);
+      return;
+    }
     let hover: ReturnType<typeof setTimeout>;
     const { root: row, sync } = sessionRow(item, 'sidebar', () => {
       if (item === state.active && (mobile || sidebar.open)) return sidebar.close();
@@ -220,7 +225,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       hover = setTimeout(() => { if (item !== state.active && row.isConnected && row.matches(':hover')) loadHistory(item); }, 150);
     };
     row.onpointerleave = () => clearTimeout(hover);
-    sessionViews.set(item, sync);
+    sidebarRows.set(item, { row, sync });
     sync();
     sideList.append(row);
   }
@@ -530,7 +535,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     },
     renderSessions, renderAppFrame, syncModel: () => syncModel(),
     reloadModels: settings.loadCatalog,
-    syncSession(item) { sessionViews.get(item)?.(); },
+    syncSession(item) { sidebarRows.get(item)?.sync(); },
     sidebarOpen: () => sidebar.open,
     canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
     editing: () => Boolean(closePromptEditor),
@@ -543,8 +548,8 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       timeline.save();
     },
     afterSelection(previous) {
-      sessionViews.get(previous)?.();
-      sessionViews.get(state.active)?.();
+      sidebarRows.get(previous)?.sync();
+      sidebarRows.get(state.active)?.sync();
       historyView?.syncCurrent();
       renderAppFrame();
     },

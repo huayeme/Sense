@@ -84,9 +84,9 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       });
       view.syncWorkspace();
       const saved = sessions.find(item => item.id === sessionStorage.getItem(selectionKey));
-      const blank = state.active.mode === 'empty' && !state.active.messageDraft &&
+      const canResume = state.active.mode === 'empty' && !state.active.messageDraft &&
         !state.active.initialPrompt && view.canRestore();
-      if (saved && blank) selectSession(saved);
+      if (saved && canResume) selectSession(saved);
       else if (state.active.id) remember();
       if (view.sidebarOpen()) warmRecent();
     } catch (error) {
@@ -245,6 +245,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         delete item.initialPrompt;
         item.id = id;
         item.accepted = true;
+        // Until the first send is accepted the draft must remain reachable on failure.
+        if (item === blank) blank = { mode: 'empty' };
         if (item === state.active) remember();
         if (item.stopRequested) stopReply(item);
       }, event => {
@@ -287,7 +289,6 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   function selectSession(item: Conversation | null) {
     const previous = state.active;
     view.beforeSelection();
-    if (!item && blank.mode !== 'empty') blank = { mode: 'empty' };
     state.active = item ?? blank;
     if (item && !sessions.includes(item)) {
       sessions.push(item);
