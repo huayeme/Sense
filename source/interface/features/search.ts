@@ -4,11 +4,7 @@ import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from './workspace.ts';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
-import {
-  beginEntry, createException, createSkeleton,
-  hasOpenModal,
-  openGlobalSearchDialog,
-} from '../components/index.ts';
+import { beginEntry, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
 import { searchableSettings, categories } from './settings-index.ts';
 
 type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setting'; prompt?: Prompt} & Setting |
@@ -19,24 +15,31 @@ export function mountSearch({
 }: {
   mobile: Layout | null; side: HTMLElement; sidebar: ReturnType<Layout['mountSidebar']>; chatBody: HTMLElement;
   workspaces: ReturnType<typeof createWorkspaceView>; sessionMeta(item: Conversation): string | undefined;
-  actions: Pick<Actions, 'searchMessages' | 'locate'>;
+  actions: Pick<Actions, 'searchMessages' | 'locate' | 'retryWorkspace'>;
   selectSession: Actions['selectSession']; settings: ReturnType<typeof createSettings>;
 }) {
   function runGlobalSearch(rawQuery: string): ReturnType<SearchOptions<Hit>['search']> {
     const q = rawQuery.trim().toLowerCase();
-    if (!q) return [{ label: i18n.search.recent, icon: 'chat', items: workspaces.current.sessions
-      .map(item => ({ type: 'session' as const, target: item, title: item.title ?? '', meta: sessionMeta(item), archived: item.archived }))
+    updateHistory(q);
+    const workspace = workspaces.current;
+    const listState = {
+      loading: workspace.status === 'loading',
+      failure: workspace.status === 'error' ? { label: i18n.recovery.sessions, retry: actions.retryWorkspace } : undefined,
+    };
+    if (!q) return [{ ...listState, label: i18n.search.recent, icon: 'chat', items: workspaces.current.sessions
+      .map(item => ({ type: 'session' as const, identity: item, target: item, title: item.title ?? '', meta: sessionMeta(item), archived: item.archived }))
       .filter(item => !item.archived) }];
     const words = q.split(/\s+/);
     const matchText = (text: string) => words.every(w => text.toLowerCase().includes(w));
 
-    const sessions = workspaces.current.sessions;
-    const byId = new Map(sessions.map(s => [s.id, s]));
+    // Several first sends can coexist before any of them has a server id.
+    const targets = new Set(workspace.sessions);
+    const byId = new Map(workspace.sessions.filter(s => s.id).map(s => [s.id, s]));
     const titleHits: Hit[] = [];
     const msgHits: Hit[] = [];
-    function addMessage(target: Conversation, turn: string | undefined, role: string, title: string) {
+    function addMessage(target: Conversation, turn: string | undefined, role: string, title: string, identity?: SearchMatch) {
       const name = target.title ?? '';
-      msgHits.push({ type: 'message', target, turn, role, title, query: q,
+      msgHits.push({ type: 'message', identity, target, turn, role, title, query: q,
         detail: mobile ? (role === 'user' ? i18n.search.question(name) : i18n.search.answer(name)) : name,
         meta: mobile ? undefined : role === 'user' ? i18n.chat.user : i18n.search.assistant });
     }
@@ -45,12 +48,13 @@ export function mountSearch({
       if (!target) {
         target = { mode: 'chat', id: hit.id, title: hit.title, time: new Date(hit.updatedAt).toLocaleDateString() };
         byId.set(hit.id, target);
+        targets.add(target);
       }
-      if (hit.role !== 'title') addMessage(target, hit.turn, hit.role, hit.text);
+      if (hit.role !== 'title') addMessage(target, hit.turn, hit.role, hit.text, hit);
     }
-    for (const target of byId.values()) {
+    for (const target of targets) {
       const title = target.title ?? '';
-      if (matchText(title)) titleHits.push({ type: 'session', target, title, meta: sessionMeta(target) });
+      if (matchText(title)) titleHits.push({ type: 'session', identity: target, target, title, meta: sessionMeta(target) });
       // Unpersisted messages only exist in the current tab.
       for (const turn of target.turns ?? []) {
         if (turn.id) continue;
@@ -62,12 +66,13 @@ export function mountSearch({
     const settingHits = searchableSettings
       .filter(s => matchText(s.title))
       .slice(0, 6)
-      .map(s => ({ type: 'setting' as const, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
+      .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
 
     return [
-      { label: i18n.chat.conversation, icon: 'chat', items: titleHits },
-      { label: i18n.search.messages, icon: 'fileText', items: msgHits },
+      { label: i18n.chat.conversation, icon: 'chat', items: titleHits, ...listState },
       { label: i18n.chat.systemSettings, icon: 'settings', items: settingHits },
+      { label: i18n.search.messages, icon: 'fileText', items: msgHits, loading: status === 'loading',
+        failure: status === 'failed' ? { label: i18n.search.historyFailed, retry: retryHistory } : undefined },
     ];
   }
 
@@ -116,35 +121,33 @@ export function mountSearch({
     last = '';
     status = 'ready';
   }
-  function placeholderView(query: string) {
-    const workspace = workspaces.searchState?.();
-    if (workspace || !actions?.searchMessages) return workspace;
-    if (last !== query) {
-      reset();
-      if (!query) return;
-      last = query;
-      status = 'loading';
-      const { signal } = controller = new AbortController();
-      timer = setTimeout(async () => {
-        try {
-          const results = await actions.searchMessages(query, signal);
-          if (signal.aborted) return;
-          matches = results;
-          status = 'ready';
-        } catch {
-          if (signal.aborted) return;
-          status = 'failed';
-        }
-        refresh?.();
-      }, 160);
-    }
-    if (status === 'loading') return createSkeleton('search');
-    if (status === 'failed') return createException('failed', () => { reset(); refresh?.(); });
+  function retryHistory() {
+    reset();
+    refresh?.();
+  }
+  function updateHistory(query: string) {
+    if (last === query) return;
+    reset();
+    if (!query) return;
+    last = query;
+    status = 'loading';
+    const { signal } = controller = new AbortController();
+    timer = setTimeout(async () => {
+      try {
+        const results = await actions.searchMessages(query, signal);
+        if (signal.aborted) return;
+        matches = results;
+        status = 'ready';
+      } catch {
+        if (signal.aborted) return;
+        status = 'failed';
+      }
+      refresh?.();
+    }, 160);
   }
   const triggerGlobalSearch = () => {
     refresh = openGlobalSearchDialog<Hit>({
       onClose() { reset(); refresh = undefined; },
-      placeholderView,
       prepare(item, button, select) {
         if (item.type === 'message' && item.turn) {
           const request = new AbortController();

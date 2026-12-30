@@ -17,7 +17,7 @@ const data = {
   models: catalog, chats, search: [], prompt: { enabled: true, body: 'original' },
 };
 
-test('async entry, page recovery and startup (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {
+async function lightSite(t) {
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   t.after(() => browser.close());
@@ -29,6 +29,11 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   await once(server, 'listening');
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}/interface/`;
+  return { browser, base };
+}
+
+test('async entry, page recovery and startup (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const { browser, base } = await lightSite(t);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -194,17 +199,7 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
 });
 
 test('interrupted sign-in stays in form and feedback stays in active window (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {
-  const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  t.after(() => browser.close());
-  const vendor = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor/', import.meta.url);
-  const { serve } = createAssets({ marked: new URL('marked.min.js', vendor), cjk: new URL('marked-cjk-friendly.min.js', vendor),
-    highlight: new URL('highlight.min.js', vendor) });
-  const server = createServer((req, res) => serve(req.url, res, req.headers['sec-fetch-dest'] === 'document'));
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => server.close());
-  const base = `http://127.0.0.1:${server.address().port}/interface/`;
+  const { browser, base } = await lightSite(t);
   const models = { providers: [
     { id: 'amazon-bedrock', name: 'Amazon Bedrock', supports: ['apikey'], connected: false, models: [] },
     { id: 'anthropic', name: 'Anthropic', supports: ['oauth'], connected: false, models: [] },
@@ -305,5 +300,149 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   assert.equal(await desktop.locator('.sense-side .ui-exception').isVisible(), false);
   await desktop.locator('.ui-modal-head .ui-topbar-end button').click();
   await desktop.locator('.sense-side .ui-exception').waitFor({ state: 'visible' });
+  assert.deepEqual(errors, []);
+});
+
+test('independent drafts, search sources and toolbar geometry (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const { browser, base } = await lightSite(t);
+  const errors = [];
+  const model = { provider: 'sample', id: 'chat' };
+  const models = { readOnly: false, defaultModel: model, providers: [{
+    id: model.provider, name: 'Sample', connected: true, supports: ['apikey'],
+    models: [{ id: model.id, name: 'Chat', enabled: true, levels: [] }],
+  }] };
+  for (const width of [320, 1280]) {
+    const mobile = width === 320;
+    const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: 'light', hasTouch: mobile });
+    page.on('pageerror', e => errors.push(e.message));
+    const pending = new Map();
+    function hold(key) {
+      const wait = Promise.withResolvers();
+      const received = Promise.withResolvers();
+      pending.set(key, request => { received.resolve(request); return wait.promise; });
+      return { request: received.promise, release: wait.resolve };
+    }
+    await page.route('**/api/**', async route => {
+      const key = new URL(route.request().url()).pathname.slice(5);
+      const handle = pending.get(key);
+      pending.delete(key);
+      await route.fulfill(handle ? await handle(route.request()) : { json: data[key] ?? {} });
+    });
+    const side = async () => {
+      if (mobile) await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
+    };
+    const initial = hold('models');
+    await page.goto(base);
+    await side();
+    await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
+    await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
+    const toolbar = page.locator('.ui-settings-content .ui-search-toolbar');
+    const widths = mobile ? [320, 349, 350, 390] : [861, 1280];
+    const measure = async () => {
+      const positions = [];
+      for (const w of widths) {
+        await page.setViewportSize({ width: w, height: 844 });
+        positions.push(await toolbar.evaluate(bar => [...bar.children, bar.nextElementSibling.querySelector('.ui-provider-link')].map(el => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height];
+        })));
+      }
+      return positions;
+    };
+    await page.locator('.ui-placeholder.models').waitFor();
+    assert.ok(await toolbar.evaluate(el => el.inert));
+    const before = await measure();
+    initial.release({ json: models });
+    await page.locator('[data-focus-key=provider-add]').waitFor();
+    assert.deepEqual(await measure(), before);
+    if (mobile) {
+      assert.ok(before[0][0][1] < before[0][1][1]);
+      assert.equal(before.at(-1)[0][1], before.at(-1)[1][1]);
+    }
+    await page.setViewportSize({ width, height: 844 });
+    await page.keyboard.press('Escape');
+    if (mobile) {
+      await page.keyboard.press('Escape');
+      await page.getByText(i18n.chat.create, { exact: true }).click();
+    }
+
+    const search = page.locator('.ui-search-modal input');
+    const results = page.locator('.ui-search-results');
+    const history = hold('search');
+    await page.keyboard.press('Control+k');
+    await search.fill(i18n.settings.theme);
+    const setting = results.getByText(i18n.settings.theme, { exact: true });
+    await history.request;
+    await setting.waitFor();
+    await results.locator('.ui-placeholder.search').waitFor();
+    await search.press('ArrowDown');
+    history.release(failed);
+    await results.getByText(i18n.search.historyFailed).waitFor();
+    assert.ok(await setting.isVisible());
+    assert.equal(await results.locator('.ui-empty,.ui-exception').count(), 0);
+    const retry = hold('search');
+    await results.getByText(i18n.chat.retry, { exact: true }).click();
+    assert.equal((await retry.request).postDataJSON().query, i18n.settings.theme);
+    retry.release({ json: [{ id: 'late', role: 'title', title: i18n.settings.theme + ' result', text: '', updatedAt: 0 }] });
+    await results.locator('.ui-placeholder.search').waitFor({ state: 'detached' });
+    assert.equal(await results.locator('[role=option]').count(), 2);
+    assert.equal(await results.locator('[aria-selected=true] .ui-search-item-title').textContent(), i18n.settings.theme);
+    await search.press('Enter');
+    await page.locator('[data-setting-key=theme]').waitFor();
+    await page.keyboard.press('Escape');
+    if (mobile) await page.keyboard.press('Escape');
+
+    const draft = page.locator('.ui-message-input');
+    const send = page.locator('.ui-send-button');
+    const fresh = async () => { await side(); await page.getByText(i18n.chat.create, { exact: true }).click(); };
+    await draft.fill('first');
+    await fresh();
+    assert.equal(await draft.inputValue(), 'first');
+    await draft.evaluate(input => {
+      const files = new DataTransfer();
+      files.items.add(new File(['abc'], 'note.txt'));
+      input.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: files }));
+    });
+    const upload = hold('upload');
+    const first = hold('send');
+    await send.click();
+    await upload.request;
+    await fresh();
+    assert.equal(await draft.inputValue(), '');
+    await draft.fill('second');
+    upload.release({ json: { chat: 'first', token: 'file' } });
+    assert.deepEqual((await first.request).postDataJSON().attachments, ['file']);
+    const second = hold('send');
+    await send.click();
+    await second.request;
+    await fresh();
+    await draft.fill('third');
+    first.release(failed);
+    second.release(failed);
+    await side();
+    const rows = page.locator('.ui-session-row');
+    await rows.getByText(i18n.chat.unsent).nth(1).waitFor();
+    await rows.getByText('first', { exact: true }).click();
+    assert.equal(await draft.inputValue(), 'first');
+    assert.equal(await page.locator('.ui-composer .ui-attachment-name').textContent(), 'note.txt');
+    const resend = hold('send');
+    await send.click();
+    const payload = (await resend.request).postDataJSON();
+    assert.equal(payload.text, 'first');
+    assert.deepEqual(payload.attachments, ['file']);
+    await side();
+    await rows.getByText('second', { exact: true }).click();
+    assert.equal(await draft.inputValue(), 'second');
+    assert.equal(await page.locator('.ui-composer .ui-attachment-name').count(), 0);
+    await fresh();
+    resend.release({ body: [
+      { type: 'chat', id: 'first' },
+      { type: 'end', status: 'done', model, thinking: 'auto', messages: [{ role: 'user', text: 'first' }], paging: { ids: ['q1'] } },
+    ].map(event => JSON.stringify(event) + '\n').join('') });
+    await rows.filter({ hasText: 'first' }).locator('.ui-spinner').waitFor({ state: 'detached' });
+    assert.equal(await draft.inputValue(), 'third');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('sense:chat:/workspace')), null);
+    await page.close();
+  }
   assert.deepEqual(errors, []);
 });

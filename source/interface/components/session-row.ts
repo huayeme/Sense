@@ -99,8 +99,8 @@ export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, o
     input.select();
   }
 
-  function sync({ name, meta, active, busyLabel, unread }: {
-    name?: string; meta: string; active: boolean; busyLabel?: string; unread?: boolean;
+  function sync({ name, meta, active, busyLabel, unread, menuAvailable = true }: {
+    name?: string; meta: string; active: boolean; busyLabel?: string; unread?: boolean; menuAvailable?: boolean;
   }) {
     if (mode !== 'select') {
       root.classList.toggle('active', active);
@@ -113,6 +113,10 @@ export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, o
     if (!onMenu) return;
     if (busyLabel) {
       actions.replaceChildren(createSpinner(busyLabel));
+      return;
+    }
+    if (!menuAvailable) {
+      actions.replaceChildren();
       return;
     }
     const dot = unread ? el('span', 'ui-dot accent') : undefined;

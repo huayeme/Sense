@@ -5,7 +5,7 @@ import {
   createActionBar, createButton, createInput, createEmptyState, createField, createFormSection, createIconButton,
   createPasswordInput, createSearchInput, createSelect, createSettingRow, createSwitch, el,
   entryFailure, createFieldGroup, createFieldList, createModelCard, createKeyValueRow, createProviderLink,
-  createDirectoryGroup, createSearchDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
+  createDirectoryGroup, createProviderDirectory, createSearchToolbar, createLoginStage, createLoginChoice,
   createRepeatableFields, openPopoverMenu, openConfirmDialog, setSubmitting, setFormActions, showToast,
 } from '../components/index.ts';
 import { openLogin } from './login.ts';
@@ -627,11 +627,10 @@ export function providerSettings(
   }
 
   function render() {
-    const search = createSearchInput({ placeholder: text.searchCatalog, value: directoryQuery,
-      onChange(value) { directoryQuery = value; showResults(); } });
-    const add = createButton(custom.addProvider, { icon: 'plus', disabled: catalog.readOnly, onClick: () => openCustom() });
-    add.dataset.focusKey = 'provider-add';
-    const { root, results } = createSearchDirectory('provider', createSearchToolbar(search.root, add));
+    const { root, results } = createProviderDirectory({
+      value: directoryQuery, readOnly: catalog.readOnly, onAdd: () => openCustom(),
+      onChange(value) { directoryQuery = value; showResults(); },
+    });
 
     function showResults() {
       entries.clear();

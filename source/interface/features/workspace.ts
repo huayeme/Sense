@@ -203,10 +203,6 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
 
   return {
     get current() { return current; },
-    searchState() {
-      if (current.status === 'loading') return createSkeleton('search');
-      if (current.status === 'error') return createException('failed', actions.retryWorkspace, undefined, i18n.recovery.sessions);
-    },
     render, open,
   };
 }

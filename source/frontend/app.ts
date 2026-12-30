@@ -9,7 +9,9 @@ import * as chats from './chat.ts';
 
 export async function startApp(preferences: Preferences, ready: () => void) {
   const state = createState(preferences);
-  let blank = state.active;
+  // Only an unsent composer owns this slot. Sending transfers ownership to the
+  // session list before any upload, independently of the server-assigned id.
+  let blank: Conversation | undefined = state.active;
   const sessions = state.workspace.sessions;
   const models = modelActions(state.catalog);
   const view = await mount(state, {
@@ -49,7 +51,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   }, ready);
 
   function resolveThinking(item: Conversation) {
-    const level = item.thinking ?? (item.mode === 'empty' ? preferences.defaultThinking : 'auto');
+    const level = item.thinking ?? (item.id ? 'auto' : preferences.defaultThinking);
     const ref = models.resolveModel(item.selection ?? item.model);
     const model = state.catalog.providers.find(p => p.id === ref?.provider)?.models.find(m => m.id === ref?.id);
     return level !== 'auto' && model?.thinking && model.levels.includes(level) ? level : 'auto';
@@ -220,12 +222,13 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     item.poll = null;
     if (item.id) cache.invalidate(...scope(item));
     const thinking = resolveThinking(item);
+    if (item === blank) blank = undefined;
     const quote = item.quoteDraft;
     const question = quote ? `> ${quote}\n\n${text}` : text;
     const turn: Turn = { question, attachments: files, answer: '', parts: [], pending: true };
     item.turns ??= [];
     item.turns.push(turn);
-    item.title ||= (text || files[0].name).slice(0, 64);
+    if (!item.id) item.title = (text || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
       accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
     const index = sessions.indexOf(item);
@@ -245,8 +248,6 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         delete item.initialPrompt;
         item.id = id;
         item.accepted = true;
-        // Until the first send is accepted the draft must remain reachable on failure.
-        if (item === blank) blank = { mode: 'empty' };
         if (item === state.active) remember();
         if (item.stopRequested) stopReply(item);
       }, event => {
@@ -269,9 +270,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (!item.quoteDraft) item.quoteDraft = quote;
       item.messageDraft = [item.quoteDraft === quote ? text : question, item.messageDraft].filter(Boolean).join('\n');
       if (files.length) view.restoreFiles(item, files);
-      if (!item.upload?.signal.aborted) showError(error);
+      if (!item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
       if (error instanceof Error && (error.message === 'NO_MODEL' || error.message === 'MODEL_UNAVAILABLE')) view.reloadModels();
-      if (!item.id) {
+      // Restore the original welcome composer only if no other draft has
+      // claimed its slot. Otherwise this item stays independently retryable.
+      if (!item.id && !blank && item === state.active) {
+        blank = item;
         sessions.splice(sessions.indexOf(item), 1);
         item.mode = 'empty';
         item.title = '';
@@ -289,7 +293,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   function selectSession(item: Conversation | null) {
     const previous = state.active;
     view.beforeSelection();
-    state.active = item ?? blank;
+    state.active = item ?? (blank ??= { mode: 'empty' });
     if (item && !sessions.includes(item)) {
       sessions.push(item);
       view.renderSessions();

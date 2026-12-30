@@ -35,12 +35,13 @@ interface FormActions {
 }
 export interface SearchOptions<T extends SearchItem = SearchItem> {
   title?: string; placeholder?: string; initialQuery?: string;
-  search: (query: string) => { label: string; icon?: string; items: T[] }[];
+  search: (query: string) => {
+    label: string; icon?: string; items: T[]; loading?: boolean; failure?: { label: string; retry(): void };
+  }[];
   prepare?(item: T, button: HTMLButtonElement, select: () => void): boolean;
-  placeholderView?(query: string): HTMLElement | undefined;
   onSelect: (item: T) => void; onClose?: () => void;
 }
-export interface SearchItem { title: string; detail?: string; meta?: string; icon?: string }
+export interface SearchItem { identity?: object; title: string; detail?: string; meta?: string; icon?: string }
 interface Page {
   title: string | (() => string); providerId?: string; refreshParent?: boolean; compact?: boolean; scroll?: boolean;
   render(container: HTMLElement, page: PageContext): void;
@@ -294,21 +295,8 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
   }
 
   if (kind === 'models') {
-    const directory = el('section');
-    directory.dataset.settingKey = 'provider';
-    const toolbar = el('div', 'ui-search-toolbar');
-    const search = skBar('100%', 'var(--h-md)');
-    search.classList.add('sk-search-field');
-    toolbar.append(search, skButton('6.75rem'));
-    const stack = el('div', 'ui-section-stack');
-    const group = el('section', 'ui-directory-group');
-    const label = el('h4', 't-section');
-    label.append(skBar('3rem', 10));
-    const rows = el('div', 'ui-section');
-    rows.append(skProviderRow());
-    group.append(label, rows);
-    stack.append(group);
-    directory.append(toolbar, stack);
+    const { root: directory, results } = createProviderDirectory();
+    results.append(createDirectoryGroup(skBar('3rem', 10), [skProviderRow()]));
     const defaults = skSection('5.25rem');
     defaults.append(
       skRow('4.5rem', skControl()),
@@ -348,9 +336,6 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
   }
 
   if (kind === 'search') {
-    const group = el('div', 'ui-search-group');
-    const label = el('div', 'ui-search-group-title t-group');
-    label.append(skBar('2.5rem', 10));
     const row = el('div', 'ui-search-item');
     const icon = skBar('18px', '18px');
     icon.classList.add('ui-sk-icon');
@@ -361,8 +346,7 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
     const meta = skBar('3.25rem', 10);
     meta.classList.add('sk-meta');
     row.append(icon, copy, meta);
-    group.append(label, row);
-    root.append(group);
+    root.append(row);
   }
   return root;
 }
@@ -1161,10 +1145,11 @@ export function createModelCard(config: {
   return { card, setStates };
 }
 
-export function createDirectoryGroup(title: string, items: HTMLElement[]) {
+export function createDirectoryGroup(title: string | HTMLElement, items: HTMLElement[]) {
   const group = el('section', 'ui-directory-group');
-  const list = createGroup(...items);
-  group.append(el('h4', 't-section', title), list);
+  const heading = el('h4', 't-section');
+  heading.append(title);
+  group.append(heading, createGroup(...items));
   return group;
 }
 
@@ -1216,6 +1201,26 @@ export function createSearchDirectory(key: string, toolbar: HTMLElement) {
   const results = createSectionStack();
   root.append(toolbar, results);
   return { root, results };
+}
+
+// The loading state masks the real toolbar; its content still determines
+// intrinsic widths, line wrapping and the start of the result list.
+export function createProviderDirectory(config?: {
+  value: string; readOnly: boolean; onChange(value: string): void; onAdd(): void;
+}) {
+  const search = createSearchInput({ placeholder: i18n.providers.searchCatalog,
+    value: config?.value, onChange: config?.onChange });
+  const add = createButton(i18n.custom.addProvider, {
+    icon: 'plus', disabled: !config || config.readOnly, onClick: config?.onAdd,
+  });
+  const toolbar = createSearchToolbar(search.root, add);
+  if (config) add.dataset.focusKey = 'provider-add';
+  else {
+    toolbar.inert = true;
+    toolbar.ariaHidden = 'true';
+    search.input.disabled = true;
+  }
+  return createSearchDirectory('provider', toolbar);
 }
 
 function isMobile() {
@@ -2154,71 +2159,91 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     }
   }
 
+  // A refresh of one source must not replace another source's pending entry
+  // (e.g. a setting that is still opening), selection or scroll position.
+  let previousQuery: string | undefined;
+  let retained = new Map<object, HTMLButtonElement>();
+  let nextId = 0;
   function renderResults(rawQuery: string) {
     const q = rawQuery.trim();
-    resultsWrap.replaceChildren();
-    resultsWrap.scrollTop = 0;
+    const sameQuery = previousQuery === q;
+    previousQuery = q;
+    const active = sameQuery ? options[activeIndex] : undefined;
+    const focused = resultsWrap.querySelector<HTMLButtonElement>('button:focus');
+    const top = sameQuery ? resultsWrap.scrollTop : 0;
+    const anchor = active?.offsetTop;
+    const previous = retained;
+    retained = new Map();
     options = [];
     activeIndex = -1;
     footer.hidden = true;
     searchField.input.setAttribute('aria-expanded', String(mobile || !!q));
     searchField.input.removeAttribute('aria-activedescendant');
-
-    const placeholder = config.placeholderView?.(q);
-    if (!q && !mobile) {
-      resultsWrap.hidden = true;
-      fieldWrap.classList.remove('has-results');
+    const groups = search(q).filter(g => g.items.length || g.loading || g.failure);
+    resultsWrap.hidden = !q && !mobile;
+    fieldWrap.classList.toggle('has-results', !resultsWrap.hidden);
+    if (resultsWrap.hidden || !groups.length) {
+      resultsWrap.replaceChildren();
+      if (focused) searchField.input.focus();
+      if (!resultsWrap.hidden) resultsWrap.append(createEmptyState({ title: i18n.history.noResults }));
       return;
     }
 
-    resultsWrap.hidden = false;
-    fieldWrap.classList.add('has-results');
-
-    if (placeholder) {
-      resultsWrap.append(placeholder);
-      return;
+    function option(btn: HTMLButtonElement, select: () => void) {
+      btn.id ||= `${resultsWrap.id}-${++nextId}`;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', 'false');
+      const index = options.length;
+      if (!mobile) btn.onmousemove = () => { if (index !== activeIndex) setActive(index, { scroll: false }); };
+      btn.onpointerdown = e => e.preventDefault();
+      btn.onclick = select;
+      options.push(btn);
     }
-    const groups = (search?.(q) || []).filter(g => g.items?.length);
-    if (!groups.length) {
-      resultsWrap.append(createEmptyState({ title: i18n.history.noResults }));
-      return;
-    }
-
     const highlight = createSearchHighlighter(q);
+    const fragment = document.createDocumentFragment();
+    let total = 0;
+    let firstResult = -1;
     for (const group of groups) {
       const sec = el('div', 'ui-search-group');
       sec.setAttribute('role', 'group');
       sec.setAttribute('aria-label', group.label);
       sec.append(el('div', 'ui-search-group-title t-group', group.label));
-
+      if (group.items.length && firstResult < 0) firstResult = options.length;
+      total += group.items.length;
       for (const item of group.items) {
-        const btn = createSearchItem({ ...item, icon: item.icon || group.icon });
-        if (q) {
+        const saved = sameQuery && item.identity ? previous.get(item.identity) : undefined;
+        const btn = saved ?? createSearchItem({ ...item, icon: item.icon || group.icon });
+        if (item.identity) retained.set(item.identity, btn);
+        if (!saved && q) {
           for (const line of btn.querySelectorAll('.ui-search-item-copy > span')) {
-            if (!highlight(line, mobile)) continue;
-            break;
+            if (highlight(line, mobile)) break;
           }
         }
-        btn.id = `${resultsWrap.id}-${options.length}`;
-        btn.setAttribute('role', 'option');
-        btn.setAttribute('aria-selected', 'false');
-
-        const idx = options.length;
-        if (!mobile) btn.onmousemove = () => { if (idx !== activeIndex) setActive(idx, { scroll: false }); };
-        btn.onpointerdown = e => e.preventDefault();
-        btn.onclick = () => {
+        option(btn, () => {
           const select = () => onSelect?.(item);
           if (!config.prepare?.(item, btn, select)) select();
-        };
-        options.push(btn);
+        });
         sec.append(btn);
       }
-      resultsWrap.append(sec);
+      if (group.loading) sec.append(createSkeleton('search'));
+      if (group.failure) {
+        const retry = createSearchItem({ title: group.failure.label, meta: i18n.chat.retry, icon: 'alertCircle' });
+        retry.classList.add('ui-retry');
+        retry.querySelector('.ui-icon')?.classList.add('ui-entry-error');
+        option(retry, group.failure.retry);
+        sec.append(retry);
+      }
+      fragment.append(sec);
     }
-
-    count.textContent = i18n.ui.results(title, options.length);
-    footer.hidden = mobile;
-    if (!mobile) setActive(0, { scroll: false });
+    resultsWrap.replaceChildren(fragment);
+    if (focused) {
+      (options.includes(focused) ? focused : searchField.input).focus({ preventScroll: true });
+    }
+    resultsWrap.scrollTop = active?.isConnected && anchor !== undefined ? top + active.offsetTop - anchor : top;
+    count.textContent = i18n.ui.results(title, total);
+    footer.hidden = mobile || !total;
+    if (active && options.includes(active)) setActive(options.indexOf(active), { scroll: false });
+    else if (!mobile) setActive(Math.max(0, firstResult), { scroll: false });
   }
 
   const searchField = createSearchInput({

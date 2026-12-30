@@ -83,6 +83,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const sidebarRows = new WeakMap<Conversation, { row: HTMLElement; sync(): void }>();
   let historyView: ReturnType<typeof openHistory> | null;
   function sessionMeta(item: Conversation) {
+    if (!item.id && !item.sending) return i18n.chat.unsent;
     if (item.compaction) return i18n.chat.compacting;
     if (item.generation === 'running') return i18n.chat.generating;
     if (item.generation === 'stopped') return i18n.chat.stopped;
@@ -198,7 +199,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     });
     const sync = () => row.sync({
       name: item.title, meta: item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
-      active: state.active === item, unread: item.unread,
+      active: state.active === item, unread: item.unread, menuAvailable: !!item.id,
       busyLabel: item.compaction ? i18n.chat.compacting : item.generation === 'running' ? i18n.chat.running : undefined,
     });
     return { root: row.root, sync, select: row.select };
