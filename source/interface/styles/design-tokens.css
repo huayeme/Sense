@@ -1,4 +1,4 @@
-:root {
+:root, :host {
   --sense-palette-black: #000000;
   --sense-palette-white: #ffffff;
   --sense-palette-grey-8: #141414;
@@ -172,6 +172,9 @@
   --sense-text-heading: var(--sense-text-strong);
   --sense-text-strong: var(--sense-text-default);
   --sense-text-placeholder: var(--sense-text-muted);
+  --sense-icon-stroke: var(--sense-stroke-normal);
+  --sense-icon-linecap: round;
+  --sense-icon-linejoin: round;
   --sense-icon-default: var(--sense-text-default);
   --sense-icon-muted: var(--sense-text-muted);
   --sense-icon-disabled: var(--sense-text-disabled);
@@ -213,7 +216,8 @@
   --sense-danger-fill-pressed: color-mix(in srgb, var(--sense-danger-fill), var(--sense-palette-black) calc(var(--sense-opacity-pressed) * 100%));
 }
 
-:where(:root:not([data-platform="mobile"])) {
+:where(:root:not([data-platform="mobile"])),
+:host {
   --sense-font-size-xs: 0.625rem;
   --sense-line-height-xs: 0.875rem;
   --sense-font-size-sm: 0.75rem;
@@ -276,7 +280,8 @@
   --sense-grid-margin: var(--sense-space-xxl);
 }
 
-:where(:root[data-platform="mobile"]) {
+:where(:root[data-platform="mobile"]),
+:host-context(:where(:root[data-platform="mobile"])) {
   --sense-font-size-xs: 0.75rem;
   --sense-line-height-xs: 1rem;
   --sense-font-size-sm: 0.875rem;
@@ -353,7 +358,8 @@
   --sense-line-height-display: 2.9375rem;
 }
 
-:where(:root:not([data-theme="dark"])) {
+:where(:root:not([data-theme="dark"])),
+:host {
   --sense-surface-canvas: var(--sense-palette-grey-98);
   --sense-surface-default: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
@@ -384,7 +390,8 @@
   --sense-shadow-key: rgb(0 0 0 / 14%);
 }
 
-:where(:root[data-theme="dark"]) {
+:where(:root[data-theme="dark"]),
+:host-context(:where(:root[data-theme="dark"])) {
   --sense-surface-canvas: var(--sense-palette-grey-12);
   --sense-surface-default: var(--sense-palette-grey-16);
   --sense-surface-raised: var(--sense-palette-grey-20);
@@ -416,13 +423,13 @@
 }
 
 @media (any-pointer: coarse) {
-  :root {
+  :root, :host {
     --sense-target-min: 48px;
   }
 }
 
 @media (prefers-contrast: more) {
-  :root {
+  :root, :host {
     --sense-text-secondary: var(--sense-text-default);
     --sense-text-muted: var(--sense-text-default);
     --sense-border-color-default: var(--sense-border-color-strong);
@@ -431,7 +438,7 @@
 }
 
 @media (forced-colors: active) {
-  :root {
+  :root, :host {
     --sense-surface-canvas: Canvas;
     --sense-surface-default: Canvas;
     --sense-surface-raised: Canvas;
@@ -488,7 +495,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root, :host {
     --sense-duration-instant: var(--sense-duration-none);
     --sense-duration-fast: var(--sense-duration-none);
     --sense-duration-quick: var(--sense-duration-none);
