@@ -26,34 +26,6 @@
   --sense-palette-grey-96: #f5f5f5;
   --sense-palette-grey-98: #fafafa;
 
-  --sense-palette-brand-20: #082338;
-  --sense-palette-brand-40: #0c3b5e;
-  --sense-palette-brand-60: #0f548c;
-  --sense-palette-brand-70: #115ea3;
-  --sense-palette-brand-80: #0f6cbd;
-  --sense-palette-brand-100: #479ef5;
-  --sense-palette-brand-120: #77b7f7;
-  --sense-palette-brand-130: #96c6fa;
-  --sense-palette-brand-140: #b4d6fa;
-  --sense-palette-brand-160: #ebf3fc;
-
-  --sense-palette-green-shade-40: #052505;
-  --sense-palette-green-shade-10: #0e700e;
-  --sense-palette-green: #107c10;
-  --sense-palette-green-tint-40: #9fd89f;
-  --sense-palette-green-tint-60: #f1faf1;
-  --sense-palette-orange-shade-40: #4a1e04;
-  --sense-palette-orange-shade-30: #8a3707;
-  --sense-palette-orange-shade-20: #bc4b09;
-  --sense-palette-orange-tint-30: #faa06b;
-  --sense-palette-orange-tint-60: #fff9f5;
-  --sense-palette-cranberry-shade-40: #3b0509;
-  --sense-palette-cranberry-shade-20: #960b18;
-  --sense-palette-cranberry-shade-10: #b10e1c;
-  --sense-palette-cranberry: #c50f1f;
-  --sense-palette-cranberry-tint-40: #eeacb2;
-  --sense-palette-cranberry-tint-60: #fdf3f4;
-
   --sense-font-sans: system-ui, sans-serif;
   --sense-font-mono: ui-monospace, monospace;
   --sense-font-serif: ui-serif, serif;
@@ -204,18 +176,41 @@
   --sense-icon-muted: var(--sense-text-muted);
   --sense-icon-disabled: var(--sense-text-disabled);
   --sense-text-selected: var(--sense-text-default);
-  --sense-selection-text: var(--sense-on-accent);
-  --sense-selection-surface: var(--sense-accent);
+  --sense-selection-text: var(--sense-text-inverse);
+  --sense-selection-surface: var(--sense-surface-inverse);
   --sense-surface-clear: transparent;
+  --sense-text-link: var(--sense-text-default);
+  --sense-text-link-hover: var(--sense-text-secondary);
+  --sense-text-link-pressed: var(--sense-text-muted);
+  --sense-border-color-selected: var(--sense-border-color-strong);
+
+  --sense-accent: #005792;
+  --sense-info: #19b5fe;
+  --sense-success: #009855;
+  --sense-warning: #ff954c;
+  --sense-danger: #d05232;
+
   --sense-on-accent: var(--sense-palette-white);
-  --sense-accent-pressed: var(--sense-palette-brand-40);
-  --sense-accent-selected: var(--sense-palette-brand-60);
-  --sense-info: var(--sense-text-link);
-  --sense-info-soft: var(--sense-accent-soft);
-  --sense-danger-fill: var(--sense-palette-cranberry);
-  --sense-danger-fill-hover: var(--sense-palette-cranberry-shade-10);
-  --sense-danger-fill-pressed: var(--sense-palette-cranberry-shade-20);
+  --sense-on-info: var(--sense-palette-grey-14);
+  --sense-on-success: var(--sense-palette-white);
+  --sense-on-warning: var(--sense-palette-grey-14);
   --sense-on-danger: var(--sense-palette-white);
+
+  --sense-accent-soft: var(--sense-surface-muted);
+  --sense-info-soft: var(--sense-surface-muted);
+  --sense-success-soft: var(--sense-surface-muted);
+  --sense-warning-soft: var(--sense-surface-muted);
+  --sense-danger-soft: var(--sense-surface-muted);
+  --sense-success-border: var(--sense-success);
+  --sense-warning-border: var(--sense-warning);
+  --sense-danger-border: var(--sense-danger);
+  --sense-danger-fill: var(--sense-danger);
+
+  --sense-accent-hover: color-mix(in srgb, var(--sense-accent), var(--sense-palette-black) calc(var(--sense-opacity-hover) * 100%));
+  --sense-accent-pressed: color-mix(in srgb, var(--sense-accent), var(--sense-palette-black) calc(var(--sense-opacity-pressed) * 100%));
+  --sense-accent-selected: var(--sense-accent-pressed);
+  --sense-danger-fill-hover: color-mix(in srgb, var(--sense-danger-fill), var(--sense-palette-black) calc(var(--sense-opacity-hover) * 100%));
+  --sense-danger-fill-pressed: color-mix(in srgb, var(--sense-danger-fill), var(--sense-palette-black) calc(var(--sense-opacity-pressed) * 100%));
 }
 
 :where(:root:not([data-platform="mobile"])) {
@@ -375,32 +370,15 @@
   --sense-text-muted: var(--sense-palette-grey-38);
   --sense-text-disabled: var(--sense-palette-grey-74);
   --sense-text-inverse: var(--sense-palette-white);
-  --sense-text-link: var(--sense-palette-brand-70);
-  --sense-text-link-hover: var(--sense-palette-brand-60);
-  --sense-text-link-pressed: var(--sense-palette-brand-40);
 
   --sense-border-color-subtle: var(--sense-palette-grey-88);
   --sense-border-color-default: var(--sense-palette-grey-82);
   --sense-border-color-strong: var(--sense-palette-grey-38);
   --sense-border-color-hover: var(--sense-palette-grey-34);
   --sense-border-color-pressed: var(--sense-palette-grey-30);
-  --sense-border-color-selected: var(--sense-palette-brand-80);
   --sense-border-color-disabled: var(--sense-palette-grey-88);
   --sense-focus-color: var(--sense-palette-black);
   --sense-focus-contrast: var(--sense-palette-white);
-
-  --sense-accent: var(--sense-palette-brand-80);
-  --sense-accent-hover: var(--sense-palette-brand-70);
-  --sense-accent-soft: var(--sense-palette-brand-160);
-  --sense-success: var(--sense-palette-green-shade-10);
-  --sense-success-soft: var(--sense-palette-green-tint-60);
-  --sense-success-border: var(--sense-palette-green);
-  --sense-warning: var(--sense-palette-orange-shade-30);
-  --sense-warning-soft: var(--sense-palette-orange-tint-60);
-  --sense-warning-border: var(--sense-palette-orange-shade-20);
-  --sense-danger: var(--sense-palette-cranberry-shade-10);
-  --sense-danger-soft: var(--sense-palette-cranberry-tint-60);
-  --sense-danger-border: var(--sense-palette-cranberry);
 
   --sense-shadow-ambient: rgb(0 0 0 / 12%);
   --sense-shadow-key: rgb(0 0 0 / 14%);
@@ -423,32 +401,15 @@
   --sense-text-muted: var(--sense-palette-grey-68);
   --sense-text-disabled: var(--sense-palette-grey-36);
   --sense-text-inverse: var(--sense-palette-grey-14);
-  --sense-text-link: var(--sense-palette-brand-120);
-  --sense-text-link-hover: var(--sense-palette-brand-130);
-  --sense-text-link-pressed: var(--sense-palette-brand-140);
 
   --sense-border-color-subtle: var(--sense-palette-grey-32);
   --sense-border-color-default: var(--sense-palette-grey-40);
   --sense-border-color-strong: var(--sense-palette-grey-68);
   --sense-border-color-hover: var(--sense-palette-grey-74);
   --sense-border-color-pressed: var(--sense-palette-grey-70);
-  --sense-border-color-selected: var(--sense-palette-brand-100);
   --sense-border-color-disabled: var(--sense-palette-grey-26);
   --sense-focus-color: var(--sense-palette-white);
   --sense-focus-contrast: var(--sense-palette-black);
-
-  --sense-accent: var(--sense-palette-brand-70);
-  --sense-accent-hover: var(--sense-palette-brand-80);
-  --sense-accent-soft: var(--sense-palette-brand-20);
-  --sense-success: var(--sense-palette-green-tint-40);
-  --sense-success-soft: var(--sense-palette-green-shade-40);
-  --sense-success-border: var(--sense-palette-green-tint-40);
-  --sense-warning: var(--sense-palette-orange-tint-30);
-  --sense-warning-soft: var(--sense-palette-orange-shade-40);
-  --sense-warning-border: var(--sense-palette-orange-tint-30);
-  --sense-danger: var(--sense-palette-cranberry-tint-40);
-  --sense-danger-soft: var(--sense-palette-cranberry-shade-40);
-  --sense-danger-border: var(--sense-palette-cranberry-tint-40);
 
   --sense-shadow-ambient: rgb(0 0 0 / 24%);
   --sense-shadow-key: rgb(0 0 0 / 28%);
@@ -506,6 +467,10 @@
     --sense-accent-selected: Highlight;
     --sense-accent-soft: Canvas;
     --sense-on-accent: HighlightText;
+    --sense-info: CanvasText;
+    --sense-on-info: Canvas;
+    --sense-on-success: Canvas;
+    --sense-on-warning: Canvas;
     --sense-success: CanvasText;
     --sense-success-soft: Canvas;
     --sense-success-border: CanvasText;
