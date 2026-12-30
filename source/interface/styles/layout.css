@@ -111,6 +111,13 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
   align-items: center;
   gap: var(--gap-control);
 }
+.sense-saved-draft {
+  width: 100%;
+  max-width: var(--w-chat);
+  flex: none;
+  & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & > button { flex: none; }
+}
 .sense-stream {
   width: 100%;
   max-width: var(--w-chat);

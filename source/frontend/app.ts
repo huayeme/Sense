@@ -1,8 +1,8 @@
 import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile } from '../interface/index.ts';
-import type { History } from './api.d.ts';
+import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
-import { logoutSite, requestJson, request, requestId } from './session.ts';
+import { logoutSite, requestJson, request, requestId, RequestRejected } from './session.ts';
 import { createState, conversationActions } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
@@ -154,7 +154,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     }
   }
 
-  async function refresh(item: Conversation) {
+  async function refresh(item: Conversation, completed?: End['status']) {
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
     if (item.loading || item.sending || item.paging) return;
@@ -162,13 +162,14 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const anchor = item.turns ? undefined : view.savedAnchor(item);
     let changed = false;
     item.loading = true;
+    if (item === state.active && item.turns) view.syncModel();
     try {
       const page = await chats.historyOf(scope(item), anchor ? 'around' : null, anchor, true);
       if (anchor && !page.paging.after) cache.put(scope(item), page);
       item.model = page.model;
       item.thinking ??= page.thinking;
-      if (!item.after || previous === 'error') changed = mergeHistory(item, page);
-      item.generation = page.busy ? 'running' : 'done';
+      if (completed || !item.after || previous === 'error') changed = mergeHistory(item, page);
+      item.generation = page.busy ? 'running' : completed ?? 'done';
       if (page.busy && (state.active === item || previous === 'running')) {
         item.poll = setTimeout(() => refresh(item), 1500);
       }
@@ -244,55 +245,69 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       view.renderAppFrame(false, true);
       view.focusComposer();
     }
+    const key = requestId();
+    function accept(id: string) {
+      if (item.accepted) return;
+      delete item.initialPrompt;
+      item.id = id;
+      item.accepted = true;
+      if (item === state.active) remember();
+      if (item.stopRequested) stopReply(item);
+    }
+    let completed: End['status'] | undefined;
+    let refreshHistory = false;
     try {
       item.upload = new AbortController();
       const tokens = await chats.upload(files, item.id, item.upload.signal);
       item.upload.signal.throwIfAborted();
       delete item.upload;
-      const result = await chats.send(item.id ?? null, question, model, item.initialPrompt, tokens, thinking, id => {
-        delete item.initialPrompt;
-        item.id = id;
-        item.accepted = true;
-        if (item === state.active) remember();
-        if (item.stopRequested) stopReply(item);
-      }, event => {
+      const result = await chats.send(key, item.id ?? null, question, model, item.initialPrompt, tokens, thinking, accept, event => {
         const part = chats.applyEvent(turn, event);
         if (item !== state.active || !part) return;
         view.updateAnswer(turn, part);
       });
+      completed = result.status;
       item.model = result.model;
       item.thinking = result.thinking;
-      item.selection = null;
       mergeHistory(item, result);
       cache.put(scope(item), result);
-      cache.invalidate('chats');
-      item.generation = result.status;
-      item.unread = item !== state.active;
-      if (result.status === 'truncated') view.showLengthLimit();
     } catch (error) {
-      item.generation = 'error';
-      item.turns.pop();
-      if (!item.quoteDraft) item.quoteDraft = quote;
-      item.messageDraft = [item.quoteDraft === quote ? text : question, item.messageDraft].filter(Boolean).join('\n');
-      if (files.length) view.restoreFiles(item, files);
-      if (!item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
-      if (error instanceof Error && (error.message === 'NO_MODEL' || error.message === 'MODEL_UNAVAILABLE')) view.reloadModels();
-      // Restore the original welcome composer only if no other draft has
-      // claimed its slot. Otherwise this item stays independently retryable.
-      if (!item.id && !blank && item === state.active) {
-        blank = item;
-        sessions.splice(sessions.indexOf(item), 1);
-        item.mode = 'empty';
-        item.title = '';
-        view.renderSessions();
+      refreshHistory = true;
+      const outcome = !item.upload && !completed && !(error instanceof RequestRejected)
+        ? await chats.receipt(key, accept).catch(() => 'unknown' as const) : 'failed';
+      if (outcome !== 'failed' && outcome !== 'unknown') completed = outcome;
+      if (completed) {
+        // Preserve streamed content even if the subsequent history read fails.
+        if (item.turns.at(-1) === turn) item.turns.splice(-1, 1, { ...turn, pending: false });
+      } else {
+        item.generation = 'error';
+        item.turns.pop();
+        view.recoverDraft(item, { text, quote, files, uncertain: outcome === 'unknown' });
+        if (!item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
+        if (error instanceof Error && (error.message === 'NO_MODEL' || error.message === 'MODEL_UNAVAILABLE')) view.reloadModels();
+        // Return to the welcome composer only when it can hold all the work.
+        if (!item.id && !blank && !item.savedDrafts?.length && item === state.active) {
+          blank = item;
+          sessions.splice(sessions.indexOf(item), 1);
+          item.mode = 'empty';
+          item.title = '';
+          view.renderSessions();
+        }
       }
     } finally {
       delete item.upload;
       item.sending = false;
+      if (completed) {
+        item.selection = null;
+        cache.invalidate('chats');
+        item.generation = completed;
+        item.unread = item !== state.active;
+        if (completed === 'truncated') view.showLengthLimit();
+      }
       view.syncSession(item);
       if (item === state.active) view.renderAppFrame(true);
     }
-    if (item.generation === 'error' && item.id) await refresh(item);
+    if (refreshHistory && item.id) await refresh(item, completed);
   }
 
   function selectSession(item: Conversation | null) {

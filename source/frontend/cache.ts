@@ -3,6 +3,10 @@ interface Entry<T = unknown> {
   scope: Scope; expires: number; value?: T; write?: boolean; pending?: Promise<T> | null;
 }
 
+export class SupersededRead extends DOMException {
+  constructor() { super('Superseded', 'AbortError'); }
+}
+
 export function createCache(maxEntries = 64) {
   const entries = new Map<string, Entry>();
   function lookup(scope: Scope) {
@@ -35,8 +39,11 @@ export function createCache(maxEntries = 64) {
     if (!write && !force && previous && fresh(scope)) return Promise.resolve(previous.value!);
     const entry: Entry<T> = { scope, value: previous?.value, expires: 0, write };
     entry.pending = Promise.resolve().then(load).then(value => {
-      if (lookup(scope) !== entry) throw new DOMException('Aborted', 'AbortError');
+      if (lookup(scope) !== entry) throw new SupersededRead();
       return put(scope, value, ttl);
+    }, error => {
+      if (!write && lookup(scope) !== entry) throw new SupersededRead();
+      throw error;
     }).finally(() => {
       if (lookup(scope) === entry) {
         entry.pending = null;

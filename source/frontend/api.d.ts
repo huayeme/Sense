@@ -32,6 +32,7 @@ export interface Routes {
   [path: `chat?${string}`]: [undefined, History & {busy: boolean}];
   [path: `prompt?${string}`]: [undefined | Prompt, Prompt];
   [path: `upload?${string}`]: [File, Attachment & {chat: string}];
-  send: [{id: string | null; text: string; model: ModelRef; initialPrompt?: Prompt; attachments: string[]; thinking?: Thinking}, End];
+  [path: `send?${string}`]: [undefined, { status: 'unknown' } | { id: string; status: 'running' | 'failed' | End['status'] }];
+  send: [{key: string; id: string | null; text: string; model: ModelRef; initialPrompt?: Prompt; attachments: string[]; thinking?: Thinking}, End];
   stop: [{id: string}, {id: string; busy: boolean}];
 }

@@ -1,4 +1,4 @@
-import type { DraftFile, ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
+import type { DraftFile, MessageDraft, ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
 import { deskDrawing } from './icons/desk.ts';
 import { errorText } from './errors.ts';
 import { createTimeline } from './features/timeline.ts';
@@ -83,7 +83,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const sidebarRows = new WeakMap<Conversation, { row: HTMLElement; sync(): void }>();
   let historyView: ReturnType<typeof openHistory> | null;
   function sessionMeta(item: Conversation) {
-    if (!item.id && !item.sending) return i18n.chat.unsent;
+    if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.uncertain) ? i18n.chat.sendUnknown : i18n.chat.unsent;
     if (item.compaction) return i18n.chat.compacting;
     if (item.generation === 'running') return i18n.chat.generating;
     if (item.generation === 'stopped') return i18n.chat.stopped;
@@ -439,6 +439,45 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     return attachments;
   }
 
+  function currentDraft(item: Conversation): MessageDraft | undefined {
+    const files = filesFor(item).files;
+    if (item.messageDraft || item.quoteDraft || files.length) {
+      return { text: item.messageDraft ?? '', quote: item.quoteDraft, files };
+    }
+  }
+
+  function setDraft(item: Conversation, draft: MessageDraft) {
+    item.messageDraft = draft.text;
+    item.quoteDraft = draft.quote;
+    const bar = filesFor(item);
+    bar.clear();
+    bar.addFiles(draft.files);
+  }
+
+  const savedBar = el('div', 'ui-alert-bar sense-saved-draft');
+  savedBar.setAttribute('aria-live', 'polite');
+  function syncSavedDraft(item: Conversation) {
+    const drafts = item.savedDrafts;
+    const draft = drafts?.[0];
+    savedBar.replaceChildren();
+    savedBar.hidden = !draft;
+    if (!draft) return;
+    const label = draft.uncertain ? i18n.chat.sendUnknown : i18n.chat.unsent;
+    const preview = [draft.text, ...draft.files.map(file => file.name)].filter(Boolean).join(' · ') || draft.quote;
+    const copy = el('span', 't-caption', i18n.chat.draftPreview(label, preview ?? ''));
+    const button = createButton(i18n.chat.switchDraft, { variant: 'plain', onClick() {
+      const current = currentDraft(item);
+      drafts.shift();
+      if (current) drafts.push(current);
+      setDraft(item, draft);
+      syncSavedDraft(item);
+      syncQuote();
+      syncComposer();
+      focusInput();
+    } });
+    savedBar.append(copy, button);
+  }
+
   function buildComposer() {
     const item = state.active;
     const draft = item.mode === 'empty';
@@ -501,13 +540,14 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const position = follow ? null : (same && preserve && timeline.capture()) || timeline.saved(item);
     closePromptEditor?.();
     if (!same) {
-      chatFoot.replaceChildren(quoteBar.root);
+      chatFoot.replaceChildren(savedBar, quoteBar.root);
       mounted = item;
       mountedMode = mode;
     }
     writableActions.length = 0;
     idleActions.length = 0;
     syncQuote();
+    syncSavedDraft(item);
     if (mode === 'empty') {
       setSessionTitle(chatTitle, i18n.chat.newTitle);
       chatBody.className = 'sense-chat-body empty-mode';
@@ -582,11 +622,9 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         if (hint) showToast(hint);
       }
     },
-    restoreFiles(item, files) {
-      const draft = filesFor(item);
-      const pending = draft.files;
-      draft.clear();
-      draft.addFiles([...files, ...pending]);
+    recoverDraft(item, draft) {
+      if (draft.uncertain || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);
+      else setDraft(item, draft);
     },
     focusComposer() {
       if (!mobile && state.active.mode === 'chat') focusInput();

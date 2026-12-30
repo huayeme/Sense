@@ -567,3 +567,91 @@ test('editing survives navigation; catalog writes, navigation and availability a
   }
   assert.deepEqual(errors, []);
 });
+
+test('stale list, independent composer drafts and interrupted sends (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 844 }, colorScheme: 'light' });
+  const errors = [], sent = [], receipts = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const model = { provider: 'sample', id: 'chat' };
+  const models = { readOnly: false, defaultModel: model, providers: [{
+    id: model.provider, name: 'Sample', connected: true, supports: ['apikey'],
+    models: [{ id: model.id, name: 'Chat', enabled: true, levels: [] }],
+  }] };
+  const history = { model, thinking: 'auto', busy: false, paging: { ids: ['q1'] },
+    messages: [{ role: 'user', text: 'first' }, { role: 'assistant', text: 'reply' }] };
+  const retry = Promise.withResolvers(), failing = Promise.withResolvers();
+  let lists = 0;
+  await page.route('**/api/**', async route => {
+    const req = route.request(), url = new URL(req.url()), path = url.pathname.slice(5);
+    if (path === 'chats') {
+      lists++;
+      if (lists === 1) return route.fulfill(failed);
+      if (lists === 2) { await retry.promise; return route.fulfill({ json: { ...chats, chats: [] } }); }
+    }
+    if (path === 'upload') return route.fulfill({ json: { chat: 'new', token: url.searchParams.get('name') } });
+    if (path === 'send') {
+      if (req.method() === 'GET') {
+        receipts.push(url.searchParams.get('key'));
+        return route.fulfill({ json: receipts.length === 1 ? { id: 'new', status: 'done' } : { status: 'unknown' } });
+      }
+      sent.push(req.postDataJSON());
+      if (sent.length === 2) { await failing.promise; return route.fulfill(failed); }
+      const events = [{ type: 'chat', id: 'new' }];
+      if (sent.length === 1) events.push({ type: 'end', status: 'done', ...history });
+      return route.fulfill({ body: events.map(event => JSON.stringify(event) + '\n').join('') });
+    }
+    await route.fulfill({ json: path === 'models' ? models : path === 'chat' ? history : data[path] ?? {} });
+  });
+  await page.goto(base);
+  const draft = page.locator('.ui-message-input'), send = page.locator('.ui-send-button');
+  const saved = page.locator('.sense-saved-draft');
+  const add = name => draft.evaluate((input, name) => {
+    const files = new DataTransfer();
+    files.items.add(new File(['abc'], name));
+    input.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: files }));
+  }, name);
+  const retryButton = page.locator('.sense-side .ui-exception .primary');
+  await retryButton.waitFor();
+  await Promise.all([page.waitForRequest('**/api/chats'), retryButton.click()]);
+  await draft.fill('first');
+  await send.click();
+  await page.locator('.sense-msg-ai .markdown').waitFor();
+  retry.resolve();
+  await page.locator('.sense-side').getByText('Plan', { exact: true }).waitFor();
+  assert.equal(lists, 3);
+  await page.getByTitle(i18n.chat.quoteQuestion, { exact: true }).first().click();
+  await draft.fill('contract');
+  await add('a.txt');
+  const posted = page.waitForRequest('**/api/send');
+  await send.click();
+  await posted;
+  await draft.fill('quote');
+  await add('b.txt');
+  failing.resolve();
+  await saved.waitFor();
+  assert.equal(await draft.inputValue(), 'quote');
+  const file = page.locator('.ui-composer .ui-attachment-name');
+  assert.equal(await file.textContent(), 'b.txt');
+  await saved.getByRole('button').click();
+  assert.equal(await draft.inputValue(), 'contract');
+  assert.equal(await file.textContent(), 'a.txt');
+  assert.equal(await page.locator('.ui-quote-draft .ui-alert-bar-text').textContent(), 'first');
+  await saved.getByRole('button').click();
+  const refreshed = page.waitForResponse('**/api/chat?*');
+  await send.click();
+  await refreshed;
+  await page.locator('.ui-reply-cursor').waitFor({ state: 'detached' });
+  assert.equal(sent[2].text, 'quote');
+  assert.deepEqual(sent[2].attachments, ['b.txt']);
+  assert.deepEqual(receipts, [sent[2].key]);
+  assert.equal(await draft.inputValue(), '');
+  await saved.getByRole('button').click();
+  await send.click();
+  await saved.getByText(i18n.chat.sendUnknown, { exact: false }).waitFor();
+  assert.equal(sent[3].text, '> first\n\ncontract');
+  assert.deepEqual(sent[3].attachments, ['a.txt']);
+  assert.equal(await draft.inputValue(), '');
+  assert.equal(sent.length, 4);
+  assert.deepEqual(errors, []);
+});

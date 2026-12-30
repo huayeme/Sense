@@ -49,6 +49,7 @@ body { overflow: hidden; overscroll-behavior: none; }
 .sense-chat-foot { max-height: 100%; overflow-y: auto; }
 
 .sense-chat-foot { flex-shrink: 1; flex-direction: column-reverse; }
+.sense-saved-draft { order: 2; }
 
 @container (height < 26.875rem) {
   .sense-chat-body { padding-block: var(--sp-2); }

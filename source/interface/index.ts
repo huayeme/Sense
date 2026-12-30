@@ -51,7 +51,11 @@ export interface Turn {
   attachments?: (File | { name: string; type: string; size: number; token: string; previewUrl: string })[];
 }
 export type DraftFile = NonNullable<Turn['attachments']>[number];
+export interface MessageDraft {
+  text: string; quote?: string; files: DraftFile[]; uncertain?: boolean;
+}
 export interface Conversation {
+  savedDrafts?: MessageDraft[];
   starred?: boolean; detail?: string; role?: string;
   mode: 'empty' | 'chat'; id?: string; title?: string; time?: string; turns?: Turn[];
   generation?: 'running' | 'error' | 'done' | 'truncated' | 'stopped' | null;
@@ -123,7 +127,7 @@ export interface View {
   beforeSelection(): void;
   afterSelection(previous: Conversation): void;
   prepareSend(item: Conversation, model: ModelRef | undefined): void;
-  restoreFiles(item: Conversation, files: DraftFile[]): void;
+  recoverDraft(item: Conversation, draft: MessageDraft): void;
   focusComposer(): void;
   updateAnswer(turn: Turn, part: Part): void;
   showError(error: Error): void;

@@ -51,6 +51,11 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   const catalog = catalogCache(() => getCatalog(workspace));
   const logins = createLogins(catalog.invalidate, workspace);
   const branches = new Map<string, Promise<string>>();
+  // Correlate a lost stream with one send, not with the conversation or its text.
+  // Only keep identifiers and outcomes; losing a receipt means unknown, not failed.
+  type Receipt = { id: string; status: 'running' | 'failed' | Awaited<ReturnType<Chat['send']>> };
+  const activeSends = new Map<string, Receipt>();
+  const recentSends = new Map<string, Receipt>();
   const running = new Map<string, ChatSummary>();
   const idle = new Map<Chat, NodeJS.Timeout>();
   function releaseLater(chat: Chat) {
@@ -175,11 +180,18 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
         return json(res, 200, { busy: chat.busy, model: chat.model, thinking: chat.thinking, ...page });
       } finally { releaseLater(chat); }
     }
+    if (req.method === 'GET' && pathname === '/api/send') {
+      const key = searchParams.get('key') ?? '';
+      return json(res, 200, activeSends.get(key) ?? recentSends.get(key) ?? { status: 'unknown' });
+    }
     if (req.method !== 'POST' || !['/api/send', '/api/stop'].includes(pathname)) {
       return json(res, 404, { code: 'NOT_FOUND' });
     }
-    const { id, text, model, thinking, initialPrompt, attachments = [] } = await body(req) ?? {};
+    const { id, key, text, model, thinking, initialPrompt, attachments = [] } = await body(req) ?? {};
     const send = pathname === '/api/send';
+    if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) {
+      return json(res, 400, { code: 'INVALID_INPUT' });
+    }
     const validId = (send && id === null) || (typeof id === 'string' && id.length > 0);
     const invalidPrompt = initialPrompt !== undefined && (!send || id !== null || !validPrompt(initialPrompt));
     if ((thinking !== undefined && !validThinking(thinking)) || invalidPrompt || !validId) {
@@ -208,18 +220,29 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
         await chat.stop();
         return json(res, 200, { id, busy: chat.busy });
       }
-      if (chat.busy) return json(res, 409, { code: 'BUSY' });
+      if (chat.busy || (key && (activeSends.has(key) || recentSends.has(key)))) return json(res, 409, { code: 'BUSY' });
       const instructions = prompts.forSend(chat.id, initialPrompt);
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
       const push = (event: ChatEvent) => {
         if (!res.destroyed) res.write(JSON.stringify(event) + '\n');
       };
+      const receipt: Receipt = { id: chat.id, status: 'running' };
+      if (key) activeSends.set(key, receipt);
       push({ type: 'chat', id: chat.id });
       running.set(chat.id, { id: chat.id, title: (message.trim() || batch.files[0].name).slice(0, 64), updatedAt: Date.now() });
       try {
         const status = await chat.send(message, delta => push({ type: 'delta', text: delta }), selection, instructions, batch.files, thinking, push);
+        receipt.status = status;
         push({ type: 'end', status, model: chat.model, thinking: chat.thinking, ...chat.history({})! });
-      } finally { running.delete(chat.id); }
+      } finally {
+        running.delete(chat.id);
+        if (key) {
+          activeSends.delete(key);
+          if (receipt.status === 'running') receipt.status = 'failed';
+          recentSends.set(key, receipt);
+          if (recentSends.size > 128) recentSends.delete(recentSends.keys().next().value!);
+        }
+      }
       res.end();
     } finally { releaseLater(chat); }
   }

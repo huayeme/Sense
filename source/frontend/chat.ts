@@ -1,7 +1,7 @@
 import type { DraftFile, Actions, LoginEvent, Conversation, Direction, Turn, Part, ModelRef, Prompt, Thinking } from '../interface/index.ts';
 import type { Activity, End, History, Message, Routes } from './api.d.ts';
-import { cache } from './cache.ts';
-import { request, requestJson } from './session.ts';
+import { cache, SupersededRead } from './cache.ts';
+import { request, requestJson, RequestRejected } from './session.ts';
 
 export const answer: Actions['answer'] = async (id, value, signal) => requestJson('provider-answer', { id, value }, signal);
 export const login: Actions['login'] = async (provider, method, signal, onEvent) => {
@@ -10,7 +10,13 @@ export const login: Actions['login'] = async (provider, method, signal, onEvent)
   });
   cache.invalidate('models');
 };
-export const list = () => cache.read(['chats'], () => requestJson('chats', undefined, AbortSignal.timeout(15000)));
+export async function list() {
+  // Unlike a page tied to an old cursor, the workspace still needs the latest list.
+  for (;;) {
+    try { return await cache.read(['chats'], () => requestJson('chats', undefined, AbortSignal.timeout(15000))); }
+    catch (error) { if (!(error instanceof SupersededRead)) throw error; }
+  }
+}
 export const stop = (id: string) => requestJson('stop', { id });
 
 export function historyOf(scope: (string | undefined)[], direction: Direction | 'around' | null, cursor?: string, force = false) {
@@ -48,9 +54,19 @@ export async function upload(files: DraftFile[], id: string | undefined, signal:
   return tokens;
 }
 
-export async function send(id: string | null, text: string, model: ModelRef, initialPrompt: Prompt | undefined,
+export async function receipt(key: string, onId: (id: string) => void) {
+  for (;;) {
+    const result = await requestJson(`send?key=${key}`, undefined, AbortSignal.timeout(15000));
+    if (result.status === 'unknown' || !result.id) return 'unknown';
+    onId(result.id);
+    if (result.status !== 'running') return result.status;
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+}
+
+export async function send(key: string, id: string | null, text: string, model: ModelRef, initialPrompt: Prompt | undefined,
   attachments: string[], thinking: Thinking | undefined, onId: (id: string) => void, onEvent: (event: Activity) => void): Promise<End> {
-  return request('send', { id, text, model, initialPrompt, attachments, thinking }, undefined, {
+  return request('send', { key, id, text, model, initialPrompt, attachments, thinking }, undefined, {
     stream: response => readStream<Activity | {type: 'chat'; id: string}, End>(response, event => {
       if (event.type === 'chat') onId(event.id);
       else onEvent(event);
@@ -67,7 +83,7 @@ async function readStream<T extends Progress, E extends {type: 'end'}>(response:
     buffer = lines.pop() ?? '';
     for (const line of lines) {
       const event: T | E | { type: 'error'; code: string } = JSON.parse(line);
-      if (event.type === 'error') throw new Error(event.code);
+      if (event.type === 'error') throw new RequestRejected(event.code);
       if (event.type === 'end') return event;
       onEvent(event);
     }

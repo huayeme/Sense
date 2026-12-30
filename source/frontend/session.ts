@@ -96,6 +96,9 @@ export function requestJson<K extends JsonPath>(path: K, data: Routes[K][0], sig
   });
 }
 
+// Only an explicit server response can establish rejection. A broken transport cannot.
+export class RequestRejected extends Error {}
+
 type StreamPath = 'send' | 'provider-login';
 type Reader<T> = (response: Response, stage: (name: string) => void) => Promise<T>;
 export function request<K extends JsonPath>(path: K, data: Routes[K][0], signal?: AbortSignal): Promise<Response>;
@@ -131,7 +134,7 @@ async function perform<T>(path: keyof Routes, data: Routes[keyof Routes][0], sig
       stage = 'http';
       const { code }: {code: string} = await response.json();
       if (authenticated && (code === 'UNAUTHORIZED' || code === 'FORBIDDEN')) lock();
-      throw new Error(code);
+      throw new RequestRejected(code);
     }
     const result = await read(response, name => {
       if (name === 'render') jsonMs = performance.now() - start;

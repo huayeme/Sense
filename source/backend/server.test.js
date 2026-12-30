@@ -79,9 +79,13 @@ test(fixture.http, { timeout: 30000 }, async t => {
   assert.deepEqual(await unavailable.json(), {code:'MODEL_UNAVAILABLE'});
   assert.equal(requests.length, 0);
   assert.deepEqual((await (await get('/api/chats')).json()).chats, []);
-  const first = await events(await post('send', {id:null,text:fixture.hello}));
+  const receipt = async key => (await get('/api/send?key=' + key)).json();
+  const firstKey = 'a'.repeat(32), stopKey = 'b'.repeat(32), failureKey = 'c'.repeat(32);
+  assert.deepEqual(await receipt(firstKey), { status: 'unknown' });
+  const first = await events(await post('send', {id:null,text:fixture.hello,key:firstKey}));
   const { id } = first[0];
   assert.ok(id);
+  assert.deepEqual(await receipt(firstKey), { id, status: 'done' });
   assert.equal(first.filter(e => e.type === 'delta').map(e => e.text).join(''), fixture.reply);
   assert.equal(first.at(-1).status, 'done');
   assert.equal((await (await get('/api/chats')).json()).chats[0].id, id);
@@ -94,7 +98,7 @@ test(fixture.http, { timeout: 30000 }, async t => {
   assert.deepEqual((await (await check()).json()).defaultModel, model);
   assert.equal(again.at(-1).messages.length, 4);
   assert.equal((await (await get('/api/chat?id=' + id)).json()).messages.length, 4);
-  const run = await post('send', {id,text:'wait-for-stop'});
+  const run = await post('send', {id,text:'wait-for-stop',key:stopKey});
   const reader = run.body.pipeThrough(new TextDecoderStream()).getReader();
   let text = '';
   while (!text.includes(fixture.reply[0])) {
@@ -103,6 +107,8 @@ test(fixture.http, { timeout: 30000 }, async t => {
     text += chunk.value;
   }
   await reader.cancel();
+  assert.deepEqual(await receipt(stopKey), { id, status: 'running' });
+  assert.deepEqual(await receipt(firstKey), { id, status: 'done' });
   const [active] = (await (await get('/api/chats')).json()).chats;
   assert.equal(active.title, fixture.hello);
   assert.equal(active.busy, true);
@@ -110,7 +116,9 @@ test(fixture.http, { timeout: 30000 }, async t => {
   assert.equal((await post('send', {id,text:'duplicate'})).status, 409);
   assert.equal((await post('stop', {id})).status, 200);
   assert.equal(requests.length, 3);
-  const failed = await events(await post('send', {id:null,text:'simulate-failure'}));
+  const failed = await events(await post('send', {id:null,text:'simulate-failure',key:failureKey}));
+  assert.deepEqual(await receipt(failureKey), { id: failed[0].id, status: 'failed' });
+  assert.deepEqual(await receipt(stopKey), { id, status: 'stopped' });
   assert.deepEqual(failed.at(-1), {type:'error',code:'SEND_FAILED'});
   const denied = await events(await post('send', {id:null,text:'simulate-unauthorized'}));
   assert.deepEqual(denied.at(-1), {type:'error',code:'PROVIDER_AUTH'});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCache } from '../source/frontend/cache.ts';
+import { createCache, SupersededRead } from '../source/frontend/cache.ts';
 
 test('coalesce reads, isolate workspaces and invalidate pending pages', async () => {
   const cache = createCache();
@@ -25,4 +25,13 @@ test('writes supersede reads, expired or failed reads can be retried', async () 
   cache.put(key, 'expired', 0);
   await assert.rejects(cache.read(key, () => { throw new Error('offline'); }));
   assert.equal(await cache.read(key, () => 'online'), 'online');
+});
+
+test('an obsolete list failure cannot override a newer read or mask a current failure', async () => {
+  const cache = createCache(), key = ['chats'];
+  const stale = cache.read(key, () => { throw new Error('old'); });
+  cache.invalidate('chats');
+  const current = cache.read(key, () => { throw new Error('offline'); });
+  await assert.rejects(stale, SupersededRead);
+  await assert.rejects(current, /offline/);
 });
