@@ -1,0 +1,40 @@
+.avatar {
+  display: inline-grid;
+  grid-template-columns: var(--sense-grid-single);
+  grid-template-rows: var(--sense-grid-single);
+  place-items: center;
+  flex: none;
+  vertical-align: middle;
+  inline-size: var(--avatar-size);
+  block-size: var(--avatar-size);
+  overflow: hidden;
+  border-radius: var(--sense-radius-circle);
+  background-color: var(--sense-surface-muted);
+  color: var(--sense-text-default);
+}
+
+.avatar[data-size="sm"] {
+  --avatar-size: var(--sense-size-sm);
+  font: var(--sense-type-secondary);
+}
+
+.avatar[data-size="md"] {
+  --avatar-size: var(--sense-size-md);
+  font: var(--sense-type-label);
+}
+
+.avatar[data-size="lg"] {
+  --avatar-size: var(--sense-size-lg);
+  font: var(--sense-type-subtitle);
+}
+
+.avatar[data-size="xl"] {
+  --avatar-size: var(--sense-size-xl);
+  font: var(--sense-type-title);
+}
+
+.image {
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-size-full);
+  object-fit: cover;
+}

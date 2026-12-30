@@ -22,3 +22,4 @@ export { Progress, type ProgressProps } from './components/progress.tsx';
 export { Separator, type SeparatorProps } from './components/separator.tsx';
 export { Toggle, type ToggleProps } from './components/toggle.tsx';
 export { ToggleGroup, type ToggleGroupProps, type ToggleGroupItem } from './components/toggle-group.tsx';
+export { Avatar, type AvatarProps, type AvatarSize } from './components/avatar.tsx';
