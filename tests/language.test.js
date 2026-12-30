@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { globSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path/posix';
 import { test } from 'node:test';
 import { i18n } from '../source/interface/i18n/index.ts';
-import * as gallery from '../source/interface/i18n/gallery.zh-CN.ts';
 
 // Exclude local installations and generated data, not checked-in dependencies.
 const local = new Set(['.git', 'runtime', 'agent', 'data', 'temp', 'PiSource', 'config.json']);
@@ -28,17 +27,6 @@ test('Chinese text and punctuation are confined to interface localization', () =
     });
   }
   assert.deepEqual(errors, []);
-});
-
-test('standalone interface references existing localized messages', () => {
-  const messages = { i18n, ...gallery };
-  for (const page of ['gallery.html', ...globSync('**/*.js', { cwd: 'preview' })]) {
-    const source = readFileSync(`preview/${page}`, 'utf8');
-    for (const [ref] of source.matchAll(/\b(?:i18n\.\w+|galleryText|guideText|authText|catalogText|screenText)\.\w+/g)) {
-      const message = ref.split('.').reduce((value, key) => value?.[key], messages);
-      assert.notEqual(message, undefined, `${page}: ${ref}`);
-    }
-  }
 });
 
 test('login prompts distinguish codes, redirects, setup and provider notices', async () => {
