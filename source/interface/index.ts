@@ -152,24 +152,6 @@ const phone = !desktopSafari && (compact.matches ||
   (matchMedia('(width < 61.25em)').matches && /Mobi|iPhone/i.test(ua)));
 root.toggleAttribute('data-mobile', phone);
 root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-function fitViewport() {
-  const viewport = window.visualViewport;
-  if (!viewport || viewport.scale !== 1) return;
-  const style = document.documentElement.style;
-  style.setProperty('--viewport-height', `${viewport.height}px`);
-  style.setProperty('--viewport-top', `${viewport.offsetTop}px`);
-}
-if (phone) {
-  window.visualViewport?.addEventListener('resize', fitViewport);
-  window.visualViewport?.addEventListener('scroll', fitViewport);
-  fitViewport();
-  const sheet = document.getElementById('mobileStyles');
-  if (sheet instanceof HTMLLinkElement) await new Promise((resolve, reject) => {
-    sheet.onload = () => resolve(undefined);
-    sheet.onerror = reject;
-    sheet.disabled = false;
-  });
-}
 const app = document.getElementById('app')!;
 const { showAccess, showRetry } = await import('./access.ts');
 const shield = document.createElement('div');
@@ -211,7 +193,6 @@ export function showReconnect() {
 export function hideShield() {
   shield.remove();
   root.removeAttribute('data-verifying');
-  if (phone) fitViewport();
 }
 export async function mount(state: ViewState, actions: Actions, ready: () => void): Promise<View> {
   const layout = phone ? await import('./mobile/mobile.ts') : await import('./desktop/desktop.ts');

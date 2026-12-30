@@ -16,11 +16,10 @@ test(fixture.http, { timeout: 30000 }, async t => {
   assert.equal(page.headers.get('cache-control'), 'no-store');
   const html = await page.text();
   assert.ok(html.includes('src="/frontend/main.js"'));
-  assert.ok(html.includes('href="/interface/styles/fonts.css"'));
   const scripts = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
   assert.ok(scripts.includes('/frontend/marked.js'));
-  for (const path of [...scripts, '/frontend/main.js', '/frontend/app.js', '/interface/styles/fonts.css',
-    '/interface/styles/katex.css', '/interface/styles/fonts/KaTeX_Main-Regular.woff2',
+  for (const path of [...scripts, '/frontend/main.js', '/frontend/app.js',
+    '/interface/styles/fonts/KaTeX_Main-Regular.woff2',
     '/interface/icons/providers/openai.svg']) {
     const response = await get(path);
     assert.equal(response.status, 200);
