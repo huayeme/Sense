@@ -345,12 +345,21 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
       window.notifyLogin({ type: 'notice', text: 'Requests on the Google AI Ultra plan follow ...' });
       window.notifyLogin({ type: 'prompt', label: 'Paste the code Anthropic shows after you sign in:', hint: 'code#state', secret: true });
     }, login: (_, __, signal, notify) => {
+      if (window.notifyLogin) {
+        window.previousNotice = window.notifyLogin;
+        window.notifyLogin = notify;
+        notify({ type: 'notice', url: 'https://example.org/verify', code: 'DEVICE-2' });
+        return new Promise((_, reject) => { window.interruptLogin = reject; });
+      }
       window.notifyLogin = notify;
       notify({ type: 'prompt', id: 'method', label: i18n.login.chooseMethod, choices: [
         { id: 'copy_code', label: 'Copy code login (headless)' },
         { id: 'browser', label: 'Browser login (default)' },
       ] });
-      return new Promise(resolve => signal.addEventListener('abort', resolve));
+      return new Promise((resolve, reject) => {
+        window.interruptLogin = reject;
+        signal.addEventListener('abort', resolve);
+      });
     } }, modal, { id: 'example', name: 'Example' }, 'oauth');
     const body = document.querySelector('.ui-modal-subpage-body');
     body.append(ui.createSearchInput({ value: 'example' }).root);
@@ -371,5 +380,24 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   await choices.first().click();
   assert.deepEqual(await page.evaluate(() => window.loginAnswer), ['method', 'copy_code']);
   assert.ok(await page.getByText(i18n.login.googleDisclosure).isVisible());
-  assert.ok(await page.getByPlaceholder(i18n.login.pasteCode).isVisible());
+  const code = page.getByPlaceholder(i18n.login.pasteCode);
+  await code.fill('temporary');
+  await page.evaluate(() => window.notifyLogin({ type: 'notice', url: 'https://example.org/verify', code: 'DEVICE-1' }));
+  const retry = page.locator('.ui-modal-subpage .ui-retry');
+  for (const device of ['DEVICE-1', 'DEVICE-2']) {
+    assert.ok(await page.getByText(device).isVisible());
+    assert.ok(await page.getByText(i18n.login.verify, { exact: true }).isVisible());
+    assert.ok(await page.getByText(i18n.login.copy, { exact: true }).isVisible());
+    await page.evaluate(() => window.interruptLogin());
+    await retry.waitFor({ state: 'visible' });
+    for (const text of [device, i18n.login.verify, i18n.login.copy, i18n.login.googleDisclosure]) {
+      assert.equal(await page.getByText(text, { exact: true }).count(), 0);
+    }
+    if (device === 'DEVICE-1') {
+      assert.equal(await code.inputValue(), '');
+      await retry.click();
+      await page.evaluate(() => window.previousNotice({ type: 'notice', code: 'EXPIRED' }));
+      assert.equal(await page.getByText('EXPIRED').count(), 0);
+    }
+  }
 });

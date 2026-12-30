@@ -63,10 +63,10 @@
   --danger: var(--danger-solid);
   --danger-hover: var(--danger-solid-hover);
   --danger-fg: #b53829;
-  --danger-soft: rgba(194, 50, 62, .10);
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, transparent);
 
   --success: #287052;
-  --success-soft: rgba(25, 113, 74, .10);
+  --success-soft: color-mix(in srgb, var(--success) 10%, transparent);
 
   --switch-track: #818181;
   --switch-on: var(--accent);

@@ -74,35 +74,40 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     });
   }
 
-  function notice(event: Extract<LoginEvent, {type: 'notice'}>) {
+  function notice(event: Extract<LoginEvent, {type: 'notice'}>, attempt: AbortSignal) {
     const copy = loginNotice(event);
     if (!ctx && !event.url && !event.code && !copy.note) return;
     showPage();
     if (retrying) {
       clearError();
       resetAction();
+      done.hidden = true;
       if (prompt) prompt.hidden = true;
     }
     if (copy.status) {
       status.hidden = false;
       status.textContent = copy.status;
     } else if (event.code) status.hidden = true;
-    if (copy.note) section.append(el('p', 't-caption', copy.note));
+    // Notices belong to one attempt, while the form survives retries.
+    function appendNotice(node: HTMLElement) {
+      section.append(node);
+      attempt.addEventListener('abort', () => node.remove(), { once: true });
+    }
+    if (copy.note) appendNotice(el('p', 't-caption', copy.note));
     if (event.url && URL.canParse(event.url) && new URL(event.url).protocol === 'https:') {
       const open = createButton(copy.link ?? text.open, {
         icon: 'externalLink', onClick: () => window.open(event.url, '_blank', 'noopener,noreferrer'),
       });
-      section.append(open);
+      appendNotice(open);
     }
     if (event.code) {
       const code = event.code;
       const copyCode = createCopyButton(() => code, { label: text.copy, textButton: true });
-      section.append(createSettingRow(text.deviceCode, copyCode, { description: event.code }));
+      appendNotice(createSettingRow(text.deviceCode, copyCode, { description: event.code }));
     }
   }
 
-  async function fail(message: string) {
-    if (signal.aborted) return;
+  function fail(message: string) {
     if (ctx) {
       interrupted = true;
       retrying = false;
@@ -127,7 +132,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
     else showToast(message, 'error');
   }
 
-  function ask(step: Extract<LoginEvent, {type: 'prompt'}>) {
+  function ask(step: Extract<LoginEvent, {type: 'prompt'}>, attempt: AbortSignal, interrupt: (message: string) => void) {
     async function submit(value: string) {
       if (!oauth && !step.secret) remembered.set(step.label, value);
       if (prompt) prompt.hidden = true;
@@ -136,8 +141,8 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
         status.hidden = false;
         status.textContent = text.waiting;
       }
-      try { await answer(step.id, value, signal); }
-      catch { await fail(text.submitFailed); }
+      try { await answer(step.id, value, attempt); }
+      catch { interrupt(text.submitFailed); }
     }
     if (!oauth && step.secret && key) {
       void submit(key);
@@ -204,17 +209,24 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       done.setLabel(oauth ? text.done : text.continue);
       done.setLoading(true);
     }
-    login(provider.id, method, signal, event => {
-      if (signal.aborted) return;
-      if (event.type === 'notice') notice(event);
-      if (event.type === 'prompt') ask(event);
+    const request = new AbortController();
+    const attempt = AbortSignal.any([signal, request.signal]);
+    function interrupt(message: string) {
+      if (attempt.aborted) return;
+      request.abort();
+      fail(message);
+    }
+    login(provider.id, method, attempt, event => {
+      if (attempt.aborted) return;
+      if (event.type === 'notice') notice(event, attempt);
+      if (event.type === 'prompt') ask(event, attempt, interrupt);
     }).then(async () => {
-      if (signal.aborted) return;
+      if (attempt.aborted) return;
       retrying = false;
       finish?.();
       if (ctx && !await ctx.back()) return;
       await onSuccess();
-    }, () => fail(oauth ? text.failed : entry ? i18n.providers.connectFailed : text.credentialsFailed)).finally(onFinish);
+    }, () => interrupt(oauth ? text.failed : entry ? i18n.providers.connectFailed : text.credentialsFailed)).finally(onFinish);
   }
   runAttempt();
   return controller;
