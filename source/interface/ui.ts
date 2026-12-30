@@ -28,3 +28,8 @@ export { Spinner, type SpinnerProps, type SpinnerSize } from './components/spinn
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from './components/skeleton.tsx';
 export { Meter, type MeterProps } from './components/meter.tsx';
 export { Link, type LinkProps } from './components/link.tsx';
+export { ProviderIcon, type ProviderIconProps } from './components/provider-icon.tsx';
+export { Kbd, type KbdProps } from './components/kbd.tsx';
+export { FileInput, type FileInputProps } from './components/file-input.tsx';
+export { PasswordField, type PasswordFieldProps } from './components/password-field.tsx';
+export { SearchField, type SearchFieldProps } from './components/search-field.tsx';

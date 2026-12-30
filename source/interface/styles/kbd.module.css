@@ -1,0 +1,16 @@
+.key {
+  display: inline-block;
+  box-sizing: border-box;
+  min-inline-size: var(--sense-size-xs);
+  padding: var(--sense-space-xxs) var(--sense-space-sm-nudge);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-default);
+  border-block-end-width: var(--sense-border-width-strong);
+  border-radius: var(--sense-radius-sm);
+  background-color: var(--sense-surface-muted);
+  color: var(--sense-text-secondary);
+  font: var(--sense-type-secondary);
+  font-family: var(--sense-font-mono);
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: middle;
+}

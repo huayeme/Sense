@@ -26,3 +26,12 @@
 .icon[data-tone="muted"] { color: var(--sense-icon-muted); }
 .icon[data-tone="disabled"] { color: var(--sense-icon-disabled); }
 .icon[data-tone="inherit"] { color: inherit; }
+
+.provider {
+  composes: icon;
+  object-fit: contain;
+}
+
+[data-sense-theme="dark"] .provider[data-monochrome] {
+  filter: invert(var(--sense-opacity-full));
+}

@@ -103,3 +103,48 @@
     border-color: var(--sense-border-color-default);
   }
 }
+
+.withAction {
+  composes: input;
+  padding-inline-end: var(--sense-target-min);
+}
+
+.withAction::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.action {
+  position: absolute;
+  inset-inline-end: var(--sense-zero);
+  display: flex;
+}
+
+.action > button:focus-visible {
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+  box-shadow: var(--sense-shadow-none);
+}
+
+.file {
+  composes: input;
+  padding: var(--sense-space-none);
+  text-overflow: ellipsis;
+}
+
+.file::file-selector-button {
+  min-block-size: calc(var(--sense-target-min) - var(--sense-border-width-thin) - var(--sense-border-width-thin));
+  padding-inline: var(--sense-space-md);
+  margin-inline-end: var(--sense-space-sm);
+  border: none;
+  border-radius: var(--sense-radius-md);
+  font: var(--sense-type-label);
+  color: inherit;
+  background-color: var(--sense-surface-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .file:enabled::file-selector-button:hover { background-color: var(--sense-surface-hover); }
+}
+
+.file:enabled::file-selector-button:active { background-color: var(--sense-surface-pressed); }
+.file:disabled::file-selector-button { cursor: not-allowed; }
