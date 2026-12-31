@@ -11,6 +11,18 @@
   outline: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
 }
 
+.card {
+  composes: raised;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sense-space-lg);
+  min-inline-size: var(--sense-zero);
+  padding: var(--sense-space-lg);
+  border-radius: var(--sense-radius-panel);
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
 .floating {
   composes: raised;
   border-radius: var(--sense-radius-panel);
@@ -62,6 +74,25 @@
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: var(--sense-radius-dialog);
+}
+
+.panel {
+  composes: dialog;
+  overflow: hidden;
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
+.panel .title {
+  min-block-size: var(--sense-height-sm);
+  align-content: center;
+}
+
+[data-platform="mobile"] .panel {
+  inset: auto var(--sense-zero) var(--sense-zero);
+  inline-size: min(var(--sense-size-full), var(--sense-width-xl));
+  max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top));
+  padding: var(--sense-grid-margin) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
+  border-radius: var(--sense-radius-dialog) var(--sense-radius-dialog) var(--sense-radius-none) var(--sense-radius-none);
 }
 
 .drawer {

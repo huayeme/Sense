@@ -1,0 +1,103 @@
+.layout {
+  min-inline-size: var(--sense-zero);
+  max-inline-size: var(--sense-size-full);
+}
+
+.layout[data-gap="xs"] { gap: var(--sense-space-xs); }
+.layout[data-gap="sm"] { gap: var(--sense-space-sm); }
+.layout[data-gap="md"] { gap: var(--sense-space-md); }
+.layout[data-gap="lg"] { gap: var(--sense-space-lg); }
+.layout[data-gap="section"] { gap: var(--sense-grid-gutter); }
+.layout[data-align="start"] { align-items: start; }
+.layout[data-align="center"] { align-items: center; }
+.layout[data-align="end"] { align-items: end; }
+.layout[data-align="stretch"] { align-items: stretch; }
+
+.stack {
+  composes: layout;
+  display: flex;
+  flex-direction: column;
+}
+
+.stack[data-grow] { flex: var(--sense-flex-fluid) var(--sense-flex-fluid) var(--sense-width-xs); }
+
+.row {
+  composes: layout;
+  display: flex;
+}
+
+.row[data-wrap] { flex-wrap: wrap; }
+.row[data-justify="center"] { justify-content: center; }
+.row[data-justify="end"] { justify-content: end; }
+.row[data-justify="between"] { justify-content: space-between; }
+
+.container {
+  container-type: inline-size;
+  min-inline-size: var(--sense-zero);
+}
+
+/* Inline-size containment removes the intrinsic width of the grid. */
+.row > .container { flex: var(--sense-flex-fluid) var(--sense-flex-fluid) var(--sense-space-none); }
+.stack > .container { align-self: stretch; }
+
+.grid {
+  composes: layout;
+  display: grid;
+  grid-template-columns: var(--sense-grid-single);
+}
+
+.grid[data-columns="balanced"] {
+  grid-template-columns: var(--sense-height-sm) var(--sense-track-fluid) var(--sense-height-sm);
+  text-align: center;
+}
+
+.grid[data-columns="2"] { grid-template-columns: var(--sense-grid-pair); }
+.grid[data-columns="3"] { grid-template-columns: var(--sense-grid-triple); }
+.grid[data-columns="4"] { grid-template-columns: repeat(4, var(--sense-track-fluid)); }
+
+@container (width <= 340px) {
+  .grid[data-columns="4"] { grid-template-columns: var(--sense-grid-pair); }
+}
+
+@container (width >= 640px) {
+  .grid[data-columns="cards"] { grid-template-columns: var(--sense-grid-pair); }
+}
+
+@container (width >= 976px) {
+  .grid[data-columns="cards"] { grid-template-columns: var(--sense-grid-triple); }
+}
+
+.grid[data-columns="split"] { grid-template-columns: var(--sense-size-third) var(--sense-track-fluid); }
+
+@container (width < 560px) {
+  .grid[data-columns="split"] { grid-template-columns: var(--sense-grid-single); }
+}
+
+.field {
+  composes: layout;
+  display: grid;
+  grid-template-columns: minmax(var(--sense-zero), max-content) var(--sense-track-fluid);
+  column-gap: var(--sense-space-lg);
+  --row-height: var(--sense-height-sm);
+}
+
+.field[data-size="choice"] { --row-height: var(--sense-target-min); }
+
+.fieldLabel, .fieldValue {
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--row-height);
+  align-content: center;
+}
+
+/* A validation message may extend the value, not the label's baseline. */
+.fieldLabel { align-self: start; }
+.fieldValue {
+  justify-self: end;
+  inline-size: var(--sense-size-full);
+  max-inline-size: var(--sense-width-md);
+  text-align: end;
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
+.field[data-size="number"] .fieldValue { max-inline-size: var(--sense-width-xs); }
+.field[data-size="choice"] .fieldValue { max-inline-size: none; }

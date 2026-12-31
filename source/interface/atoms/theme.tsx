@@ -15,7 +15,12 @@ interface PortalSettings {
   delay?: number;
 }
 
+const PlatformContext = createContext<ThemeProviderProps['platform']>('desktop');
 const PortalContext = createContext<PortalSettings | null>(null);
+
+export function usePlatform() {
+  return useContext(PlatformContext);
+}
 
 export function ThemeProvider({ theme, platform, children }: ThemeProviderProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -32,11 +37,13 @@ export function ThemeProvider({ theme, platform, children }: ThemeProviderProps)
   }, [theme, platform]);
   return (
     <div data-sense-theme={theme} data-platform={platform}>
-      <PortalContext value={portal}>
-        <Tooltip.Provider delay={portal.delay}>
-          <div className={styles.content}>{children}</div>
-        </Tooltip.Provider>
-      </PortalContext>
+      <PlatformContext value={platform}>
+        <PortalContext value={portal}>
+          <Tooltip.Provider delay={portal.delay}>
+            <div className={styles.content}>{children}</div>
+          </Tooltip.Provider>
+        </PortalContext>
+      </PlatformContext>
       <div ref={container} />
     </div>
   );

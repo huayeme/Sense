@@ -63,6 +63,26 @@
   inset-inline-start: calc(var(--sense-space-xxs) + var(--sense-size-lg) - var(--sense-size-sm));
 }
 
+[data-platform="mobile"] .label:has(> .track) {
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-zero);
+  inline-size: fit-content;
+  block-size: fit-content;
+}
+
+[data-platform="mobile"] .track {
+  inline-size: var(--sense-size-md);
+  block-size: var(--sense-size-xs);
+}
+
+[data-platform="mobile"] .thumb {
+  inline-size: calc(var(--sense-size-xs) - var(--sense-space-xxs) - var(--sense-space-xxs));
+}
+
+[data-platform="mobile"] .thumb[data-checked] {
+  inset-inline-start: calc(var(--sense-space-xxs) + var(--sense-size-md) - var(--sense-size-xs));
+}
+
 .checkbox:is([data-checked], [data-indeterminate]),
 .track[data-checked] {
   border-color: var(--sense-accent);

@@ -1,0 +1,40 @@
+import { Button as BaseButton } from '@base-ui/react/button';
+import type { ReactNode, Ref } from 'react';
+import { Stack } from '../atoms/layout.tsx';
+import { OptionRow, SubmenuArrow } from '../atoms/option.tsx';
+import { Text } from '../atoms/text.tsx';
+
+export interface DirectoryRowProps {
+  title: ReactNode;
+  detail?: ReactNode;
+  leading?: ReactNode;
+  meta?: string;
+  trailing?: ReactNode;
+  current?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  ref?: Ref<HTMLElement>;
+}
+
+export function DirectoryRow({
+  title, detail, leading, meta, trailing = <SubmenuArrow />, current, disabled, onClick, ref,
+}: DirectoryRowProps) {
+  return (
+    <BaseButton
+      nativeButton={false}
+      render={<OptionRow action />}
+      aria-current={current ? 'page' : undefined}
+      disabled={disabled}
+      onClick={onClick}
+      ref={ref}
+    >
+      {leading}
+      <Stack grow gap="xs">
+        <Text>{title}</Text>
+        {detail && <Text variant="secondary">{detail}</Text>}
+      </Stack>
+      {meta && <Text variant="caption">{meta}</Text>}
+      {trailing}
+    </BaseButton>
+  );
+}

@@ -80,6 +80,11 @@
   transition: border-color var(--sense-duration-fast) var(--sense-ease-standard);
 }
 
+.input[data-align="end"] {
+  text-align: end;
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
 .input::placeholder {
   color: var(--sense-text-placeholder);
   opacity: var(--sense-opacity-full);
@@ -127,6 +132,7 @@
 }
 
 .error {
+  text-align: start;
   display: flex;
   align-items: flex-start;
   gap: var(--sense-space-xs);

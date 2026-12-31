@@ -1,0 +1,56 @@
+import { Button } from '../atoms/button.tsx';
+import { Checkbox } from '../atoms/checkbox.tsx';
+import { Row } from '../atoms/layout.tsx';
+import { Status } from '../atoms/status.tsx';
+
+export interface BatchAction {
+  id: string;
+  label: string;
+  onClick: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
+}
+
+export interface BatchActionBarProps {
+  visibleCount: number;
+  selectedCount: number;
+  visibleSelectedCount?: number;
+  selectAllLabel: string;
+  selectionLabel: (selected: number, hidden: number) => string;
+  onSelectAll: (checked: boolean) => void;
+  actions: readonly BatchAction[];
+}
+
+export function BatchActionBar({
+  visibleCount, selectedCount, visibleSelectedCount = selectedCount, selectAllLabel, selectionLabel, onSelectAll, actions,
+}: BatchActionBarProps) {
+  const busy = actions.some(action => action.loading);
+  return (
+    <Row justify="between" wrap>
+      <Row wrap>
+        <Checkbox
+          label={selectAllLabel}
+          checked={visibleCount > 0 && visibleSelectedCount === visibleCount}
+          indeterminate={visibleSelectedCount > 0 && visibleSelectedCount < visibleCount}
+          disabled={busy || !visibleCount}
+          onCheckedChange={onSelectAll}
+        />
+        <Status>{selectionLabel(selectedCount, selectedCount - visibleSelectedCount)}</Status>
+      </Row>
+      <Row wrap>
+        {actions.map(action => (
+          <Button
+            key={action.id}
+            variant={action.destructive ? 'destructive' : 'secondary'}
+            disabled={!selectedCount || busy || action.disabled}
+            loading={action.loading}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </Button>
+        ))}
+      </Row>
+    </Row>
+  );
+}

@@ -18,7 +18,9 @@
   display: grid;
   align-items: center;
   gap: var(--sense-space-sm);
-  padding-inline: var(--sense-space-md);
+  min-block-size: var(--sense-height-sm);
+  padding: calc(var(--sense-space-xs) - var(--sense-border-width-thin)) var(--sense-space-md);
+  border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
   font: var(--sense-type-body);
   text-align: start;
   overflow-wrap: anywhere;
@@ -27,19 +29,14 @@
 
 .item {
   grid-template-columns: var(--sense-track-fluid) var(--sense-icon-size-sm);
-  min-block-size: var(--sense-target-min);
-  padding-block: var(--sense-space-sm);
 }
 
 .trigger {
-  min-block-size: var(--sense-height-sm);
-  padding-block: calc(var(--sense-space-xs) - var(--sense-border-width-thin));
   grid-template-columns: var(--sense-grid-single);
   inline-size: var(--sense-size-full);
   appearance: none;
   margin: var(--sense-space-none);
   min-inline-size: var(--sense-zero);
-  border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
   border-radius: var(--sense-radius-control);
   background-color: var(--sense-surface-muted);
   color: var(--sense-text-default);
@@ -158,3 +155,10 @@
   color: var(--sense-text-disabled);
   cursor: not-allowed;
 }
+
+@media (hover: hover) {
+  .action[role="button"]:not([data-disabled]):hover { background: var(--sense-surface-hover); }
+}
+
+.action[role="button"]:not([data-disabled]):active { background: var(--sense-surface-pressed); }
+.action[role="button"][aria-current="page"] { background: var(--sense-surface-selected); }

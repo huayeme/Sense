@@ -9,6 +9,7 @@ export type { ButtonVariant };
 export type ButtonProps = {
   variant?: ButtonVariant;
   type?: 'button' | 'submit' | 'reset';
+  form?: string;
   disabled?: boolean;
   loading?: boolean;
   onClick?: MouseEventHandler<HTMLButtonElement>;
@@ -32,7 +33,7 @@ export function triggerElement(trigger: ButtonTrigger, mode: 'button' | 'tooltip
 }
 
 function buttonElement({
-  children, icon, variant = 'secondary', type = 'button', disabled = false,
+  children, icon, variant = 'secondary', type = 'button', form, disabled = false,
   loading = false, onClick, ref, 'aria-label': label, 'aria-describedby': description,
 }: ButtonProps, tooltip = false) {
   const iconOnly = !children?.trim();
@@ -43,6 +44,7 @@ function buttonElement({
       {...buttonAttributes(variant, iconOnly, loading)}
       ref={ref}
       type={type}
+      form={form}
       onClick={onClick}
       disabled={disabled || loading}
       focusableWhenDisabled={loading || (tooltip && disabled)}

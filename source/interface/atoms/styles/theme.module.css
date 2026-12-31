@@ -1,3 +1,7 @@
+[data-sense-theme] {
+  -webkit-tap-highlight-color: var(--sense-surface-clear);
+}
+
 .content {
   isolation: isolate;
 }
