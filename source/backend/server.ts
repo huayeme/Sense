@@ -22,7 +22,7 @@ type Config = Awaited<ReturnType<typeof loadConfig>>;
 export type ChatEvent = Activity | {type: 'chat'; id: string} | {type: 'delta'; text: string}
   | ({type: 'end'; status: Awaited<ReturnType<Chat['send']>>} & Pick<Chat, 'model' | 'thinking'> & HistoryPage);
 
-const statusCodes: Record<string, number> = { INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SKILL_UNAVAILABLE: 422, SKILL_CHANGED: 409, SKILL_SETTINGS: 503, SKILL_CONFLICT: 409, SKILL_INTERRUPTED: 409, SEND_FAILED: 502 };
+const statusCodes: Record<string, number> = { INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SEND_FAILED: 502 };
 
 function authority(address: string, port: number) {
   const host = address.includes(':') ? `[${address}]` : address;

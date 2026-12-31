@@ -6,6 +6,15 @@ const { sdk } = await agentRuntime();
 const attachmentEntry = 'sense.attachments';
 const skillEntry = 'sense.skill';
 
+// Sense puts the quote first. Pi expects the command first, then a space and its arguments.
+export function skillInput(text: string) {
+  const match = /^(?:(> [^\r\n]+)\r?\n\r?\n)?(\/skill:[^\s]+)(?:\s+([\s\S]*))?$/.exec(text);
+  if (!match) return;
+  const [, quote, command, args] = match;
+  const request = [quote, args?.trim()].filter(Boolean).join('\n\n');
+  return request ? `${command} ${request}` : command;
+}
+
 // Keep a single adjacent entry: pagination and branching move it with the user message.
 export type OriginalInput = { text: string; attachments?: Attachment[] };
 export function inputEntry(input: OriginalInput) {

@@ -3,12 +3,10 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import * as engine from './pi.ts';
 import { InvalidProviderConfig } from './provider-config.ts';
-import type { SkillCatalog, SkillDetail } from './skill-catalog.ts';
-import { SkillError } from './skill-sources.ts';
-import * as skills from './skill-runtime.ts';
-import { setSkillEnabled as changeSkill } from './skill-config.ts';
+import type { LoadedSkills, SkillCatalog, SkillDetail } from './skill-config.ts';
+import * as skills from './skill-config.ts';
 
-export type { SkillCatalog, SkillDetail, SkillInfo } from './skill-catalog.ts';
+export type { LoadedSkills, SkillCatalog, SkillDetail, SkillInfo } from './skill-config.ts';
 
 export interface ChatSummary {
   id: string;
@@ -41,9 +39,9 @@ export interface Chat {
   readonly id: string;
   readonly busy: boolean;
   readonly thinking: Thinking;
-  skills(): Promise<SkillCatalog>;
-  skill(id: string): Promise<SkillDetail>;
-  refreshSkills(): Promise<SkillCatalog>;
+  skills(): Promise<LoadedSkills>;
+  skill(path: string): Promise<SkillDetail>;
+  refreshSkills(): Promise<LoadedSkills>;
   rename(title: string): Promise<void>;
   branch(turn: string, title: string): Promise<Chat>;
   readonly model: ModelRef | null;
@@ -56,7 +54,6 @@ export interface Chat {
 
 export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NO_MODEL' | 'MODEL_UNAVAILABLE' | 'PROVIDER_AUTH'
-  | 'SKILL_UNAVAILABLE' | 'SKILL_CHANGED' | 'SKILL_SETTINGS' | 'SKILL_CONFLICT' | 'SKILL_INTERRUPTED'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
 export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills';
@@ -109,7 +106,6 @@ async function invoke<T>(operation: ChatOperation, action: () => Promise<T> | T)
   try { return await action(); }
   catch (error) {
     if (error instanceof ChatError) throw error;
-    if (error instanceof SkillError) throw new ChatError(error.code, operation);
     if (error instanceof engine.InvalidThinkingLevel) throw new ChatError('INVALID_INPUT', operation);
     if (error instanceof engine.ProviderAuthError) throw new ChatError('PROVIDER_AUTH', operation);
     if (error instanceof engine.ModelUnavailable) throw new ChatError('MODEL_UNAVAILABLE', operation);
@@ -182,17 +178,19 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     history,
     async skills() {
       check('skills');
-      return invoke('skills', () => instance.skills());
+      return instance.skills();
     },
-    async skill(id) {
+    async skill(path) {
       check('skills');
-      if (!validSkillKey(id)) throw new ChatError('INVALID_INPUT', 'skills');
-      return invoke('skills', () => instance.skill(id));
+      if (typeof path !== 'string' || !isAbsolute(path)) throw new ChatError('INVALID_INPUT', 'skills');
+      const detail = await invoke('skills', () => skills.skillDetail(instance.skills(), path));
+      if (!detail) throw new ChatError('NOT_FOUND', 'skills');
+      return detail;
     },
     async refreshSkills() {
       check('skills');
       if (instance.busy) throw new ChatError('BUSY', 'skills');
-      return invoke('skills', () => instance.skills(true));
+      return invoke('skills', () => instance.refreshSkills());
     },
     async branch(turn, title) {
       check('create');
@@ -266,30 +264,15 @@ export async function checkModel(model?: ModelRef | null) {
 
 export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
-  return invoke('skills', () => skills.getSkillCatalog(cwd));
+  return invoke('skills', () => skills.getSkillCatalog(cwd, engine.settingsFor(cwd)));
 }
 
-export async function refreshSkills(path: string): Promise<SkillCatalog> {
+export async function setSkillEnabled(path: string, file: string, enabled: boolean): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
-  return invoke('skills', () => skills.getSkillCatalog(cwd, true));
-}
-
-function validSkillKey(value: unknown) {
-  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-}
-
-export async function getSkill(path: string, id: string): Promise<SkillDetail> {
-  const cwd = await directory(path, 'skills');
-  if (!validSkillKey(id)) throw new ChatError('INVALID_INPUT', 'skills');
-  return invoke('skills', () => skills.getSkill(cwd, id));
-}
-
-export async function setSkillEnabled(path: string, id: string, enabled: boolean, version?: string): Promise<SkillCatalog> {
-  const cwd = await directory(path, 'skills');
-  if (!validSkillKey(id) || typeof enabled !== 'boolean' || (version !== undefined && !validSkillKey(version))) {
-    throw new ChatError('INVALID_INPUT', 'skills');
-  }
-  return invoke('skills', () => changeSkill(cwd, id, enabled, version));
+  if (typeof file !== 'string' || !isAbsolute(file) || typeof enabled !== 'boolean') throw new ChatError('INVALID_INPUT', 'skills');
+  const catalog = await invoke('skills', () => skills.setSkillEnabled(cwd, engine.settingsFor(cwd), file, enabled));
+  if (!catalog) throw new ChatError('NOT_FOUND', 'skills');
+  return catalog;
 }
 
 export async function getCatalog(path: string): Promise<Catalog> {

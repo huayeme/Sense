@@ -1,12 +1,9 @@
-import type { BeforeAgentStartEvent, ContextEvent, ExtensionContext, InputEvent, AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
+import type { BeforeAgentStartEvent, ContextEvent, ExtensionContext, AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
 import { previewBranch } from './branch.ts';
 import { historyPage } from './history-page.ts';
-import { sessionSkills } from './skill-session.ts';
-import { skillRuntime, SkillLoader } from './skill-runtime.ts';
-import { useResolvedResources } from './skill-sources.ts';
-import { readSkills } from './skill-config.ts';
-import { inputEntry, originalInput, originalText, type OriginalInput } from './skill-message.ts';
+import { loadedSkills, localSkills } from './skill-config.ts';
+import { inputEntry, originalInput, originalText, skillInput, type OriginalInput } from './skill-message.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
 import { open as openFile, stat } from 'node:fs/promises';
@@ -29,7 +26,7 @@ function writeCatalog<T>(action: (runtime: Runtime) => Promise<T>) {
   return update;
 }
 
-function settingsFor(cwd: string) {
+export function settingsFor(cwd: string) {
   return SettingsManager.create(cwd, agentDir, { projectTrusted: false });
 }
 
@@ -144,11 +141,8 @@ export class ProviderAuthError extends Error {}
 export class ModelUnavailable extends Error {}
 
 async function connect(cwd: string, manager: Manager, branch?: NonNullable<ReturnType<typeof previewBranch>>) {
-  const resources = await readSkills(cwd).catch(() => undefined);
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
-  const skills = skillRuntime();
-  function input(event: InputEvent) { return skills.input(event.text); }
   function context(event: ContextEvent, ctx: ExtensionContext) {
     if (ctx.model?.input.includes('image')) return;
     for (const message of event.messages) {
@@ -159,36 +153,41 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
   }
   function beforeStart(event: BeforeAgentStartEvent) {
     if (!instructions) return;
-    if (event.messageType === 'user') skills.beforeStart(event.prompt);
     const { systemPromptOptions } = event;
-    systemPromptOptions.skills = resourceLoader.getSkills().skills;
     if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
     const extra = [instructions.project, instructions.session].filter(Boolean);
     if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
   }
-  const resourceLoader = new SkillLoader({
-    cwd, agentDir, settingsManager: sdk.SettingsManager.inMemory({}, { projectTrusted: false }),
-    noSkills: true, noContextFiles: true, systemPrompt: '', appendSystemPrompt: [],
+  const resourceLoader = new sdk.DefaultResourceLoader({
+    cwd, agentDir, settingsManager, skillsOverride: localSkills,
+    noContextFiles: true, systemPrompt: '', appendSystemPrompt: [],
     extensionFactories: [pi => {
-      pi.on('input', input);
       pi.on('context', context);
       pi.on('before_agent_start', beforeStart);
     }],
   });
-  useResolvedResources(resourceLoader, resources?.paths);
   await resourceLoader.reload();
   settingsManager.applyOverrides({ images: { autoResize: false } });
   let revision = catalogRevision;
   const { session } = await createAgentSession({ cwd, agentDir, sessionManager: manager, settingsManager, resourceLoader });
-  const scope = await sessionSkills(cwd, session);
+  await session.bindExtensions({});
   const saved = manager.getBranch().findLast(entry => entry.type === 'custom' && entry.customType === thinkingEntry);
   let thinking: Thinking = saved?.type === 'custom' ? (saved.data as Thinking) ?? 'auto' : 'auto';
-  let run: 'sending' | 'stopping' | null = null;
+  let run: 'sending' | 'stopping' | 'reloading' | null = null;
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
-    skills: scope.catalog,
-    skill: scope.skill,
+    skills: () => loadedSkills(resourceLoader.getSkills()),
+    async refreshSkills() {
+      run = 'reloading';
+      try {
+        await session.reload();
+        return loadedSkills(resourceLoader.getSkills());
+      } finally {
+        settingsManager.applyOverrides({ images: { autoResize: false } });
+        run = null;
+      }
+    },
     async branch(turn: string, title: string) {
       const preview = previewBranch(manager, turn, title);
       return preview ? connect(cwd, preview.manager, preview) : null;
@@ -209,7 +208,6 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
       const prompt = session.agent.prompt;
       let earlyAbort: Promise<boolean> | undefined;
       try {
-        const prepared = await skills.prepare(session, resourceLoader, scope, text);
         const refresh = revision !== catalogRevision;
         if (refresh) {
           const next = catalogRevision;
@@ -233,14 +231,14 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
         const defaultLevel = model && settingsManager.getModelThinkingLevel(model.provider, model.id);
         session.setThinkingLevel(selected === 'auto' ? defaultLevel ?? settingsManager.getDefaultThinkingLevel() ?? 'medium' : selected);
         const images: Awaited<ReturnType<typeof originalImage>>[] = [];
-        let receivedUser = false;
-        let metadata: OriginalInput | undefined = prepared.explicit || originalText(text) !== text ? { text } : undefined;
-        let input = prepared.input;
+        const command = skillInput(text);
+        let metadata: OriginalInput | undefined = command || originalText(text) !== text ? { text } : undefined;
+        let input = command ?? text;
         if (files.length) {
           const attachments = files.map(({ token, name, type, size }) => ({ token, name, type, size }));
           metadata = { text, attachments };
           const paths = i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'));
-          const separator = prepared.explicit && !input.includes(' ') ? ' ' : '\n\n';
+          const separator = command && !input.includes(' ') ? ' ' : '\n\n';
           input = input ? input + separator + paths : paths;
           if (session.model?.input.includes('image') && !settingsManager.getBlockImages()) {
             for (const file of files) if (file.type) images.push(await originalImage(file));
@@ -248,8 +246,6 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
         }
         unsubscribe = session.subscribe(event => {
           if (event.type === 'message_end' && event.message.role === 'user') {
-            if (prepared.explicit && !skills.acceptsMessage()) return;
-            receivedUser = true;
             if (!metadata) return;
             if (!manager.getSessionName() && !manager.getBranch().some(entry => entry.type === 'message' && entry.message.role === 'user')) {
               manager.appendSessionInfo((text.trim() || files[0].name).slice(0, 64));
@@ -271,7 +267,6 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
         let admitted = false;
         const admit = () => {
           if (admitted) return;
-          if (prepared.explicit && !skills.acceptsMessage()) skills.assertDelivered(false, false);
           if (branch) branch.admit(onAccepted);
           else onAccepted?.(() => {});
           admitted = true;
@@ -291,39 +286,30 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
         });
         await session.prompt(input, {
           images: images.length ? images : undefined,
-          expandPromptTemplates: prepared.explicit || !files.length,
+          expandPromptTemplates: !!command || !files.length,
           preflightResult(result) {
-            skills.preflight(result);
             if (result === 'started' && run === 'stopping') earlyAbort = session.abort().then(() => true, () => false);
           },
         });
         if (earlyAbort && !(await earlyAbort)) throw new Error(i18n.errors.abortFailed);
-        if (!admitted) {
-          skills.assertDelivered(receivedUser, reason !== undefined);
-          // An extension command can complete without entering the agent loop.
-          admit();
-        }
+        // An extension command can complete without entering the agent loop.
+        if (!admitted) admit();
         if (rejected) throw new ProviderAuthError();
         if (reason === 'error') throw new Error(i18n.errors.generationFailed);
         if (stopping() || reason === 'aborted') return 'stopped';
-        skills.assertDelivered(receivedUser, reason !== undefined);
         return reason === 'length' ? 'truncated' : 'done';
       } finally {
         session.agent.prompt = prompt;
         instructions = undefined;
-        skills.finish();
-        resourceLoader.active = [];
-        scope.end();
         run = null;
         unsubscribe?.();
       }
     },
     async stop() {
-      if (run) run = 'stopping';
+      if (run === 'sending') run = 'stopping';
       if (!session.isIdle) await session.abort();
     },
     close() {
-      scope.close();
       session.dispose();
       return session.modelRuntime.dispose();
     },
