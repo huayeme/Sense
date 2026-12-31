@@ -20,8 +20,7 @@ export function InlineEditor({
   label, originalValue, value, onValueChange, saveLabel, cancelLabel, onSave, onCancel, loading, error,
 }: InlineEditorProps) {
   const input = useRef<HTMLTextAreaElement>(null);
-  const draft = value.trim();
-  const disabled = !draft || draft === originalValue.trim();
+  const disabled = !value.trim() || value === originalValue;
 
   useLayoutEffect(() => {
     const field = input.current;
@@ -34,7 +33,7 @@ export function InlineEditor({
     <form
       onSubmit={event => {
         event.preventDefault();
-        if (!disabled && !loading) onSave(draft);
+        if (!disabled && !loading) onSave(value);
       }}
       onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;

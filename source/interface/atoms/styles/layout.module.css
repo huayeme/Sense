@@ -36,10 +36,19 @@
   min-inline-size: var(--sense-zero);
 }
 
+/* Inline-size containment removes the intrinsic width of the grid. */
+.row > .container { flex: var(--sense-flex-fluid) var(--sense-flex-fluid) var(--sense-space-none); }
+.stack > .container { align-self: stretch; }
+
 .grid {
   composes: layout;
   display: grid;
   grid-template-columns: var(--sense-grid-single);
+}
+
+.grid[data-columns="balanced"] {
+  grid-template-columns: var(--sense-height-sm) var(--sense-track-fluid) var(--sense-height-sm);
+  text-align: center;
 }
 
 .grid[data-columns="2"] { grid-template-columns: var(--sense-grid-pair); }

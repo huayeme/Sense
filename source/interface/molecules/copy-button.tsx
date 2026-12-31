@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../atoms/button.tsx';
 
 export interface CopyButtonProps {
@@ -15,9 +15,11 @@ export function CopyButton({
   text, copyLabel, copiedLabel, failedLabel, showLabel, disabled, onError,
 }: CopyButtonProps) {
   const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
+  const activeCopy = useRef<symbol | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setState('idle');
+    return () => { activeCopy.current = null; };
   }, [text]);
 
   useEffect(() => {
@@ -27,11 +29,14 @@ export function CopyButton({
   }, [state]);
 
   async function copy() {
+    const operation = Symbol();
+    activeCopy.current = operation;
     setState('copying');
     try {
       await navigator.clipboard.writeText(text);
-      setState('copied');
+      if (activeCopy.current === operation) setState('copied');
     } catch {
+      if (activeCopy.current !== operation) return;
       setState('failed');
       onError?.();
     }

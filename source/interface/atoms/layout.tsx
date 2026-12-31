@@ -18,7 +18,7 @@ export interface RowProps extends LayoutProps {
 }
 
 export interface GridProps extends LayoutProps {
-  columns?: 1 | 2 | 3 | 4 | 'split' | 'cards';
+  columns?: 1 | 2 | 3 | 4 | 'split' | 'cards' | 'balanced';
 }
 
 export function Stack({ gap = 'sm', align = 'stretch', grow, ...props }: StackProps) {

@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Badge } from '../atoms/badge.tsx';
 import { Button } from '../atoms/button.tsx';
 import { Heading } from '../atoms/heading.tsx';
@@ -32,6 +33,8 @@ export interface ModelCardData extends ModelFields<number> {
 
 export interface ModelCardProps {
   model: ModelCardData;
+  switchRef?: Ref<HTMLElement>;
+  editRef?: Ref<HTMLButtonElement>;
   onEnabledChange?: (enabled: boolean) => void;
   onEdit?: () => void;
 }
@@ -42,7 +45,7 @@ function capacity(value: number) {
   return String(value);
 }
 
-export function ModelCard({ model, onEnabledChange, onEdit }: ModelCardProps) {
+export function ModelCard({ model, switchRef, editRef, onEnabledChange, onEdit }: ModelCardProps) {
   const name = model.name || model.id;
   const hasPrice = priceFields.some(([key]) => model.cost?.[key] != null);
   return (
@@ -53,8 +56,10 @@ export function ModelCard({ model, onEnabledChange, onEdit }: ModelCardProps) {
             <Heading level={3}>{name}</Heading>
             {name !== model.id && <Text variant="secondary">{model.id}</Text>}
           </Stack>
-          {onEdit && <Button variant="ghost" icon="edit" aria-label={i18n.custom.configureModel(name)} onClick={onEdit} />}
-          <Switch aria-label={i18n.prompts.enable(name)} checked={model.enabled}
+          {onEdit && (
+            <Button ref={editRef} variant="ghost" icon="edit" aria-label={i18n.custom.configureModel(name)} onClick={onEdit} />
+          )}
+          <Switch ref={switchRef} aria-label={i18n.prompts.enable(name)} checked={model.enabled}
             disabled={!onEnabledChange} onCheckedChange={onEnabledChange} />
         </Row>
         <Row wrap gap="md">
