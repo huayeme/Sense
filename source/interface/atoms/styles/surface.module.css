@@ -11,6 +11,18 @@
   outline: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
 }
 
+.card {
+  composes: raised;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sense-space-lg);
+  min-inline-size: var(--sense-zero);
+  padding: var(--sense-space-lg);
+  border-radius: var(--sense-radius-panel);
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
 .floating {
   composes: raised;
   border-radius: var(--sense-radius-panel);

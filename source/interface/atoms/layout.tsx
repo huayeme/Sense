@@ -4,7 +4,7 @@ import styles from './styles/layout.module.css';
 interface LayoutProps extends AriaAttributes {
   children: ReactNode;
   role?: AriaRole;
-  gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg';
+  gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'section';
   align?: 'start' | 'center' | 'end' | 'stretch';
 }
 
@@ -18,7 +18,7 @@ export interface RowProps extends LayoutProps {
 }
 
 export interface GridProps extends LayoutProps {
-  columns?: 1 | 2 | 3 | 'split';
+  columns?: 1 | 2 | 3 | 4 | 'split' | 'cards';
 }
 
 export function Stack({ gap = 'sm', align = 'stretch', grow, ...props }: StackProps) {
@@ -40,5 +40,6 @@ export function Row({ gap = 'sm', align = 'center', justify = 'start', wrap, ...
 
 export function Grid({ columns = 2, gap = 'sm', align = 'stretch', ...props }: GridProps) {
   const grid = <div {...props} className={styles.grid} data-gap={gap} data-align={align} data-columns={columns} />;
-  return columns === 'split' ? <div className={styles.container}>{grid}</div> : grid;
+  return columns === 'split' || columns === 'cards' || columns === 4
+    ? <div className={styles.container}>{grid}</div> : grid;
 }

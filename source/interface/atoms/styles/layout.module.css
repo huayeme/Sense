@@ -7,6 +7,7 @@
 .layout[data-gap="sm"] { gap: var(--sense-space-sm); }
 .layout[data-gap="md"] { gap: var(--sense-space-md); }
 .layout[data-gap="lg"] { gap: var(--sense-space-lg); }
+.layout[data-gap="section"] { gap: var(--sense-grid-gutter); }
 .layout[data-align="start"] { align-items: start; }
 .layout[data-align="center"] { align-items: center; }
 .layout[data-align="end"] { align-items: end; }
@@ -43,6 +44,20 @@
 
 .grid[data-columns="2"] { grid-template-columns: var(--sense-grid-pair); }
 .grid[data-columns="3"] { grid-template-columns: var(--sense-grid-triple); }
+.grid[data-columns="4"] { grid-template-columns: repeat(4, var(--sense-track-fluid)); }
+
+@container (width <= 340px) {
+  .grid[data-columns="4"] { grid-template-columns: var(--sense-grid-pair); }
+}
+
+@container (width >= 640px) {
+  .grid[data-columns="cards"] { grid-template-columns: var(--sense-grid-pair); }
+}
+
+@container (width >= 976px) {
+  .grid[data-columns="cards"] { grid-template-columns: var(--sense-grid-triple); }
+}
+
 .grid[data-columns="split"] { grid-template-columns: var(--sense-size-third) var(--sense-track-fluid); }
 
 @container (width < 560px) {

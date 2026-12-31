@@ -70,6 +70,71 @@ function RetryDemo(){
   if(state==='ready')return <U.Row justify="between"><U.Status tone="success">已连接</U.Status><U.Button onClick={()=>setState('failed')}>重置</U.Button></U.Row>
   return <U.RetryState message="暂时无法连接到工作区" retryLabel="重试" loading={state==='loading'} onRetry={()=>{setState('loading');setTimeout(()=>setState('ready'),800)}}/>
 }
+const settingsGroups=[
+  [{id:'profile',label:'个人资料',icon:'user',keywords:['名称','头像']}],
+  [{id:'appearance',label:'外观',icon:'palette',keywords:['主题','浅色','深色']},{id:'reading',label:'阅读偏好',icon:'sliders',keywords:['工具','思考']}],
+  [{id:'workspace',label:'工作区',icon:'folder',keywords:['路径']}],
+]
+const sampleModels=[
+  {id:'atlas-pro',name:'Atlas Pro',enabled:true,image:true,thinking:true,contextWindow:128000,maxTokens:32000,cost:{input:2.5,output:10,cacheRead:0.25,cacheWrite:3}},
+  {id:'atlas-mini',name:'Atlas Mini',enabled:false,image:true,thinking:false,contextWindow:64000,maxTokens:8192,cost:{input:0.2,output:0.8,cacheRead:0}},
+  {id:'orbit-reason',name:'Orbit Reason',enabled:true,image:false,thinking:true,contextWindow:1000000,maxTokens:64000,cost:{input:1,output:4,cacheRead:0.1,cacheWrite:1.2}},
+]
+function editValue(model){
+  const {name,id,contextWindow,maxTokens,image,thinking,cost}=model
+  return {name,id,contextWindow:String(contextWindow),maxTokens:String(maxTokens),image,thinking,
+    cost:Object.fromEntries(Object.entries(cost).map(([key,value])=>[key,String(value)]))}
+}
+function useOrganismSamples(theme,setTheme){
+  const notify=U.useToast()
+  const [page,setPage]=useState('appearance')
+  const [provider,setProvider]=useState('studio')
+  const [models,setModels]=useState(sampleModels)
+  const [selected,setSelected]=useState(sampleModels[0])
+  const [draft,setDraft]=useState(()=>editValue(sampleModels[0]))
+  const [error,setError]=useState('')
+  const editor=React.useRef(null)
+  const providers=[
+    {id:'studio',name:'Studio',connected:true,detail:`已启用 ${models.filter(m=>m.enabled).length} / ${models.length}`,models},
+    {id:'openai',name:'OpenAI',connected:false,detail:'API 密钥'},
+    {id:'anthropic',name:'Anthropic',connected:false,detail:'账号登录 · API 密钥'},
+  ]
+  const toggle=(id,enabled)=>setModels(list=>list.map(model=>model.id===id?{...model,enabled}:model))
+  function edit(model){
+    setSelected(model)
+    setDraft(editValue(model))
+    setError('')
+    editor.current?.scrollIntoView({block:'center'})
+  }
+  function save(value){
+    const id=value.id.trim()
+    if(id!==selected.id&&models.some(model=>model.id===id))return setError('模型 ID 已存在')
+    const cost=Object.entries(value.cost).filter(([,amount])=>amount.trim())
+    if(![value.contextWindow,value.maxTokens].every(n=>Number.isSafeInteger(+n)&&+n>0))return setError('请输入正整数容量')
+    if(cost.some(([,n])=>!Number.isFinite(+n)||+n<0))return setError('单价应为非负数')
+    const updated={...value,id,enabled:models.find(model=>model.id===selected.id).enabled,
+      contextWindow:+value.contextWindow,maxTokens:+value.maxTokens,cost:Object.fromEntries(cost.map(([key,n])=>[key,+n]))}
+    setModels(models.map(model=>model.id===selected.id?updated:model))
+    setSelected(updated)
+    setDraft(editValue(updated))
+    setError('')
+    notify({title:'已更新预览中的模型',type:'success'})
+  }
+  const panel={
+    profile:<U.FormSection title="账户"><U.Row><U.Avatar name="林舟" size="lg"/><U.Text>林舟</U.Text></U.Row><U.Input label="显示名称" defaultValue="林舟"/></U.FormSection>,
+    appearance:<U.FormSection title="界面偏好"><U.SettingRow label="主题模式"><U.SegmentedControl aria-label="主题模式" options={[{value:'light',label:'浅色'},{value:'dark',label:'深色'}]} value={theme} onValueChange={setTheme}/></U.SettingRow><U.SettingRow label="显示问候语" compact><U.Switch aria-label="显示问候语" defaultChecked/></U.SettingRow></U.FormSection>,
+    reading:<U.FormSection title="消息展示"><U.SettingRow label="显示思考过程" compact><U.Switch aria-label="显示思考过程"/></U.SettingRow><U.Select label="工具执行详情" options={['展开','折叠'].map(label=>({label,value:label}))} defaultValue="折叠"/></U.FormSection>,
+    workspace:<U.FormSection title="当前工作区"><U.Input label="名称" defaultValue="Studio"/><U.CopyableText {...copyLabels} label="目录" text="workspace/studio"/></U.FormSection>,
+  }
+  return [
+    ['SettingsNavigation','设置导航',<U.SettingsNavigation groups={settingsGroups} current={page} onSelect={setPage}/>],
+    ['SettingsPanel','设置面板',<U.SettingsPanel title={settingsGroups.flat().find(entry=>entry.id===page).label}>{panel[page]}</U.SettingsPanel>],
+    ['ProviderDirectory','服务商目录',<U.ProviderDirectory providers={providers} current={provider} onSelect={setProvider}/>],
+    ['ModelCard','模型卡片',<U.ModelCard model={models[0]} onEnabledChange={enabled=>toggle(models[0].id,enabled)} onEdit={()=>edit(models[0])}/>],
+    ['ModelList','模型列表',<U.ModelList models={models} onEnabledChange={toggle} onEdit={edit}/>,true],
+    ['ModelEditForm','模型编辑表单',<div ref={editor}><U.ModelEditForm value={draft} onValueChange={value=>{setDraft(value);setError('')}} error={error} onSave={save} onCancel={()=>edit(selected)}/></div>,true],
+  ]
+}
 function Library({theme,platform,setTheme,setPlatform}){
   const [open,setOpen]=useState(false)
   const [preview,setPreview]=useState(false)
@@ -83,6 +148,7 @@ function Library({theme,platform,setTheme,setPlatform}){
   const [active,setActive]=useState(location.hash.slice(1)||'actions')
   const notify=U.useToast()
   const done=(title='已保存')=>notify({title,type:'success'})
+  const organisms=useOrganismSamples(theme,setTheme)
   const groups=[
     ['actions','基础交互',[
       ['Button','按钮',<><Row><U.Button variant="primary" icon="plus" onClick={()=>done('已新建')}>新建</U.Button><U.Button onClick={()=>done()}>保存</U.Button><U.Button variant="ghost">取消</U.Button><U.Button variant="destructive" icon="trash" onClick={()=>setOpen(true)}>删除</U.Button><U.Button variant="danger" onClick={()=>setOpen(true)}>确认删除</U.Button></Row><Row><U.Button icon="search" aria-label="搜索"/><U.Button icon="send" variant="primary" aria-label="发送"/><U.Button icon="moreHorizontal" variant="ghost" aria-label="更多"/><U.Button disabled>不可用</U.Button><U.Button loading>保存中</U.Button></Row></>,true],
@@ -209,11 +275,15 @@ function Library({theme,platform,setTheme,setPlatform}){
       ['RetryState','失败重试',<RetryDemo/>],
       ['SkeletonGroup','加载骨架组合',<U.SkeletonGroup label="正在加载" rows={['directory','field','control','text']}/>,true],
     ]],
+    ['organisms','设置与模型',organisms],
   ]
   const firstMolecule=groups.findIndex(([id])=>id==='inputs')
+  const firstOrganism=groups.findIndex(([id])=>id==='organisms')
   const count=sections=>sections.reduce((total,[,,entries])=>total+entries.length,0)
+  const sections={0:['原子组件',groups.slice(0,firstMolecule)],[firstMolecule]:['分子组件',groups.slice(firstMolecule,firstOrganism)],[firstOrganism]:['组织组件',groups.slice(firstOrganism)]}
+  React.useEffect(()=>{if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView()},[])
   return <U.Surface variant="canvas"><header className="preview-header"><div className="bar"><div className="brand"><img src="/sense.svg" width="26" alt=""/>Sense<small>组件预览</small></div><div className="tools"><Pair values={{desktop:'桌面',mobile:'移动'}} value={platform} change={setPlatform}/><Pair values={{light:'浅色',dark:'深色'}} value={theme} change={setTheme}/></div></div></header>
-  <div className="catalog"><nav className="sidebar">{groups.map(([id,title],i)=><React.Fragment key={id}>{(i===0||i===firstMolecule)&&<div className="sidebar-label">{i===0?'原子组件':'分子组件'}<span>{count(i===0?groups.slice(0,firstMolecule):groups.slice(firstMolecule))}</span></div>}<a className="navitem" href={'#'+id} aria-current={id===active?'location':undefined} onClick={()=>setActive(id)}><small>{String(i+1).padStart(2,'0')}</small>{title}</a></React.Fragment>)}</nav>
+  <div className="catalog"><nav className="sidebar">{groups.map(([id,title],i)=><React.Fragment key={id}>{sections[i]&&<div className="sidebar-label">{sections[i][0]}<span>{count(sections[i][1])}</span></div>}<a className="navitem" href={'#'+id} aria-current={id===active?'location':undefined} onClick={()=>setActive(id)}><small>{String(i+1).padStart(2,'0')}</small>{title}</a></React.Fragment>)}</nav>
   <main className="sections">{groups.map(([id,title,entries])=><section key={id} className="shelf" id={id}><div className="section-title"><U.Heading level={2} variant="heading">{title}</U.Heading><small>{entries.length}</small></div><div className="samples">{entries.map(([name,label,demo,wide])=><article key={name} className={'sample'+(wide?' wide':'')}><div className="item-name"><U.Text variant="label">{label}</U.Text><code>{name}</code></div><div className="demo">{demo}</div></article>)}</div></section>)}</main></div></U.Surface>
 }
 function Preview(){
