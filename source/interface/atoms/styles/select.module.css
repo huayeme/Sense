@@ -158,3 +158,10 @@
   color: var(--sense-text-disabled);
   cursor: not-allowed;
 }
+
+@media (hover: hover) {
+  .action[role="button"]:not([data-disabled]):hover { background: var(--sense-surface-hover); }
+}
+
+.action[role="button"]:not([data-disabled]):active { background: var(--sense-surface-pressed); }
+.action[role="button"][aria-current="page"] { background: var(--sense-surface-selected); }
