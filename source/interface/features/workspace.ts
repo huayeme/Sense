@@ -5,8 +5,10 @@ import { unavailable } from '../unavailable.ts';
 import {
   createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
   createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
-  renderMcp, renderResources, el, openConfirmDialog,
+  el, openConfirmDialog,
 } from '../components/index.ts';
+import { renderMcp } from './mcp.ts';
+import { renderResources } from './resources.ts';
 import { loadPrompt, openPromptPage } from './prompts.ts';
 
 type Workspace = ViewState['workspace'];
@@ -104,8 +106,11 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
         title: page === 'mcp' ? i18n.mcp.title : i18n.workspace.extensions, onBack: () => dispose?.(),
         render(body) {
           dispose?.();
-          dispose = page === 'mcp' ? renderMcp(body, actions, id) : renderResources(body, actions, id);
-          if (page === 'resources') renderPackages(body, ws);
+          if (page === 'mcp') dispose = renderMcp(body, actions, id);
+          else {
+            renderResources(body, actions, id);
+            renderPackages(body, ws);
+          }
         },
       });
     }

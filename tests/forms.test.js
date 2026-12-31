@@ -7,7 +7,7 @@ import { createAssets } from '../source/backend/assets.ts';
 import { i18n } from '../source/interface/i18n/index.ts';
 
 test('settings forms do not introduce collapsible fields', () => {
-  const files = [...globSync('source/interface/features/*.ts'), 'source/interface/components/controls.ts'];
+  const files = [...globSync('source/interface/features/*.ts'), 'source/interface/components/index.ts'];
   for (const file of files) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /(?:el|createElement)\(\s*['"]details['"]|<details\b|createDisclosure/, file);
   }

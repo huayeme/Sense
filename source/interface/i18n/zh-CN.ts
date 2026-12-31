@@ -322,7 +322,7 @@ export default {
     commands: '命令', tools: '工具', preview: '开关控制新会话可用的扩展。',
   },
   skills: {
-    title: '技能', empty: '未发现技能', details: '详情', manual: '仅手动调用',
+    title: '技能', copy: '复制技能命令', empty: '未发现技能', details: '详情', manual: '仅手动调用',
     active: '开关控制新会话。要更新当前会话，请重新加载资源。',
     preview: '开关控制新会话可用的技能。', reload: '重新加载当前会话资源',
     failed: '技能加载失败', saveFailed: '技能设置保存失败', reloadFailed: '重新加载失败，请在回复结束后重试。',

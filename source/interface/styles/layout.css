@@ -140,7 +140,7 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
   max-width: 82%;
   gap: var(--sp-1);
 }
-.sense-question .ant-bubble-content {
+.sense-question {
   max-width: 100%;
   background: var(--bg-control);
   padding: var(--sp-3) var(--sp-4);
@@ -210,3 +210,26 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
   gap: var(--sp-4);
 }
 .sense-access-actions { display: grid; margin-top: var(--sp-3); }
+
+.sense-usage {
+  inset: calc(var(--h-modal-head) + env(safe-area-inset-top)) var(--sp-4) auto auto;
+  margin: 0;
+  width: min(19rem, 90vw);
+  max-height: 80dvh;
+  padding: var(--sp-4);
+  background: var(--bg-panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  & dl { display: grid; grid-template-columns: 1fr auto; gap: var(--gap-inline); align-items: center; }
+  & dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+}
+.sense-templates {
+  max-height: min(30dvh, 15rem);
+  overflow-y: auto;
+  padding-bottom: var(--gap-inline);
+  border-bottom: 1px solid var(--hairline);
+  & > button { flex: none; justify-content: start; min-width: 0; }
+  & > button .t-caption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}

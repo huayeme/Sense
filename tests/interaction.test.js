@@ -83,7 +83,7 @@ test('shared controls and global search are independent of the page and viewport
     await page.evaluate(async mobile => {
       document.documentElement.toggleAttribute('data-mobile', mobile);
       const ui = await import('/interface/components/index.js');
-      const { createComposer } = ui;
+      const { createComposer } = await import('/interface/components/composer.js');
       const { mountSearch } = await import('/interface/features/search.js');
       const host = document.getElementById('app');
       const sessions = [{ title: 'Archive', archived: true, turns: [{ question: 'Question', answer: 'Reply' }] }];

@@ -7,5 +7,3 @@ node_modules/
 **/database/sense.db
 **/database/sense.db-*
 /dist/
-
-/source/interface/components/index.js

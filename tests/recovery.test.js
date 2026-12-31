@@ -655,3 +655,72 @@ test('stale list, independent composer drafts and interrupted sends (light)', { 
   assert.equal(sent.length, 4);
   assert.deepEqual(errors, []);
 });
+
+test('native chat controls retain Pi usage, templates and workspace resources', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const { browser, base } = await lightSite(t);
+  const chat = {
+    messages: [{ role: 'user', text: 'Question' }, { role: 'assistant', text: 'Reply' }],
+    paging: { ids: ['turn'], before: null, after: null }, model: null,
+    usage: { contextUsage: { tokens: 250, contextWindow: 1000, percent: 25 },
+      tokens: { input: 100, output: 150, cacheRead: 0, cacheWrite: 0, total: 250 }, cost: 0.01 },
+  };
+  const skill = { name: 'test', path: '/skills/test/SKILL.md', description: 'Test skill', body: 'Instructions' };
+  const templates = [{ name: 'review', description: 'Review code' }];
+  const responses = { ...data, chat, skill, templates, 'templates/reload': templates,
+    skills: { skills: [skill], catalog: [], diagnostics: [] }, extensions: { extensions: [], catalog: [], diagnostics: [] },
+    mcp: { errors: [], servers: [], connections: [] },
+  };
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 820 } });
+    page.setDefaultTimeout(5000);
+    const errors = [], changes = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/api/**', route => {
+      const request = route.request();
+      const key = new URL(request.url()).pathname.slice(5);
+      if (request.method() === 'POST' && ['mcp', 'templates'].includes(key)) changes.push(request.postDataJSON());
+      return route.fulfill({ json: responses[key] ?? {} });
+    });
+    const sidebar = async () => { if (width === 390) await page.getByTitle(i18n.chat.expandSidebar).click(); };
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.goto(base);
+    await page.locator('.sense-greeting').waitFor();
+    await sidebar();
+    await page.locator('.ui-session-title').click();
+    await page.locator('.sense-question').waitFor();
+    assert.equal(await page.locator('.sense-msg-ai .markdown').innerText(), 'Reply');
+    await page.getByTitle(i18n.usage.title).click();
+    await page.locator('.sense-usage:visible').waitFor();
+    assert.equal(await page.locator('.sense-usage dd').first().innerText(), '250 / 1,000');
+    await page.keyboard.press('Escape');
+    const input = page.locator('.ui-message-input');
+    await input.fill('/');
+    await button(i18n.templates.create).click();
+    await page.getByLabel(i18n.templates.name, { exact: true }).fill('summary');
+    await page.getByLabel(i18n.templates.body).fill('Summarize $1');
+    await button(i18n.templates.saveReload).click();
+    await page.locator('.sense-templates').getByText('/review').waitFor();
+    assert.deepEqual(changes.shift(), { name: 'summary', markdown: 'Summarize $1' });
+    await input.fill('/re');
+    await page.locator('.sense-templates').getByText('/review').click();
+    assert.equal(await input.inputValue(), '/review ');
+    await sidebar();
+    await page.getByTitle(i18n.chat.systemSettings).click();
+    await page.locator('.ui-settings-nav').getByText(i18n.settings.workspace, { exact: true }).click();
+    await page.locator('[data-setting-key=resources]').click();
+    await page.getByRole('radio', { name: i18n.skills.title }).click();
+    await button(i18n.skills.details).click();
+    await page.getByText(skill.body).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-setting-key=mcp]').click();
+    await button(i18n.mcp.add).click();
+    await page.getByLabel(i18n.mcp.name, { exact: true }).fill('sample');
+    await page.getByRole('radio', { name: 'HTTP' }).click();
+    await page.getByLabel(i18n.mcp.url).fill('https://example.org/mcp');
+    await button(i18n.prompts.save).click();
+    await page.getByText(i18n.mcp.saved).waitFor();
+    assert.deepEqual(changes, [{ action: 'add', name: 'sample', value: { url: 'https://example.org/mcp' } }]);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});

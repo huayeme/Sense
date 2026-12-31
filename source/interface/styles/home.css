@@ -46,8 +46,8 @@ html:root .sense-chat-pane {
     pointer-events: none;
   }
   & .sense-stream { gap: 16px; }
-  & .sense-question .ant-bubble-content, & .markdown { font-size: 16px; line-height: 26px; }
-  & .sense-question .ant-bubble-content { border-bottom-right-radius: 5px; }
+  & .sense-question, & .markdown { font-size: 16px; line-height: 26px; }
+  & .sense-question { border-bottom-right-radius: 5px; }
   & .sense-msg-ai { gap: 4px; }
   & .sense-msg-ai .markdown { margin-block: 6px; }
   & .sense-msg-actions { gap: 4px; }

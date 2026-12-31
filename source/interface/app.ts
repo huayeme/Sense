@@ -5,6 +5,8 @@ import { createTimeline } from './features/timeline.ts';
 import { i18n } from './i18n/index.ts';
 import { setupMarkdown, enhanceMarkdown } from './components/markdown.ts';
 import { renderAnswer, updateAnswer, syncAnswerAppearance } from './components/answer.ts';
+import { createComposer } from './components/composer.ts';
+import { createUsage } from './components/usage.ts';
 import { createSessionRow, setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
 import {
@@ -13,7 +15,7 @@ import {
   createCopyButton,
   createGroup,
   createQuoteBar,
-  mountFrame, createComposer, messageBubble,
+  createAvatar, createTopbar,
   hasOpenModal,
   iconEl,
   createButton,
@@ -43,9 +45,11 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const { profile: profileState, appearance } = preferences;
   let syncModel: () => void, syncComposer: () => void, focusInput: () => void;
 
-  const shell = mountFrame(app, {
-    mobile: !!mobile, create: startBlankChat, logout: confirmLogout,
-    settings: () => openSettingsCategory(), search: () => triggerGlobalSearch(),
+  const frame = el('div', 'sense-app-frame');
+
+  const side = el('aside', 'sense-side');
+  const collapseSideBtn = createIconButton('sidebar', {
+    label: i18n.chat.collapseSidebar,
   });
   function confirmDiscardChanges() {
     return new Promise<boolean>(resolve => {
@@ -58,13 +62,24 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     });
   }
 
+  const workspaceName = el('span', 'sense-side-name t-heading');
   const workspaces = createWorkspaceView(state.workspace, actions, () => state.active.id);
+  function syncWorkspaceName() {
+    workspaceName.title = workspaceName.textContent = workspaces.current.name;
+  }
+  syncWorkspaceName();
+  const sideHead = () => createTopbar([workspaceName], [collapseSideBtn], 'sidebar');
+
+  const newBtn = createButton(i18n.chat.create, { variant: 'new-chat', icon: 'newChat', onClick: startBlankChat });
+  const newAction = el('div', 'sense-side-new');
+  newAction.append(newBtn);
   function startBlankChat() {
     if (state.active.mode === 'empty') sidebar.close();
     else selectSession(null);
     focusInput();
   }
 
+  const sideList = el('div', 'sense-side-list');
   const sidebarRows = new WeakMap<Conversation, { row: HTMLElement; sync(): void }>();
   let historyView: ReturnType<typeof openHistory> | null;
   function sessionMeta(item: Conversation) {
@@ -75,20 +90,18 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     return item.time ?? '';
   }
 
-  let starting = true;
-  function renderWorkspace() {
-    const loading = starting || state.workspace.status === 'loading';
-    const failed = !loading && state.workspace.status === 'error';
-    const visible = loading || failed ? [] : workspaces.current.sessions.filter(item => !item.archived);
+  function renderSessions() {
+    sideList.replaceChildren();
+    const visible = workspaces.current.sessions.filter(item => !item.archived);
     const favorites = visible.filter(item => item.starred);
     const recent = visible.filter(item => !item.starred);
-    const groups = [];
-    if (favorites.length) groups.push({ label: i18n.chat.favorite, rows: favorites.map(sidebarRow) });
-    if (recent.length || !favorites.length) groups.push({ label: i18n.chat.recent, rows: recent.map(sidebarRow) });
-    shell.render({ name: failed || loading ? '' : workspaces.current.name, profile: profileState, groups, loading,
-      failure: failed ? createException('failed', actions.retryWorkspace, undefined, i18n.recovery.sessions) : undefined });
+    function group(label: string, items: Conversation[]) {
+      sideList.append(el('div', 'sense-side-group t-group', label));
+      items.forEach(appendSession);
+    }
+    if (favorites.length) group(i18n.chat.favorite, favorites);
+    if (recent.length || !favorites.length) group(i18n.chat.recent, recent);
   }
-  const renderSessions = renderWorkspace, syncProfile = renderWorkspace;
 
   function renderPrivacy(content: HTMLElement) {
     const importRow = createSettingRow(importEntry.title, createButton(i18n.chat.chooseFile, { onClick: () => unavailable(i18n.settings.importChat) }));
@@ -199,11 +212,12 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     return { root: row.root, sync, select: row.select };
   }
 
-  function sidebarRow(item: Conversation) {
+  function appendSession(item: Conversation) {
     const existing = sidebarRows.get(item);
     if (existing) {
       existing.sync();
-      return existing.row;
+      sideList.append(existing.row);
+      return;
     }
     let hover: ReturnType<typeof setTimeout>;
     const { root: row, sync } = sessionRow(item, 'sidebar', () => {
@@ -221,7 +235,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     row.onpointerleave = () => clearTimeout(hover);
     sidebarRows.set(item, { row, sync });
     sync();
-    return row;
+    sideList.append(row);
   }
 
   function confirmLogout() {
@@ -233,17 +247,52 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     });
   }
 
+  const sideFoot = el('div', 'sense-side-foot');
+  const sideAvatar = createAvatar(profileState, 'sidebar');
+  const sideUser = el('span', 'sense-side-user');
+  function syncProfile() {
+    sideUser.title = sideUser.textContent = profileState.displayName;
+    sideAvatar.update(profileState);
+  }
+  syncProfile();
+  sideFoot.append(sideAvatar.root, sideUser);
+  const settingsButton = createIconButton('settings', {
+    label: i18n.chat.systemSettings, onClick: () => openSettingsCategory(),
+  });
+  const logoutButton = createIconButton('logout', { label: i18n.security.logout, variant: 'destructive', onClick: confirmLogout });
+  let starting = true;
+  function renderWorkspace() {
+    const status = state.workspace.status;
+    if (starting || status === 'loading') {
+      side.replaceChildren(createSkeleton('sidebar', { top: collapseSideBtn, foot: settingsButton }));
+    } else if (status === 'error') {
+      workspaceName.textContent = workspaceName.title = '';
+      side.replaceChildren(sideHead(), createException('failed', actions.retryWorkspace, undefined, i18n.recovery.sessions));
+    } else {
+      sideFoot.append(settingsButton, logoutButton);
+      syncWorkspaceName();
+      renderSessions();
+      side.replaceChildren(sideHead(), newAction, sideList, sideFoot);
+    }
+  }
   renderWorkspace();
-  const frame = app.querySelector<HTMLElement>('.sense-app-frame')!;
-  const side = frame.querySelector<HTMLElement>('.sense-side')!;
-  const collapseSideBtn = side.querySelector<HTMLButtonElement>('.sense-collapse')!;
-  const pane = frame.querySelector<HTMLElement>('.sense-chat-pane')!;
-  const expandSideBtn = pane.querySelector<HTMLButtonElement>('.sense-expand')!;
-  const chatTop = pane.querySelector<HTMLElement>('.ui-topbar-chat')!;
-  const chatTitle = chatTop.querySelector<HTMLElement>('.t-heading')!;
-  const chatBody = pane.querySelector<HTMLElement>('.sense-chat-body')!;
-  const chatFoot = pane.querySelector<HTMLElement>('.sense-chat-foot')!;
+
+  const pane = el('div', 'sense-chat-pane');
+  const expandSideBtn = createIconButton('sidebar', {
+    label: i18n.chat.expandSidebar,
+  });
+  expandSideBtn.hidden = true;
+  const chatTitle = el('span', 't-heading', i18n.chat.newTitle);
+
+  const globalSearchBtn = createIconButton('search', {
+    label: mobile ? i18n.search.global : i18n.chat.shortcut,
+    onClick: () => triggerGlobalSearch(), popup: 'dialog', shortcut: 'Control+K Meta+K',
+  });
+  const usage = createUsage();
+  const chatTop = createTopbar([expandSideBtn, chatTitle], [usage.root, globalSearchBtn], 'chat');
+  const chatBody = el('div', 'sense-chat-body');
   setupMarkdown(chatBody);
+  const chatFoot = el('div', 'sense-chat-foot');
   let chatHeight = 0;
   new ResizeObserver(() => {
     const height = chatBody.clientHeight;
@@ -342,13 +391,13 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     if (turn.attachments?.length) {
       user.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
     }
-    if (turn.question) user.append(messageBubble(promptText, promptActions));
+    if (turn.question) user.append(el('span', 'sense-question', promptText), promptActions);
     else if (turn.attachments?.length) {
       promptActions.replaceChildren(forkPrompt);
       user.append(promptActions);
     }
 
-    const answer = el('div', 'sense-answer');
+    const reply = el('div', 'sense-msg-ai');
     const replyActions = el('div', 'sense-msg-actions ui-message-actions');
     const quoteReply = createIconButton('quote', {
       label: i18n.chat.quoteReply,
@@ -360,8 +409,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       createCopyButton(() => turn.answer, { label: i18n.chat.copyReply }),
       quoteReply, regenerateReply, forkReply,
     );
-    answer.append(...content);
-    const reply = messageBubble(answer, replyActions);
+    reply.append(...content, replyActions);
     if (turn.quote) user.prepend(createQuoteBar(turn.quote).root);
     user.hidden = !turn.question && !turn.attachments?.length;
     replyActions.hidden = !!turn.pending || !turn.answer;
@@ -375,6 +423,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     chatFoot.hidden = starting || state.active.mode === 'empty' || !!state.active.archived;
     for (const button of writableActions) button.hidden = !!state.active.archived;
   }
+  pane.append(chatTop, chatBody, chatFoot);
   const homeSkeleton = createSkeleton('home', { omitHeader: true });
   pane.append(homeSkeleton);
   function syncHome() {
@@ -388,7 +437,9 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     chatBody.hidden = chatTitle.hidden = waiting;
     chatTop.classList.toggle('is-pending', waiting);
   }
+  frame.append(side, pane);
   sidebar = layout.mountSidebar({ compact, frame, side, pane, expand: expandSideBtn, collapse: collapseSideBtn, warmRecent });
+  app.append(frame);
 
   function syncAppearance() {
     const greeting = chatBody.querySelector('.sense-greeting');
@@ -472,7 +523,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const automatic = { value: 'auto' as const, label: i18n.settings.modelDefault };
     syncModel = () => {
       syncHome();
-      shell.setUsage(item.id, item.usage);
+      usage.update(item.usage);
       const availability = composerModel(item.selection ?? item.model);
       composer.setModel({ ...availability, onChange(choice) {
         actions.selectModel(item, choice.ref);

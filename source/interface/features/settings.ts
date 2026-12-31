@@ -551,7 +551,7 @@ export function createSettings({
         Object.assign(draft, structuredClone(defaults));
         transportSeg.setValue(draft.transport);
         cacheSeg.setValue(draft.cacheWarming);
-        retryRow.setChecked(draft.retryEnabled);
+        retryRow.input.checked = draft.retryEnabled;
         for (const { input, field, read } of fields) {
           input.value = String(read());
           field.setError('');

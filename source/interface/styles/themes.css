@@ -199,7 +199,7 @@ html:root {
     color: var(--desk-ink);
   }
   & .ui-settings .ui-nav-item[aria-current="page"] .ui-icon { color: var(--desk-ink); }
-  & .sense-question .ant-bubble-content { background: var(--bg-item-hover); }
+  & .sense-question { background: var(--bg-item-hover); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail { background: var(--bg-subtle); }
   &:not([data-mobile]) .ui-settings .ui-nav-item { --interaction-selected: var(--bg-panel); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--bg-panel); }
