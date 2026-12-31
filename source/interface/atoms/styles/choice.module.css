@@ -158,8 +158,10 @@
 
 .segments {
   display: flex;
+  box-sizing: border-box;
   justify-self: stretch;
   min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-button-height);
   padding: var(--sense-space-xxs);
   gap: var(--sense-space-xxs);
   overflow-x: auto;
@@ -175,8 +177,7 @@
   justify-content: center;
   gap: var(--sense-space-xs);
   min-inline-size: var(--sense-target-min);
-  min-block-size: var(--sense-target-min);
-  padding: var(--sense-space-xs) var(--sense-space-sm);
+  padding: calc(var(--sense-button-padding-block) - var(--sense-space-xxs)) var(--sense-space-sm);
   border-radius: var(--sense-radius-md);
   color: var(--sense-text-secondary);
   font: var(--sense-type-label);
