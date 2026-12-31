@@ -4,10 +4,10 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import * as engine from './pi.ts';
 import { InvalidProviderConfig } from './provider-config.ts';
-import type { LoadedSkills, SkillCatalog, SkillDetail } from './skill-config.ts';
-import * as skills from './skill-config.ts';
+import type { LoadedSkills, SkillCatalog, SkillDetail } from './resource-config.ts';
+import * as resources from './resource-config.ts';
 
-export type { LoadedSkills, SkillCatalog, SkillDetail, SkillInfo } from './skill-config.ts';
+export type { LoadedSkills, SkillCatalog, SkillDetail, SkillInfo } from './resource-config.ts';
 
 export interface ChatSummary {
   id: string;
@@ -43,6 +43,7 @@ export interface Chat {
   compact(focus?: string): Promise<'done' | 'stopped'>;
   readonly usage: Pick<SessionStats, 'tokens' | 'cost' | 'contextUsage'>;
   readonly thinking: Thinking;
+  extensions(reload?: boolean): Promise<ReturnType<typeof resources.loadedExtensions>>;
   skills(): Promise<LoadedSkills>;
   skill(path: string): Promise<SkillDetail>;
   refreshSkills(): Promise<LoadedSkills>;
@@ -62,7 +63,7 @@ export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NOTHING_TO_COMPACT' | 'ALREADY_COMPACTED' | 'COMPACT_FAILED'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
-export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'templates' | 'compact';
+export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'extensions' | 'templates' | 'compact';
 
 export interface ModelRef { provider: string; id: string }
 export interface Catalog {
@@ -173,6 +174,10 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
   function check(operation: ChatOperation) {
     if (closed) throw new ChatError('CLOSED', operation);
   }
+  function reloadResources(operation: 'skills' | 'extensions' | 'templates') {
+    if (instance.busy) throw new ChatError('BUSY', operation);
+    return invoke(operation, () => instance.reload());
+  }
   function history(): ChatMessage[];
   function history(options: HistoryQuery): HistoryPage | null;
   function history(options?: HistoryQuery) {
@@ -188,6 +193,11 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     get compaction() { return !closed && instance.compaction; },
     get busy() { return !closed && instance.busy; },
     history,
+    async extensions(reload = false) {
+      check('extensions');
+      if (reload) await reloadResources('extensions');
+      return instance.extensions();
+    },
     async skills() {
       check('skills');
       return instance.skills();
@@ -195,22 +205,18 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     async skill(path) {
       check('skills');
       if (typeof path !== 'string' || !isAbsolute(path)) throw new ChatError('INVALID_INPUT', 'skills');
-      const detail = await invoke('skills', () => skills.skillDetail(instance.skills(), path));
+      const detail = await invoke('skills', () => resources.skillDetail(instance.skills(), path));
       if (!detail) throw new ChatError('NOT_FOUND', 'skills');
       return detail;
     },
     async refreshSkills() {
       check('skills');
-      if (instance.busy) throw new ChatError('BUSY', 'skills');
-      await invoke('skills', () => instance.reload());
+      await reloadResources('skills');
       return instance.skills();
     },
     async templates(reload = false) {
       check('templates');
-      if (reload) {
-        if (instance.busy) throw new ChatError('BUSY', 'templates');
-        await invoke('templates', () => instance.reload());
-      }
+      if (reload) await reloadResources('templates');
       return instance.templates();
     },
     async branch(turn, title, position) {
@@ -310,22 +316,37 @@ export async function createTemplate(name: unknown, markdown: unknown) {
 
 export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
-  return invoke('skills', () => skills.getSkillCatalog(cwd, engine.settingsFor(cwd)));
+  return invoke('skills', () => resources.getSkillCatalog(cwd, engine.settingsFor(cwd)));
+}
+
+export async function getExtensionCatalog(path: string) {
+  const cwd = await directory(path, 'extensions');
+  return invoke('extensions', () => resources.catalog(cwd, engine.settingsFor(cwd), 'extensions'));
 }
 
 export async function setSkillEnabled(path: string, file: string, enabled: boolean) {
-  const cwd = await directory(path, 'skills');
-  if (typeof file !== 'string' || !isAbsolute(file) || typeof enabled !== 'boolean') throw new ChatError('INVALID_INPUT', 'skills');
-  const catalog = await invoke('skills', () => skills.setSkillEnabled(cwd, engine.settingsFor(cwd), file, enabled));
-  if (!catalog) throw new ChatError('NOT_FOUND', 'skills');
-  return catalog;
+  const { catalog: skills, settings } = await setResourceEnabled(path, 'skills', file, enabled);
+  return { skills, paths: settings.getSkillPaths(), suggestCommands: settings.getEnableSkillCommands() };
+}
+
+export async function setExtensionEnabled(path: string, file: string, enabled: boolean) {
+  return (await setResourceEnabled(path, 'extensions', file, enabled)).catalog;
+}
+
+async function setResourceEnabled(path: string, kind: resources.ResourceKind, file: string, enabled: boolean) {
+  const cwd = await directory(path, kind);
+  if (typeof file !== 'string' || !isAbsolute(file) || typeof enabled !== 'boolean') throw new ChatError('INVALID_INPUT', kind);
+  const settings = engine.settingsFor(cwd);
+  const catalog = await invoke(kind, () => resources.setEnabled(cwd, settings, kind, file, enabled));
+  if (!catalog) throw new ChatError('NOT_FOUND', kind);
+  return { catalog, settings };
 }
 
 export async function previewSkills(path: string, file?: string) {
   const cwd = await directory(path, 'skills');
   const loaded = await invoke('skills', () => engine.previewSkills(cwd));
   if (file === undefined) return loaded;
-  const detail = await invoke('skills', () => skills.skillDetail(loaded, file));
+  const detail = await invoke('skills', () => resources.skillDetail(loaded, file));
   if (!detail) throw new ChatError('NOT_FOUND', 'skills');
   return detail;
 }
@@ -333,7 +354,7 @@ export async function previewSkills(path: string, file?: string) {
 export async function setSkillPaths(path: string, paths: string[]): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
   if (!Array.isArray(paths) || paths.some(value => typeof value !== 'string')) throw new ChatError('INVALID_INPUT', 'skills');
-  return invoke('skills', () => skills.setSkillPaths(cwd, engine.settingsFor(cwd), paths));
+  return invoke('skills', () => resources.setSkillPaths(cwd, engine.settingsFor(cwd), paths));
 }
 
 export async function getCatalog(path: string): Promise<Catalog> {

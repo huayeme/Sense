@@ -47,6 +47,11 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
     selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite,
     login: chats.login, answer: chats.answer,
+    extensions(id, reload) {
+      const params = new URLSearchParams(id ? { id } : {});
+      if (reload && id) return requestJson(`extensions/reload?${params}`, {});
+      return requestJson(`extensions?${params}`, undefined, AbortSignal.timeout(15000));
+    },
     async skills(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
       if (reload && id) return requestJson(`skills/reload?${params}`, {});
@@ -57,7 +62,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (id) params.set('id', id);
       return requestJson(`skill?${params}`, undefined, AbortSignal.timeout(15000));
     },
-    setSkill(path, enabled) { return requestJson('skills', { path, enabled }); },
+    setResource(kind, path, enabled) { return requestJson(kind, { path, enabled }); },
     templates(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
       return reload && id ? requestJson(`templates/reload?${params}`, {}, AbortSignal.timeout(30000))

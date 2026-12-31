@@ -6,7 +6,7 @@ import { titles } from '../interface/index.ts';
 const initial = Object.freeze({ policy: 'block', status: 'loading', mode: 'empty' });
 
 export function createState(preferences: Preferences): ViewState {
-  const workspace = { status: initial.status, name: titles.app, dir: '', sessions: [], policy: initial.policy, resources: [], packages: [] };
+  const workspace = { status: initial.status, name: titles.app, dir: '', sessions: [], policy: initial.policy, packages: [] };
   const catalog = { status: initial.status, providers: [], readOnly: true, defaultModel: null };
   return { workspace, catalog, preferences, active: { mode: initial.mode } };
 }

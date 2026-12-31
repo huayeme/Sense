@@ -1,4 +1,4 @@
-import type { Skill, SkillResource, SkillList, PromptTemplate, SessionUsage, SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
+import type { ExtensionList, Skill, ResourceInfo, SkillList, PromptTemplate, SessionUsage, SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
 
 export interface Attachment { token: string; name: string; type: string; size: number }
 export type Message = { timestamp: number; attachments?: Attachment[] } & (Part | { role: 'user'; text: string });
@@ -26,7 +26,10 @@ export interface Routes {
   'provider-logout': [{provider: string}, Catalog];
   'provider-catalog': [ProviderChange, Catalog];
   'default-model': [ModelRef, Catalog];
-  skills: [{path: string; enabled: boolean}, SkillResource[]];
+  extensions: [{path: string; enabled: boolean}, ResourceInfo[]];
+  [path: `extensions?${string}`]: [undefined, ExtensionList];
+  [path: `extensions/reload?${string}`]: [Record<string, never>, ExtensionList];
+  skills: [{path: string; enabled: boolean}, ResourceInfo[]];
   [path: `skill?${string}`]: [undefined, Skill & {body: string}];
   [path: `skills?${string}`]: [undefined, SkillList];
   [path: `skills/reload?${string}`]: [Record<string, never>, SkillList];

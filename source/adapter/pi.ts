@@ -1,6 +1,6 @@
 import type { AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
-import { loadedSkills } from './skill-config.ts';
+import { loadedExtensions, loadedSkills } from './resource-config.ts';
 import { historyPage } from './history-page.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
@@ -183,7 +183,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
     noContextFiles: true,
     systemPrompt: '',
     appendSystemPrompt: [],
-    extensionFactories: [pi => {
+    extensionFactories: [{ name: 'sense', hidden: true, factory: pi => {
       pi.on('message_end', ({ message }) => {
         if (message.role !== 'user' || !attachmentPaths) return;
         const content = typeof message.content === 'string'
@@ -206,7 +206,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
         const extra = [instructions.project, instructions.session].filter(Boolean);
         if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
       });
-    }],
+    } }],
   });
   await resourceLoader.reload();
   settingsManager.applyOverrides({ images: { autoResize: false } });
@@ -222,6 +222,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
+    extensions: () => loadedExtensions(resourceLoader.getExtensions()),
     skills: () => loadedSkills(resourceLoader.getSkills()),
     templates: () => session.promptTemplates.map(templateInfo),
     async reload() {

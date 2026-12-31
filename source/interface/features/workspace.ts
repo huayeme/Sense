@@ -1,11 +1,11 @@
 import type { Actions, ViewState } from '../index.ts';
-import type { Modal, PageContext } from '../components/index.ts';
+import type { Modal } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import { unavailable } from '../unavailable.ts';
 import {
   createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
   createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
-  renderSkills, createSwitch, el, openConfirmDialog,
+  renderResources, el, openConfirmDialog,
 } from '../components/index.ts';
 import { loadPrompt, openPromptPage } from './prompts.ts';
 
@@ -15,51 +15,8 @@ import { target } from './settings-index.ts';
 
 const isTrusted = (ws: Workspace) => ws.policy === 'trust';
 
-function renderResources(body: HTMLElement, ctx: PageContext, ws: Workspace) {
+function renderPackages(body: HTMLElement, ws: Workspace) {
   const trusted = isTrusted(ws);
-  const pending = ws.resources.filter(item => (item.override ?? item.enabled) !== item.loaded).length;
-  const reload = createButton(pending ? i18n.workspace.reloadCount(pending) : i18n.workspace.reload, {
-    icon: 'refresh', disabled: !trusted,
-    onClick: () => unavailable(i18n.unsupported.reload),
-  });
-  const list = createFormSection(i18n.workspace.resources, {
-    actions: reload,
-    subtitle: trusted ? '' : i18n.workspace.untrusted,
-  });
-  for (const item of ws.resources) {
-    const enabled = item.override ?? item.enabled;
-    const state = enabled !== item.loaded ? i18n.workspace.pending : item.loaded ? i18n.workspace.loaded : i18n.workspace.unloaded;
-    const toggle = createSwitch({
-      label: item.name, checked: enabled, disabled: !trusted,
-      onChange(value) {
-        item.override = value;
-        ctx.rerender();
-      },
-    });
-    const restore = createIconButton('undo', {
-      label: i18n.workspace.restore(item.name), disabled: !trusted || item.override == null,
-      onClick() {
-        delete item.override;
-        ctx.rerender();
-      },
-    });
-    const remove = createIconButton('trash', {
-      label: i18n.workspace.backupLabel(item.name), variant: 'destructive', disabled: !trusted,
-      onClick: () => openConfirmDialog({
-        tone: 'danger', action: i18n.workspace.backup,
-        title: i18n.workspace.confirmAction(i18n.workspace.backup, item.name),
-        description: i18n.workspace.backupDescription(item.path),
-        onConfirm: () => unavailable(i18n.unsupported.backup),
-      }),
-    });
-    const description = trusted ? i18n.ui.withMeta(item.kind, state) : item.kind;
-    const row = createSettingRow(item.name, [restore, remove, toggle.root], { description });
-    row.title = item.path;
-    list.append(row);
-  }
-  if (!ws.resources.length) list.append(createEmptyState({ icon: 'plug', title: i18n.workspace.empty }));
-  body.append(list);
-
   if (ws.packages.length) {
     const packages = createFormSection(i18n.workspace.package);
     for (const pkg of ws.packages) {
@@ -145,10 +102,10 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
       let dispose: (() => void) | undefined;
       modal.pushSubpage({
         title: i18n.workspace.extensions, onBack: () => dispose?.(),
-        render(body, ctx) {
+        render(body) {
           dispose?.();
-          dispose = renderSkills(body, actions, id);
-          if (ws.resources.length || ws.packages.length) renderResources(body, ctx, ws);
+          dispose = renderResources(body, actions, id);
+          renderPackages(body, ws);
         },
       });
     }

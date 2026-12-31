@@ -41,9 +41,11 @@ export interface Preferences {
   update(...args: ['profile', 'displayName', string] | { [K in keyof Appearance]: ['appearance', K, Appearance[K]] }[keyof Appearance]): Promise<boolean>;
   setAvatar(image: string | null): Promise<void>;
 }
-export type SkillResource = { path: string; enabled: boolean; source: string; scope: string; origin: string };
+export type ResourceInfo = { path: string; enabled: boolean; source: string; scope: string; origin: string };
 export type Skill = { path: string; name: string; description: string; manualOnly: boolean };
-export type SkillList = { catalog: SkillResource[]; skills: Skill[]; diagnostics: {message: string; path?: string}[] };
+export type Extension = { path: string; commands: string[]; tools: string[] };
+export type ExtensionList = Pick<SkillList, 'catalog' | 'diagnostics'> & {extensions: Extension[]};
+export type SkillList = { catalog: ResourceInfo[]; skills: Skill[]; diagnostics: {message: string; path?: string}[] };
 export type PromptTemplate = { name: string; description: string; argumentHint?: string };
 export type PromptScope = 'session' | 'project' | 'system';
 export type Prompt = { enabled: boolean; body: string };
@@ -84,7 +86,6 @@ export interface ViewState {
   workspace: {
     status: 'loading' | 'ready' | 'error';
     name: string; dir: string; policy: 'block' | 'trust'; sessions: Conversation[];
-    resources: { name: string; kind: string; path: string; loaded: boolean; enabled: boolean; override?: boolean }[];
     packages: {name: string; managed: boolean}[];
   };
 }
@@ -121,9 +122,10 @@ export interface Actions extends ConversationActions {
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   answer(id: string, value: string, signal: AbortSignal): Promise<{ accepted: boolean }>;
   saveDefault(model: ModelRef): Promise<void>;
+  extensions(id?: string, reload?: boolean): Promise<ExtensionList>;
   skills(id?: string, reload?: boolean): Promise<SkillList>;
   skill(path: string, id?: string): Promise<Skill & {body: string}>;
-  setSkill(path: string, enabled: boolean): Promise<SkillResource[]>;
+  setResource(kind: 'skills' | 'extensions', path: string, enabled: boolean): Promise<ResourceInfo[]>;
   templates(id?: string, reload?: boolean): Promise<PromptTemplate[]>;
   createTemplate(name: string, markdown: string): Promise<void>;
   readPrompt(scope: PromptScope, id?: string, signal?: AbortSignal): Promise<Prompt>;
