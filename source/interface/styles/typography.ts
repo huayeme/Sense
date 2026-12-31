@@ -37,3 +37,4 @@ export const variableAttributes = { className: styles.variable };
 export const sampleOutputAttributes = { className: styles.sampleOutput };
 export const definitionAttributes = { className: styles.definition };
 export const smallAttributes = { className: styles.small };
+export const listAttributes = { className: styles.list };

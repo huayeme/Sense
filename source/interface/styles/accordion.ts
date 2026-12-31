@@ -7,5 +7,6 @@ export const accordionParts = {
   trigger: { className: styles.trigger },
   arrow: { className: styles.arrow },
   panel: { className: styles.panel },
+  collapsiblePanel: { className: styles.collapsiblePanel },
   content: { className: styles.content },
 };

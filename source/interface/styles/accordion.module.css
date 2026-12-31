@@ -64,3 +64,8 @@
 .panel:is([data-starting-style], [data-ending-style]) { height: var(--sense-space-none); }
 
 .content { padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-lg); }
+
+.collapsiblePanel {
+  composes: panel;
+  height: var(--collapsible-panel-height);
+}

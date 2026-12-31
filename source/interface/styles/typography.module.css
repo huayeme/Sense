@@ -169,3 +169,13 @@
   unicode-bidi: isolate;
   overflow-wrap: anywhere;
 }
+
+.list {
+  margin: var(--sense-space-none);
+  padding-inline-start: var(--sense-space-xxl);
+  font: var(--sense-type-body);
+  color: var(--sense-text-default);
+  overflow-wrap: anywhere;
+}
+
+.list > li + li { margin-block-start: var(--sense-space-xs); }

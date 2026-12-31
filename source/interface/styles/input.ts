@@ -8,6 +8,7 @@ export const inputParts = {
   input: { className: styles.input },
   withAction: { className: styles.withAction },
   action: { className: styles.action },
+  picker: { className: styles.picker },
   file: { className: styles.file },
   otp: { className: styles.otp },
   otpSlot: { className: styles.otpSlot },

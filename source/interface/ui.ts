@@ -58,3 +58,7 @@ export { Variable, type VariableProps } from './components/variable.tsx';
 export { SampleOutput, type SampleOutputProps } from './components/sample-output.tsx';
 export { Definition, type DefinitionProps } from './components/definition.tsx';
 export { Small, type SmallProps } from './components/small.tsx';
+export { DatePicker, type DatePickerProps, TimePicker, type TimePickerProps, ColorPicker, type ColorPickerProps } from './components/pickers.tsx';
+export { ScrollArea, type ScrollAreaProps } from './components/scroll-area.tsx';
+export { Collapsible, type CollapsibleProps } from './components/collapsible.tsx';
+export { OrderedList, type OrderedListProps, UnorderedList, type UnorderedListProps } from './components/list.tsx';

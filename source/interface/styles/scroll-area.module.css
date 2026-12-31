@@ -1,0 +1,13 @@
+.scrollArea {
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-zero);
+  max-block-size: var(--sense-size-full);
+  overflow: auto;
+}
+
+[data-sense-theme="dark"] .scrollArea { color-scheme: dark; }
+
+.scrollArea:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+}

@@ -170,3 +170,15 @@
   outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
   box-shadow: var(--sense-shadow-none);
 }
+
+.picker { composes: input; }
+
+[data-sense-theme="dark"] .picker { color-scheme: dark; }
+
+.picker[type="color"] {
+  inline-size: var(--sense-target-min);
+  block-size: var(--sense-target-min);
+  padding: var(--sense-space-xs);
+}
+
+.picker[type="color"]:enabled { cursor: pointer; }
