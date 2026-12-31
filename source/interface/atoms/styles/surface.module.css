@@ -161,7 +161,7 @@
 .notice {
   composes: floating;
   display: grid;
-  grid-template-columns: var(--sense-height-36) var(--sense-track-fluid) var(--sense-height-36);
+  grid-template-columns: var(--sense-height-sm) var(--sense-track-fluid) var(--sense-height-sm);
   align-items: center;
   gap: var(--sense-space-sm);
   padding: var(--sense-space-sm);

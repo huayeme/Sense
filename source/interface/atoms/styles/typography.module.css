@@ -64,7 +64,7 @@
 .readOnlyText {
   box-sizing: border-box;
   min-inline-size: var(--sense-zero);
-  min-block-size: var(--sense-height-36);
+  min-block-size: var(--sense-height-sm);
   padding: var(--sense-space-xs) var(--sense-space-md);
   align-content: center;
   border-radius: var(--sense-radius-control);

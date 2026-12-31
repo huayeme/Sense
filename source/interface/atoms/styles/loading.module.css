@@ -25,7 +25,7 @@
 }
 
 .skeleton[data-variant="control"] {
-  block-size: var(--sense-height-36);
+  block-size: var(--sense-height-sm);
   border-radius: var(--sense-radius-control);
 }
 

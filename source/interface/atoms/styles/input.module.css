@@ -23,8 +23,8 @@
   position: absolute;
   display: grid;
   place-items: center;
-  inline-size: var(--sense-height-36);
-  block-size: var(--sense-height-36);
+  inline-size: var(--sense-height-sm);
+  block-size: var(--sense-height-sm);
   color: var(--sense-icon-muted);
   pointer-events: none;
 }
@@ -32,8 +32,8 @@
 .start { inset-inline-start: var(--sense-zero); }
 .end { inset-inline-end: var(--sense-zero); }
 
-.control[data-start] > .input { padding-inline-start: var(--sense-height-36); }
-.control[data-end] > :is(.input, button) { padding-inline-end: var(--sense-height-36); }
+.control[data-start] > .input { padding-inline-start: var(--sense-height-sm); }
+.control[data-end] > :is(.input, button) { padding-inline-end: var(--sense-height-sm); }
 .control[data-end] > .input::-webkit-search-cancel-button { appearance: none; }
 
 .action {
@@ -69,7 +69,7 @@
   box-sizing: border-box;
   inline-size: var(--sense-size-full);
   min-inline-size: var(--sense-zero);
-  min-block-size: var(--sense-height-36);
+  min-block-size: var(--sense-height-sm);
   margin: var(--sense-space-none);
   padding: calc(var(--sense-space-xs) - var(--sense-border-width-thin)) var(--sense-space-md);
   border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
@@ -146,7 +146,7 @@
 }
 
 .file::file-selector-button {
-  min-block-size: calc(var(--sense-height-36) - var(--sense-border-width-thin) - var(--sense-border-width-thin));
+  min-block-size: calc(var(--sense-height-sm) - var(--sense-border-width-thin) - var(--sense-border-width-thin));
   padding-inline: var(--sense-space-md);
   margin-inline-end: var(--sense-space-sm);
   border: none;
@@ -169,8 +169,8 @@
 [data-sense-theme="dark"] .picker { color-scheme: dark; }
 
 .picker[type="color"] {
-  inline-size: var(--sense-height-36);
-  block-size: var(--sense-height-36);
+  inline-size: var(--sense-height-sm);
+  block-size: var(--sense-height-sm);
   padding: var(--sense-space-xs);
 }
 
@@ -178,7 +178,7 @@
 
 .stepper {
   display: grid;
-  grid-template-columns: var(--sense-height-36) var(--sense-track-fluid) var(--sense-height-36);
+  grid-template-columns: var(--sense-height-sm) var(--sense-track-fluid) var(--sense-height-sm);
   border-radius: var(--sense-radius-control);
   background: var(--sense-surface-muted);
   color: var(--sense-text-default);
@@ -194,7 +194,7 @@
 .step {
   display: grid;
   place-items: center;
-  min-block-size: var(--sense-height-36);
+  min-block-size: var(--sense-height-sm);
   border: none;
   padding: var(--sense-space-none);
   border-radius: var(--sense-radius-control);
@@ -228,7 +228,7 @@
 
 .slot {
   composes: input;
-  flex: var(--sense-flex-fixed) var(--sense-flex-fluid) var(--sense-height-36);
+  flex: var(--sense-flex-fixed) var(--sense-flex-fluid) var(--sense-height-sm);
   min-inline-size: var(--sense-size-sm);
   padding-inline: var(--sense-space-xxs);
   font: var(--sense-type-body);

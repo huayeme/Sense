@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: center;
   vertical-align: middle;
-  min-block-size: var(--sense-height-36);
+  min-block-size: var(--sense-height-sm);
   min-inline-size: var(--sense-size-xxl);
   max-inline-size: var(--sense-size-full);
   margin: var(--sense-space-none);
@@ -37,7 +37,7 @@
 
 .button[data-icon-only] {
   flex: none;
-  min-inline-size: var(--sense-height-36);
+  min-inline-size: var(--sense-height-sm);
   padding: var(--sense-space-none);
   aspect-ratio: var(--sense-ratio-square);
 }
