@@ -32,8 +32,8 @@
 }
 
 .trigger {
-  min-block-size: var(--sense-control-height);
-  padding-block: calc(var(--sense-control-padding-block) - var(--sense-border-width-thin));
+  min-block-size: var(--sense-height-36);
+  padding-block: calc(var(--sense-space-xs) - var(--sense-border-width-thin));
   grid-template-columns: var(--sense-grid-single);
   inline-size: var(--sense-size-full);
   appearance: none;

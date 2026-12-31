@@ -77,8 +77,6 @@
   --sense-border-width-strong: 2px;
   --sense-stroke-thin: 1;
   --sense-stroke-normal: 2;
-  --sense-control-height: 36px;
-  --sense-control-padding-block: var(--sense-space-xs);
   --sense-target-gap: var(--sense-space-sm);
   --sense-focus-offset: 2px;
   --sense-focus-ring: var(--sense-focus-width) solid var(--sense-focus-color);
@@ -275,6 +273,7 @@
   --sense-width-xxl: 940px;
   --sense-height-xs: 24px;
   --sense-height-sm: 32px;
+  --sense-height-36: 36px;
   --sense-height-md: 40px;
   --sense-height-lg: 44px;
   --sense-height-xl: 48px;

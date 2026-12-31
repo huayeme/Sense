@@ -10,11 +10,11 @@
   align-items: center;
   justify-content: center;
   vertical-align: middle;
-  min-block-size: var(--sense-control-height);
+  min-block-size: var(--sense-height-36);
   min-inline-size: var(--sense-size-xxl);
   max-inline-size: var(--sense-size-full);
   margin: var(--sense-space-none);
-  padding: var(--sense-control-padding-block) var(--sense-space-md);
+  padding: var(--sense-space-xs) var(--sense-space-md);
   border: none;
   border-radius: var(--sense-radius-control);
   background-color: var(--button-fill);
@@ -37,7 +37,7 @@
 
 .button[data-icon-only] {
   flex: none;
-  min-inline-size: var(--sense-control-height);
+  min-inline-size: var(--sense-height-36);
   padding: var(--sense-space-none);
   aspect-ratio: var(--sense-ratio-square);
 }

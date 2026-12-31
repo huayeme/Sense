@@ -161,7 +161,7 @@
   box-sizing: border-box;
   justify-self: stretch;
   min-inline-size: var(--sense-zero);
-  min-block-size: var(--sense-control-height);
+  min-block-size: var(--sense-height-36);
   padding: var(--sense-space-xxs);
   gap: var(--sense-space-xxs);
   overflow-x: auto;
@@ -177,7 +177,7 @@
   justify-content: center;
   gap: var(--sense-space-xs);
   min-inline-size: var(--sense-target-min);
-  padding: calc(var(--sense-control-padding-block) - var(--sense-space-xxs)) var(--sense-space-sm);
+  padding: var(--sense-space-xxs) var(--sense-space-sm);
   border-radius: var(--sense-radius-md);
   color: var(--sense-text-secondary);
   font: var(--sense-type-label);

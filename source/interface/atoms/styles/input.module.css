@@ -23,8 +23,8 @@
   position: absolute;
   display: grid;
   place-items: center;
-  inline-size: var(--sense-control-height);
-  block-size: var(--sense-control-height);
+  inline-size: var(--sense-height-36);
+  block-size: var(--sense-height-36);
   color: var(--sense-icon-muted);
   pointer-events: none;
 }
@@ -32,8 +32,8 @@
 .start { inset-inline-start: var(--sense-zero); }
 .end { inset-inline-end: var(--sense-zero); }
 
-.control[data-start] > .input { padding-inline-start: var(--sense-control-height); }
-.control[data-end] > :is(.input, button) { padding-inline-end: var(--sense-control-height); }
+.control[data-start] > .input { padding-inline-start: var(--sense-height-36); }
+.control[data-end] > :is(.input, button) { padding-inline-end: var(--sense-height-36); }
 .control[data-end] > .input::-webkit-search-cancel-button { appearance: none; }
 
 .action {
@@ -69,9 +69,9 @@
   box-sizing: border-box;
   inline-size: var(--sense-size-full);
   min-inline-size: var(--sense-zero);
-  min-block-size: var(--sense-control-height);
+  min-block-size: var(--sense-height-36);
   margin: var(--sense-space-none);
-  padding: calc(var(--sense-control-padding-block) - var(--sense-border-width-thin)) var(--sense-space-md);
+  padding: calc(var(--sense-space-xs) - var(--sense-border-width-thin)) var(--sense-space-md);
   border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
   border-radius: var(--sense-radius-control);
   background-color: var(--sense-surface-muted);
@@ -146,7 +146,7 @@
 }
 
 .file::file-selector-button {
-  min-block-size: calc(var(--sense-control-height) - var(--sense-border-width-thin) - var(--sense-border-width-thin));
+  min-block-size: calc(var(--sense-height-36) - var(--sense-border-width-thin) - var(--sense-border-width-thin));
   padding-inline: var(--sense-space-md);
   margin-inline-end: var(--sense-space-sm);
   border: none;
@@ -169,8 +169,8 @@
 [data-sense-theme="dark"] .picker { color-scheme: dark; }
 
 .picker[type="color"] {
-  inline-size: var(--sense-control-height);
-  block-size: var(--sense-control-height);
+  inline-size: var(--sense-height-36);
+  block-size: var(--sense-height-36);
   padding: var(--sense-space-xs);
 }
 
@@ -178,7 +178,7 @@
 
 .stepper {
   display: grid;
-  grid-template-columns: var(--sense-control-height) var(--sense-track-fluid) var(--sense-control-height);
+  grid-template-columns: var(--sense-height-36) var(--sense-track-fluid) var(--sense-height-36);
   border-radius: var(--sense-radius-control);
   background: var(--sense-surface-muted);
   color: var(--sense-text-default);
@@ -194,7 +194,7 @@
 .step {
   display: grid;
   place-items: center;
-  min-block-size: var(--sense-control-height);
+  min-block-size: var(--sense-height-36);
   border: none;
   padding: var(--sense-space-none);
   border-radius: var(--sense-radius-control);
@@ -228,7 +228,7 @@
 
 .slot {
   composes: input;
-  flex: var(--sense-flex-fixed) var(--sense-flex-fluid) var(--sense-control-height);
+  flex: var(--sense-flex-fixed) var(--sense-flex-fluid) var(--sense-height-36);
   min-inline-size: var(--sense-size-sm);
   padding-inline: var(--sense-space-xxs);
   font: var(--sense-type-body);
