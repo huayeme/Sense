@@ -1,6 +1,7 @@
 import React, {useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import * as U from '../../source/interface/ui.ts'
+import {i18n} from '../../source/interface/i18n/index.ts'
 import './preview.css'
 
 const options = ['简体中文','English','日本語'].map(label=>({label,value:label}))
@@ -86,40 +87,53 @@ function editValue(model){
     cost:Object.fromEntries(Object.entries(cost).map(([key,value])=>[key,String(value)]))}
 }
 function useOrganismSamples(theme,setTheme){
-  const notify=U.useToast()
+  const formId=React.useId()
   const [page,setPage]=useState('appearance')
   const [provider,setProvider]=useState('studio')
-  const [models,setModels]=useState(sampleModels)
-  const [selected,setSelected]=useState(sampleModels[0])
-  const [draft,setDraft]=useState(()=>editValue(sampleModels[0]))
+  const [models,setModels]=useState(()=>sampleModels.map(model=>({...model,key:model.id})))
+  const [selectedKey,setSelectedKey]=useState(null)
+  const selected=models.find(model=>model.key===selectedKey)
+  const returnFocus=React.useRef(null)
+  const [draft,setDraft]=useState(null)
   const [error,setError]=useState('')
-  const editor=React.useRef(null)
   const providers=[
     {id:'studio',name:'Studio',connected:true,detail:`已启用 ${models.filter(m=>m.enabled).length} / ${models.length}`,models},
     {id:'openai',name:'OpenAI',connected:false,detail:'API 密钥'},
     {id:'anthropic',name:'Anthropic',connected:false,detail:'账号登录 · API 密钥'},
   ]
   const toggle=(id,enabled)=>setModels(list=>list.map(model=>model.id===id?{...model,enabled}:model))
-  function edit(model){
-    setSelected(model)
-    setDraft(editValue(model))
+  function showDetail(model,focusTarget){
+    returnFocus.current=focusTarget
+    setSelectedKey(model.key)
+  }
+  function finishEdit(){
+    setDraft(null)
     setError('')
-    editor.current?.scrollIntoView({block:'center'})
   }
   function save(value){
     const id=value.id.trim()
-    if(id!==selected.id&&models.some(model=>model.id===id))return setError('模型 ID 已存在')
+    if(id!==selected.id&&models.some(model=>model.id===id))return setError(i18n.models.duplicateId)
     const cost=Object.entries(value.cost).filter(([,amount])=>amount.trim())
     if(![value.contextWindow,value.maxTokens].every(n=>Number.isSafeInteger(+n)&&+n>0))return setError('请输入正整数容量')
     if(cost.some(([,n])=>!Number.isFinite(+n)||+n<0))return setError('单价应为非负数')
-    const updated={...value,id,enabled:models.find(model=>model.id===selected.id).enabled,
-      contextWindow:+value.contextWindow,maxTokens:+value.maxTokens,cost:Object.fromEntries(cost.map(([key,n])=>[key,+n]))}
+    const updated={...selected,...value,id,contextWindow:+value.contextWindow,maxTokens:+value.maxTokens,
+      cost:Object.fromEntries(cost.map(([key,n])=>[key,+n]))}
     setModels(models.map(model=>model.id===selected.id?updated:model))
-    setSelected(updated)
-    setDraft(editValue(updated))
-    setError('')
-    notify({title:'已更新预览中的模型',type:'success'})
+    finishEdit()
   }
+  const modelPanel=<U.Panel open={!!selected} title={draft?i18n.models.edit:i18n.models.detail}
+    closeLabel={draft?undefined:i18n.ui.close} onClose={draft?finishEdit:()=>setSelectedKey(null)} returnFocus={returnFocus.current}
+    footer={draft?<U.Stack>
+      {error&&<U.Status tone="error">{error}</U.Status>}
+      <U.FormActions submit={{form:formId,label:i18n.prompts.save,disabled:!draft.id.trim()}}
+        cancel={{label:i18n.chat.cancel,onClick:finishEdit}}/>
+    </U.Stack>:<U.Stack gap="lg">
+      <U.Separator/>
+      <U.Row justify="end"><U.Button variant="primary" onClick={()=>setDraft(editValue(selected))}>{i18n.custom.edit}</U.Button></U.Row>
+    </U.Stack>}>
+    {draft?<U.ModelEditForm id={formId} value={draft} onValueChange={value=>{setDraft(value);setError('')}} onSave={save}/>
+      :selected&&<U.ModelDetail model={selected}/>}
+  </U.Panel>
   const panel={
     profile:<U.FormSection title="账户"><U.Row><U.Avatar name="林舟" size="lg"/><U.Text>林舟</U.Text></U.Row><U.Input label="显示名称" defaultValue="林舟"/></U.FormSection>,
     appearance:<U.FormSection title="界面偏好"><U.SettingRow label="主题模式"><U.SegmentedControl aria-label="主题模式" options={[{value:'light',label:'浅色'},{value:'dark',label:'深色'}]} value={theme} onValueChange={setTheme}/></U.SettingRow><U.SettingRow label="显示问候语" compact><U.Switch aria-label="显示问候语" defaultChecked/></U.SettingRow></U.FormSection>,
@@ -130,9 +144,11 @@ function useOrganismSamples(theme,setTheme){
     ['SettingsNavigation','设置导航',<U.SettingsNavigation groups={settingsGroups} current={page} onSelect={setPage}/>],
     ['SettingsPanel','设置面板',<U.SettingsPanel title={settingsGroups.flat().find(entry=>entry.id===page).label}>{panel[page]}</U.SettingsPanel>],
     ['ProviderDirectory','服务商目录',<U.ProviderDirectory providers={providers} current={provider} onSelect={setProvider}/>],
-    ['ModelCard','模型卡片',<U.ModelCard model={models[0]} onEnabledChange={enabled=>toggle(models[0].id,enabled)} onEdit={()=>edit(models[0])}/>],
-    ['ModelList','模型列表',<U.ModelList models={models} onEnabledChange={toggle} onEdit={edit}/>,true],
-    ['ModelEditForm','模型编辑表单',<div ref={editor}><U.ModelEditForm value={draft} onValueChange={value=>{setDraft(value);setError('')}} error={error} onSave={save} onCancel={()=>edit(selected)}/></div>,true],
+    ['ModelCard','模型卡片',<U.ModelCard model={models[0]} onEnabledChange={enabled=>toggle(models[0].id,enabled)} onOpen={()=>showDetail(models[0])}/>],
+    ['ModelList · ModelDetail · ModelEditForm','模型列表、详情与编辑',<>
+      <U.ModelList models={models} onEnabledChange={toggle} onOpen={showDetail}/>
+      {modelPanel}
+    </>,true],
   ]
 }
 function Library({theme,platform,setTheme,setPlatform}){

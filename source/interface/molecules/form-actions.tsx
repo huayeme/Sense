@@ -9,7 +9,7 @@ type Action = {
 };
 
 export interface FormActionsProps {
-  submit: { label: string; disabled?: boolean; loading?: boolean };
+  submit: { label: string; form?: string; disabled?: boolean; loading?: boolean };
   cancel?: Action;
   destructive?: Action;
 }
@@ -28,7 +28,7 @@ export function FormActions({ submit, cancel, destructive }: FormActionsProps) {
           {cancel && (
             <Button disabled={submit.loading || cancel.disabled} onClick={cancel.onClick}>{cancel.label}</Button>
           )}
-          <Button type="submit" variant="primary" disabled={submit.disabled} loading={submit.loading}>
+          <Button type="submit" form={submit.form} variant="primary" disabled={submit.disabled} loading={submit.loading}>
             {submit.label}
           </Button>
         </Grid>

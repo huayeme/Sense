@@ -1,4 +1,5 @@
 export { Dialog, type DialogProps } from './dialog.tsx';
+export { Panel, type PanelProps } from './panel.tsx';
 export { Menu, type MenuProps, type MenuItem } from './menu.tsx';
 export { Tooltip, type TooltipProps } from './tooltip.tsx';
 export { Tabs, type TabsProps, type TabItem } from './tabs.tsx';
