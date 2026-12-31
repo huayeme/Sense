@@ -123,6 +123,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   }
 
   function mergeHistory(item: Conversation, page: History, direction?: Direction) {
+    if (!direction) item.usage = page.usage;
     const incoming = chats.toTurns(page.messages, page.paging.ids);
     return chats.mergeTurns(item, incoming, page.paging, direction);
   }
@@ -169,6 +170,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       item.model = page.model;
       item.thinking ??= page.thinking;
       if (completed || !item.after || previous === 'error') changed = mergeHistory(item, page);
+      else item.usage = page.usage;
       item.generation = page.busy ? 'running' : completed ?? 'done';
       if (page.busy && (state.active === item || previous === 'running')) {
         item.poll = setTimeout(() => refresh(item), 1500);
@@ -215,7 +217,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const page = await requestJson('branch', { id: source.id, turn: turn.id, position, title, key }, AbortSignal.timeout(30000));
     forks.delete(turn);
     cache.invalidate('chats');
-    const item: Conversation = { id: page.id, title, mode: 'chat', model, thinking,
+    const item: Conversation = { id: page.id, usage: page.usage, title, mode: 'chat', model, thinking,
       turns: chats.toTurns(page.messages, page.paging.ids), before: page.paging.before };
     if (action === 'question') view.recoverDraft(item, { text, files });
     if (active() && state.active === source) {

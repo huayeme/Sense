@@ -13,6 +13,10 @@ export default {
     locale: 'zh-CN',
     name: 'Sense',
   },
+  usage: {
+    title: '会话用量', input: '输入（不含缓存）', context: '当前上下文', total: '累计 Token', cost: '预估费用',
+    unknown: '暂无数据', note: '按 Pi 统计，实际费用以服务商账单为准。',
+  },
   models: {
     millions: (value: number) => `${value}M`,
     thousands: (value: number) => `${value}K`,

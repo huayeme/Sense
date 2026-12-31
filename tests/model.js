@@ -5,7 +5,7 @@ import { project, trackServer } from './project.js';
 import { agentRuntime } from '../source/adapter/runtime.ts';
 import { join } from 'node:path';
 
-export async function setupModel(t, root) {
+export async function setupModel(t, root, { usage, cost } = {}) {
   root ??= (await project(t)).root;
   const dir = join(root, 'agent'), cwd = join(root, 'work');
   await mkdir(cwd);
@@ -25,7 +25,7 @@ export async function setupModel(t, root) {
       return res.end(JSON.stringify({error:{message:fixture.privateDetail}}));
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    const emit = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({id:'test',object:'chat.completion.chunk',model:'local',choices:[{index:0,delta,finish_reason}]})}\n\n`);
+    const emit = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({id:'test',object:'chat.completion.chunk',model:'local',usage:finish_reason ? usage : undefined,choices:[{index:0,delta,finish_reason}]})}\n\n`);
     if (request.messages.at(-1).role === 'user' && prompt.includes('simulate-tool')) {
       const path = prompt.includes('missing') ? 'absent.txt' : 'sample.txt';
       emit({ role: 'assistant', reasoning_content: fixture.thought });
@@ -46,7 +46,7 @@ export async function setupModel(t, root) {
   trackServer(t, server);
   const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
   await writeFile(join(dir,'models.json'), JSON.stringify({
-    providers:{fixture:{baseUrl,api:'openai-completions',apiKey:'test',models:[{id:'local'},{id:'alt/model',reasoning:true,input:['text','image']}]}},
+    providers:{fixture:{baseUrl,api:'openai-completions',apiKey:'test',models:[{id:'local'},{id:'alt/model',cost,reasoning:true,input:['text','image']}]}},
     senseEnabledModels: [['fixture', 'local'], ['fixture', 'alt/model']],
   }));
   await writeFile(join(dir,'settings.json'), JSON.stringify({defaultProvider:'fixture',defaultModel:'local',retry:{enabled:false}}));

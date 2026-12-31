@@ -54,7 +54,13 @@ export type DraftFile = NonNullable<Turn['attachments']>[number];
 export interface MessageDraft {
   text: string; quote?: string; files: DraftFile[]; uncertain?: boolean;
 }
+export interface SessionUsage {
+  contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null };
+  tokens: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number };
+  cost: number;
+}
 export interface Conversation {
+  usage?: SessionUsage;
   savedDrafts?: MessageDraft[];
   starred?: boolean; detail?: string; role?: string;
   mode: 'empty' | 'chat'; id?: string; title?: string; time?: string; turns?: Turn[];

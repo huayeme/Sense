@@ -1,3 +1,4 @@
+import type { SessionStats } from '@earendil-works/pi-coding-agent';
 import { i18n } from './i18n.ts';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
@@ -38,6 +39,7 @@ export type HistoryQuery = { limit?: number; before?: string; after?: string; ar
 export interface Chat {
   readonly id: string;
   readonly busy: boolean;
+  readonly usage: Pick<SessionStats, 'tokens' | 'cost' | 'contextUsage'>;
   readonly thinking: Thinking;
   skills(): Promise<LoadedSkills>;
   skill(path: string): Promise<SkillDetail>;
@@ -171,6 +173,7 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
   }
   return Object.freeze<Chat>({
     id: instance.id,
+    get usage() { check('history'); return instance.usage; },
     get model() { check('model'); return instance.model; },
     get thinking() { check('history'); return instance.thinking; },
     get busy() { return !closed && instance.busy; },

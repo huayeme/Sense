@@ -20,7 +20,7 @@ import { acquireInstance } from './instance.ts';
 
 type Config = Awaited<ReturnType<typeof loadConfig>>;
 export type ChatEvent = Activity | {type: 'chat'; id: string} | {type: 'delta'; text: string}
-  | ({type: 'end'; status: Awaited<ReturnType<Chat['send']>>} & Pick<Chat, 'model' | 'thinking'> & HistoryPage);
+  | ({type: 'end'; status: Awaited<ReturnType<Chat['send']>>} & Pick<Chat, 'model' | 'thinking' | 'usage'> & HistoryPage);
 
 const statusCodes: Record<string, number> = { INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SEND_FAILED: 502 };
 
@@ -150,7 +150,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
         setTimeout(() => { if (branches.get(token) === pending) branches.delete(token); }, 240_000).unref();
       }
       const fork = await openChat(workspace, (await branches.get(token))!);
-      try { return json(res, 200, { id: fork.id, ...fork.history({}) }); }
+      try { return json(res, 200, { id: fork.id, usage: fork.usage, ...fork.history({}) }); }
       finally { releaseLater(fork); }
     }
     if (req.method === 'POST' && pathname === '/api/rename') {
@@ -178,7 +178,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       try {
         const page = chat.history(cursor ? { limit, [cursor]: searchParams.get(cursor) } : { limit });
         if (!page) return json(res, 404, { code: 'NOT_FOUND' });
-        return json(res, 200, { busy: chat.busy, model: chat.model, thinking: chat.thinking, ...page });
+        return json(res, 200, { busy: chat.busy, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...page });
       } finally { releaseLater(chat); }
     }
     if (req.method === 'GET' && pathname === '/api/send') {
@@ -234,7 +234,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       try {
         const status = await chat.send(message, delta => push({ type: 'delta', text: delta }), selection, instructions, batch.files, thinking, push);
         receipt.status = status;
-        push({ type: 'end', status, model: chat.model, thinking: chat.thinking, ...chat.history({})! });
+        push({ type: 'end', status, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...chat.history({})! });
       } finally {
         running.delete(chat.id);
         if (key) {

@@ -464,6 +464,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const automatic = { value: 'auto' as const, label: i18n.settings.modelDefault };
     syncModel = () => {
       syncHome();
+      shell.setUsage(item.id, item.usage);
       const availability = composerModel(item.selection ?? item.model);
       composer.setModel({ ...availability, onChange(choice) {
         actions.selectModel(item, choice.ref);

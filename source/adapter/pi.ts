@@ -236,6 +236,10 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
       return connect(cwd, fork, path);
     },
     rename(title: string) { manager.appendSessionInfo(title); },
+    get usage() {
+      const { tokens, cost, contextUsage } = session.getSessionStats();
+      return { tokens, cost, contextUsage };
+    },
     get model() { return ref(session.model); },
     get busy() { return run !== null || !session.isIdle; },
     get thinking() { return thinking; },

@@ -3,8 +3,9 @@ import { Avatar, Button, Layout, Segmented, Skeleton, Switch } from 'antd';
 import { Bubble, Conversations } from '@ant-design/x';
 import { FormOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
 import { i18n } from '../i18n/index.ts';
-import type { Preferences } from '../index.ts';
+import type { Preferences, SessionUsage } from '../index.ts';
 import { mount } from './mount.tsx';
+import { Usage } from './usage.tsx';
 
 // Existing controllers own the DOM for inline renaming, history, and streamed replies.
 export function Slot({ node }: { node: HTMLElement }) {
@@ -22,6 +23,12 @@ type Controls = { create(): void; settings(): void; logout(): void; search(): vo
 
 export function mountFrame(app: HTMLElement, controls: Controls) {
   const view = mount(app);
+  const usageHost = document.createElement('span');
+  const usageView = mount(usageHost);
+  function setUsage(id?: string, usage?: SessionUsage) {
+    usageHost.hidden = !usage;
+    usageView.render(usage ? <Usage key={id} usage={usage} /> : null);
+  }
   const keys = new WeakMap<HTMLElement, string>();
   let sequence = 0;
   const search = controls.mobile ? i18n.search.global : i18n.chat.shortcut;
@@ -58,7 +65,7 @@ export function mountFrame(app: HTMLElement, controls: Controls) {
             <Button className="sense-expand" type="text" icon={<MenuUnfoldOutlined />} title={i18n.chat.expandSidebar} aria-label={i18n.chat.expandSidebar} />
             <span className="t-heading" />
           </div>
-          <div className="ui-topbar-end"><Button type="text" icon={<SearchOutlined />} title={search} aria-label={search}
+          <div className="ui-topbar-end"><Slot node={usageHost} /><Button type="text" icon={<SearchOutlined />} title={search} aria-label={search}
             aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={controls.search} /></div>
         </header>
         <div className="sense-chat-body" />
@@ -66,7 +73,7 @@ export function mountFrame(app: HTMLElement, controls: Controls) {
       </div>
     </Layout>);
   }
-  return { render };
+  return { render, setUsage };
 }
 
 export function segmented<V extends string>(config: {
