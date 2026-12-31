@@ -62,22 +62,6 @@
   border-color: var(--sense-border-color-disabled);
 }
 
-.positioner {
-  z-index: var(--sense-layer-floating);
-  max-inline-size: var(--available-width);
-}
-
-.popup {
-  box-sizing: border-box;
-  min-inline-size: min(var(--anchor-width), var(--available-width));
-  max-inline-size: var(--available-width);
-  background-color: var(--sense-surface-raised);
-  color: var(--sense-text-default);
-  border-radius: var(--sense-radius-lg);
-  box-shadow: var(--sense-shadow-lg);
-  outline: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
-}
-
 .list {
   box-sizing: border-box;
   max-block-size: var(--available-height);
@@ -86,7 +70,7 @@
   overscroll-behavior: contain;
 }
 
-.item {
+.item, .action {
   border-radius: var(--sense-radius-md);
   user-select: none;
 }
@@ -113,4 +97,56 @@
 
 @media (forced-colors: active) {
   .trigger { border-color: var(--sense-border-color-default); }
+}
+
+.list[data-empty] { padding: var(--sense-space-none); }
+
+.empty:not(:empty) {
+  box-sizing: border-box;
+  max-block-size: var(--available-height);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--sense-space-md);
+  color: var(--sense-text-muted);
+  font: var(--sense-type-body);
+}
+
+.action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  gap: var(--sense-space-sm);
+  min-block-size: var(--sense-target-min);
+  padding: var(--sense-space-sm) var(--sense-space-md);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.optionLabel { flex-grow: var(--sense-flex-fluid); }
+.arrow { display: inline-flex; }
+.arrow:dir(rtl) { transform: rotate(var(--sense-angle-half)); }
+.shortcut {
+  font: var(--sense-type-secondary);
+  color: var(--sense-text-muted);
+}
+
+.action[data-destructive] {
+  color: var(--sense-danger);
+  background: var(--sense-danger-soft);
+}
+
+.action:is([data-highlighted], [data-popup-open]):not([data-disabled]) {
+  background: var(--sense-surface-hover);
+}
+
+.action:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+}
+
+.action[data-disabled],
+.action[data-disabled] .shortcut {
+  color: var(--sense-text-disabled);
+  cursor: not-allowed;
 }

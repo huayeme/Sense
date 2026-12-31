@@ -1,7 +1,7 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { usePortalContainer } from '../styles/theme.tsx';
-import { toastParts } from './styles/toast.ts';
+import { LayerViewport, NoticeIcon, Surface, SurfaceBody, SurfaceDescription, SurfaceTitle } from '../atoms/surface.tsx';
+import { usePortalContainer } from '../atoms/theme.tsx';
 import { Button, triggerElement } from '../atoms/button.tsx';
 import { Icon } from '../atoms/icon.tsx';
 
@@ -60,13 +60,13 @@ function ToastViewport({ label, closeLabel, message, onRemove }: ViewportProps) 
 
   return (
     <BaseToast.Portal container={container}>
-      <BaseToast.Viewport {...toastParts.viewport} aria-label={label}>
+      <BaseToast.Viewport render={<LayerViewport notice />} aria-label={label}>
         {toasts.map(toast => (
-          <BaseToast.Root {...toastParts.root} key={toast.id} toast={toast} swipeDirection={[]}>
-            <span {...toastParts.icon}><Icon name={icons[message?.type ?? 'info']} tone="inherit" /></span>
-            <BaseToast.Content {...toastParts.content}>
-              <BaseToast.Title {...toastParts.title} />
-              <BaseToast.Description {...toastParts.description} />
+          <BaseToast.Root render={<Surface variant="notice" />} key={toast.id} toast={toast} swipeDirection={[]}>
+            <NoticeIcon><Icon name={icons[message?.type ?? 'info']} tone="inherit" /></NoticeIcon>
+            <BaseToast.Content render={<SurfaceBody variant="compact" />}>
+              <BaseToast.Title render={<SurfaceTitle variant="label" />} />
+              <BaseToast.Description render={<SurfaceDescription variant="detail" />} />
             </BaseToast.Content>
             <BaseToast.Close render={triggerElement(<Button icon="close" variant="ghost" aria-label={closeLabel} />)} />
           </BaseToast.Root>

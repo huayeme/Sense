@@ -1,7 +1,9 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
 import type { Ref } from 'react';
-import { usePortalContainer } from '../styles/theme.tsx';
+import { OptionCheck, OptionList, OptionRow } from './option.tsx';
+import { FloatingPositioner, Surface } from './surface.tsx';
 import { selectParts } from './styles/select.ts';
+import { usePortalContainer } from './theme.tsx';
 import { Icon } from './icon.tsx';
 
 export interface SelectOption<Value extends string = string> {
@@ -57,21 +59,19 @@ export function Select<Value extends string>({
         </BaseSelect.Trigger>
       </div>
       <BaseSelect.Portal container={container}>
-        <BaseSelect.Positioner {...selectParts.positioner} align="start" alignItemWithTrigger={false}>
-          <BaseSelect.Popup {...selectParts.popup}>
-            <BaseSelect.List {...selectParts.list}>
+        <BaseSelect.Positioner render={<FloatingPositioner />} align="start" alignItemWithTrigger={false}>
+          <BaseSelect.Popup render={<Surface variant="list" />}>
+            <BaseSelect.List render={<OptionList />}>
               {options.map(option => (
                 <BaseSelect.Item
-                  {...selectParts.item}
+                  render={<OptionRow />}
                   key={option.value}
                   value={option.value}
                   label={option.label}
                   disabled={option.disabled}
                 >
                   <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
-                  <BaseSelect.ItemIndicator {...selectParts.icon}>
-                    <Icon name="check" size="sm" tone="inherit" />
-                  </BaseSelect.ItemIndicator>
+                  <BaseSelect.ItemIndicator render={<OptionCheck />} />
                 </BaseSelect.Item>
               ))}
             </BaseSelect.List>

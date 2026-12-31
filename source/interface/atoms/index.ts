@@ -1,3 +1,4 @@
+export { ThemeProvider, usePortalContainer, type ThemeProviderProps } from './theme.tsx';
 export { Icon, type IconProps, type IconName, type IconSize, type IconTone } from './icon.tsx';
 export { Button, type ButtonProps, type ButtonVariant } from './button.tsx';
 export { Input, type InputProps } from './input.tsx';
@@ -45,3 +46,12 @@ export { DatePicker, type DatePickerProps, TimePicker, type TimePickerProps, Col
 export { ScrollArea, type ScrollAreaProps } from './scroll-area.tsx';
 export { Collapsible, type CollapsibleProps } from './collapsible.tsx';
 export { OrderedList, type OrderedListProps, UnorderedList, type UnorderedListProps } from './list.tsx';
+export {
+  Surface, type SurfaceProps, Backdrop, LayerViewport, FloatingPositioner, SurfaceHeader,
+  SurfaceBody, SurfaceTitle, SurfaceDescription, ActionRow, NoticeIcon,
+} from './surface.tsx';
+export { FieldBox, type FieldBoxProps, FieldControl, type FieldControlProps, FieldIcon, FieldAction, FieldButton } from './field-control.tsx';
+export { OptionList, OptionRow, OptionLabel, OptionCheck, EmptyOption, Shortcut, SubmenuArrow } from './option.tsx';
+export { Radio, type RadioProps, Segment, type SegmentProps, ChoiceSet, type ChoiceSetProps, ChoiceTitle } from './radio.tsx';
+export { TabLayout, TabStrip, TabButton, TabPanel } from './tab.tsx';
+export { DisclosureList, DisclosureItem, DisclosureHeading, DisclosureButton, DisclosurePanel } from './disclosure.tsx';

@@ -1,6 +1,5 @@
-import { Radio } from '@base-ui/react/radio';
-import { radioParts } from './styles/radio-group.ts';
-import { Icon, type IconName } from '../atoms/icon.tsx';
+import { Segment } from '../atoms/radio.tsx';
+import type { IconName } from '../atoms/icon.tsx';
 import { RadioGroupFrame, type RadioGroupSettings, type RadioOption } from './radio-group-frame.tsx';
 
 export type SegmentedOption<Value extends string = string> = RadioOption<Value> & { icon?: IconName };
@@ -17,12 +16,7 @@ export function SegmentedControl<Value extends string>(props: SegmentedControlPr
   }
   return (
     <RadioGroupFrame field={props} segmented>
-      {options.map(({ value, label, disabled, icon }) => (
-        <Radio.Root {...radioParts.segment} key={value} value={value} disabled={disabled}>
-          {icon && <Icon name={icon} size="sm" tone="inherit" />}
-          <span>{label}</span>
-        </Radio.Root>
-      ))}
+      {options.map(option => <Segment key={option.value} {...option} />)}
     </RadioGroupFrame>
   );
 }

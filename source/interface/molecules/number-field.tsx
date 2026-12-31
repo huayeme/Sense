@@ -1,6 +1,6 @@
 import { NumberField as BaseNumberField } from '@base-ui/react/number-field';
 import type { Ref } from 'react';
-import { numberFieldParts } from './styles/number-field.ts';
+import { FieldBox, FieldButton, FieldControl } from '../atoms/field-control.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
 import { Icon } from '../atoms/icon.tsx';
 
@@ -40,17 +40,17 @@ export function NumberField(props: NumberFieldProps) {
         required={props.required}
         readOnly={props.readOnly}
       >
-        <BaseNumberField.Group {...numberFieldParts.group}>
-          <BaseNumberField.Decrement {...numberFieldParts.stepper} aria-label={props.decrementLabel}>
+        <BaseNumberField.Group render={<FieldBox variant="stepper" />}>
+          <BaseNumberField.Decrement render={<FieldButton variant="step" />} aria-label={props.decrementLabel}>
             <Icon name="minus" size="sm" tone="inherit" />
           </BaseNumberField.Decrement>
           <BaseNumberField.Input
-            {...numberFieldParts.input}
+            render={<FieldControl variant="numeric" />}
             ref={props.ref}
             aria-label={props['aria-label']}
             placeholder={props.placeholder}
           />
-          <BaseNumberField.Increment {...numberFieldParts.stepper} aria-label={props.incrementLabel}>
+          <BaseNumberField.Increment render={<FieldButton variant="step" />} aria-label={props.incrementLabel}>
             <Icon name="plus" size="sm" tone="inherit" />
           </BaseNumberField.Increment>
         </BaseNumberField.Group>

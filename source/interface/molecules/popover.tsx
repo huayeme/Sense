@@ -1,7 +1,7 @@
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import type { ReactNode } from 'react';
-import { popoverParts } from './styles/popover.ts';
-import { usePortalContainer } from '../styles/theme.tsx';
+import { FloatingPositioner, Surface, SurfaceDescription, SurfaceTitle } from '../atoms/surface.tsx';
+import { usePortalContainer } from '../atoms/theme.tsx';
 import { triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
 
 export type PopoverProps = {
@@ -25,10 +25,10 @@ export function Popover({
     <BasePopover.Root modal={false} open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <BasePopover.Trigger disabled={disabled} render={triggerElement(trigger)} />
       <BasePopover.Portal container={container}>
-        <BasePopover.Positioner {...popoverParts.positioner} side={side} align={align}>
-          <BasePopover.Popup {...popoverParts.popup} finalFocus>
-            <BasePopover.Title {...popoverParts.title}>{title}</BasePopover.Title>
-            {description && <BasePopover.Description {...popoverParts.description}>{description}</BasePopover.Description>}
+        <BasePopover.Positioner render={<FloatingPositioner />} side={side} align={align}>
+          <BasePopover.Popup render={<Surface variant="popover" />} finalFocus>
+            <BasePopover.Title render={<SurfaceTitle variant="subtitle" />}>{title}</BasePopover.Title>
+            {description && <BasePopover.Description render={<SurfaceDescription />}>{description}</BasePopover.Description>}
             {children}
           </BasePopover.Popup>
         </BasePopover.Positioner>

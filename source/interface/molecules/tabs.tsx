@@ -1,6 +1,6 @@
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import type { ReactNode } from 'react';
-import { tabsParts } from './styles/tabs.ts';
+import { TabButton, TabLayout, TabPanel, TabStrip } from '../atoms/tab.tsx';
 
 export interface TabItem<Value extends string = string> {
   value: Value;
@@ -21,16 +21,16 @@ export type TabsProps<Value extends string = string> = {
 export function Tabs<Value extends string>({ label, items, value, defaultValue, onValueChange }: TabsProps<Value>) {
   if (!label.trim()) throw new TypeError('Tabs requires an accessible name');
   return (
-    <BaseTabs.Root {...tabsParts.root} value={value} defaultValue={defaultValue} onValueChange={onValueChange}>
-      <BaseTabs.List {...tabsParts.list} aria-label={label}>
+    <BaseTabs.Root render={<TabLayout />} value={value} defaultValue={defaultValue} onValueChange={onValueChange}>
+      <BaseTabs.List render={<TabStrip />} aria-label={label}>
         {items.map(item => (
-          <BaseTabs.Tab {...tabsParts.tab} key={item.value} value={item.value} disabled={item.disabled}>
+          <BaseTabs.Tab render={<TabButton />} key={item.value} value={item.value} disabled={item.disabled}>
             {item.label}
           </BaseTabs.Tab>
         ))}
       </BaseTabs.List>
       {items.map(item => (
-        <BaseTabs.Panel {...tabsParts.panel} key={item.value} value={item.value} keepMounted>
+        <BaseTabs.Panel render={<TabPanel />} key={item.value} value={item.value} keepMounted>
           {item.content}
         </BaseTabs.Panel>
       ))}

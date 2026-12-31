@@ -1,7 +1,7 @@
 import { Drawer as BaseDrawer } from '@base-ui/react/drawer';
 import type { ReactNode } from 'react';
-import { drawerParts } from './styles/drawer.ts';
-import { usePortalContainer } from '../styles/theme.tsx';
+import { Backdrop, LayerViewport, Surface, SurfaceBody, SurfaceDescription, SurfaceHeader, SurfaceTitle } from '../atoms/surface.tsx';
+import { usePortalContainer } from '../atoms/theme.tsx';
 import { Button, triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
 
 export type DrawerProps = {
@@ -28,15 +28,15 @@ export function Drawer({
         />
       )}
       <BaseDrawer.Portal container={container}>
-        <BaseDrawer.Backdrop {...drawerParts.backdrop} forceRender />
-        <BaseDrawer.Viewport {...drawerParts.viewport}>
-          <BaseDrawer.Popup {...drawerParts.popup} finalFocus>
-            <div {...drawerParts.header}>
-              <BaseDrawer.Title {...drawerParts.title}>{title}</BaseDrawer.Title>
+        <BaseDrawer.Backdrop render={<Backdrop swipe />} forceRender />
+        <BaseDrawer.Viewport render={<LayerViewport />}>
+          <BaseDrawer.Popup render={<Surface variant="drawer" />} finalFocus>
+            <SurfaceHeader>
+              <BaseDrawer.Title render={<SurfaceTitle />}>{title}</BaseDrawer.Title>
               <BaseDrawer.Close render={triggerElement(<Button variant="ghost" icon="close" aria-label={closeLabel} />)} />
-            </div>
-            <BaseDrawer.Content {...drawerParts.content}>
-              {description && <BaseDrawer.Description {...drawerParts.description}>{description}</BaseDrawer.Description>}
+            </SurfaceHeader>
+            <BaseDrawer.Content render={<SurfaceBody variant="scroll" />}>
+              {description && <BaseDrawer.Description render={<SurfaceDescription variant="intro" />}>{description}</BaseDrawer.Description>}
               {children}
             </BaseDrawer.Content>
           </BaseDrawer.Popup>

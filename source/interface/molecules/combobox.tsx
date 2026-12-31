@@ -1,7 +1,9 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useMemo, type Ref } from 'react';
-import { comboboxParts } from './styles/combobox.ts';
-import { usePortalContainer } from '../styles/theme.tsx';
+import { FieldBox, FieldButton, FieldControl } from '../atoms/field-control.tsx';
+import { EmptyOption, OptionCheck, OptionList, OptionRow } from '../atoms/option.tsx';
+import { FloatingPositioner, Surface } from '../atoms/surface.tsx';
+import { usePortalContainer } from '../atoms/theme.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
 import { Icon } from '../atoms/icon.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
@@ -34,34 +36,32 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
         readOnly={readOnly}
         autoHighlight
       >
-        <BaseCombobox.InputGroup {...comboboxParts.group}>
+        <BaseCombobox.InputGroup render={<FieldBox />}>
           <BaseCombobox.Input
-            {...comboboxParts.input}
+            render={<FieldControl variant="withAction" />}
             ref={ref}
             aria-label={props['aria-label']}
             placeholder={placeholder}
           />
-          <BaseCombobox.Trigger {...comboboxParts.trigger} aria-label={props['aria-label']}>
+          <BaseCombobox.Trigger render={<FieldButton variant="trigger" />} aria-label={props['aria-label']}>
             <Icon name="chevronDown" size="sm" tone="inherit" />
           </BaseCombobox.Trigger>
         </BaseCombobox.InputGroup>
         <BaseCombobox.Portal container={container}>
-          <BaseCombobox.Positioner {...comboboxParts.positioner} align="start">
-            <BaseCombobox.Popup {...comboboxParts.popup}>
-              <BaseCombobox.Empty {...comboboxParts.empty}>{emptyText}</BaseCombobox.Empty>
-              <BaseCombobox.List {...comboboxParts.list}>
+          <BaseCombobox.Positioner render={<FloatingPositioner />} align="start">
+            <BaseCombobox.Popup render={<Surface variant="list" />}>
+              <BaseCombobox.Empty render={<EmptyOption />}>{emptyText}</BaseCombobox.Empty>
+              <BaseCombobox.List render={<OptionList />}>
                 {(option: ComboboxOption<Value>, index) => (
                   <BaseCombobox.Item
-                    {...comboboxParts.item}
+                    render={<OptionRow />}
                     key={option.value}
                     value={option.value}
                     index={index}
                     disabled={option.disabled}
                   >
                     <span>{option.label}</span>
-                    <BaseCombobox.ItemIndicator {...comboboxParts.indicator}>
-                      <Icon name="check" size="sm" tone="inherit" />
-                    </BaseCombobox.ItemIndicator>
+                    <BaseCombobox.ItemIndicator render={<OptionCheck />} />
                   </BaseCombobox.Item>
                 )}
               </BaseCombobox.List>

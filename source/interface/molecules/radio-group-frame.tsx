@@ -1,6 +1,6 @@
 import { RadioGroup as BaseRadioGroup } from '@base-ui/react/radio-group';
 import { useId, type ReactNode } from 'react';
-import { radioParts } from './styles/radio-group.ts';
+import { ChoiceSet, ChoiceTitle } from '../atoms/radio.tsx';
 
 export interface RadioOption<Value extends string = string> {
   value: Value;
@@ -31,10 +31,10 @@ export function RadioGroupFrame<Value extends string>({ field, segmented, childr
   const labelId = useId();
   if (!(label ?? accessibleName)?.trim()) throw new TypeError('RadioGroup requires a label or aria-label');
   return (
-    <div {...radioParts.field}>
-      {label && <div id={labelId} {...radioParts.title}>{label}</div>}
+    <ChoiceSet>
+      {label && <ChoiceTitle id={labelId}>{label}</ChoiceTitle>}
       <BaseRadioGroup<Value | null>
-        {...(segmented ? radioParts.segments : radioParts.group)}
+        render={<ChoiceSet variant={segmented ? 'segments' : 'group'} />}
         name={name}
         aria-label={accessibleName}
         aria-labelledby={label ? labelId : undefined}
@@ -47,6 +47,6 @@ export function RadioGroupFrame<Value extends string>({ field, segmented, childr
       >
         {children}
       </BaseRadioGroup>
-    </div>
+    </ChoiceSet>
   );
 }

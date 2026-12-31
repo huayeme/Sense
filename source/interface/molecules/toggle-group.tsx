@@ -1,5 +1,5 @@
 import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
-import { toggleGroupAttributes } from './styles/toggle-group.ts';
+import { ChoiceSet } from '../atoms/radio.tsx';
 import { Toggle, type ToggleContent } from '../atoms/toggle.tsx';
 
 export type ToggleGroupItem<Value extends string = string> = ToggleContent & { value: Value };
@@ -30,7 +30,7 @@ export function ToggleGroup<Value extends string>({
 
   return (
     <BaseToggleGroup<Value>
-      {...toggleGroupAttributes}
+      render={<ChoiceSet variant="toggles" />}
       aria-label={label}
       orientation={orientation}
       multiple={multiple}

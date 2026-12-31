@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
-import './design-tokens.css';
-import styles from './theme.module.css';
+import './styles/design-tokens.css';
+import styles from './styles/theme.module.css';
 
 export interface ThemeProviderProps {
   theme: 'light' | 'dark';

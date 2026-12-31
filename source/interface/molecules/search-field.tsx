@@ -1,6 +1,6 @@
 import { Input as BaseInput } from '@base-ui/react/input';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { fieldActionParts } from './styles/field-actions.ts';
+import { FieldAction, FieldBox, FieldControl, FieldIcon } from '../atoms/field-control.tsx';
 import { Button } from '../atoms/button.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
 import { Icon } from '../atoms/icon.tsx';
@@ -41,10 +41,10 @@ export function SearchField(props: SearchFieldProps) {
 
   return (
     <FormField field={props}>
-      <div {...fieldActionParts.control}>
-        <span {...fieldActionParts.icon}><Icon name="search" tone="inherit" /></span>
+      <FieldBox>
+        <FieldIcon><Icon name="search" tone="inherit" /></FieldIcon>
         <BaseInput
-          {...fieldActionParts.withAction}
+          render={<FieldControl variant="withAction" />}
           id={id}
           ref={input}
           type="search"
@@ -62,11 +62,11 @@ export function SearchField(props: SearchFieldProps) {
           }}
         />
         {clearable && (
-          <span {...fieldActionParts.action}>
+          <FieldAction>
             <Button variant="ghost" icon="close" aria-label={clearLabel} onClick={clear} />
-          </span>
+          </FieldAction>
         )}
-      </div>
+      </FieldBox>
     </FormField>
   );
 }

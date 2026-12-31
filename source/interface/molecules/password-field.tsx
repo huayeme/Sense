@@ -1,7 +1,6 @@
 import { PasswordFieldPreview as BasePassword } from '@base-ui/react/password-field';
 import type { ComponentProps, Ref } from 'react';
-import { buttonAttributes } from '../atoms/styles/button.ts';
-import { fieldActionParts } from './styles/field-actions.ts';
+import { FieldAction, FieldBox, FieldButton, FieldControl } from '../atoms/field-control.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
 import { Icon } from '../atoms/icon.tsx';
 
@@ -18,9 +17,9 @@ export function PasswordField(props: PasswordFieldProps) {
   return (
     <FormField field={props}>
       <BasePassword.Root id={id}>
-        <BasePassword.Group {...fieldActionParts.control}>
+        <BasePassword.Group render={<FieldBox />}>
           <BasePassword.Input
-            {...fieldActionParts.withAction}
+            render={<FieldControl variant="withAction" />}
             ref={ref}
             aria-label={props['aria-label']}
             value={value}
@@ -32,12 +31,12 @@ export function PasswordField(props: PasswordFieldProps) {
             readOnly={props.readOnly}
             required={props.required}
           />
-          <span {...fieldActionParts.action}>
-            <BasePassword.Toggle {...buttonAttributes('ghost', true, false)} aria-label={toggleLabel}>
+          <FieldAction>
+            <BasePassword.Toggle render={<FieldButton variant="toggle" />} aria-label={toggleLabel}>
               <BasePassword.ToggleIndicator match="off"><Icon name="eye" tone="inherit" /></BasePassword.ToggleIndicator>
               <BasePassword.ToggleIndicator match="on"><Icon name="eyeOff" tone="inherit" /></BasePassword.ToggleIndicator>
             </BasePassword.Toggle>
-          </span>
+          </FieldAction>
         </BasePassword.Group>
       </BasePassword.Root>
     </FormField>

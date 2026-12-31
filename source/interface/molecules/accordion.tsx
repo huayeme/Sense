@@ -1,7 +1,6 @@
 import { Accordion as BaseAccordion } from '@base-ui/react/accordion';
 import type { ReactNode } from 'react';
-import { accordionParts } from './styles/accordion.ts';
-import { Icon } from '../atoms/icon.tsx';
+import { DisclosureButton, DisclosureHeading, DisclosureItem, DisclosureList, DisclosurePanel } from '../atoms/disclosure.tsx';
 
 export interface AccordionItem<Value extends string = string> {
   value: Value;
@@ -25,7 +24,7 @@ export function Accordion<Value extends string>({
 }: AccordionProps<Value>) {
   return (
     <BaseAccordion.Root<Value>
-      {...accordionParts.root}
+      render={<DisclosureList />}
       multiple={multiple}
       disabled={disabled}
       value={value}
@@ -34,16 +33,11 @@ export function Accordion<Value extends string>({
       keepMounted
     >
       {items.map(item => (
-        <BaseAccordion.Item {...accordionParts.item} key={item.value} value={item.value} disabled={item.disabled}>
-          <BaseAccordion.Header {...accordionParts.header}>
-            <BaseAccordion.Trigger {...accordionParts.trigger}>
-              <span>{item.label}</span>
-              <span {...accordionParts.arrow}><Icon name="chevronDown" size="sm" tone="inherit" /></span>
-            </BaseAccordion.Trigger>
+        <BaseAccordion.Item render={<DisclosureItem />} key={item.value} value={item.value} disabled={item.disabled}>
+          <BaseAccordion.Header render={<DisclosureHeading />}>
+            <BaseAccordion.Trigger render={<DisclosureButton />}>{item.label}</BaseAccordion.Trigger>
           </BaseAccordion.Header>
-          <BaseAccordion.Panel {...accordionParts.panel}>
-            <div {...accordionParts.content}>{item.content}</div>
-          </BaseAccordion.Panel>
+          <BaseAccordion.Panel render={<DisclosurePanel grouped />}>{item.content}</BaseAccordion.Panel>
         </BaseAccordion.Item>
       ))}
     </BaseAccordion.Root>

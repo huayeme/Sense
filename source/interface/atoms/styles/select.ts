@@ -6,8 +6,4 @@ export const selectParts = {
   trigger: { className: styles.trigger },
   value: { className: styles.value },
   icon: { className: styles.icon },
-  positioner: { className: styles.positioner },
-  popup: { className: styles.popup },
-  list: { className: styles.list },
-  item: { className: styles.item },
 };

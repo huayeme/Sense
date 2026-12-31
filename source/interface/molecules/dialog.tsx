@@ -1,8 +1,8 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { useRef, type ReactNode } from 'react';
-import { dialogParts } from './styles/dialog.ts';
-import { usePortalContainer } from '../styles/theme.tsx';
+import { ActionRow, Backdrop, Surface, SurfaceBody, SurfaceDescription, SurfaceTitle } from '../atoms/surface.tsx';
+import { usePortalContainer } from '../atoms/theme.tsx';
 import { Button, triggerElement } from '../atoms/button.tsx';
 
 type ConfirmAction = {
@@ -39,14 +39,14 @@ export function Dialog({
   return (
     <Root open={open} onOpenChange={changeOpen}>
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop {...dialogParts.backdrop} forceRender />
-        <BaseDialog.Popup {...dialogParts.popup} initialFocus={danger ? cancel : undefined}>
-          <BaseDialog.Title {...dialogParts.title}>{title}</BaseDialog.Title>
-          <div {...dialogParts.body}>
-            {description && <BaseDialog.Description {...dialogParts.description}>{description}</BaseDialog.Description>}
+        <BaseDialog.Backdrop render={<Backdrop />} forceRender />
+        <BaseDialog.Popup render={<Surface variant="dialog" />} initialFocus={danger ? cancel : undefined}>
+          <BaseDialog.Title render={<SurfaceTitle />}>{title}</BaseDialog.Title>
+          <SurfaceBody>
+            {description && <BaseDialog.Description render={<SurfaceDescription />}>{description}</BaseDialog.Description>}
             {children}
-          </div>
-          <div {...dialogParts.actions}>
+          </SurfaceBody>
+          <ActionRow>
             <BaseDialog.Close
               ref={cancel}
               disabled={busy}
@@ -62,7 +62,7 @@ export function Dialog({
                 {confirm.label}
               </Button>
             )}
-          </div>
+          </ActionRow>
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </Root>

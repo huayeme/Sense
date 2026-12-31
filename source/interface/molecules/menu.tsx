@@ -1,7 +1,8 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { useRef, type KeyboardEvent } from 'react';
-import { menuParts } from './styles/menu.ts';
-import { usePortalContainer } from '../styles/theme.tsx';
+import { OptionLabel, OptionRow, Shortcut, SubmenuArrow } from '../atoms/option.tsx';
+import { FloatingPositioner, Surface } from '../atoms/surface.tsx';
+import { usePortalContainer } from '../atoms/theme.tsx';
 import { triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
 import { Icon, type IconName } from '../atoms/icon.tsx';
 
@@ -56,21 +57,21 @@ function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
 
   return (
     <BaseMenu.Portal container={container}>
-      <BaseMenu.Positioner {...menuParts.positioner} align="start">
-        <BaseMenu.Popup {...menuParts.popup} onKeyDownCapture={handleShortcut}>
+      <BaseMenu.Positioner render={<FloatingPositioner />} align="start">
+        <BaseMenu.Popup render={<Surface variant="menu" />} onKeyDownCapture={handleShortcut}>
           {items.map(item => {
             const content = (
               <>
                 {item.icon && <Icon name={item.icon} tone="inherit" />}
-                <span {...menuParts.label}>{item.label}</span>
+                <OptionLabel>{item.label}</OptionLabel>
               </>
             );
             if (item.items) {
               return (
                 <BaseMenu.SubmenuRoot key={item.id} closeParentOnEsc={false}>
-                  <BaseMenu.SubmenuTrigger {...menuParts.item} label={item.label} disabled={item.disabled || !item.items.length}>
+                  <BaseMenu.SubmenuTrigger render={<OptionRow action />} label={item.label} disabled={item.disabled || !item.items.length}>
                     {content}
-                    <span {...menuParts.arrow}><Icon name="chevronRight" size="sm" tone="inherit" /></span>
+                    <SubmenuArrow />
                   </BaseMenu.SubmenuTrigger>
                   <MenuPopup items={item.items} />
                 </BaseMenu.SubmenuRoot>
@@ -78,7 +79,7 @@ function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
             }
             return (
               <BaseMenu.Item
-                {...menuParts.item}
+                render={<OptionRow action />}
                 key={item.id}
                 ref={element => {
                   if (element) actions.current.set(item.id, element);
@@ -91,7 +92,7 @@ function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
                 onClick={item.onSelect}
               >
                 {content}
-                {item.shortcut && <kbd {...menuParts.shortcut} aria-hidden="true">{item.shortcut}</kbd>}
+                {item.shortcut && <Shortcut>{item.shortcut}</Shortcut>}
               </BaseMenu.Item>
             );
           })}

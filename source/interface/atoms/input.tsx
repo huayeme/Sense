@@ -1,6 +1,7 @@
 import { Field } from '@base-ui/react/field';
 import { Input as BaseInput } from '@base-ui/react/input';
 import type { ComponentProps, Ref } from 'react';
+import { FieldBox, FieldControl, FieldIcon } from './field-control.tsx';
 import { inputParts } from './styles/input.ts';
 import { Icon, type IconName } from './icon.tsx';
 
@@ -33,10 +34,10 @@ export function Input({
   return (
     <Field.Root {...inputParts.field} name={name} disabled={disabled} invalid={!!message}>
       {label && <Field.Label {...inputParts.label}>{label}</Field.Label>}
-      <div {...inputParts.control}>
-        {icon && <span {...inputParts.icon}><Icon name={icon} tone="inherit" /></span>}
+      <FieldBox>
+        {icon && <FieldIcon><Icon name={icon} tone="inherit" /></FieldIcon>}
         <BaseInput
-          {...inputParts.input}
+          render={<FieldControl />}
           id={id}
           ref={ref}
           aria-label={accessibleName}
@@ -53,7 +54,7 @@ export function Input({
           onFocus={onFocus}
           onBlur={onBlur}
         />
-      </div>
+      </FieldBox>
       {description && <Field.Description {...inputParts.description}>{description}</Field.Description>}
       <Field.Error
         {...inputParts.error}
