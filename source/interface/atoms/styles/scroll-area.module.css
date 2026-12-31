@@ -1,13 +1,31 @@
-.scrollArea {
+.frame {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--sense-grid-single);
+  grid-template-rows: var(--sense-grid-single);
   min-inline-size: var(--sense-zero);
   min-block-size: var(--sense-zero);
   max-block-size: var(--sense-size-full);
-  overflow: auto;
 }
 
-[data-sense-theme="dark"] .scrollArea { color-scheme: dark; }
+.viewport {
+  --focus-clearance: calc(var(--sense-focus-width) + var(--sense-focus-offset));
+  isolation: isolate;
+  overflow: auto;
+  padding: var(--focus-clearance);
+  scroll-padding: var(--focus-clearance);
+}
 
-.scrollArea:focus-visible {
-  outline: var(--sense-focus-ring);
-  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+[data-sense-theme="dark"] .viewport { color-scheme: dark; }
+
+.viewport:focus-visible { outline: none; }
+
+.frame:has(> .viewport:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: var(--sense-zero);
+  z-index: var(--sense-layer-raised);
+  border: var(--sense-focus-ring);
+  pointer-events: none;
 }
