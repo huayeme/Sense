@@ -35,6 +35,7 @@ export const searchableSettings: Setting[] = [
   ...rows('workspace', s.workspace, { name: w.name, directory: w.directory, chats: w.chats, trustPolicy: w.trustPolicy }),
   { catId: 'workspace', page: 'switch', title: w.switchWorkspace, detail: s.workspace },
   { catId: 'workspace', page: 'prompt', title: i18n.prompts.project, detail: s.workspace },
+  { catId: 'workspace', page: 'mcp', title: i18n.mcp.title, detail: s.workspace },
   { catId: 'workspace', page: 'resources', title: w.extensions, detail: s.workspace },
   archiveEntry, importEntry,
   ...rows('security', i18n.security.sessions, { duration: i18n.security.duration, current: i18n.security.current, logout: i18n.security.logout }),

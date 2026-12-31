@@ -5,7 +5,7 @@ import { unavailable } from '../unavailable.ts';
 import {
   createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
   createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
-  renderResources, el, openConfirmDialog,
+  renderMcp, renderResources, el, openConfirmDialog,
 } from '../components/index.ts';
 import { loadPrompt, openPromptPage } from './prompts.ts';
 
@@ -97,15 +97,15 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
     const ws = current;
     if (page === 'switch') {
       modal.pushSubpage({ title: i18n.workspace.switchWorkspace, render: renderSwitcher });
-    } else if (page === 'resources') {
+    } else if (page === 'resources' || page === 'mcp') {
       const id = activeId();
       let dispose: (() => void) | undefined;
       modal.pushSubpage({
-        title: i18n.workspace.extensions, onBack: () => dispose?.(),
+        title: page === 'mcp' ? i18n.mcp.title : i18n.workspace.extensions, onBack: () => dispose?.(),
         render(body) {
           dispose?.();
-          dispose = renderResources(body, actions, id);
-          renderPackages(body, ws);
+          dispose = page === 'mcp' ? renderMcp(body, actions, id) : renderResources(body, actions, id);
+          if (page === 'resources') renderPackages(body, ws);
         },
       });
     }
@@ -159,6 +159,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
         const prompt = await loadPrompt(event.currentTarget as HTMLButtonElement, actions, 'project');
         if (prompt) openPromptPage(modal, 'project', actions, prompt);
       } }))),
+      createSettingRow(i18n.mcp.title, target('mcp', createButton(i18n.chat.manage, { onClick: () => open('mcp', modal) }))),
       createSettingRow(i18n.workspace.extensions, target('resources', createButton(i18n.chat.manage, { onClick: () => open('resources', modal) }))),
     );
     content.append(info, project);

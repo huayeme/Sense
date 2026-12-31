@@ -4,6 +4,10 @@ import { cache, SupersededRead } from './cache.ts';
 import { request, requestJson, RequestRejected } from './session.ts';
 
 export const answer: Actions['answer'] = async (id, value, signal) => requestJson('provider-answer', { id, value }, signal);
+export const commandMcp: Actions['commandMcp'] = (id, action, name, signal, onEvent) =>
+  request('mcp/command', { id, action, name }, signal, {
+    async stream(response) { await readStream<LoginEvent, {type: 'end'}>(response, onEvent); },
+  });
 export const login: Actions['login'] = async (provider, method, signal, onEvent) => {
   await request('provider-login', { provider, method }, signal, {
     async stream(response) { await readStream<LoginEvent, {type: 'end'}>(response, onEvent); },

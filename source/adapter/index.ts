@@ -2,6 +2,7 @@ import type { SessionStats } from '@earendil-works/pi-coding-agent';
 import { i18n } from './i18n.ts';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import * as mcp from './mcp.ts';
 import * as engine from './pi.ts';
 import { InvalidProviderConfig } from './provider-config.ts';
 import type { LoadedSkills, SkillCatalog, SkillDetail } from './resource-config.ts';
@@ -43,6 +44,8 @@ export interface Chat {
   compact(focus?: string): Promise<'done' | 'stopped'>;
   readonly usage: Pick<SessionStats, 'tokens' | 'cost' | 'contextUsage'>;
   readonly thinking: Thinking;
+  mcp(reload?: boolean): ReturnType<typeof mcp.connections>;
+  mcpCommand(action: mcp.McpAction, name: string, interaction: LoginInteraction): Promise<void>;
   extensions(reload?: boolean): Promise<ReturnType<typeof resources.loadedExtensions>>;
   skills(): Promise<LoadedSkills>;
   skill(path: string): Promise<SkillDetail>;
@@ -63,7 +66,7 @@ export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NOTHING_TO_COMPACT' | 'ALREADY_COMPACTED' | 'COMPACT_FAILED'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
-export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'extensions' | 'templates' | 'compact';
+export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'extensions' | 'templates' | 'mcp' | 'compact';
 
 export interface ModelRef { provider: string; id: string }
 export interface Catalog {
@@ -174,7 +177,7 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
   function check(operation: ChatOperation) {
     if (closed) throw new ChatError('CLOSED', operation);
   }
-  function reloadResources(operation: 'skills' | 'extensions' | 'templates') {
+  function reloadResources(operation: 'mcp' | 'skills' | 'extensions' | 'templates') {
     if (instance.busy) throw new ChatError('BUSY', operation);
     return invoke(operation, () => instance.reload());
   }
@@ -193,6 +196,17 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     get compaction() { return !closed && instance.compaction; },
     get busy() { return !closed && instance.busy; },
     history,
+    async mcp(reload = false) {
+      check('mcp');
+      if (reload) await reloadResources('mcp');
+      return invoke('mcp', () => instance.mcp());
+    },
+    async mcpCommand(action, name, interaction) {
+      check('mcp');
+      if (instance.busy) throw new ChatError('BUSY', 'mcp');
+      const ok = await invoke('mcp', () => instance.mcpCommand(action, name, interaction));
+      if (!ok) throw new ChatError('ENGINE_FAILED', 'mcp');
+    },
     async extensions(reload = false) {
       check('extensions');
       if (reload) await reloadResources('extensions');
@@ -317,6 +331,12 @@ export async function createTemplate(name: unknown, markdown: unknown) {
 export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
   return invoke('skills', () => resources.getSkillCatalog(cwd, engine.settingsFor(cwd)));
+}
+
+export async function mcpSettings(path: string, change?: Record<string, unknown>) {
+  const cwd = await directory(path, 'mcp');
+  if (change && !await invoke('mcp', () => mcp.configure(cwd, change))) throw new ChatError('INVALID_INPUT', 'mcp');
+  return invoke('mcp', () => mcp.settings(cwd));
 }
 
 export async function getExtensionCatalog(path: string) {

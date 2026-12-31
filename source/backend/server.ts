@@ -47,7 +47,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
     ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats,
-    getSkillCatalog, setSkillEnabled, previewSkills, getExtensionCatalog, setExtensionEnabled,
+    mcpSettings, getSkillCatalog, setSkillEnabled, previewSkills, getExtensionCatalog, setExtensionEnabled,
     listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
   const { createLogins } = await import('./login.ts');
@@ -83,6 +83,26 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (req.method === 'GET' && !pathname.startsWith('/api/')) return assets.serve(pathname, res, req.headers['sec-fetch-dest'] === 'document');
     if (req.method === 'POST' && pathname === '/api/upload') return uploads.upload(req, res, searchParams);
     if (req.method === 'GET' && pathname === '/api/preview') return uploads.preview(res, searchParams.get('token'));
+    if (pathname === '/api/mcp' && req.method === 'POST') {
+      return json(res, 200, await mcpSettings(workspace, await body(req) ?? {}));
+    }
+    if ((pathname === '/api/mcp' && req.method === 'GET') || (pathname === '/api/mcp/reload' && req.method === 'POST')) {
+      const id = searchParams.get('id');
+      if (id === '' || (!id && req.method === 'POST')) return json(res, 400, { code: 'INVALID_INPUT' });
+      const chat = id ? await openChat(workspace, id) : null;
+      try {
+        const connections = chat ? await chat.mcp(req.method === 'POST') : undefined;
+        return json(res, 200, { ...await mcpSettings(workspace), connections });
+      } finally { if (chat) releaseLater(chat); }
+    }
+    if (pathname === '/api/mcp/command' && req.method === 'POST') {
+      const { id, action, name } = await body(req) ?? {};
+      if (typeof id !== 'string' || !id || typeof name !== 'string' ||
+          (action !== 'login' && action !== 'logout' && action !== 'reconnect')) return json(res, 400, { code: 'INVALID_INPUT' });
+      const chat = await openChat(workspace, id);
+      try { return await logins.stream(res, interaction => chat.mcpCommand(action, name, interaction)); }
+      finally { releaseLater(chat); }
+    }
     if ((pathname === '/api/skills' || pathname === '/api/extensions') && req.method === 'POST') {
       const { path, enabled } = await body(req) ?? {};
       if (typeof path !== 'string' || typeof enabled !== 'boolean') return json(res, 400, { code: 'INVALID_INPUT' });

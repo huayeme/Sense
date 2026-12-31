@@ -47,6 +47,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
     selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite,
     login: chats.login, answer: chats.answer,
+    commandMcp: chats.commandMcp,
+    changeMcp: change => requestJson('mcp', change),
+    mcp(id, reload) {
+      const params = new URLSearchParams(id ? { id } : {});
+      return reload && id ? requestJson(`mcp/reload?${params}`, {}) : requestJson(`mcp?${params}`, undefined);
+    },
     extensions(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
       if (reload && id) return requestJson(`extensions/reload?${params}`, {});

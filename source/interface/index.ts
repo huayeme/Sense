@@ -41,6 +41,14 @@ export interface Preferences {
   update(...args: ['profile', 'displayName', string] | { [K in keyof Appearance]: ['appearance', K, Appearance[K]] }[keyof Appearance]): Promise<boolean>;
   setAvatar(image: string | null): Promise<void>;
 }
+export type McpCommand = 'login' | 'logout' | 'reconnect';
+export type McpChange = { action: 'add' | 'remove' | 'enabled' | 'exposure'; name: string; value?: unknown };
+export interface McpList {
+  errors: string[];
+  servers: { name: string; transport: string; enabled: boolean; exposure: string; description?: string }[];
+  connections?: { name: string; state?: string; oauth: boolean;
+    tools: { name: string; description: string; exposure: string }[] }[] | null;
+}
 export type ResourceInfo = { path: string; enabled: boolean; source: string; scope: string; origin: string };
 export type Skill = { path: string; name: string; description: string; manualOnly: boolean };
 export type Extension = { path: string; commands: string[]; tools: string[] };
@@ -122,6 +130,9 @@ export interface Actions extends ConversationActions {
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   answer(id: string, value: string, signal: AbortSignal): Promise<{ accepted: boolean }>;
   saveDefault(model: ModelRef): Promise<void>;
+  mcp(id?: string, reload?: boolean): Promise<McpList>;
+  changeMcp(change: McpChange): Promise<McpList>;
+  commandMcp(id: string, action: McpCommand, name: string, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   extensions(id?: string, reload?: boolean): Promise<ExtensionList>;
   skills(id?: string, reload?: boolean): Promise<SkillList>;
   skill(path: string, id?: string): Promise<Skill & {body: string}>;

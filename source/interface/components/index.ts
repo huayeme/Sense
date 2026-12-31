@@ -3,3 +3,4 @@ export { mountFrame, messageBubble, segmented as createSegmented, switchRow as c
 export { createComposer } from '../ant/composer.tsx';
 export { showAccess } from '../ant/access.tsx';
 export { renderResources } from '../ant/resources.tsx';
+export { renderMcp } from '../ant/mcp.tsx';

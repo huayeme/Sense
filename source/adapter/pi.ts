@@ -1,5 +1,6 @@
 import type { AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
+import * as mcp from './mcp.ts';
 import { loadedExtensions, loadedSkills } from './resource-config.ts';
 import { historyPage } from './history-page.ts';
 import { i18n } from './i18n.ts';
@@ -178,35 +179,39 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
   let attachmentPaths: string | undefined;
+  let mcpLogin: LoginInteraction | undefined;
   const resourceLoader = new DefaultResourceLoader({
     cwd, agentDir, settingsManager,
     noContextFiles: true,
     systemPrompt: '',
     appendSystemPrompt: [],
-    extensionFactories: [{ name: 'sense', hidden: true, factory: pi => {
-      pi.on('message_end', ({ message }) => {
-        if (message.role !== 'user' || !attachmentPaths) return;
-        const content = typeof message.content === 'string'
-          ? `${message.content}\n\n${attachmentPaths}`
-          : message.content.concat({ type: 'text', text: attachmentPaths });
-        attachmentPaths = undefined;
-        return { message: { ...message, content } };
-      });
-      pi.on('context', (event, ctx) => {
-        if (ctx.model?.input.includes('image')) return;
-        for (const message of event.messages) {
-          if (message.role === 'user' && Array.isArray(message.content)) {
-            message.content = message.content.filter(part => part.type !== 'image');
+    extensionFactories: [
+      ...mcp.mcpExtensions(url => mcpLogin?.show({ url })),
+      { name: 'sense', hidden: true, factory: pi => {
+        pi.on('message_end', ({ message }) => {
+          if (message.role !== 'user' || !attachmentPaths) return;
+          const content = typeof message.content === 'string'
+            ? `${message.content}\n\n${attachmentPaths}`
+            : message.content.concat({ type: 'text', text: attachmentPaths });
+          attachmentPaths = undefined;
+          return { message: { ...message, content } };
+        });
+        pi.on('context', (event, ctx) => {
+          if (ctx.model?.input.includes('image')) return;
+          for (const message of event.messages) {
+            if (message.role === 'user' && Array.isArray(message.content)) {
+              message.content = message.content.filter(part => part.type !== 'image');
+            }
           }
-        }
-      });
-      pi.on('before_agent_start', ({ systemPromptOptions }) => {
-        if (!instructions) return;
-        if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
-        const extra = [instructions.project, instructions.session].filter(Boolean);
-        if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
-      });
-    } }],
+        });
+        pi.on('before_agent_start', ({ systemPromptOptions }) => {
+          if (!instructions) return;
+          if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
+          const extra = [instructions.project, instructions.session].filter(Boolean);
+          if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
+        });
+      } },
+    ],
   });
   await resourceLoader.reload();
   settingsManager.applyOverrides({ images: { autoResize: false } });
@@ -218,10 +223,17 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
   await session.bindExtensions({});
   const saved = manager.getBranch().findLast(entry => entry.type === 'custom' && entry.customType === thinkingEntry);
   let thinking: Thinking = saved?.type === 'custom' ? (saved.data as Thinking) ?? 'auto' : 'auto';
-  let run: 'sending' | 'stopping' | 'compacting' | 'reloading' | null = null;
+  let run: 'sending' | 'stopping' | 'compacting' | 'mcp' | 'reloading' | null = null;
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
+    mcp: () => mcp.connections(session),
+    async mcpCommand(action: mcp.McpAction, name: string, interaction: LoginInteraction) {
+      run = 'mcp';
+      mcpLogin = interaction;
+      try { return await mcp.execute(session, action, name, interaction); }
+      finally { mcpLogin = undefined; run = null; }
+    },
     extensions: () => loadedExtensions(resourceLoader.getExtensions()),
     skills: () => loadedSkills(resourceLoader.getSkills()),
     templates: () => session.promptTemplates.map(templateInfo),
@@ -385,9 +397,12 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
       if (run === 'sending') run = 'stopping';
       if (!session.isIdle) await session.abort();
     },
-    close() {
-      session.dispose();
-      return session.modelRuntime.dispose();
+    async close() {
+      try { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); }
+      finally {
+        session.dispose();
+        await session.modelRuntime.dispose();
+      }
     },
   };
 }

@@ -1,7 +1,7 @@
 import type { Routes } from './api.d.ts';
 import { clearView, isHidden } from '../interface/index.ts';
 
-type JsonPath = Exclude<keyof Routes, 'send' | 'provider-login'>;
+type JsonPath = Exclude<keyof Routes, 'send' | 'provider-login' | 'mcp/command'>;
 
 let csrfToken: string;
 let authenticated = false;
@@ -99,7 +99,7 @@ export function requestJson<K extends JsonPath>(path: K, data: Routes[K][0], sig
 // Only an explicit server response can establish rejection. A broken transport cannot.
 export class RequestRejected extends Error {}
 
-type StreamPath = 'send' | 'provider-login';
+type StreamPath = 'send' | 'provider-login' | 'mcp/command';
 type Reader<T> = (response: Response, stage: (name: string) => void) => Promise<T>;
 export function request<K extends JsonPath>(path: K, data: Routes[K][0], signal?: AbortSignal): Promise<Response>;
 export function request<K extends StreamPath>(path: K, data: Routes[K][0], signal: AbortSignal | undefined,
