@@ -25,6 +25,7 @@
     "tests/contracts.ts"
   ],
   "exclude": [
+    "source/interface/components/index.js",
     "**/*.test.js"
   ]
 }

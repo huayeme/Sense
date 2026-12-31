@@ -1,0 +1,73 @@
+html:root .sense-side {
+  --r-control: 10px;
+  border-right: 0;
+  & .sense-side-list { gap: 2px; margin-block: 0 12px; }
+  & .sense-side-group {
+    flex: none;
+    padding: 22px 12px 6px;
+    font-weight: 500;
+    color: var(--fg-muted);
+  }
+  & .sense-thread-icon { display: inline-grid; color: var(--fg-muted); }
+  & .sense-thread-icon.favorite { color: var(--favorite-ink); }
+  & .sense-side-foot { padding: 14px 4px 2px 12px; }
+  & .sense-side-user { font-weight: 500; }
+}
+
+html:root .sense-chat-pane {
+  --w-chat: clamp(38rem, 64cqi, 48rem);
+  container-type: inline-size;
+  & .sense-chat-body, & .sense-chat-foot { padding-inline: clamp(24px, 2.5vw, 32px); }
+  & .sense-chat-body.empty-mode {
+    gap: 0;
+    padding-inline: clamp(24px, 2.5vw, 32px);
+    padding-block: 12px calc(12px + clamp(0px, 100dvh - 20rem, 56px + 10dvh));
+  }
+  & .sense-greeting {
+    display: flex;
+    flex: none;
+    align-items: end;
+    justify-content: space-between;
+    width: min(100%, var(--w-chat));
+    gap: 16px;
+    padding: 0 20px 24px 8px;
+    text-align: start;
+    font: 600 clamp(32px, 2.9vw, 42px)/1.32 "Songti SC", STSong, "Noto Serif CJK SC", SimSun, serif;
+    letter-spacing: -.025em;
+    color: var(--fg-heading);
+  }
+  & .sense-desk {
+    display: block;
+    flex: none;
+    width: clamp(188px, 37%, 276px);
+    height: auto;
+    margin-bottom: -25px;
+    z-index: 1;
+    pointer-events: none;
+  }
+  & .sense-stream { gap: 16px; }
+  & .sense-question .ant-bubble-content, & .markdown { font-size: 16px; line-height: 26px; }
+  & .sense-question .ant-bubble-content { border-bottom-right-radius: 5px; }
+  & .sense-msg-ai { gap: 4px; }
+  & .sense-msg-ai .markdown { margin-block: 6px; }
+  & .sense-msg-actions { gap: 4px; }
+}
+
+html:root[data-mobile] .sense-chat-pane {
+  container-type: size;
+}
+@media (max-width: 53.75em) {
+  html:root .sense-chat-pane {
+    --w-chat: 38rem;
+    & .sense-chat-body, & .sense-chat-body.empty-mode, & .sense-chat-foot { padding-inline: clamp(16px, 5vw, 24px); }
+    & .sense-greeting { font-size: clamp(20px, 6.25vw, 32px); padding: 0 8px 16px 4px; gap: 6px; }
+    & .sense-desk { width: 42%; margin-bottom: -17px; }
+    & .sense-msg-user { max-width: 90%; }
+  }
+}
+@media (max-height: 540px) {
+  html:root .sense-chat-pane {
+    & .sense-desk { display: none; }
+    & .sense-greeting { font-size: 24px; padding-bottom: 12px; }
+  }
+}

@@ -1,0 +1,4 @@
+/* A shared header keeps the original close button and leaves subpage navigation intact. */
+@media (width > 47.5em) {
+  html:root:not([data-mobile]) body:has(> .ui-settings) .sense-app-frame { filter: blur(4px); }
+}

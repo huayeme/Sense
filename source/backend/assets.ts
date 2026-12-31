@@ -76,6 +76,7 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
   ]);
   const vendors = new Map(scripts);
   vendors.set('/sense.svg', new URL('../../sense.svg', import.meta.url));
+  vendors.set('/interface/styles/katex.css', new URL('katex.min.css', katex));
 
   function isPublic(path: string) {
     return path === '/interface/login' || publicFiles.has(path) || /^\/interface\/(?:styles|components|icons|fonts)\/[\w-]+\.(css|woff2)$/.test(path);

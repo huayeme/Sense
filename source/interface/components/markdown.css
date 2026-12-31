@@ -1,0 +1,355 @@
+.markdown {
+  --syntax-keyword: #864589;
+  --syntax-string: #237154;
+  --syntax-number: #a14b27;
+  --syntax-name: #325d9a;
+  --syntax-attribute: #116971;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .markdown {
+  --syntax-keyword: #dab1dc;
+  --syntax-string: #94d6bd;
+  --syntax-number: #efaf94;
+  --syntax-name: #9dbce9;
+  --syntax-attribute: #80cbd6;
+}
+.markdown :where(p, h1, h2, h3, h4, h5, h6, ol, ul, blockquote, pre, hr) {
+  margin: 0;
+}
+.markdown :where(p, h1, h2, h3, h4, h5, h6, ol, ul, blockquote, .code-frame, hr, .table-wrap) + * {
+  margin-top: var(--gap-control);
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--fs-section);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-heading);
+  text-wrap: pretty;
+}
+.markdown h1 {
+  font-size: var(--fs-title);
+}
+.markdown h2 {
+  font-size: var(--fs-heading);
+}
+.markdown * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--gap-section);
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: var(--gap-inline);
+}
+.markdown strong,
+.markdown th {
+  font-weight: var(--fw-semibold);
+}
+.markdown a {
+  color: var(--accent-fg);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+.markdown a:hover {
+  text-decoration-color: currentColor;
+}
+.markdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.markdown li {
+  padding-left: 2px;
+}
+.markdown li + li,
+.markdown li > :is(ul, ol) {
+  margin-top: var(--sp-1);
+}
+.markdown li::marker {
+  color: var(--fg-secondary);
+}
+.markdown li:has(> input[type='checkbox']:first-child) {
+  list-style: none;
+}
+.markdown input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin: 0 var(--gap-inline) 0 calc(-14px - var(--gap-inline));
+  accent-color: var(--accent);
+}
+.markdown blockquote {
+  padding-inline-start: var(--sp-3);
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin-block: var(--sp-4);
+}
+.markdown code,
+.markdown pre {
+  font: var(--fs-body)/var(--lh-body) var(--font-mono);
+  tab-size: 2;
+}
+.markdown :not(pre) > code {
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  background: var(--bg-control);
+  white-space: break-spaces;
+}
+.markdown .code-frame {
+  background: var(--bg-control);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.markdown .code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-1) var(--sp-1) 0 var(--sp-4);
+  gap: var(--gap-inline);
+  color: var(--fg-secondary);
+  font-size: var(--fs-control);
+  font-weight: var(--fw-medium);
+}
+.markdown pre {
+  padding: var(--sp-1) var(--sp-4) var(--sp-4);
+  color: var(--fg);
+  white-space: pre;
+  line-height: var(--lh-body);
+}
+.markdown .hljs-comment,
+.markdown .hljs-quote {
+  color: var(--fg-muted);
+}
+.markdown :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag) {
+  color: var(--syntax-keyword);
+}
+.markdown :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-tag) {
+  color: var(--syntax-string);
+}
+.markdown :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-deletion) {
+  color: var(--syntax-number);
+}
+.markdown :is(.hljs-title, .hljs-built_in, .hljs-name, .hljs-type, .hljs-selector-class) {
+  color: var(--syntax-name);
+}
+.markdown :is(.hljs-attr, .hljs-variable, .hljs-attribute, .hljs-selector-id) {
+  color: var(--syntax-attribute);
+}
+.markdown pre,
+.markdown .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
+}
+.markdown table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.markdown :is(th, td) {
+  border-bottom: 1px solid var(--border);
+  padding: var(--sp-2) var(--sp-3);
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.markdown :is(th, td):not([align]) {
+  text-align: left;
+}
+.markdown thead th {
+  color: var(--fg);
+  height: calc(var(--h-md) + var(--sp-2));
+  background: var(--bg-control);
+  border-bottom: 0;
+}
+.markdown th:first-child {
+  border-top-left-radius: var(--r-md);
+  border-bottom-left-radius: var(--r-md);
+}
+.markdown th:last-child {
+  border-top-right-radius: var(--r-md);
+  border-bottom-right-radius: var(--r-md);
+}
+.markdown img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  border-radius: var(--r-md);
+}
+.markdown .katex {
+  font-size: 1.08em;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.markdown .katex .cjk_fallback {
+  font-family: var(--font-sans);
+}
+.markdown :not(.katex-display) > .katex {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.markdown .katex-display {
+  overflow: auto hidden;
+  padding: var(--sp-1) 0;
+  margin: var(--gap-control) 0;
+  scrollbar-width: thin;
+}
+.markdown .katex svg {
+  stroke: none;
+  fill: currentColor;
+  vertical-align: initial;
+}
+.markdown sup a,
+.markdown .footnotes a[href^='#'] {
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  padding: 0 2px;
+}
+.markdown .footnotes {
+  border-top: 1px solid var(--border);
+  padding-top: var(--gap-control);
+  margin-top: var(--sp-4);
+  color: var(--fg-secondary);
+  font-size: var(--fs-control);
+}
+.markdown .footnotes h2 {
+  font-size: var(--fs-control);
+  font-weight: var(--fw-medium);
+}
+.markdown .footnotes ol {
+  padding-left: var(--sp-5);
+}
+.markdown .footnotes li::marker {
+  color: inherit;
+}
+.markdown .table-wrap th:last-child {
+  position: relative;
+}
+.markdown .table-wrap :is(th, td):last-child {
+  padding-right: calc(var(--h-md) + var(--sp-3));
+}
+.markdown .copy-table {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: var(--sp-1);
+}
+.markdown .code-bar .clip {
+  margin-right: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.markdown .code-frame:not(.nowrap) pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.markdown pre > code {
+  display: block;
+}
+.markdown .folded pre {
+  max-height: calc(12lh + var(--sp-1));
+  overflow-y: clip;
+  padding-bottom: 0;
+}
+.markdown :is(pre, code) {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+.markdown .fold-toggle { width: 100%; }
+.markdown .code-frame:not(.folded) .fold-toggle svg {
+  transform: rotate(180deg);
+}
+.markdown .code-frame.diagram {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.markdown .diagram-scroll {
+  margin: var(--sp-1) var(--sp-1) var(--sp-4);
+  max-height: min(65dvh, 520px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
+}
+.markdown .diagram-image {
+  background: white;
+  margin: auto;
+  cursor: zoom-in;
+  max-width: none;
+}
+.markdown .diagram-note {
+  display: block;
+  font-size: var(--fs-control);
+  padding: var(--sp-1) var(--sp-4);
+  color: var(--danger-fg);
+}
+.markdown .image-link small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.markdown .zoomable {
+  max-height: 420px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+#image-view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  margin: 0;
+}
+#image-view[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: calc(var(--sp-3) + env(safe-area-inset-top)) 0 calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+}
+#image-view::backdrop {
+  background: #191a19;
+}
+#image-view > .ui-media-tools { margin: 0 var(--pad-panel-x) var(--gap-control); }
+#image-view .diagram-sheet {
+  background: white;
+  border-radius: var(--r-md);
+}
+#image-view .image-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+#image-view .image-stage {
+  display: flex;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#image-view img {
+  display: block;
+  flex: none;
+  margin: auto;
+  height: auto;
+  cursor: zoom-in;
+}
+#image-view.full img {
+  cursor: zoom-out;
+}
+@media (max-width: 520px) {
+  .markdown :is(th, td) {
+    padding-inline: var(--sp-2);
+  }
+}

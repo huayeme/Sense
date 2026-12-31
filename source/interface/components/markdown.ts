@@ -1,9 +1,8 @@
-import { ICONS } from '../icons/index.ts';
+import { glyph as icon } from '../icons/index.ts';
 import { i18n } from '../i18n/index.ts';
-import { createButton, createIconButton, el, copyFeedback } from './index.ts';
+import { createButton, createIconButton, el, copyFeedback } from './controls.ts';
 
 const labels = i18n.markdown;
-const icon = (name: string) => ICONS[name];
 const esc = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 function markdownLink(href: string, body: string, title?: string | null) {
@@ -357,6 +356,9 @@ function initViewer(root: HTMLElement) {
     const fit = Math.min((stage.clientWidth - 32) / img.naturalWidth, stage.clientHeight / img.naturalHeight, 1);
     const scale = large ? Math.max(1, fit * 2) : fit;
     img.style.width = `${img.naturalWidth * scale}px`;
+    // A centered image has equal margins; a zoomed image fills the scrollport.
+    viewport.style.setProperty('--image-top', `${Math.max(0, (stage.clientHeight - img.height) / 2)}px`);
+    viewport.style.setProperty('--image-right', `${Math.max(0, (stage.clientWidth - img.width) / 2)}px`);
     zoom.textContent = i18n.ui.withMeta(large ? labels.zoomed : labels.fit, `${Math.round(scale * 100)}%`);
     zoom.setAttribute('aria-pressed', String(large));
     zoom.title = large ? labels.fit : labels.zoom;
@@ -410,6 +412,9 @@ function markdownAction(e: MouseEvent, viewImage: (img: HTMLImageElement) => voi
       target.tabIndex = -1;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'center' });
+      target.animate({ backgroundColor: ['var(--bg-item-selected)', 'transparent'] }, {
+        duration: 1000, easing: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'step-end' : 'ease-out',
+      });
     }
     return true;
   }

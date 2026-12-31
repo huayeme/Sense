@@ -98,3 +98,9 @@ const geometry = Object.freeze({
 
 export type IconName = keyof typeof geometry;
 export const ICONS: Readonly<Record<string, string>> = geometry;
+
+// Non-JSX surfaces (e.g. Markdown toolbars) need the same SVG viewport as Icon.
+export function glyph(name: string) {
+  if (!Object.hasOwn(ICONS, name)) return '';
+  return `<svg class="ui-glyph" aria-hidden="true" viewBox="0 0 20 20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" fill="none">${ICONS[name]}</svg>`;
+}

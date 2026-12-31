@@ -1,0 +1,43 @@
+.sense-slot { display: contents; }
+.sense-access .ant-form-item { margin: 0; }
+.sense-access .ant-form-item-explain-error { padding-top: 4px; }
+.sense-app-frame.ant-layout { display: grid; background: var(--bg); color: var(--fg); }
+.sense-app-frame .ant-btn-text { color: var(--fg); }
+.sense-app-frame .ant-btn-text:disabled { color: var(--fg-send-disabled); }
+.sense-side-new .ant-btn {
+  height: var(--h-md); justify-content: start; gap: var(--sp-3); color: var(--fg);
+  background: var(--bg-panel); border-color: var(--border); box-shadow: var(--desk-shadow);
+}
+.sense-side-new .ant-btn-icon { color: var(--desk-ink); }
+.sense-side-foot .ant-avatar { color: var(--desk-ink); background: var(--desk-wash); flex: none; }
+.sense-side-list .ant-conversations { padding: 0; gap: 2px; }
+.sense-side-list .ant-conversations-item { padding: 0; background: none; }
+.sense-side-list .ant-conversations-label { width: 100%; }
+.sense-side-list section { min-width: 0; }
+.sense-app-frame .ui-composer { gap: 8px; }
+.ui-composer .ant-sender { background: transparent; box-shadow: none; border: none; }
+.ui-composer .ant-sender::after { display: none; }
+.ui-composer .ant-sender-content, .ui-composer .ant-sender-footer { padding: 0; }
+.ui-composer .ant-sender-footer { margin-top: 16px; }
+.ui-composer[data-empty] .ant-sender-footer { margin-top: 30px; }
+.ui-composer .ant-sender textarea.ant-input {
+  font-size: 16px; line-height: 1.5; padding-inline: 6px; color: var(--fg); caret-color: var(--accent);
+}
+.ui-composer .ant-sender textarea::placeholder { color: var(--fg-muted); }
+.ui-composer .ui-model-pill { min-width: 0; }
+.ui-model-pill .ant-select { min-width: 0; font-size: 13px; }
+.ui-model-pill .ant-select + .ant-select { flex: none; }
+.ui-model-pill .sense-model { max-width: 36ch; }
+.ant-select-dropdown { max-width: min(92vw, 480px); }
+.sense-side .ant-skeleton { flex: 1; }
+@media (max-width: 53.75em), (max-height: 540px) {
+  .ui-composer[data-empty] .ant-sender-footer, .ui-composer .ant-sender-footer { margin-top: 8px; }
+}
+.ui-composer .ant-sender textarea:focus-visible { box-shadow: none; }
+.sense-question { max-width: 100%; }
+.sense-question .ant-bubble-content { color: var(--fg); }
+.sense-msg-ai .ant-bubble-body { width: 100%; max-width: 100%; }
+.sense-msg-ai .ant-bubble-content { width: 100%; color: var(--fg); }
+.sense-answer { display: flex; flex-direction: column; gap: 4px; }
+.sense-stream .ant-bubble-footer { margin-top: 4px; }
+.sense-stream .ant-bubble-footer:has(.sense-msg-actions[hidden]) { display: none; }

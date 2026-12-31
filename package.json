@@ -8,8 +8,8 @@
     "start": "node source/backend/server.ts",
     "test": "node --test source/adapter/*.test.js source/backend/*.test.js tests/*.test.js",
     "check": "tsc -p tsconfig.json && npm test",
-    "dev:ant": "vite source/ant",
-    "build:ant": "vite build source/ant --outDir ../../dist/ant"
+    "build:ant": "vite build --config vite.ant.config.ts",
+    "prestart": "npm run build:ant"
   },
   "dependencies": {
     "@ant-design/icons": "6.3.4",

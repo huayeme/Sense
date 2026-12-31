@@ -83,7 +83,7 @@ test('shared controls and global search are independent of the page and viewport
     await page.evaluate(async mobile => {
       document.documentElement.toggleAttribute('data-mobile', mobile);
       const ui = await import('/interface/components/index.js');
-      const { createComposer } = await import('/interface/components/composer.js');
+      const { createComposer } = ui;
       const { mountSearch } = await import('/interface/features/search.js');
       const host = document.getElementById('app');
       const sessions = [{ title: 'Archive', archived: true, turns: [{ question: 'Question', answer: 'Reply' }] }];
@@ -95,6 +95,9 @@ test('shared controls and global search are independent of the page and viewport
       const composer = createComposer({ dropTarget: host, attachments: ui.createAttachmentBar(), empty: true,
         onDraft() {}, onSend: text => window.sent.push(text) });
       composer.setModel({ label: 'A', choice: { value: 'a', label: 'A' } });
+      composer.setThinking({ items: [], current: { value: 'auto', label: 'Auto' } });
+      composer.update({ draft: '', placeholder: '', archived: false, loading: false, waiting: false,
+        blocked: false, running: false, compacting: false, canStop: false });
       host.append(composer.root);
     }, width < 860);
     for (const [query, expected] of [['Archive', 'Archive'], ['Reply', 'Archive'], [i18n.settings.greeting, 'appearance']]) {

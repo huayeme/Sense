@@ -88,7 +88,7 @@ export function mountSearch({
         if (!message) return;
         const words = item.query.split(/\s+/);
         const ranges: Range[] = [];
-        for (const block of message.querySelectorAll(':scope > span, :scope > .markdown')) {
+        for (const block of message.querySelectorAll('.sense-question .ant-bubble-content, .sense-answer > .markdown')) {
           const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             const value = node.textContent?.toLowerCase() ?? '';
