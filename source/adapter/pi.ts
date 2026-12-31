@@ -147,12 +147,21 @@ export class ModelUnavailable extends Error {}
 async function connect(cwd: string, manager: Manager, previousSessionFile?: string) {
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
+  let attachmentPaths: string | undefined;
   const resourceLoader = new DefaultResourceLoader({
     cwd, agentDir, settingsManager,
     noContextFiles: true,
     systemPrompt: '',
     appendSystemPrompt: [],
     extensionFactories: [pi => {
+      pi.on('message_end', ({ message }) => {
+        if (message.role !== 'user' || !attachmentPaths) return;
+        const content = typeof message.content === 'string'
+          ? `${message.content}\n\n${attachmentPaths}`
+          : message.content.concat({ type: 'text', text: attachmentPaths });
+        attachmentPaths = undefined;
+        return { message: { ...message, content } };
+      });
       pi.on('context', (event, ctx) => {
         if (ctx.model?.input.includes('image')) return;
         for (const message of event.messages) {
@@ -256,7 +265,8 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
           const attachments = files.map(({ token, name, type, size }) => ({ token, name, type, size }));
           metadata = { text, attachments };
           const paths = i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'));
-          input = text ? `${text} ${paths}` : paths;
+          if (text) attachmentPaths = paths;
+          else input = paths;
           if (session.model?.input.includes('image') && !settingsManager.getBlockImages()) {
             for (const file of files) if (file.type) images.push(await originalImage(file));
           }
@@ -295,6 +305,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
         return reason === 'length' ? 'truncated' : 'done';
       } finally {
         instructions = undefined;
+        attachmentPaths = undefined;
         run = null;
         unsubscribe?.();
       }
