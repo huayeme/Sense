@@ -105,6 +105,7 @@ function useOrganismSamples(theme,setTheme){
   ]
 }
 function Library({theme,platform,setTheme,setPlatform}){
+  const providerSize=platform==='mobile'?'md':'lg'
   const [open,setOpen]=useState(false)
   const [preview,setPreview]=useState(false)
   const [hasKey,setHasKey]=useState(true)
@@ -138,7 +139,7 @@ function Library({theme,platform,setTheme,setPlatform}){
     ]],
     ['media','图形媒体',[
       ['Icon','图标',<Row>{['layers','sidebar','newChat','search','star','paperclip','image','globe','send','chat'].map(name=><U.Icon key={name} name={name}/>)}</Row>],
-      ['ProviderIcon','服务商图标',<Row>{['openai','anthropic','google','deepseek','github-copilot','mistral'].map(provider=><U.ProviderIcon key={provider} provider={provider} size="lg" label={provider}/>)}</Row>],
+      ['ProviderIcon','服务商图标',<Row>{['openai','anthropic','google','deepseek','github-copilot','mistral'].map(provider=><U.ProviderIcon key={provider} provider={provider} size={providerSize} label={provider}/>)}</Row>],
       ['Avatar','头像',<Row>{['sm','md','lg','xl'].map((size,i)=><U.Avatar name={['乔','Alice','林','Sense'][i]} size={size} key={size}/>)}</Row>],
       ['Image','图片',<U.Image src="/sense.svg" alt="Sense"/>],
     ]],
@@ -219,8 +220,8 @@ function Library({theme,platform,setTheme,setPlatform}){
     ['directory','导航与目录',[
       ['NavigationBar','导航栏',<U.NavigationBar title="系统设置" back={{label:'返回',onClick:()=>done('已返回')}} close={{label:'关闭',onClick:()=>done('已关闭')}}/>],
       ['NavigationRow','导航行',<U.Stack gap="xs">{['外观','工作区'].map((label,i)=><U.NavigationRow key={label} label={label} icon={i?'folder':'palette'} current={nav===label} onClick={()=>setNav(label)}/>)}</U.Stack>],
-      ['DirectoryGroup','目录分组',<U.DirectoryGroup title="收藏夹" count={2}>{['工作区笔记','阅读清单'].map(title=><U.DirectoryRow key={title} title={title} leading={<U.Icon name="folder"/>} current={folder===title} onClick={()=>setFolder(title)}/>)}</U.DirectoryGroup>],
-      ['DirectoryRow','目录行',<U.DirectoryRow title="OpenAI" detail="已启用 3 个模型" leading={<U.ProviderIcon provider="openai" size="lg"/>} onClick={()=>done('已选择 OpenAI')}/>],
+      ['DirectoryGroup','目录分组',<U.DirectoryGroup title="收藏夹" count={2}>{['工作区笔记','阅读清单'].map(title=><U.DirectoryRow key={title} title={title} leading={<U.Icon name="folder" size={platform==='mobile'?'sm':'md'}/>} current={folder===title} onClick={()=>setFolder(title)}/>)}</U.DirectoryGroup>],
+      ['DirectoryRow','目录行',<U.DirectoryRow title="OpenAI" detail="已启用 3 个模型" leading={<U.ProviderIcon provider="openai" size={providerSize}/>} onClick={()=>done('已选择 OpenAI')}/>],
     ]],
     ['search','搜索与筛选',[
       ['FilterBar','筛选栏',<FilterDemo/>,true],

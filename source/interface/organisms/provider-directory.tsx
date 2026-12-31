@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../atoms/button.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
 import { ProviderIcon } from '../atoms/provider-icon.tsx';
+import { usePlatform } from '../atoms/theme.tsx';
 import { i18n } from '../i18n/index.ts';
 import { DirectoryGroup } from '../molecules/directory-group.tsx';
 import { DirectoryRow } from '../molecules/directory-row.tsx';
@@ -24,6 +25,7 @@ export interface ProviderDirectoryProps {
 }
 
 export function ProviderDirectory({ providers, current, onSelect, onAdd }: ProviderDirectoryProps) {
+  const platform = usePlatform();
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
   const matches = ({ id, name }: { id: string; name: string }) => `${name} ${id}`.toLowerCase().includes(term);
@@ -49,7 +51,8 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd }: Provi
           <DirectoryGroup key={title} title={title} count={entries.length}>
             {entries.map(entry => (
               <DirectoryRow key={entry.id} title={entry.name} detail={entry.detail} current={current === entry.id}
-                leading={<ProviderIcon provider={entry.id} size="lg" />} onClick={() => onSelect(entry.id)} />
+                leading={<ProviderIcon provider={entry.id} size={platform === 'mobile' ? 'md' : 'lg'} />}
+                onClick={() => onSelect(entry.id)} />
             ))}
           </DirectoryGroup>
         ) : null;

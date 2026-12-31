@@ -42,6 +42,10 @@
   aspect-ratio: var(--sense-ratio-square);
 }
 
+[data-platform="mobile"] .button[data-variant="secondary"]:not([data-icon-only], :disabled, [data-disabled]) .content > svg {
+  color: var(--sense-icon-muted);
+}
+
 .button[data-variant="primary"] {
   --button-fill: var(--sense-accent);
   --button-hover: var(--sense-accent-hover);

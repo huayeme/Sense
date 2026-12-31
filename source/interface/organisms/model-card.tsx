@@ -7,6 +7,7 @@ import { Separator } from '../atoms/separator.tsx';
 import { Surface } from '../atoms/surface.tsx';
 import { Switch } from '../atoms/switch.tsx';
 import { Text } from '../atoms/text.tsx';
+import { usePlatform } from '../atoms/theme.tsx';
 import { i18n } from '../i18n/index.ts';
 
 const labels = i18n.models;
@@ -62,7 +63,15 @@ function capacity(value: number) {
   return String(value);
 }
 
+function ModelMetric({ label, value, stacked }: { label: string; value: string; stacked?: boolean }) {
+  const content = <><Text variant="secondary">{label}</Text><Text variant="label">{value}</Text></>;
+  return stacked
+    ? <Stack gap="xs" align="end">{content}</Stack>
+    : <Row justify="between">{content}</Row>;
+}
+
 export function ModelCard({ model, switchRef, onEnabledChange }: ModelCardProps) {
+  const mobile = usePlatform() === 'mobile';
   const name = model.name || model.id;
   const hasPrice = priceFields.some(([key]) => model.cost?.[key] != null);
   return (
@@ -81,19 +90,14 @@ export function ModelCard({ model, switchRef, onEnabledChange }: ModelCardProps)
       <Stack gap="md">
         <Grid>
           {capacityFields.map(([key, label]) => (
-            <Row key={key} justify="between">
-              <Text variant="secondary">{label}</Text><Text variant="label">{capacity(model[key])}</Text>
-            </Row>
+            <ModelMetric key={key} label={label} value={capacity(model[key])} />
           ))}
         </Grid>
         <Separator />
         {hasPrice && <Text variant="caption">{labels.priceUnit}</Text>}
-        <Grid columns={4}>
+        <Grid columns={mobile ? 2 : 4}>
           {priceFields.map(([key, label]) => (
-            <Stack key={key} gap="xs" align="end">
-              <Text variant="secondary">{label}</Text>
-              <Text variant="label">{displayPrice(model.cost?.[key])}</Text>
-            </Stack>
+            <ModelMetric key={key} label={label} value={displayPrice(model.cost?.[key])} stacked={!mobile} />
           ))}
         </Grid>
       </Stack>
