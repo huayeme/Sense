@@ -40,8 +40,8 @@ test('conversation persistence and history operations', async t => {
   const original = await send(id, 'old message', { attachments: [token] });
   const turn = original.paging.ids.at(-1);
   await send(id, 'later question');
-  async function branch(turn, key) {
-    const response = await request('/api/branch', { id, turn, key: key.repeat(32), title: 'edited' });
+  async function branch(turn, key, position) {
+    const response = await request('/api/branch', { id, turn, position, key: key.repeat(32), title: 'edited' });
     const data = await response.json();
     assert.equal(response.status, 200, JSON.stringify(data));
     return data;
@@ -55,6 +55,21 @@ test('conversation persistence and history operations', async t => {
   assert.deepEqual(await (await request(`/api/prompt?scope=session&id=${fork.id}`)).json(), prompt);
   assert.equal(JSON.stringify(requests.at(-1)).includes('later question'), false);
   assert.equal(JSON.stringify(requests.at(-1)).includes('old message'), false);
+  const count = requests.length;
+  const reply = await branch(turn, 'a', 'at');
+  assert.notEqual(reply.id, fork.id);
+  assert.deepEqual(reply.paging.ids, original.paging.ids);
+  assert.deepEqual(reply.messages, original.messages);
+  assert.equal(requests.length, count);
+  await (await openChat(cwd, reply.id)).close();
+  const continued = await send(reply.id, 'continue');
+  assert.equal(continued.messages.at(-4).attachments[0].token, token);
+  assert.equal(JSON.stringify(requests.at(-1)).includes('later question'), false);
+  const retry = await branch(turn, 'c', 'before');
+  const regenerated = await send(retry.id, 'old message', { attachments: [token] });
+  assert.equal(regenerated.messages.at(-2).attachments[0].token, token);
+  assert.equal(regenerated.messages.filter(m => m.text === 'old message').length, 1);
+  assert.equal((await request('/api/branch', { id, turn, title: 'invalid', position: 'bad', key: 'd'.repeat(32) })).status, 400);
   const first = await branch(hit.turn, 'b');
   assert.deepEqual(first.messages, []);
   assert.equal((await request('/api/send', {id:first.id, text:'unrelated', model, attachments:[token]})).status, 400);

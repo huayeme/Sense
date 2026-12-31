@@ -203,16 +203,33 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
         run = null;
       }
     },
-    async branch(turn: string, title: string) {
+    async branch(turn: string, title: string, position: 'before' | 'at' = 'before') {
       const path = manager.getSessionFile();
       if (!path) return null;
       // Pi switches the manager to the fork. Keep the live source session intact.
       const fork = SessionManager.open(path);
       if (fork.getSessionId() !== manager.getSessionId() || fork.getCwd() !== cwd) return null;
-      const entry = fork.getBranch().find(item => item.id === turn);
+      const pathEntries = fork.getBranch();
+      const index = pathEntries.findIndex(item => item.id === turn);
+      const entry = pathEntries[index];
       if (entry?.type !== 'message' || entry.message.role !== 'user') return null;
-      const parent = entry.parentId ? fork.getEntry(entry.parentId) : undefined;
-      const leaf = parent?.type === 'custom' && parent.customType === attachmentEntry ? parent.parentId : entry.parentId;
+      let leaf: string | null;
+      if (position === 'at') {
+        // A displayed reply can span several Pi messages separated by tool calls.
+        leaf = null;
+        for (let i = index + 1; i < pathEntries.length; i++) {
+          const next = pathEntries[i];
+          if (next.type !== 'message') continue;
+          if (next.message.role === 'user') break;
+          if (next.message.role === 'assistant' && next.message.content.some(part => part.type === 'text' && part.text)) {
+            leaf = next.id;
+          }
+        }
+        if (!leaf) return null;
+      } else {
+        const parent = entry.parentId ? fork.getEntry(entry.parentId) : undefined;
+        leaf = parent?.type === 'custom' && parent.customType === attachmentEntry ? parent.parentId : entry.parentId;
+      }
       if (leaf) fork.createBranchedSession(leaf);
       else fork.newSession({ parentSession: path });
       fork.appendSessionInfo(title);

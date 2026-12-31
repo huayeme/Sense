@@ -43,7 +43,7 @@ export interface Chat {
   skill(path: string): Promise<SkillDetail>;
   refreshSkills(): Promise<LoadedSkills>;
   rename(title: string): Promise<void>;
-  branch(turn: string, title: string): Promise<Chat>;
+  branch(turn: string, title: string, position?: 'before' | 'at'): Promise<Chat>;
   readonly model: ModelRef | null;
   history(): ChatMessage[];
   history(query: HistoryQuery): HistoryPage | null;
@@ -191,10 +191,10 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
       if (instance.busy) throw new ChatError('BUSY', 'skills');
       return invoke('skills', () => instance.refreshSkills());
     },
-    async branch(turn, title) {
+    async branch(turn, title, position) {
       check('create');
       if (instance.busy) throw new ChatError('BUSY', 'create');
-      const fork = await invoke('create', () => instance.branch(turn, title));
+      const fork = await invoke('create', () => instance.branch(turn, title, position));
       if (!fork) throw new ChatError('NOT_FOUND', 'create');
       const forkKey = keyOf(cwd, fork.id);
       const chat = handle(fork, forkKey, cwd);

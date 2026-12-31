@@ -1,4 +1,4 @@
-import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile } from '../interface/index.ts';
+import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile, ForkAction } from '../interface/index.ts';
 import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
@@ -44,7 +44,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       view.syncWorkspace();
       void loadWorkspace();
     },
-    selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, editQuestion, logoutSite,
+    selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, forkTurn, logoutSite,
     login: chats.login, answer: chats.answer,
     readPrompt: (scope, id, signal) => {
       const timeout = AbortSignal.timeout(15000);
@@ -197,26 +197,37 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     catch (error) { showError(error); }
   }
 
-  const edits = new WeakMap<Turn, string>();
-  async function editQuestion(source: Conversation, turn: Turn, text: string, active: () => boolean) {
-    const model = models.resolveModel(source.selection ?? source.model);
+  const forks = new WeakMap<Turn, { kind: string; key: string }>();
+  async function forkTurn(source: Conversation, turn: Turn, action: ForkAction, active: () => boolean) {
     if (!source.id || !turn.id || source.sending || !source.turns?.includes(turn)) throw new Error('BUSY');
-    if (!model) throw new Error('MODEL_UNAVAILABLE');
+    const send = action === 'regenerate' || typeof action === 'object';
+    const model = models.resolveModel(source.selection ?? source.model);
+    if (send && !model) throw new Error('MODEL_UNAVAILABLE');
     const thinking = resolveThinking(source);
-    const key = edits.get(turn) ?? requestId();
-    edits.set(turn, key);
-    const title = Array.from(text.replace(/\s+/g, ' ')).slice(0, 64).join('');
-    const page = await requestJson('branch', { id: source.id, turn: turn.id, title, key }, AbortSignal.timeout(30000));
-    edits.delete(turn);
+    const text = typeof action === 'object' ? action.edit : turn.question ?? '';
+    const files = turn.attachments ?? [];
+    const title = Array.from((text.trim() || files[0]?.name || source.title || titles.newTitle).replace(/\s+/g, ' ')).slice(0, 64).join('');
+    const previous = forks.get(turn);
+    const kind = typeof action === 'object' ? 'edit' : action;
+    const key = previous?.kind === kind ? previous.key : requestId();
+    forks.set(turn, { kind, key });
+    const position = action === 'reply' ? 'at' : 'before';
+    const page = await requestJson('branch', { id: source.id, turn: turn.id, position, title, key }, AbortSignal.timeout(30000));
+    forks.delete(turn);
+    cache.invalidate('chats');
     const item: Conversation = { id: page.id, title, mode: 'chat', model, thinking,
       turns: chats.toTurns(page.messages, page.paging.ids), before: page.paging.before };
+    if (action === 'question') view.recoverDraft(item, { text, files });
     if (active() && state.active === source) {
       view.beforeSelection();
       state.active = item;
       remember();
       view.afterSelection(source);
     }
-    await sendMessage(item, text, turn.attachments ?? []);
+    if (send) return sendMessage(item, text, files);
+    sessions.unshift(item);
+    view.renderSessions();
+    if (item === state.active) view.focusComposer();
   }
 
   async function sendMessage(item: Conversation, text: string, files: DraftFile[]) {

@@ -87,6 +87,7 @@ export interface ConversationActions {
   preparePrompt(item: Conversation, prompt: Prompt): void;
 }
 export interface SearchMatch { id: string; title: string; updatedAt: number; turn: string; role: 'user' | 'assistant' | 'title'; text: string }
+export type ForkAction = 'question' | 'reply' | 'regenerate' | { edit: string };
 export interface Actions extends ConversationActions {
   searchMessages(query: string, signal: AbortSignal): Promise<{hits: SearchMatch[]; partial: boolean}>;
   locate(item: Conversation, turn: string, signal: AbortSignal): Promise<() => void>;
@@ -97,7 +98,7 @@ export interface Actions extends ConversationActions {
   warmRecent(): void;
   scope(item: Conversation): (string | undefined)[];
   stopReply(item: Conversation): Promise<void>;
-  editQuestion(source: Conversation, turn: Turn, text: string, active: () => boolean): Promise<void>;
+  forkTurn(source: Conversation, turn: Turn, action: ForkAction, active: () => boolean): Promise<void>;
   sendMessage(item: Conversation, text: string, files: DraftFile[]): Promise<void>;
   logoutSite(): Promise<void>;
   loadCatalog(force: boolean): Promise<boolean>;

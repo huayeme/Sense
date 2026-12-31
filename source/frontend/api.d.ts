@@ -26,7 +26,7 @@ export interface Routes {
   'provider-catalog': [ProviderChange, Catalog];
   'default-model': [ModelRef, Catalog];
   search: [{query: string}, SearchMatch[]];
-  branch: [{id: string; turn: string; title: string; key: string}, Pick<History, 'messages' | 'paging'> & {id: string}];
+  branch: [{id: string; turn: string; title: string; key: string; position: 'before' | 'at'}, Pick<History, 'messages' | 'paging'> & {id: string}];
   rename: [{id: string; title: string}, {title: string}];
   chats: [undefined, ChatList];
   [path: `chat?${string}`]: [undefined, History & {busy: boolean}];

@@ -8,7 +8,7 @@ import { renderAnswer, updateAnswer, syncAnswerAppearance } from './components/a
 import { createSessionRow, setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
 import {
-  createSkeleton, createException,
+  beginEntry, createSkeleton, createException,
   createAttachmentBar,
   createCopyButton,
   createGroup,
@@ -281,7 +281,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       async onSave(value) {
         draft.submitting = true;
         try {
-          await actions.editQuestion(source, turn, value, () => wrapper.isConnected);
+          await actions.forkTurn(source, turn, { edit: value }, () => wrapper.isConnected);
           discard();
         } catch (error) {
           draft.submitting = false;
@@ -308,6 +308,18 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   }
 
   function buildTurn(turn: Turn) {
+    function forkButton(action: 'question' | 'reply' | 'regenerate', label: string) {
+      const button = createIconButton(action === 'regenerate' ? 'refresh' : 'fork', {
+        label, async onClick() {
+          const finish = beginEntry(button);
+          if (!finish) return;
+          try { await actions.forkTurn(state.active, turn, action, () => button.isConnected); }
+          catch (error) { showToast(errorText(error as Error), 'error'); }
+          finally { finish(); }
+        },
+      });
+      return button;
+    }
     const content = renderAnswer(turn, appearance);
     const user = el('div', 'sense-msg-user t-body');
     const promptText = turn.question ?? '';
@@ -318,14 +330,16 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const editPrompt = createIconButton('edit', {
       label: i18n.chat.editQuestion, onClick: () => openPromptEditor(turn, user, editPrompt),
     });
-    const forkPrompt = createIconButton('fork', {
-      label: i18n.chat.branchQuestion, onClick: () => unavailable(i18n.unsupported.branch),
-    });
+    const forkPrompt = forkButton('question', i18n.chat.branchQuestion);
     promptActions.append(createCopyButton(() => promptText, { label: i18n.chat.copyQuestion }), quotePrompt, editPrompt, forkPrompt);
     if (turn.attachments?.length) {
       user.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
     }
     if (turn.question) user.append(messageBubble(promptText, promptActions));
+    else if (turn.attachments?.length) {
+      promptActions.replaceChildren(forkPrompt);
+      user.append(promptActions);
+    }
 
     const answer = el('div', 'sense-answer');
     const replyActions = el('div', 'sense-msg-actions ui-message-actions');
@@ -333,10 +347,8 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       label: i18n.chat.quoteReply,
       onClick: () => setQuote(turn.answer),
     });
-    const regenerateReply = createIconButton('refresh', {
-      label: i18n.chat.regenerate, onClick: () => unavailable(i18n.chat.regenerate),
-    });
-    const forkReply = createIconButton('fork', { label: i18n.chat.branchReply, onClick: () => unavailable(i18n.unsupported.branch) });
+    const regenerateReply = forkButton('regenerate', i18n.chat.regenerate);
+    const forkReply = forkButton('reply', i18n.chat.branchReply);
     replyActions.append(
       createCopyButton(() => turn.answer, { label: i18n.chat.copyReply }),
       quoteReply, regenerateReply, forkReply,

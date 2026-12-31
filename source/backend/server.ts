@@ -123,11 +123,11 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       return json(res, 200, hits);
     }
     if (req.method === 'POST' && pathname === '/api/branch') {
-      const { id, turn, title, key } = await body(req, 4096) ?? {};
-      if (typeof id !== 'string' || !id || typeof turn !== 'string' || !/^[\w-]{1,128}$/.test(turn) ||
+      const { id, turn, title, key, position = 'before' } = await body(req, 4096) ?? {};
+      if ((position !== 'before' && position !== 'at') || typeof id !== 'string' || !id || typeof turn !== 'string' || !/^[\w-]{1,128}$/.test(turn) ||
           typeof title !== 'string' || !title.trim() || title.length > 128 || !title.isWellFormed() ||
           typeof key !== 'string' || !/^[a-f0-9-]{32,36}$/.test(key)) throw new ChatError('INVALID_INPUT', 'create');
-      const token = JSON.stringify([id, turn, key]);
+      const token = JSON.stringify([id, turn, position, key]);
       const create = async () => {
         const source = await openChat(workspace, id);
         try {
@@ -135,10 +135,10 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
           if (page?.paging.ids[0] !== turn || page.messages[0]?.role !== 'user') throw new ChatError('NOT_FOUND', 'create');
           const tokens = page.messages[0].attachments?.map(file => file.token) ?? [];
           if (!await uploads.resolve(tokens, id)) throw new ChatError('INVALID_INPUT', 'create');
-          const fork = await source.branch(turn, title.trim().replace(/\s+/g, ' '));
+          const fork = await source.branch(turn, title.trim().replace(/\s+/g, ' '), position);
           try {
             const earlier = fork.history().flatMap(m => m.attachments?.map(file => file.token) ?? []);
-            uploads.inherit(source.id, fork.id, [...earlier, ...tokens]);
+            uploads.inherit(source.id, fork.id, position === 'at' ? earlier : [...earlier, ...tokens]);
             prompts.inherit(source.id, fork.id);
             return fork.id;
           } finally { releaseLater(fork); }
