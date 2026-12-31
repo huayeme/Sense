@@ -4,7 +4,7 @@ import { OptionCheck, OptionList, OptionRow } from './option.tsx';
 import { FloatingPositioner, Surface } from './surface.tsx';
 import { selectParts } from './styles/select.ts';
 import { usePortalContainer } from './theme.tsx';
-import { Icon } from './icon.tsx';
+import { FieldBox, FieldIcon } from './field-control.tsx';
 
 export interface SelectOption<Value extends string = string> {
   value: Value;
@@ -51,12 +51,11 @@ export function Select<Value extends string>({
     >
       <div {...selectParts.field}>
         {label && <BaseSelect.Label {...selectParts.label}>{label}</BaseSelect.Label>}
-        <BaseSelect.Trigger {...selectParts.trigger} ref={ref} aria-label={accessibleName}>
-          <BaseSelect.Value {...selectParts.value} placeholder={placeholder} />
-          <BaseSelect.Icon {...selectParts.icon}>
-            <Icon name="chevronDown" size="sm" tone="inherit" />
-          </BaseSelect.Icon>
-        </BaseSelect.Trigger>
+        <FieldBox endSlot={<FieldIcon icon="chevronDown" />}>
+          <BaseSelect.Trigger {...selectParts.trigger} ref={ref} aria-label={accessibleName}>
+            <BaseSelect.Value {...selectParts.value} placeholder={placeholder} />
+          </BaseSelect.Trigger>
+        </FieldBox>
       </div>
       <BaseSelect.Portal container={container}>
         <BaseSelect.Positioner render={<FloatingPositioner />} align="start" alignItemWithTrigger={false}>

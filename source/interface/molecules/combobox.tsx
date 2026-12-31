@@ -1,11 +1,10 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useMemo, type Ref } from 'react';
-import { FieldBox, FieldButton, FieldControl } from '../atoms/field-control.tsx';
+import { FieldAction, FieldBox, FieldControl } from '../atoms/field-control.tsx';
 import { EmptyOption, OptionCheck, OptionList, OptionRow } from '../atoms/option.tsx';
 import { FloatingPositioner, Surface } from '../atoms/surface.tsx';
 import { usePortalContainer } from '../atoms/theme.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
-import { Icon } from '../atoms/icon.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
 
 export type ComboboxOption<Value extends string = string> = SelectOption<Value>;
@@ -24,6 +23,10 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
     getLabel: option => option.label,
   }), [options]);
 
+  const trigger = (
+    <BaseCombobox.Trigger render={<FieldAction icon="chevronDown" />} aria-label={props['aria-label']} />
+  );
+
   return (
     <FormField field={props}>
       <BaseCombobox.Root<Value, false, ComboboxOption<Value>>
@@ -36,16 +39,13 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
         readOnly={readOnly}
         autoHighlight
       >
-        <BaseCombobox.InputGroup render={<FieldBox />}>
+        <BaseCombobox.InputGroup render={<FieldBox endSlot={trigger} />}>
           <BaseCombobox.Input
-            render={<FieldControl variant="withAction" />}
+            render={<FieldControl />}
             ref={ref}
             aria-label={props['aria-label']}
             placeholder={placeholder}
           />
-          <BaseCombobox.Trigger render={<FieldButton variant="trigger" />} aria-label={props['aria-label']}>
-            <Icon name="chevronDown" size="sm" tone="inherit" />
-          </BaseCombobox.Trigger>
         </BaseCombobox.InputGroup>
         <BaseCombobox.Portal container={container}>
           <BaseCombobox.Positioner render={<FloatingPositioner />} align="start">

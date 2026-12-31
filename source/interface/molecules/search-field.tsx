@@ -1,9 +1,6 @@
-import { Input as BaseInput } from '@base-ui/react/input';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { FieldAction, FieldBox, FieldControl, FieldIcon } from '../atoms/field-control.tsx';
-import { Button } from '../atoms/button.tsx';
-import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
-import { Icon } from '../atoms/icon.tsx';
+import type { FieldProps, FieldValue } from '../atoms/form-field.tsx';
+import { Input } from '../atoms/input.tsx';
 
 export type SearchFieldProps = FieldProps & FieldValue<string> & {
   clearLabel: string;
@@ -11,13 +8,13 @@ export type SearchFieldProps = FieldProps & FieldValue<string> & {
 };
 
 export function SearchField(props: SearchFieldProps) {
-  const { id, value, defaultValue = '', onValueChange, clearLabel, readOnly, disabled, ref } = props;
+  const { value, defaultValue = '', onValueChange, clearLabel, ref, ...field } = props;
   if (!clearLabel.trim()) throw new TypeError('SearchField requires a clear label');
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
   const [draft, setDraft] = useState(defaultValue);
   const query = value ?? draft;
-  const clearable = !!query && !readOnly && !disabled;
+  const clearable = !!query && !field.readOnly && !field.disabled;
 
   useEffect(() => {
     const form = input.current?.form;
@@ -40,33 +37,22 @@ export function SearchField(props: SearchFieldProps) {
   }
 
   return (
-    <FormField field={props}>
-      <FieldBox>
-        <FieldIcon><Icon name="search" tone="inherit" /></FieldIcon>
-        <BaseInput
-          render={<FieldControl variant="withAction" />}
-          id={id}
-          ref={input}
-          type="search"
-          aria-label={props['aria-label']}
-          placeholder={props.placeholder}
-          readOnly={readOnly}
-          required={props.required}
-          value={query}
-          onValueChange={change}
-          onKeyDown={event => {
-            if (event.key !== 'Escape' || event.nativeEvent.isComposing || !clearable) return;
-            event.preventDefault();
-            event.stopPropagation();
-            clear();
-          }}
-        />
-        {clearable && (
-          <FieldAction>
-            <Button variant="ghost" icon="close" aria-label={clearLabel} onClick={clear} />
-          </FieldAction>
-        )}
-      </FieldBox>
-    </FormField>
+    <Input
+      {...field}
+      ref={input}
+      type="search"
+      startIcon="search"
+      endIcon={clearable ? 'close' : undefined}
+      endLabel={clearLabel}
+      onEndClick={clear}
+      value={query}
+      onValueChange={change}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing || !clearable) return;
+        event.preventDefault();
+        event.stopPropagation();
+        clear();
+      }}
+    />
   );
 }

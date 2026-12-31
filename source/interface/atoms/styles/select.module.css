@@ -16,7 +16,6 @@
 .item {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: var(--sense-track-fluid) var(--sense-icon-size-sm);
   align-items: center;
   gap: var(--sense-space-sm);
   min-block-size: var(--sense-target-min);
@@ -27,7 +26,11 @@
   cursor: pointer;
 }
 
+.item { grid-template-columns: var(--sense-track-fluid) var(--sense-icon-size-sm); }
+
 .trigger {
+  grid-template-columns: var(--sense-grid-single);
+  inline-size: var(--sense-size-full);
   appearance: none;
   margin: var(--sense-space-none);
   min-inline-size: var(--sense-zero);

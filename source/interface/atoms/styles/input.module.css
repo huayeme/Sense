@@ -18,12 +18,51 @@
   align-items: center;
 }
 
-.icon {
+.start,
+.end {
   position: absolute;
-  inset-inline-start: var(--sense-space-md);
-  display: flex;
+  display: grid;
+  place-items: center;
+  inline-size: var(--sense-target-min);
+  block-size: var(--sense-target-min);
   color: var(--sense-icon-muted);
   pointer-events: none;
+}
+
+.start { inset-inline-start: var(--sense-zero); }
+.end { inset-inline-end: var(--sense-zero); }
+
+.control[data-start] > .input { padding-inline-start: var(--sense-target-min); }
+.control[data-end] > :is(.input, button) { padding-inline-end: var(--sense-target-min); }
+.control[data-end] > .input::-webkit-search-cancel-button { appearance: none; }
+
+.action {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-size-full);
+  padding: var(--sense-space-none);
+  border: none;
+  border-radius: var(--sense-radius-control);
+  background: var(--sense-surface-clear);
+  color: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.action[data-readonly] { cursor: default; }
+.action:is(:disabled, [data-disabled]) { color: var(--sense-icon-disabled); cursor: not-allowed; }
+
+@media (hover: hover) {
+  .action:enabled:not([data-readonly], [data-disabled]):hover { background: var(--sense-surface-hover); }
+}
+
+.action:enabled:not([data-readonly], [data-disabled]):active { background: var(--sense-surface-pressed); }
+
+.action:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
 }
 
 .input {
@@ -39,10 +78,6 @@
   color: var(--sense-text-default);
   font: var(--sense-type-body);
   transition: border-color var(--sense-duration-fast) var(--sense-ease-standard);
-}
-
-.icon + .input {
-  padding-inline-start: calc(var(--sense-space-md) + var(--sense-icon-size-md) + var(--sense-space-sm));
 }
 
 .input::placeholder {
@@ -78,7 +113,7 @@
 }
 
 .field[data-disabled] .label,
-.field[data-disabled] .icon,
+.control:has(> :disabled, > [data-disabled]) > :is(.start, .end),
 .input:disabled,
 .input:disabled::placeholder {
   color: var(--sense-text-disabled);
@@ -140,44 +175,6 @@
 }
 
 .picker[type="color"]:enabled { cursor: pointer; }
-
-.withAction {
-  composes: input;
-  padding-inline-end: var(--sense-target-min);
-}
-
-.withAction::-webkit-search-cancel-button {
-  appearance: none;
-}
-
-.action {
-  position: absolute;
-  inset-inline-end: var(--sense-zero);
-  display: flex;
-}
-
-.action > button:focus-visible {
-  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
-  box-shadow: var(--sense-shadow-none);
-}
-
-.trigger {
-  position: absolute;
-  inset-inline-end: var(--sense-zero);
-  display: grid;
-  place-items: center;
-  inline-size: var(--sense-target-min);
-  block-size: var(--sense-target-min);
-  border: none;
-  padding: var(--sense-space-none);
-  border-radius: var(--sense-radius-control);
-  color: var(--sense-icon-muted);
-  background: var(--sense-surface-clear);
-  cursor: pointer;
-}
-
-.trigger[data-readonly] { cursor: default; }
-.trigger[data-disabled] { color: var(--sense-icon-disabled); cursor: not-allowed; }
 
 .stepper {
   display: grid;

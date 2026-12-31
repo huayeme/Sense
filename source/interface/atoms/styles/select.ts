@@ -5,5 +5,4 @@ export const selectParts = {
   label: { className: styles.label },
   trigger: { className: styles.trigger },
   value: { className: styles.value },
-  icon: { className: styles.icon },
 };

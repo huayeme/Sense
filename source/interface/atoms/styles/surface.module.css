@@ -161,11 +161,10 @@
 .notice {
   composes: floating;
   display: grid;
-  grid-template-columns: auto var(--sense-track-fluid) auto;
+  grid-template-columns: var(--sense-button-height) var(--sense-track-fluid) var(--sense-button-height);
   align-items: center;
   gap: var(--sense-space-sm);
   padding: var(--sense-space-sm);
-  padding-inline-start: var(--sense-space-lg);
   max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top) - var(--sense-inset-bottom));
   overflow-y: auto;
   pointer-events: auto;
@@ -174,7 +173,7 @@
 
 .notice:is([data-starting-style], [data-ending-style]) { opacity: var(--sense-opacity-hidden); }
 .notice:focus-visible, .popover:focus-visible { outline: var(--sense-focus-ring); }
-.icon { display: inline-flex; color: var(--sense-icon-default); }
+.icon { display: grid; place-items: center; color: var(--sense-icon-default); }
 .notice[data-type="success"] .icon { color: var(--sense-success); }
 .notice[data-type="warning"] .icon { color: var(--sense-warning); }
 .notice[data-type="error"] .icon { color: var(--sense-danger); }

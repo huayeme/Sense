@@ -1,46 +1,40 @@
-import { Field } from '@base-ui/react/field';
 import { Input as BaseInput } from '@base-ui/react/input';
-import type { ComponentProps, Ref } from 'react';
-import { FieldBox, FieldControl, FieldIcon } from './field-control.tsx';
-import { inputParts } from './styles/input.ts';
-import { Icon, type IconName } from './icon.tsx';
+import type { ComponentProps, MouseEventHandler, Ref } from 'react';
+import { FieldAction, FieldBox, FieldControl, FieldIcon } from './field-control.tsx';
+import { FormField, type FieldProps, type FieldValue } from './form-field.tsx';
+import type { IconName } from './icon.tsx';
 
-export type InputProps = Pick<ComponentProps<'input'>,
-  'id' | 'name' | 'placeholder' | 'autoComplete' | 'inputMode' | 'required' | 'disabled' |
-  'readOnly' | 'maxLength' | 'onFocus' | 'onBlur'
+export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'input'>,
+  'autoComplete' | 'inputMode' | 'maxLength' | 'onFocus' | 'onBlur' | 'onKeyDown'
 > & {
   type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url';
   icon?: IconName;
-  description?: string;
-  error?: string;
-  onValueChange?: (value: string) => void;
+  startIcon?: IconName;
+  endIcon?: IconName;
   ref?: Ref<HTMLInputElement>;
 } & (
-  | { label: string; 'aria-label'?: never }
-  | { label?: never; 'aria-label': string }
-) & (
-  | { value: string; defaultValue?: never }
-  | { value?: never; defaultValue?: string }
+  | { onEndClick: MouseEventHandler<HTMLButtonElement>; endLabel: string }
+  | { onEndClick?: never; endLabel?: never }
 );
 
-export function Input({
-  id, name, label, 'aria-label': accessibleName, description, error, icon, type = 'text',
-  value, defaultValue, onValueChange, placeholder, autoComplete, inputMode, required,
-  disabled, readOnly, maxLength, onFocus, onBlur, ref,
-}: InputProps) {
-  if (!(label ?? accessibleName)?.trim()) throw new TypeError('Input requires a label or aria-label');
-  const message = error?.trim();
+export function Input(props: InputProps) {
+  const {
+    id, startIcon = props.icon, endIcon, endLabel, onEndClick, type = 'text', value, defaultValue,
+    onValueChange, placeholder, autoComplete, inputMode, required, disabled, readOnly, maxLength,
+    onFocus, onBlur, onKeyDown, ref,
+  } = props;
+  const endSlot = endIcon && (onEndClick
+    ? <FieldAction icon={endIcon} aria-label={endLabel} disabled={disabled} onClick={onEndClick} />
+    : <FieldIcon icon={endIcon} />);
 
   return (
-    <Field.Root {...inputParts.field} name={name} disabled={disabled} invalid={!!message}>
-      {label && <Field.Label {...inputParts.label}>{label}</Field.Label>}
-      <FieldBox>
-        {icon && <FieldIcon><Icon name={icon} tone="inherit" /></FieldIcon>}
+    <FormField field={props}>
+      <FieldBox startIcon={startIcon} endSlot={endSlot}>
         <BaseInput
           render={<FieldControl />}
           id={id}
           ref={ref}
-          aria-label={accessibleName}
+          aria-label={props['aria-label']}
           type={type}
           value={value}
           defaultValue={defaultValue}
@@ -53,20 +47,9 @@ export function Input({
           maxLength={maxLength}
           onFocus={onFocus}
           onBlur={onBlur}
+          onKeyDown={onKeyDown}
         />
       </FieldBox>
-      {description && <Field.Description {...inputParts.description}>{description}</Field.Description>}
-      <Field.Error
-        {...inputParts.error}
-        role="alert"
-        match={message ? true : undefined}
-        render={({ children, ...props }) => (
-          <div {...props}>
-            <Icon name="alertCircle" size="sm" tone="inherit" />
-            <div>{message || children}</div>
-          </div>
-        )}
-      />
-    </Field.Root>
+    </FormField>
   );
 }
