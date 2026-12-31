@@ -7,12 +7,17 @@
     "build": "vite build",
     "start": "node source/backend/server.ts",
     "test": "node --test source/adapter/*.test.js source/backend/*.test.js tests/*.test.js",
-    "check": "tsc -p tsconfig.json && npm test"
+    "check": "tsc -p tsconfig.json && npm test",
+    "dev:ant": "vite source/ant",
+    "build:ant": "vite build source/ant --outDir ../../dist/ant"
   },
   "dependencies": {
+    "@ant-design/icons": "6.3.4",
+    "@ant-design/x": "2.10.0",
     "@base-ui/react": "1.10.0",
     "@earendil-works/pi-ai": "1.11.0",
     "@earendil-works/pi-coding-agent": "1.11.0",
+    "antd": "6.7.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "6.0.3"
