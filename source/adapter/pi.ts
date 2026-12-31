@@ -1,9 +1,7 @@
-import type { BeforeAgentStartEvent, ContextEvent, ExtensionContext, AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
+import type { AgentSessionEvent, SessionEntry, SessionManager as Manager, ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent';
 import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage, HistoryQuery, LoginInteraction, ModelRef, Thinking } from './index.ts';
-import { previewBranch } from './branch.ts';
+import { loadedSkills } from './skill-config.ts';
 import { historyPage } from './history-page.ts';
-import { loadedSkills, localSkills } from './skill-config.ts';
-import { inputEntry, originalInput, originalText, skillInput, type OriginalInput } from './skill-message.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
 import { open as openFile, stat } from 'node:fs/promises';
@@ -13,10 +11,11 @@ import { describeManagedProvider, enabledModels, manualModel, modelDefaults, mod
   readProviderConfig, updateProviderConfig, writeProviderConfig } from './provider-config.ts';
 
 type Upload = Attachment & { path: string };
+type Metadata = { text: string; attachments: Attachment[] };
 
 const { sdk, agentDir } = await agentRuntime();
 const { getSupportedThinkingLevels } = await import('@earendil-works/pi-ai/compat');
-const { createAgentSession, SessionManager, ModelRuntime, SettingsManager } = sdk;
+const { createAgentSession, DefaultResourceLoader, SessionManager, ModelRuntime, SettingsManager } = sdk;
 const modelsPath = join(agentDir, 'models.json');
 let catalogRevision = 0;
 let catalogWrite = Promise.resolve();
@@ -36,7 +35,7 @@ async function records(cwd: string) {
 
 export async function list(cwd: string) {
   return (await records(cwd)).map(row => ({
-    id: row.id, title: row.name || originalText(row.firstMessage), updatedAt: row.modified.getTime(),
+    id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
   }));
 }
 
@@ -47,7 +46,7 @@ export async function searchSources(cwd: string) {
     const file = await stat(row.path, { bigint: true }).catch(() => null);
     if (!file) return null;
     return {
-      id: row.id, title: row.name || originalText(row.firstMessage), updatedAt: row.modified.getTime(),
+      id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
       revision: `${file.mtimeNs}:${file.size}`,
       read() {
         const manager = SessionManager.open(row.path);
@@ -70,6 +69,8 @@ export async function open(cwd: string, id: string) {
   if (manager.getSessionId() !== id || manager.getCwd() !== cwd) return null;
   return connect(cwd, manager);
 }
+
+const attachmentEntry = 'sense.attachments';
 
 async function originalImage(file: Upload) {
   const handle = await openFile(file.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -94,9 +95,12 @@ function messages(branch: SessionEntry[], busy: boolean): ChatMessage[] {
     const { role, timestamp } = entry.message;
     if (role === 'user') {
       tools.clear();
-      const original = originalInput(branch[index - 1]);
-      if (original) return [{ role, timestamp, ...original }];
-      return [{ role, timestamp, text: originalText(output(entry.message.content)) }];
+      const previous = branch[index - 1];
+      if (previous?.type === 'custom' && previous.customType === attachmentEntry) {
+        const { text, attachments } = previous.data as Metadata;
+        return [{ role, timestamp, text, attachments }];
+      }
+      return [{ role, timestamp, text: output(entry.message.content) }];
     }
     if (role === 'toolResult') {
       const { toolCallId, isError } = entry.message;
@@ -140,36 +144,38 @@ export class InvalidThinkingLevel extends Error {}
 export class ProviderAuthError extends Error {}
 export class ModelUnavailable extends Error {}
 
-async function connect(cwd: string, manager: Manager, branch?: NonNullable<ReturnType<typeof previewBranch>>) {
+async function connect(cwd: string, manager: Manager, previousSessionFile?: string) {
   const settingsManager = settingsFor(cwd);
   let instructions: ChatInstructions | undefined;
-  function context(event: ContextEvent, ctx: ExtensionContext) {
-    if (ctx.model?.input.includes('image')) return;
-    for (const message of event.messages) {
-      if (message.role === 'user' && Array.isArray(message.content)) {
-        message.content = message.content.filter(part => part.type !== 'image');
-      }
-    }
-  }
-  function beforeStart(event: BeforeAgentStartEvent) {
-    if (!instructions) return;
-    const { systemPromptOptions } = event;
-    if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
-    const extra = [instructions.project, instructions.session].filter(Boolean);
-    if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
-  }
-  const resourceLoader = new sdk.DefaultResourceLoader({
-    cwd, agentDir, settingsManager, skillsOverride: localSkills,
-    noContextFiles: true, systemPrompt: '', appendSystemPrompt: [],
+  const resourceLoader = new DefaultResourceLoader({
+    cwd, agentDir, settingsManager,
+    noContextFiles: true,
+    systemPrompt: '',
+    appendSystemPrompt: [],
     extensionFactories: [pi => {
-      pi.on('context', context);
-      pi.on('before_agent_start', beforeStart);
+      pi.on('context', (event, ctx) => {
+        if (ctx.model?.input.includes('image')) return;
+        for (const message of event.messages) {
+          if (message.role === 'user' && Array.isArray(message.content)) {
+            message.content = message.content.filter(part => part.type !== 'image');
+          }
+        }
+      });
+      pi.on('before_agent_start', ({ systemPromptOptions }) => {
+        if (!instructions) return;
+        if (instructions.system) systemPromptOptions.customPrompt = instructions.system;
+        const extra = [instructions.project, instructions.session].filter(Boolean);
+        if (extra.length) systemPromptOptions.appendSystemPrompt = extra.join('\n\n');
+      });
     }],
   });
   await resourceLoader.reload();
   settingsManager.applyOverrides({ images: { autoResize: false } });
   let revision = catalogRevision;
-  const { session } = await createAgentSession({ cwd, agentDir, sessionManager: manager, settingsManager, resourceLoader });
+  const { session } = await createAgentSession({
+    cwd, agentDir, sessionManager: manager, settingsManager, resourceLoader,
+    sessionStartEvent: previousSessionFile ? { type: 'session_start', reason: 'fork', previousSessionFile } : undefined,
+  });
   await session.bindExtensions({});
   const saved = manager.getBranch().findLast(entry => entry.type === 'custom' && entry.customType === thinkingEntry);
   let thinking: Thinking = saved?.type === 'custom' ? (saved.data as Thinking) ?? 'auto' : 'auto';
@@ -189,8 +195,19 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
       }
     },
     async branch(turn: string, title: string) {
-      const preview = previewBranch(manager, turn, title);
-      return preview ? connect(cwd, preview.manager, preview) : null;
+      const path = manager.getSessionFile();
+      if (!path) return null;
+      // Pi switches the manager to the fork. Keep the live source session intact.
+      const fork = SessionManager.open(path);
+      if (fork.getSessionId() !== manager.getSessionId() || fork.getCwd() !== cwd) return null;
+      const entry = fork.getBranch().find(item => item.id === turn);
+      if (entry?.type !== 'message' || entry.message.role !== 'user') return null;
+      const parent = entry.parentId ? fork.getEntry(entry.parentId) : undefined;
+      const leaf = parent?.type === 'custom' && parent.customType === attachmentEntry ? parent.parentId : entry.parentId;
+      if (leaf) fork.createBranchedSession(leaf);
+      else fork.newSession({ parentSession: path });
+      fork.appendSessionInfo(title);
+      return connect(cwd, fork, path);
     },
     rename(title: string) { manager.appendSessionInfo(title); },
     get model() { return ref(session.model); },
@@ -201,12 +218,10 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
       return options ? historyPage(branch, options, entries => messages(entries, this.busy)) : messages(branch, this.busy);
     },
     async send(text: string, onDelta: (text: string) => void, selection: ModelRef | null, prompts: ChatInstructions,
-      files: Upload[], level: Thinking | undefined, onActivity: (event: Activity) => void, onAccepted?: (publish: () => void) => void): ReturnType<Chat['send']> {
+      files: Upload[], level: Thinking | undefined, onActivity: (event: Activity) => void): ReturnType<Chat['send']> {
       instructions = prompts;
       run = 'sending';
-      let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined;
-      const prompt = session.agent.prompt;
-      let earlyAbort: Promise<boolean> | undefined;
+      let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined, earlyAbort: Promise<boolean> | undefined;
       try {
         const refresh = revision !== catalogRevision;
         if (refresh) {
@@ -230,27 +245,28 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
         if (selected !== 'auto' && !available.includes(selected)) throw new InvalidThinkingLevel();
         const defaultLevel = model && settingsManager.getModelThinkingLevel(model.provider, model.id);
         session.setThinkingLevel(selected === 'auto' ? defaultLevel ?? settingsManager.getDefaultThinkingLevel() ?? 'medium' : selected);
+        if (thinking !== selected) {
+          manager.appendCustomEntry(thinkingEntry, selected);
+          thinking = selected;
+        }
         const images: Awaited<ReturnType<typeof originalImage>>[] = [];
-        const command = skillInput(text);
-        let metadata: OriginalInput | undefined = command || originalText(text) !== text ? { text } : undefined;
-        let input = command ?? text;
+        let metadata: Metadata | undefined;
+        let input = text;
         if (files.length) {
           const attachments = files.map(({ token, name, type, size }) => ({ token, name, type, size }));
           metadata = { text, attachments };
           const paths = i18n.agent.attachments(files.map(file => JSON.stringify(file.path)).join('\n'));
-          const separator = command && !input.includes(' ') ? ' ' : '\n\n';
-          input = input ? input + separator + paths : paths;
+          input = text ? `${text} ${paths}` : paths;
           if (session.model?.input.includes('image') && !settingsManager.getBlockImages()) {
             for (const file of files) if (file.type) images.push(await originalImage(file));
           }
         }
         unsubscribe = session.subscribe(event => {
-          if (event.type === 'message_end' && event.message.role === 'user') {
-            if (!metadata) return;
+          if (metadata && event.type === 'message_end' && event.message.role === 'user') {
             if (!manager.getSessionName() && !manager.getBranch().some(entry => entry.type === 'message' && entry.message.role === 'user')) {
               manager.appendSessionInfo((text.trim() || files[0].name).slice(0, 64));
             }
-            manager.appendCustomEntry(inputEntry(metadata), metadata);
+            manager.appendCustomEntry(attachmentEntry, metadata);
             metadata = undefined;
           }
           if (event.type === 'message_end' && event.message.role === 'assistant') {
@@ -264,42 +280,20 @@ async function connect(cwd: string, manager: Manager, branch?: NonNullable<Retur
             if (update) onActivity(update);
           }
         });
-        let admitted = false;
-        const admit = () => {
-          if (admitted) return;
-          if (branch) branch.admit(onAccepted);
-          else onAccepted?.(() => {});
-          admitted = true;
-          if (thinking !== selected) {
-            manager.appendCustomEntry(thinkingEntry, selected);
-            thinking = selected;
-          }
-        };
-        // In Pi 1.11 preflightResult runs outside the run's try/finally. Throwing
-        // there strands the session, and abort still emits/persists message_end.
-        // Gate the actual agent call inside that try, before any messages enter it.
-        session.agent.prompt = new Proxy(prompt, {
-          apply(target, receiver, args) {
-            admit();
-            return Reflect.apply(target, receiver, args);
-          },
-        });
         await session.prompt(input, {
           images: images.length ? images : undefined,
-          expandPromptTemplates: !!command || !files.length,
           preflightResult(result) {
-            if (result === 'started' && run === 'stopping') earlyAbort = session.abort().then(() => true, () => false);
+            if (result === 'started' && run === 'stopping') {
+              earlyAbort = session.abort().then(() => true, () => false);
+            }
           },
         });
         if (earlyAbort && !(await earlyAbort)) throw new Error(i18n.errors.abortFailed);
-        // An extension command can complete without entering the agent loop.
-        if (!admitted) admit();
         if (rejected) throw new ProviderAuthError();
         if (reason === 'error') throw new Error(i18n.errors.generationFailed);
         if (stopping() || reason === 'aborted') return 'stopped';
         return reason === 'length' ? 'truncated' : 'done';
       } finally {
-        session.agent.prompt = prompt;
         instructions = undefined;
         run = null;
         unsubscribe?.();

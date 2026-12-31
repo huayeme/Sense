@@ -47,7 +47,7 @@ export interface Chat {
   readonly model: ModelRef | null;
   history(): ChatMessage[];
   history(query: HistoryQuery): HistoryPage | null;
-  send(text: string, onDelta?: (text: string) => void, model?: ModelRef | null, instructions?: ChatInstructions, files?: (Attachment & { path: string })[], level?: Thinking, onActivity?: (event: Activity) => void, onAccepted?: (publish: () => void) => void): Promise<'done' | 'stopped' | 'truncated'>;
+  send(text: string, onDelta?: (text: string) => void, model?: ModelRef | null, instructions?: ChatInstructions, files?: (Attachment & { path: string })[], level?: Thinking, onActivity?: (event: Activity) => void): Promise<'done' | 'stopped' | 'truncated'>;
   stop(): Promise<void>;
   close(): Promise<void>;
 }
@@ -105,7 +105,6 @@ export class ChatError extends Error {
 async function invoke<T>(operation: ChatOperation, action: () => Promise<T> | T): Promise<T> {
   try { return await action(); }
   catch (error) {
-    if (error instanceof ChatError) throw error;
     if (error instanceof engine.InvalidThinkingLevel) throw new ChatError('INVALID_INPUT', operation);
     if (error instanceof engine.ProviderAuthError) throw new ChatError('PROVIDER_AUTH', operation);
     if (error instanceof engine.ModelUnavailable) throw new ChatError('MODEL_UNAVAILABLE', operation);
@@ -210,14 +209,14 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
       }
       await invoke('history', () => instance.rename(title.trim()));
     },
-    async send(text, onDelta = () => {}, model = null, instructions = {}, files = [], level, onActivity = () => {}, onAccepted) {
+    async send(text, onDelta = () => {}, model = null, instructions = {}, files = [], level, onActivity = () => {}) {
       check('send');
       if (instance.busy) throw new ChatError('BUSY', 'send');
       if (!instructions || typeof instructions !== 'object' || Array.isArray(instructions) ||
           Object.entries(instructions).some(([name, value]) => !['system', 'project', 'session'].includes(name) || typeof value !== 'string')) {
         throw new ChatError('INVALID_INPUT', 'send');
       }
-      if ((onAccepted !== undefined && typeof onAccepted !== 'function') || typeof onActivity !== 'function' || (level !== undefined && !validThinking(level))) throw new ChatError('INVALID_INPUT', 'send');
+      if (typeof onActivity !== 'function' || (level !== undefined && !validThinking(level))) throw new ChatError('INVALID_INPUT', 'send');
       if (!Array.isArray(files) || files.some(file => !file || typeof file.path !== 'string' || !isAbsolute(file.path))) {
         throw new ChatError('INVALID_INPUT', 'send');
       }
@@ -228,7 +227,7 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
         try { onDelta(delta); } catch { onDelta = () => {}; }
       }, model, instructions, files, level, event => {
         try { onActivity(event); } catch { onActivity = () => {}; }
-      }, onAccepted));
+      }));
     },
     async stop() {
       check('stop');
@@ -267,12 +266,10 @@ export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
   return invoke('skills', () => skills.getSkillCatalog(cwd, engine.settingsFor(cwd)));
 }
 
-export async function setSkillEnabled(path: string, file: string, enabled: boolean): Promise<SkillCatalog> {
+export async function setSkillPaths(path: string, paths: string[]): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
-  if (typeof file !== 'string' || !isAbsolute(file) || typeof enabled !== 'boolean') throw new ChatError('INVALID_INPUT', 'skills');
-  const catalog = await invoke('skills', () => skills.setSkillEnabled(cwd, engine.settingsFor(cwd), file, enabled));
-  if (!catalog) throw new ChatError('NOT_FOUND', 'skills');
-  return catalog;
+  if (!Array.isArray(paths) || paths.some(value => typeof value !== 'string')) throw new ChatError('INVALID_INPUT', 'skills');
+  return invoke('skills', () => skills.setSkillPaths(cwd, engine.settingsFor(cwd), paths));
 }
 
 export async function getCatalog(path: string): Promise<Catalog> {
