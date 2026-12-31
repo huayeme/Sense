@@ -72,3 +72,32 @@
 @container (width < 560px) {
   .grid[data-columns="split"] { grid-template-columns: var(--sense-grid-single); }
 }
+
+.field {
+  composes: layout;
+  display: grid;
+  grid-template-columns: minmax(var(--sense-zero), max-content) var(--sense-track-fluid);
+  column-gap: var(--sense-space-lg);
+  --row-height: var(--sense-height-sm);
+}
+
+.field[data-size="choice"] { --row-height: var(--sense-target-min); }
+
+.fieldLabel, .fieldValue {
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--row-height);
+  align-content: center;
+}
+
+/* A validation message may extend the value, not the label's baseline. */
+.fieldLabel { align-self: start; }
+.fieldValue {
+  justify-self: end;
+  inline-size: var(--sense-size-full);
+  max-inline-size: var(--sense-width-md);
+  text-align: end;
+  font-variant-numeric: var(--sense-numerals-data);
+}
+
+.field[data-size="number"] .fieldValue { max-inline-size: var(--sense-width-xs); }
+.field[data-size="choice"] .fieldValue { max-inline-size: none; }

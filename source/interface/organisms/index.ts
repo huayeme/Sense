@@ -6,3 +6,4 @@ export { ModelCard, type ModelCardProps } from './model-card.tsx';
 export { ModelList, type ModelListProps } from './model-list.tsx';
 export { ModelDetail, type ModelDetailProps } from './model-detail.tsx';
 export { ModelEditForm, type ModelEditFormProps } from './model-edit-form.tsx';
+export { ModelPanel, type ModelPanelProps } from './model-panel.tsx';

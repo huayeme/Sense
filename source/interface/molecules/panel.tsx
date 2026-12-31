@@ -32,7 +32,7 @@ export function Panel({ open, onClose, title, closeLabel, returnFocus, children,
             <Dialog.Title render={<SurfaceTitle />}>{title}</Dialog.Title>
             {closeLabel && <Dialog.Close render={triggerElement(<Button icon="close" variant="ghost" aria-label={closeLabel} />)} />}
           </Row>
-          <SurfaceBody key={title}>{children}</SurfaceBody>
+          <SurfaceBody>{children}</SurfaceBody>
           {footer}
         </Dialog.Popup>
       </Dialog.Portal>

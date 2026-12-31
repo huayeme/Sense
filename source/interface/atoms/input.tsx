@@ -7,6 +7,7 @@ import type { IconName } from './icon.tsx';
 export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'input'>,
   'autoComplete' | 'inputMode' | 'maxLength' | 'onFocus' | 'onBlur' | 'onKeyDown'
 > & {
+  align?: 'start' | 'end';
   type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url';
   icon?: IconName;
   startIcon?: IconName;
@@ -42,6 +43,7 @@ export function Input(props: InputProps) {
           placeholder={placeholder}
           autoComplete={autoComplete}
           inputMode={inputMode}
+          data-align={props.align}
           required={required}
           readOnly={readOnly}
           maxLength={maxLength}

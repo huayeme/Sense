@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Grid, Row, Stack } from '../atoms/layout.tsx';
+import { FieldLayout, type FieldLayoutProps, Grid, Row, Stack } from '../atoms/layout.tsx';
 import { Text } from '../atoms/text.tsx';
 
 export interface SettingRowProps {
@@ -7,10 +7,11 @@ export interface SettingRowProps {
   htmlFor?: string;
   description?: string;
   compact?: boolean;
+  field?: FieldLayoutProps['size'];
   children: ReactNode;
 }
 
-export function SettingRow({ label, htmlFor, description, compact, children }: SettingRowProps) {
+export function SettingRow({ label, htmlFor, description, compact, field, children }: SettingRowProps) {
   const title = <Text variant="label">{label}</Text>;
   const details = (
     <Stack gap="xs">
@@ -18,6 +19,8 @@ export function SettingRow({ label, htmlFor, description, compact, children }: S
       {description && <Text variant="secondary">{description}</Text>}
     </Stack>
   );
+
+  if (field) return <FieldLayout label={details} size={field}>{children}</FieldLayout>;
 
   return compact ? (
     <Row gap="lg" justify="between">

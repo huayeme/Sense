@@ -43,3 +43,19 @@ export function Grid({ columns = 2, gap = 'sm', align = 'stretch', ...props }: G
   return columns === 'split' || columns === 'cards' || columns === 4
     ? <div className={styles.container}>{grid}</div> : grid;
 }
+
+export interface FieldLayoutProps {
+  label: ReactNode;
+  children: ReactNode;
+  size: 'text' | 'number' | 'choice';
+}
+
+/** Keep a field's label and value aligned when swapping text for a control. */
+export function FieldLayout({ label, children, size }: FieldLayoutProps) {
+  return (
+    <div className={styles.field} data-size={size}>
+      <div className={styles.fieldLabel}>{label}</div>
+      <div className={styles.fieldValue}>{children}</div>
+    </div>
+  );
+}

@@ -1,7 +1,6 @@
 import React, {useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import * as U from '../../source/interface/ui.ts'
-import {i18n} from '../../source/interface/i18n/index.ts'
 import './preview.css'
 
 const options = ['简体中文','English','日本語'].map(label=>({label,value:label}))
@@ -77,25 +76,17 @@ const settingsGroups=[
   [{id:'workspace',label:'工作区',icon:'folder',keywords:['路径']}],
 ]
 const sampleModels=[
-  {id:'atlas-pro',name:'Atlas Pro',enabled:true,image:true,thinking:true,contextWindow:128000,maxTokens:32000,cost:{input:2.5,output:10,cacheRead:0.25,cacheWrite:3}},
+  {id:'atlas-pro',name:'Atlas Pro',levels:['off','minimal','low','medium','high','xhigh','max'],enabled:true,image:true,thinking:true,contextWindow:128000,maxTokens:32000,cost:{input:2.5,output:10,cacheRead:0.25,cacheWrite:3}},
   {id:'atlas-mini',name:'Atlas Mini',enabled:false,image:true,thinking:false,contextWindow:64000,maxTokens:8192,cost:{input:0.2,output:0.8,cacheRead:0}},
-  {id:'orbit-reason',name:'Orbit Reason',enabled:true,image:false,thinking:true,contextWindow:1000000,maxTokens:64000,cost:{input:1,output:4,cacheRead:0.1,cacheWrite:1.2}},
+  {id:'orbit-reason',name:'Orbit Reason',readOnly:true,levels:['low','medium','high'],enabled:true,image:false,thinking:true,contextWindow:1000000,maxTokens:64000,cost:{input:1,output:4,cacheRead:0.1,cacheWrite:1.2}},
 ]
-function editValue(model){
-  const {name,id,contextWindow,maxTokens,image,thinking,cost}=model
-  return {name,id,contextWindow:String(contextWindow),maxTokens:String(maxTokens),image,thinking,
-    cost:Object.fromEntries(Object.entries(cost).map(([key,value])=>[key,String(value)]))}
-}
 function useOrganismSamples(theme,setTheme){
-  const formId=React.useId()
   const [page,setPage]=useState('appearance')
   const [provider,setProvider]=useState('studio')
   const [models,setModels]=useState(()=>sampleModels.map(model=>({...model,key:model.id})))
   const [selectedKey,setSelectedKey]=useState(null)
   const selected=models.find(model=>model.key===selectedKey)
   const returnFocus=React.useRef(null)
-  const [draft,setDraft]=useState(null)
-  const [error,setError]=useState('')
   const providers=[
     {id:'studio',name:'Studio',connected:true,detail:`已启用 ${models.filter(m=>m.enabled).length} / ${models.length}`,models},
     {id:'openai',name:'OpenAI',connected:false,detail:'API 密钥'},
@@ -106,34 +97,11 @@ function useOrganismSamples(theme,setTheme){
     returnFocus.current=focusTarget
     setSelectedKey(model.key)
   }
-  function finishEdit(){
-    setDraft(null)
-    setError('')
-  }
-  function save(value){
-    const id=value.id.trim()
-    if(id!==selected.id&&models.some(model=>model.id===id))return setError(i18n.models.duplicateId)
-    const cost=Object.entries(value.cost).filter(([,amount])=>amount.trim())
-    if(![value.contextWindow,value.maxTokens].every(n=>Number.isSafeInteger(+n)&&+n>0))return setError('请输入正整数容量')
-    if(cost.some(([,n])=>!Number.isFinite(+n)||+n<0))return setError('单价应为非负数')
-    const updated={...selected,...value,id,contextWindow:+value.contextWindow,maxTokens:+value.maxTokens,
-      cost:Object.fromEntries(cost.map(([key,n])=>[key,+n]))}
-    setModels(models.map(model=>model.id===selected.id?updated:model))
-    finishEdit()
-  }
-  const modelPanel=<U.Panel open={!!selected} title={draft?i18n.models.edit:i18n.models.detail}
-    closeLabel={draft?undefined:i18n.ui.close} onClose={draft?finishEdit:()=>setSelectedKey(null)} returnFocus={returnFocus.current}
-    footer={draft?<U.Stack>
-      {error&&<U.Status tone="error">{error}</U.Status>}
-      <U.FormActions submit={{form:formId,label:i18n.prompts.save,disabled:!draft.id.trim()}}
-        cancel={{label:i18n.chat.cancel,onClick:finishEdit}}/>
-    </U.Stack>:<U.Stack gap="lg">
-      <U.Separator/>
-      <U.Row justify="end"><U.Button variant="primary" onClick={()=>setDraft(editValue(selected))}>{i18n.custom.edit}</U.Button></U.Row>
-    </U.Stack>}>
-    {draft?<U.ModelEditForm id={formId} value={draft} onValueChange={value=>{setDraft(value);setError('')}} onSave={save}/>
-      :selected&&<U.ModelDetail model={selected}/>}
-  </U.Panel>
+  const editable=selected&&!selected.readOnly
+  const modelPanel=<U.ModelPanel model={selected} onClose={()=>setSelectedKey(null)} returnFocus={returnFocus.current}
+    isIdTaken={id=>models.some(model=>model.id===id)}
+    onSave={editable?updated=>setModels(list=>list.map(model=>model.key===selectedKey?updated:model)):undefined}
+    removal={editable?{provider:providers[0].name,onRemove:()=>setModels(list=>list.filter(model=>model.key!==selectedKey))}:undefined}/>
   const panel={
     profile:<U.FormSection title="账户"><U.Row><U.Avatar name="林舟" size="lg"/><U.Text>林舟</U.Text></U.Row><U.Input label="显示名称" defaultValue="林舟"/></U.FormSection>,
     appearance:<U.FormSection title="界面偏好"><U.SettingRow label="主题模式"><U.SegmentedControl aria-label="主题模式" options={[{value:'light',label:'浅色'},{value:'dark',label:'深色'}]} value={theme} onValueChange={setTheme}/></U.SettingRow><U.SettingRow label="显示问候语" compact><U.Switch aria-label="显示问候语" defaultChecked/></U.SettingRow></U.FormSection>,
@@ -145,7 +113,7 @@ function useOrganismSamples(theme,setTheme){
     ['SettingsPanel','设置面板',<U.SettingsPanel title={settingsGroups.flat().find(entry=>entry.id===page).label}>{panel[page]}</U.SettingsPanel>],
     ['ProviderDirectory','服务商目录',<U.ProviderDirectory providers={providers} current={provider} onSelect={setProvider}/>],
     ['ModelCard','模型卡片',<U.ModelCard model={models[0]} onEnabledChange={enabled=>toggle(models[0].id,enabled)} onOpen={()=>showDetail(models[0])}/>],
-    ['ModelList · ModelDetail · ModelEditForm','模型列表、详情与编辑',<>
+    ['ModelList · ModelPanel','模型列表、详情与编辑',<>
       <U.ModelList models={models} onEnabledChange={toggle} onOpen={showDetail}/>
       {modelPanel}
     </>,true],

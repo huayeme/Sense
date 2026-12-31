@@ -105,6 +105,11 @@
   font-variant-numeric: var(--sense-numerals-data);
 }
 
+.panel .title {
+  min-block-size: var(--sense-height-sm);
+  align-content: center;
+}
+
 [data-platform="mobile"] .panel {
   inset: auto var(--sense-zero) var(--sense-zero);
   inline-size: min(var(--sense-size-full), var(--sense-width-xl));

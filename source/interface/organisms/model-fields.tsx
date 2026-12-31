@@ -1,17 +1,19 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Badge } from '../atoms/badge.tsx';
 import { Heading } from '../atoms/heading.tsx';
 import { Icon } from '../atoms/icon.tsx';
-import { Grid, Row, Stack } from '../atoms/layout.tsx';
-import { Separator } from '../atoms/separator.tsx';
+import { Row, Stack } from '../atoms/layout.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
+import { FormSection } from '../molecules/form-section.tsx';
+import { SettingRow, type SettingRowProps } from '../molecules/setting-row.tsx';
 
 const labels = i18n.models;
 
-export const identityFields = [['name', i18n.providers.modelName], ['id', labels.id]] as const;
-export const capabilityFields = [
-  ['text', 'fileText', i18n.settings.text], ['image', 'image', i18n.settings.image], ['thinking', 'brain', labels.reasoning],
+const identityFields = [['name', labels.name], ['id', labels.id]] as const;
+const capabilityFields = [
+  ['image', 'image', i18n.settings.image, labels.imageInput],
+  ['thinking', 'brain', labels.reasoning, labels.thinkingCapability],
 ] as const;
 export const capacityFields = [
   ['contextWindow', labels.contextWindow, labels.context], ['maxTokens', labels.maxOutput, labels.maxOutput],
@@ -36,6 +38,7 @@ export interface ModelData extends ModelFields<number> {
   key?: string;
   enabled: boolean;
   unavailable?: boolean;
+  levels?: readonly ThinkingLevel[];
 }
 
 export type ModelFormValue = ModelFields<string>;
@@ -57,7 +60,8 @@ export function ModelIdentity({ model }: { model: ModelData }) {
 export function ModelCapabilities({ model }: { model: ModelData }) {
   return (
     <Row wrap gap="md">
-      {capabilityFields.map(([key, icon, label]) => (key === 'text' || model[key]) && (
+      <Row gap="xs"><Icon name="fileText" size="sm" /><Text variant="secondary">{i18n.settings.text}</Text></Row>
+      {capabilityFields.map(([key, icon, label]) => model[key] && (
         <Row key={key} gap="xs"><Icon name={icon} size="sm" /><Text variant="secondary">{label}</Text></Row>
       ))}
       {model.unavailable && <Badge tone="warning">{labels.unavailable}</Badge>}
@@ -65,28 +69,52 @@ export function ModelCapabilities({ model }: { model: ModelData }) {
   );
 }
 
+const levelNames = {
+  off: i18n.chat.close, minimal: i18n.settings.minimal, low: i18n.chat.low, medium: i18n.chat.medium,
+  high: i18n.chat.high, xhigh: i18n.chat.extraHigh, max: i18n.settings.maximum,
+};
+
+type ThinkingLevel = keyof typeof levelNames;
+type PriceKey = typeof priceFields[number][0];
+export type FieldKey = Exclude<keyof ModelFormValue, 'cost'> | PriceKey;
+
 interface FieldGroupsProps {
-  identity: ReactNode;
-  capabilities: ReactNode;
-  capacity: ReactNode;
-  prices: ReactNode;
+  editing?: boolean;
+  levels?: readonly ThinkingLevel[];
+  render: (key: FieldKey, label: string, id: string) => ReactNode;
 }
 
-export function ModelFieldGroups({ identity, capabilities, capacity, prices }: FieldGroupsProps) {
+export function ModelFieldGroups({ levels, render, editing }: FieldGroupsProps) {
+  const prefix = useId();
+  function row(key: FieldKey, label: string, field: SettingRowProps['field']) {
+    const id = `${prefix}-${key}`;
+    return (
+      <SettingRow key={key} field={field} label={label} htmlFor={editing ? id : undefined}>
+        {render(key, label, id)}
+      </SettingRow>
+    );
+  }
   return (
-    <Stack gap="lg">
-      {identity}
-      {capabilities}
-      <Separator />
-      <Stack gap="md" role="group" aria-label={labels.capacity}>
-        <Row justify="between"><Text variant="label">{labels.capacity}</Text><Text variant="secondary">{labels.tokens}</Text></Row>
-        <Grid gap="md">{capacity}</Grid>
-      </Stack>
-      <Separator />
-      <Stack gap="md" role="group" aria-label={labels.pricing}>
-        <Row justify="between"><Text variant="label">{labels.prices}</Text><Text variant="secondary">{labels.priceUnit}</Text></Row>
-        <Grid gap="md">{prices}</Grid>
-      </Stack>
+    <Stack gap="section">
+      <Stack>{identityFields.map(([key, label]) => row(key, label, 'text'))}</Stack>
+      <FormSection title={labels.capabilities}>
+        <Stack gap="none">
+          {capabilityFields.map(([key, , , label]) => row(key, label, 'choice'))}
+          {!!levels?.length && (
+            <SettingRow label={i18n.chat.thinking} field="choice">
+              <Row wrap justify="end" gap="sm">
+                {levels.map(level => <Text key={level}>{levelNames[level]}</Text>)}
+              </Row>
+            </SettingRow>
+          )}
+        </Stack>
+      </FormSection>
+      <FormSection title={labels.capacity} actions={<Text variant="secondary">{labels.tokens}</Text>}>
+        <Stack>{capacityFields.map(([key, label]) => row(key, label, 'number'))}</Stack>
+      </FormSection>
+      <FormSection title={labels.prices} actions={<Text variant="secondary">{labels.priceUnit}</Text>}>
+        <Stack>{priceFields.map(([key, label]) => row(key, label, 'number'))}</Stack>
+      </FormSection>
     </Stack>
   );
 }
