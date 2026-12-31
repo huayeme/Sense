@@ -34,7 +34,7 @@
   margin: var(--sense-space-none);
   padding: var(--sense-space-sm) var(--sense-space-md);
   border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   background-color: var(--sense-surface-muted);
   color: var(--sense-text-default);
   font: var(--sense-type-body);
@@ -115,7 +115,7 @@
   padding-inline: var(--sense-space-md);
   margin-inline-end: var(--sense-space-sm);
   border: none;
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   font: var(--sense-type-label);
   color: inherit;
   background-color: var(--sense-surface-muted);
@@ -170,7 +170,7 @@
   block-size: var(--sense-target-min);
   border: none;
   padding: var(--sense-space-none);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   color: var(--sense-icon-muted);
   background: var(--sense-surface-clear);
   cursor: pointer;
@@ -182,7 +182,7 @@
 .stepper {
   display: grid;
   grid-template-columns: var(--sense-target-min) var(--sense-track-fluid) var(--sense-target-min);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   background: var(--sense-surface-muted);
   color: var(--sense-text-default);
 }
@@ -200,7 +200,7 @@
   min-block-size: var(--sense-target-min);
   border: none;
   padding: var(--sense-space-none);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   background-color: var(--sense-surface-clear);
   color: inherit;
   cursor: pointer;

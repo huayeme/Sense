@@ -244,6 +244,9 @@
   --sense-radius-lg: 8px;
   --sense-radius-xl: 12px;
   --sense-radius-xxl: 16px;
+  --sense-radius-control: var(--sense-radius-lg);
+  --sense-radius-panel: var(--sense-radius-xl);
+  --sense-radius-dialog: var(--sense-radius-xxl);
   --sense-stroke-bold: 3;
   --sense-stroke-heavy: 4;
   --sense-focus-width: 2px;
@@ -274,6 +277,8 @@
   --sense-height-lg: 44px;
   --sense-height-xl: 48px;
   --sense-height-xxl: 64px;
+  --sense-button-height: var(--sense-height-sm);
+  --sense-button-padding-block: var(--sense-space-sm-nudge);
   --sense-grid-columns: 12;
   --sense-grid-gutter: var(--sense-space-xxl);
   --sense-grid-margin: var(--sense-space-xxl);
@@ -307,6 +312,9 @@
   --sense-radius-lg: 16px;
   --sense-radius-xl: 28px;
   --sense-radius-xxl: 48px;
+  --sense-radius-control: var(--sense-radius-md);
+  --sense-radius-panel: var(--sense-radius-lg);
+  --sense-radius-dialog: var(--sense-radius-xl);
   --sense-stroke-bold: 4;
   --sense-stroke-heavy: 6;
   --sense-focus-width: 3px;
@@ -337,6 +345,8 @@
   --sense-height-lg: 56px;
   --sense-height-xl: 72px;
   --sense-height-xxl: 88px;
+  --sense-button-height: var(--sense-height-md);
+  --sense-button-padding-block: var(--sense-space-sm);
   --sense-grid-columns: 4;
   --sense-grid-gutter: var(--sense-space-lg);
   --sense-grid-margin: var(--sense-space-lg);

@@ -67,7 +67,7 @@
   min-block-size: var(--sense-target-min);
   padding: var(--sense-space-sm) var(--sense-space-md);
   align-content: center;
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   background: var(--sense-surface-muted);
   color: var(--sense-text-default);
   font: var(--sense-type-body);

@@ -32,7 +32,7 @@
   margin: var(--sense-space-none);
   min-inline-size: var(--sense-zero);
   border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   background-color: var(--sense-surface-muted);
   color: var(--sense-text-default);
 }
@@ -71,7 +71,7 @@
 }
 
 .item, .action {
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   user-select: none;
 }
 

@@ -13,7 +13,7 @@
 
 .floating {
   composes: raised;
-  border-radius: var(--sense-radius-lg);
+  border-radius: var(--sense-radius-panel);
   box-shadow: var(--sense-shadow-lg);
 }
 
@@ -61,7 +61,7 @@
   padding: var(--sense-grid-margin);
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: var(--sense-radius-xl);
+  border-radius: var(--sense-radius-dialog);
 }
 
 .drawer {
@@ -135,7 +135,7 @@
   box-sizing: border-box;
   max-inline-size: min(var(--sense-width-md), var(--available-width));
   padding: var(--sense-space-xs) var(--sense-space-sm);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
   background: var(--sense-surface-inverse);
   color: var(--sense-text-inverse);
   font: var(--sense-type-secondary);

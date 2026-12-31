@@ -223,7 +223,7 @@
   min-inline-size: var(--sense-zero);
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: var(--sense-radius-lg);
+  border-radius: var(--sense-radius-panel);
   background: var(--sense-surface-muted);
 }
 

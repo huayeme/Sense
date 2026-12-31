@@ -26,7 +26,7 @@
 
 .skeleton[data-variant="control"] {
   block-size: var(--sense-target-min);
-  border-radius: var(--sense-radius-md);
+  border-radius: var(--sense-radius-control);
 }
 
 .skeleton[data-variant="avatar"] {
