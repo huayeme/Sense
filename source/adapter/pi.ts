@@ -4,7 +4,7 @@ import { loadedSkills } from './skill-config.ts';
 import { historyPage } from './history-page.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
-import { open as openFile, stat } from 'node:fs/promises';
+import { open as openFile, stat, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { agentRuntime } from './runtime.ts';
 import { describeManagedProvider, enabledModels, manualModel, modelDefaults, modelSelected,
@@ -27,6 +27,25 @@ function writeCatalog<T>(action: (runtime: Runtime) => Promise<T>) {
 
 export function settingsFor(cwd: string) {
   return SettingsManager.create(cwd, agentDir, { projectTrusted: false });
+}
+
+function templateInfo({ name, description, argumentHint }: { name: string; description: string; argumentHint?: string }) {
+  return { name, description, argumentHint };
+}
+
+// No agent session exists yet in the welcome composer. Use Pi's resource resolution
+// with the same trust policy, without starting an agent or running extensions.
+export async function templates(cwd: string) {
+  const loader = new DefaultResourceLoader({ cwd, agentDir, settingsManager: settingsFor(cwd),
+    noContextFiles: true, noSkills: true, noThemes: true, noExtensions: true });
+  await loader.reload();
+  return loader.getPrompts().prompts.map(templateInfo);
+}
+
+export async function createTemplate(name: string, markdown: string) {
+  const dir = join(agentDir, 'prompts');
+  if (await realpath(dir) !== dir) throw new Error(i18n.agent.invalidPath(dir));
+  await writeFile(join(dir, `${name}.md`), markdown, { flag: 'wx', mode: 0o600 });
 }
 
 async function records(cwd: string) {
@@ -193,11 +212,11 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
   return {
     id: session.sessionId,
     skills: () => loadedSkills(resourceLoader.getSkills()),
-    async refreshSkills() {
+    templates: () => session.promptTemplates.map(templateInfo),
+    async reload() {
       run = 'reloading';
       try {
         await session.reload();
-        return loadedSkills(resourceLoader.getSkills());
       } finally {
         settingsManager.applyOverrides({ images: { autoResize: false } });
         run = null;

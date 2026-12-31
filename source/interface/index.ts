@@ -41,6 +41,7 @@ export interface Preferences {
   update(...args: ['profile', 'displayName', string] | { [K in keyof Appearance]: ['appearance', K, Appearance[K]] }[keyof Appearance]): Promise<boolean>;
   setAvatar(image: string | null): Promise<void>;
 }
+export type PromptTemplate = { name: string; description: string; argumentHint?: string };
 export type PromptScope = 'session' | 'project' | 'system';
 export type Prompt = { enabled: boolean; body: string };
 export type Direction = 'before' | 'after';
@@ -116,6 +117,8 @@ export interface Actions extends ConversationActions {
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   answer(id: string, value: string, signal: AbortSignal): Promise<{ accepted: boolean }>;
   saveDefault(model: ModelRef): Promise<void>;
+  templates(id?: string, reload?: boolean): Promise<PromptTemplate[]>;
+  createTemplate(name: string, markdown: string): Promise<void>;
   readPrompt(scope: PromptScope, id?: string, signal?: AbortSignal): Promise<Prompt>;
   savePrompt(scope: PromptScope, id: string | undefined, draft: Prompt): Promise<void>;
 }

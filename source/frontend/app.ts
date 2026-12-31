@@ -46,6 +46,14 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
     selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, forkTurn, logoutSite,
     login: chats.login, answer: chats.answer,
+    templates(id, reload) {
+      const params = new URLSearchParams(id ? { id } : {});
+      return reload && id ? requestJson(`templates/reload?${params}`, {}, AbortSignal.timeout(30000))
+        : requestJson(`templates?${params}`, undefined, AbortSignal.timeout(15000));
+    },
+    async createTemplate(name, markdown) {
+      await request('templates', { name, markdown }, AbortSignal.timeout(15000));
+    },
     readPrompt: (scope, id, signal) => {
       const timeout = AbortSignal.timeout(15000);
       return requestJson(`prompt?${promptParams(scope, id)}`, undefined, signal ? AbortSignal.any([signal, timeout]) : timeout);

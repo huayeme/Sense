@@ -1,4 +1,4 @@
-import type { SessionUsage, SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
+import type { PromptTemplate, SessionUsage, SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
 
 export interface Attachment { token: string; name: string; type: string; size: number }
 export type Message = { timestamp: number; attachments?: Attachment[] } & (Part | { role: 'user'; text: string });
@@ -26,6 +26,9 @@ export interface Routes {
   'provider-logout': [{provider: string}, Catalog];
   'provider-catalog': [ProviderChange, Catalog];
   'default-model': [ModelRef, Catalog];
+  templates: [{name: string; markdown: string}, {ok: true}];
+  [path: `templates?${string}`]: [undefined, PromptTemplate[]];
+  [path: `templates/reload?${string}`]: [Record<string, never>, PromptTemplate[]];
   search: [{query: string}, SearchMatch[]];
   branch: [{id: string; turn: string; title: string; key: string; position: 'before' | 'at'}, Pick<History, 'messages' | 'paging' | 'usage'> & {id: string}];
   rename: [{id: string; title: string}, {title: string}];

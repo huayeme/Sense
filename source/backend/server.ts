@@ -44,7 +44,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
     ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats,
-    getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
+    listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
   const { createLogins } = await import('./login.ts');
   const assets = createAssets(markdownScripts);
@@ -79,6 +79,19 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (req.method === 'GET' && !pathname.startsWith('/api/')) return assets.serve(pathname, res, req.headers['sec-fetch-dest'] === 'document');
     if (req.method === 'POST' && pathname === '/api/upload') return uploads.upload(req, res, searchParams);
     if (req.method === 'GET' && pathname === '/api/preview') return uploads.preview(res, searchParams.get('token'));
+    if (pathname === '/api/templates' && req.method === 'POST') {
+      const { name, markdown } = await body(req) ?? {};
+      if (!await createTemplate(name, markdown)) return json(res, 409, { code: 'TEMPLATE_EXISTS' });
+      return json(res, 201, { ok: true });
+    }
+    if ((pathname === '/api/templates' && req.method === 'GET') || (pathname === '/api/templates/reload' && req.method === 'POST')) {
+      const id = searchParams.get('id');
+      if (id === null && req.method === 'GET') return json(res, 200, await listTemplates(workspace));
+      if (!id) return json(res, 400, { code: 'INVALID_INPUT' });
+      const chat = await openChat(workspace, id);
+      try { return json(res, 200, await chat.templates(req.method === 'POST')); }
+      finally { releaseLater(chat); }
+    }
     if (pathname === '/api/prompt') return prompts.handle(req, res, searchParams);
     if (pathname === '/api/settings' || pathname === '/api/avatar' || pathname === '/api/default-thinking') {
       return preferences(req, res, pathname, searchParams);

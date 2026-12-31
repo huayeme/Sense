@@ -41,3 +41,6 @@
 .sense-answer { display: flex; flex-direction: column; gap: 4px; }
 .sense-stream .ant-bubble-footer { margin-top: 4px; }
 .sense-stream .ant-bubble-footer:has(.sense-msg-actions[hidden]) { display: none; }
+.sense-templates { max-height: min(30dvh, 240px); overflow-y: auto; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+.sense-templates > .ant-btn { flex: none; justify-content: start; max-width: 100%; }
+.sense-templates > .ant-btn strong { overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 55%; }

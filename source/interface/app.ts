@@ -450,6 +450,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
     const composer = createComposer<ModelChoice, {value: Thinking; label: string}>({
       dropTarget: pane, attachments, empty: draft,
+      templates: reload => actions.templates(item.id, reload), createTemplate: actions.createTemplate,
       onDraft: text => actions.draft(item, text),
       onSend: (text, files) => { void sendMessage(item, text, files); },
       onStop: () => { void stopReply(item); },

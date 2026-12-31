@@ -44,6 +44,7 @@ export interface Chat {
   skills(): Promise<LoadedSkills>;
   skill(path: string): Promise<SkillDetail>;
   refreshSkills(): Promise<LoadedSkills>;
+  templates(reload?: boolean): ReturnType<typeof engine.templates>;
   rename(title: string): Promise<void>;
   branch(turn: string, title: string, position?: 'before' | 'at'): Promise<Chat>;
   readonly model: ModelRef | null;
@@ -58,7 +59,7 @@ export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NO_MODEL' | 'MODEL_UNAVAILABLE' | 'PROVIDER_AUTH'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
-export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills';
+export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'templates';
 
 export interface ModelRef { provider: string; id: string }
 export interface Catalog {
@@ -192,7 +193,16 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     async refreshSkills() {
       check('skills');
       if (instance.busy) throw new ChatError('BUSY', 'skills');
-      return invoke('skills', () => instance.refreshSkills());
+      await invoke('skills', () => instance.reload());
+      return instance.skills();
+    },
+    async templates(reload = false) {
+      check('templates');
+      if (reload) {
+        if (instance.busy) throw new ChatError('BUSY', 'templates');
+        await invoke('templates', () => instance.reload());
+      }
+      return instance.templates();
     },
     async branch(turn, title, position) {
       check('create');
@@ -262,6 +272,24 @@ export async function checkModel(model?: ModelRef | null) {
   if (model && !available.some(m => m.provider === model.provider && m.id === model.id)) {
     throw new ChatError('MODEL_UNAVAILABLE', 'model');
   }
+}
+
+export async function listTemplates(path: string) {
+  const cwd = await directory(path, 'templates');
+  return invoke('templates', () => engine.templates(cwd));
+}
+
+export async function createTemplate(name: unknown, markdown: unknown) {
+  if (typeof name !== 'string' || !name || !name.isWellFormed() || /[\s/\\\x00-\x1f\x7f]/.test(name) ||
+      typeof markdown !== 'string' || !markdown.trim() || !markdown.isWellFormed() || markdown.includes('\0')) {
+    throw new ChatError('INVALID_INPUT', 'templates');
+  }
+  try { await engine.createTemplate(name, markdown); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw new ChatError('ENGINE_FAILED', 'templates', error);
+  }
+  return true;
 }
 
 export async function getSkillCatalog(path: string): Promise<SkillCatalog> {

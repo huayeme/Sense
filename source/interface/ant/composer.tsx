@@ -6,11 +6,12 @@ import { i18n } from '../i18n/index.ts';
 import { type createAttachmentBar, providerIcon } from '../components/controls.ts';
 import { mount } from './mount.tsx';
 import { Slot } from './main.tsx';
+import { Templates, type TemplateActions } from './templates.tsx';
 
 type Choice = { value: string; label: string; providerId?: string };
 type Group<T> = { label?: string; items: T[] };
 
-interface ComposerOptions {
+interface ComposerOptions extends TemplateActions {
   dropTarget: HTMLElement;
   attachments: ReturnType<typeof createAttachmentBar<DraftFile>>;
   empty: boolean;
@@ -32,7 +33,7 @@ function isSendKey(event: KeyboardEvent) {
 }
 
 export function createComposer<M extends Choice, T extends Choice>({
-  dropTarget, attachments, empty, onDraft, onSend, onStop, onConfigureModel, onUnavailable,
+  dropTarget, attachments, empty, templates, createTemplate, onDraft, onSend, onStop, onConfigureModel, onUnavailable,
 }: ComposerOptions) {
   const root = document.createElement('div');
   root.className = 'ui-message-field ui-composer';
@@ -103,6 +104,12 @@ export function createComposer<M extends Choice, T extends Choice>({
     }
   }
 
+  function changeDraft(value: string) {
+    state = { ...state, draft: value };
+    onDraft(value);
+    render();
+  }
+
   function render() {
     const { running, loading, draft, canStop, compacting, waiting } = state;
     const disabled = running ? !canStop : !model.choice || loading || (!draft.trim() && !attachments.files.length);
@@ -117,7 +124,9 @@ export function createComposer<M extends Choice, T extends Choice>({
       <Slot node={attachments.root} />
       <Sender classNames={{ input: 'ui-message-input' }} value={draft} aria-label={i18n.chat.message} placeholder={state.placeholder} suffix={false}
         autoSize={{ minRows: 1, maxRows: 4 }}
-        onChange={value => { state = { ...state, draft: value }; onDraft(value); render(); }}
+        header={/^\/\S*$/.test(draft) && <Templates query={draft.slice(1)} existing={!empty} running={running}
+          templates={templates} createTemplate={createTemplate} select={command => { changeDraft(command); focus(); }} />}
+        onChange={changeDraft}
         onKeyDown={event => {
           if (!isSendKey(event.nativeEvent)) return false;
           event.preventDefault();

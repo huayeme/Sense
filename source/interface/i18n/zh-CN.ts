@@ -299,6 +299,15 @@ export default {
     interrupted: '连接已中断，配置名称已保留。',
     interruptedAuth: '授权已中断，请重新获取授权码。',
   },
+  templates: {
+    create: '新建提示词模板', reload: '重载当前会话资源', name: '命令名称', body: '模板内容（Markdown）',
+    example: '审查 $1，重点关注 ${2:-正确性和安全性}。',
+    hint: '用 $1、$2 引用参数，$@ 引用全部参数。',
+    invalid: '请输入不含空格和路径分隔符的命令名称，并填写模板内容。',
+    exists: '同名模板已存在，请换一个名称。', failed: '模板保存失败，请重试。',
+    loadFailed: '模板加载失败，请重试。', reloadFailed: '重载失败，请在回复结束后重试。',
+    saveReload: '保存并重载当前会话资源',
+  },
   prompts: {
     enable: (label: string) => `启用${label}`,
     project: '项目提示词',
