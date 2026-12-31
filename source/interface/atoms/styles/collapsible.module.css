@@ -1,0 +1,60 @@
+.root {
+  min-inline-size: var(--sense-zero);
+  color: var(--sense-text-default);
+  font: var(--sense-type-body);
+  overflow-wrap: anywhere;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  gap: var(--sense-space-md);
+  inline-size: var(--sense-size-full);
+  min-block-size: var(--sense-target-min);
+  margin: var(--sense-space-none);
+  padding: var(--sense-space-sm) var(--sense-space-md);
+  border: none;
+  border-radius: var(--sense-radius-md);
+  background: var(--sense-surface-clear);
+  color: var(--sense-text-default);
+  font: var(--sense-type-label);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .trigger:not([data-disabled]):hover { background: var(--sense-surface-hover); }
+}
+
+.trigger:not([data-disabled]):active { background: var(--sense-surface-pressed); }
+
+.trigger:focus-visible {
+  outline: var(--sense-focus-ring);
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+}
+
+.trigger[data-disabled] {
+  color: var(--sense-text-disabled);
+  cursor: not-allowed;
+}
+
+.arrow {
+  display: inline-flex;
+  flex: none;
+  transition: transform var(--sense-duration-normal) var(--sense-ease-standard);
+}
+
+.trigger[aria-expanded="true"] .arrow { transform: rotate(var(--sense-angle-half)); }
+
+.panel {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition: height var(--sense-duration-normal) var(--sense-ease-standard);
+}
+
+.panel:is([data-starting-style], [data-ending-style]) { height: var(--sense-space-none); }
+
+.content { padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-lg); }

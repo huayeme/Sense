@@ -1,0 +1,44 @@
+.group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input {
+  composes: input from '../../atoms/styles/input.module.css';
+  padding-inline-end: var(--sense-target-min);
+}
+
+.trigger {
+  position: absolute;
+  inset-inline-end: var(--sense-zero);
+  display: grid;
+  place-items: center;
+  inline-size: var(--sense-target-min);
+  block-size: var(--sense-target-min);
+  border: none;
+  padding: var(--sense-space-none);
+  border-radius: var(--sense-radius-md);
+  color: var(--sense-icon-muted);
+  background: var(--sense-surface-clear);
+  cursor: pointer;
+}
+
+.trigger[data-readonly] { cursor: default; }
+.trigger[data-disabled] { color: var(--sense-icon-disabled); cursor: not-allowed; }
+
+.list {
+  composes: list from '../../atoms/styles/select.module.css';
+}
+
+.list[data-empty] { padding: var(--sense-space-none); }
+
+.empty:not(:empty) {
+  box-sizing: border-box;
+  max-block-size: var(--available-height);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--sense-space-md);
+  color: var(--sense-text-muted);
+  font: var(--sense-type-body);
+}

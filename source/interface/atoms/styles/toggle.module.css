@@ -1,0 +1,21 @@
+.toggle {
+  composes: button from './button.module.css';
+  flex: none;
+}
+
+.toggle[data-pressed] {
+  --button-fill: var(--sense-accent);
+  --button-hover: var(--sense-accent-hover);
+  --button-pressed: var(--sense-accent-pressed);
+  --button-ink: var(--sense-on-accent);
+}
+
+.toggle[data-pressed][data-disabled] {
+  box-shadow: inset var(--sense-zero) var(--sense-zero) var(--sense-zero) var(--sense-border-width-strong) currentColor;
+}
+
+@media (forced-colors: active) {
+  .toggle[data-pressed] {
+    forced-color-adjust: none;
+  }
+}

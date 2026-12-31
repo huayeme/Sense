@@ -1,0 +1,21 @@
+.otp {
+  display: flex;
+  gap: var(--sense-space-xs);
+  min-inline-size: var(--sense-zero);
+  overflow-x: auto;
+}
+
+.otpSlot {
+  composes: input from '../../atoms/styles/input.module.css';
+  flex: var(--sense-flex-fixed) var(--sense-flex-fluid) var(--sense-target-min);
+  min-inline-size: var(--sense-size-sm);
+  padding-inline: var(--sense-space-xxs);
+  font: var(--sense-type-body);
+  font-variant-numeric: var(--sense-numerals-data);
+  text-align: center;
+}
+
+.otpSlot:focus {
+  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
+  box-shadow: var(--sense-shadow-none);
+}
