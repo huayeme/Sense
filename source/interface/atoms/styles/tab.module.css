@@ -32,12 +32,6 @@
   cursor: pointer;
 }
 
-[data-platform="mobile"] .tab {
-  min-inline-size: var(--sense-height-sm);
-  min-block-size: var(--sense-height-sm);
-  padding: var(--sense-space-xs) var(--sense-space-sm);
-}
-
 @media (hover: hover) {
   .tab:hover:not([data-disabled]) { background: var(--sense-surface-hover); }
 }
