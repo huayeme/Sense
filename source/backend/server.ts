@@ -47,7 +47,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
     ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats,
-    listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
+    getSkillCatalog, setSkillEnabled, previewSkills, listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
   const { createLogins } = await import('./login.ts');
   const assets = createAssets(markdownScripts);
@@ -82,6 +82,25 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (req.method === 'GET' && !pathname.startsWith('/api/')) return assets.serve(pathname, res, req.headers['sec-fetch-dest'] === 'document');
     if (req.method === 'POST' && pathname === '/api/upload') return uploads.upload(req, res, searchParams);
     if (req.method === 'GET' && pathname === '/api/preview') return uploads.preview(res, searchParams.get('token'));
+    if (pathname === '/api/skills' && req.method === 'POST') {
+      const { path, enabled } = await body(req) ?? {};
+      if (typeof path !== 'string' || typeof enabled !== 'boolean') return json(res, 400, { code: 'INVALID_INPUT' });
+      const { skills } = await setSkillEnabled(workspace, path, enabled);
+      return json(res, 200, skills);
+    }
+    if ((['/api/skills', '/api/skill'].includes(pathname) && req.method === 'GET') || (pathname === '/api/skills/reload' && req.method === 'POST')) {
+      const id = searchParams.get('id');
+      const path = pathname === '/api/skill' ? searchParams.get('path') : undefined;
+      const reload = req.method === 'POST';
+      if (id === '' || path === null || path === '' || (reload && !id)) return json(res, 400, { code: 'INVALID_INPUT' });
+      const chat = id ? await openChat(workspace, id) : null;
+      try {
+        if (path !== undefined) return json(res, 200, chat ? await chat.skill(path) : await previewSkills(workspace, path));
+        const loaded = chat ? await (reload ? chat.refreshSkills() : chat.skills()) : await previewSkills(workspace);
+        const { skills: catalog } = await getSkillCatalog(workspace);
+        return json(res, 200, { catalog, ...loaded });
+      } finally { if (chat) releaseLater(chat); }
+    }
     if (pathname === '/api/templates' && req.method === 'POST') {
       const { name, markdown } = await body(req) ?? {};
       if (!await createTemplate(name, markdown)) return json(res, 409, { code: 'TEMPLATE_EXISTS' });

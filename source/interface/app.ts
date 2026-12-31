@@ -58,7 +58,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     });
   }
 
-  const workspaces = createWorkspaceView(state.workspace, actions);
+  const workspaces = createWorkspaceView(state.workspace, actions, () => state.active.id);
   function startBlankChat() {
     if (state.active.mode === 'empty') sidebar.close();
     else selectSession(null);

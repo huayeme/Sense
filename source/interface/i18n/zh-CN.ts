@@ -304,6 +304,13 @@ export default {
     interrupted: '连接已中断，配置名称已保留。',
     interruptedAuth: '授权已中断，请重新获取授权码。',
   },
+  skills: {
+    title: '技能', empty: '未发现技能', details: '详情', manual: '仅手动调用',
+    active: '开关控制新会话。要更新当前会话，请重新加载资源。',
+    preview: '开关控制新会话可用的技能。', reload: '重新加载当前会话资源',
+    failed: '技能加载失败', saveFailed: '技能设置保存失败', reloadFailed: '重新加载失败，请在回复结束后重试。',
+    diagnostics: '加载提示', content: '技能内容',
+  },
   templates: {
     create: '新建提示词模板', reload: '重载当前会话资源', name: '命令名称', body: '模板内容（Markdown）',
     example: '审查 $1，重点关注 ${2:-正确性和安全性}。',

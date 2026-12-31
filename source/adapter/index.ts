@@ -313,6 +313,23 @@ export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
   return invoke('skills', () => skills.getSkillCatalog(cwd, engine.settingsFor(cwd)));
 }
 
+export async function setSkillEnabled(path: string, file: string, enabled: boolean) {
+  const cwd = await directory(path, 'skills');
+  if (typeof file !== 'string' || !isAbsolute(file) || typeof enabled !== 'boolean') throw new ChatError('INVALID_INPUT', 'skills');
+  const catalog = await invoke('skills', () => skills.setSkillEnabled(cwd, engine.settingsFor(cwd), file, enabled));
+  if (!catalog) throw new ChatError('NOT_FOUND', 'skills');
+  return catalog;
+}
+
+export async function previewSkills(path: string, file?: string) {
+  const cwd = await directory(path, 'skills');
+  const loaded = await invoke('skills', () => engine.previewSkills(cwd));
+  if (file === undefined) return loaded;
+  const detail = await invoke('skills', () => skills.skillDetail(loaded, file));
+  if (!detail) throw new ChatError('NOT_FOUND', 'skills');
+  return detail;
+}
+
 export async function setSkillPaths(path: string, paths: string[]): Promise<SkillCatalog> {
   const cwd = await directory(path, 'skills');
   if (!Array.isArray(paths) || paths.some(value => typeof value !== 'string')) throw new ChatError('INVALID_INPUT', 'skills');

@@ -35,11 +35,19 @@ function templateInfo({ name, description, argumentHint }: { name: string; descr
 
 // No agent session exists yet in the welcome composer. Use Pi's resource resolution
 // with the same trust policy, without starting an agent or running extensions.
-export async function templates(cwd: string) {
+async function previewResources(cwd: string, kind: 'templates' | 'skills') {
   const loader = new DefaultResourceLoader({ cwd, agentDir, settingsManager: settingsFor(cwd),
-    noContextFiles: true, noSkills: true, noThemes: true, noExtensions: true });
+    noContextFiles: true, noSkills: kind !== 'skills', noPromptTemplates: kind !== 'templates', noThemes: true, noExtensions: true });
   await loader.reload();
-  return loader.getPrompts().prompts.map(templateInfo);
+  return loader;
+}
+
+export async function previewSkills(cwd: string) {
+  return loadedSkills((await previewResources(cwd, 'skills')).getSkills());
+}
+
+export async function templates(cwd: string) {
+  return (await previewResources(cwd, 'templates')).getPrompts().prompts.map(templateInfo);
 }
 
 export async function createTemplate(name: string, markdown: string) {

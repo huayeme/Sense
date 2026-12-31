@@ -5,7 +5,7 @@ import { unavailable } from '../unavailable.ts';
 import {
   createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
   createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
-  createSwitch, el, openConfirmDialog,
+  renderSkills, createSwitch, el, openConfirmDialog,
 } from '../components/index.ts';
 import { loadPrompt, openPromptPage } from './prompts.ts';
 
@@ -84,7 +84,7 @@ function directoryKey(dir: string) {
   return /^[a-z]:/i.test(path) ? path.toLowerCase() : path;
 }
 
-export function createWorkspaceView(current: Workspace, actions: Actions) {
+export function createWorkspaceView(current: Workspace, actions: Actions, activeId: () => string | undefined) {
   const favorites = new Map<string, Workspace>();
 
   function renderSwitcher(body: HTMLElement) {
@@ -141,9 +141,15 @@ export function createWorkspaceView(current: Workspace, actions: Actions) {
     if (page === 'switch') {
       modal.pushSubpage({ title: i18n.workspace.switchWorkspace, render: renderSwitcher });
     } else if (page === 'resources') {
+      const id = activeId();
+      let dispose: (() => void) | undefined;
       modal.pushSubpage({
-        title: i18n.workspace.extensions,
-        render: (body, ctx) => renderResources(body, ctx, ws),
+        title: i18n.workspace.extensions, onBack: () => dispose?.(),
+        render(body, ctx) {
+          dispose?.();
+          dispose = renderSkills(body, actions, id);
+          if (ws.resources.length || ws.packages.length) renderResources(body, ctx, ws);
+        },
       });
     }
   }

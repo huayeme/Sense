@@ -41,6 +41,9 @@ export interface Preferences {
   update(...args: ['profile', 'displayName', string] | { [K in keyof Appearance]: ['appearance', K, Appearance[K]] }[keyof Appearance]): Promise<boolean>;
   setAvatar(image: string | null): Promise<void>;
 }
+export type SkillResource = { path: string; enabled: boolean; source: string; scope: string; origin: string };
+export type Skill = { path: string; name: string; description: string; manualOnly: boolean };
+export type SkillList = { catalog: SkillResource[]; skills: Skill[]; diagnostics: {message: string; path?: string}[] };
 export type PromptTemplate = { name: string; description: string; argumentHint?: string };
 export type PromptScope = 'session' | 'project' | 'system';
 export type Prompt = { enabled: boolean; body: string };
@@ -118,6 +121,9 @@ export interface Actions extends ConversationActions {
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   answer(id: string, value: string, signal: AbortSignal): Promise<{ accepted: boolean }>;
   saveDefault(model: ModelRef): Promise<void>;
+  skills(id?: string, reload?: boolean): Promise<SkillList>;
+  skill(path: string, id?: string): Promise<Skill & {body: string}>;
+  setSkill(path: string, enabled: boolean): Promise<SkillResource[]>;
   templates(id?: string, reload?: boolean): Promise<PromptTemplate[]>;
   createTemplate(name: string, markdown: string): Promise<void>;
   readPrompt(scope: PromptScope, id?: string, signal?: AbortSignal): Promise<Prompt>;
