@@ -27,6 +27,7 @@ interface RowOptions {
   onClick?: (event: MouseEvent) => void; compact?: boolean;
 }
 interface ConfirmOptions {
+  content?: HTMLElement;
   title: string; description?: string; action: string; tone: 'danger' | 'destructive' | 'primary';
   onConfirm(): void | Promise<void>; failure?: string; onCancel?: () => void;
 }
@@ -1944,7 +1945,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   };
 }
 
-export function openConfirmDialog({ title, description, action, tone, onConfirm, failure, onCancel }: ConfirmOptions) {
+export function openConfirmDialog({ title, description, content, action, tone, onConfirm, failure, onCancel }: ConfirmOptions) {
   const dialog = el('div', 'ui-dialog');
   dialog.setAttribute('role', 'alertdialog');
   dialog.setAttribute('aria-modal', 'true');
@@ -1980,6 +1981,7 @@ export function openConfirmDialog({ title, description, action, tone, onConfirm,
     }
   } });
   actions.append(cancel, confirm);
+  if (content) dialog.append(content);
   dialog.append(status, actions);
   overlay.open(tone === 'primary' ? confirm : cancel);
 }

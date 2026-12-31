@@ -144,6 +144,9 @@ function messages(branch: SessionEntry[], busy: boolean): ChatMessage[] {
 }
 
 function activity(event: AgentSessionEvent): Activity | undefined {
+  if (event.type === 'compaction_start' || event.type === 'compaction_end') {
+    return { type: 'compaction', active: event.type === 'compaction_start' };
+  }
   if (event.type === 'tool_execution_start') {
     return { type: 'tool', id: event.toolCallId, name: event.toolName, args: event.args, status: 'running', text: '' };
   }
@@ -207,7 +210,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
   await session.bindExtensions({});
   const saved = manager.getBranch().findLast(entry => entry.type === 'custom' && entry.customType === thinkingEntry);
   let thinking: Thinking = saved?.type === 'custom' ? (saved.data as Thinking) ?? 'auto' : 'auto';
-  let run: 'sending' | 'stopping' | 'reloading' | null = null;
+  let run: 'sending' | 'stopping' | 'compacting' | 'reloading' | null = null;
   const stopping = () => run === 'stopping';
   return {
     id: session.sessionId,
@@ -260,6 +263,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
       return { tokens, cost, contextUsage };
     },
     get model() { return ref(session.model); },
+    get compaction() { return run === 'compacting' || session.isCompacting; },
     get busy() { return run !== null || !session.isIdle; },
     get thinking() { return thinking; },
     history(options?: HistoryQuery) {
@@ -350,7 +354,25 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
         unsubscribe?.();
       }
     },
+    async compact(focus?: string) {
+      run = 'compacting';
+      let aborted = false;
+      const unsubscribe = session.subscribe(event => {
+        if (event.type === 'compaction_end') aborted = event.aborted;
+      });
+      try {
+        await session.compact(focus);
+        return 'done' as const;
+      } catch (error) {
+        if (aborted) return 'stopped' as const;
+        throw error;
+      } finally {
+        unsubscribe();
+        run = null;
+      }
+    },
     async stop() {
+      if (session.isCompacting) return session.abortCompaction();
       if (run === 'sending') run = 'stopping';
       if (!session.isIdle) await session.abort();
     },

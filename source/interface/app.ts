@@ -9,7 +9,7 @@ import { createSessionRow, setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
 import {
   beginEntry, createSkeleton, createException,
-  createAttachmentBar,
+  createAttachmentBar, createTextarea,
   createCopyButton,
   createGroup,
   createQuoteBar,
@@ -149,9 +149,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
           { value: 'rename', label: i18n.chat.rename, icon: 'edit' },
           { value: 'star', label: item.starred ? i18n.chat.unfavorite : i18n.chat.favorite, icon: 'star' },
           { value: 'settings', label: i18n.chat.settings, icon: 'settings' },
-          ...mobile ? [] : [
-            { value: 'compact', label: i18n.chat.compact, icon: 'minimize' },
-          ],
+          { value: 'compact', label: i18n.chat.compact, icon: 'minimize' },
         ] },
         ...mobile ? [] : [{ dividerBefore: true, items: exportOptions }],
         { dividerBefore: true, items: [
@@ -163,7 +161,16 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         const { value } = option;
         if (value === 'rename') return queueMicrotask(rename);
         if (value === 'settings') return openSessionSettings(app, item, confirmDiscardChanges, actions, prompt);
-        if (value === 'compact') return unavailable(i18n.chat.compact);
+        if (value === 'compact') {
+          const focus = createTextarea();
+          focus.rows = 3;
+          focus.ariaLabel = focus.placeholder = i18n.chat.compactFocus;
+          return openConfirmDialog({
+            title: i18n.chat.compact, description: i18n.chat.compactDescription(item.title ?? ''),
+            content: focus, action: i18n.chat.compact, tone: 'primary',
+            onConfirm() { void actions.compact(item, focus.value.trim() || undefined); },
+          });
+        }
         if (value === 'delete') return deleteSessions([item]);
         if (value === 'archive') return unavailable(i18n.unsupported.archive);
         if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
@@ -185,7 +192,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       },
     });
     const sync = () => row.sync({
-      name: item.title, meta: item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
+      name: item.title, meta: !item.compaction && item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
       active: state.active === item, unread: item.unread, menuAvailable: !!item.id,
       busyLabel: item.compaction ? i18n.chat.compacting : item.generation === 'running' ? i18n.chat.running : undefined,
     });
@@ -602,6 +609,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
     },
     showError: error => showToast(errorText(error), 'error'),
+    showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone : i18n.chat.compactStopped),
     showLengthLimit: () => showToast(i18n.chat.lengthLimit),
     resume() {
       if (closePromptEditor || hasOpenModal()) return;

@@ -8,7 +8,7 @@ export interface History {
   paging: { ids: string[]; before: string | null; after: string | null };
   model: ModelRef | null; thinking: Thinking;
 }
-export type Activity = { type: 'delta'; text: string } | { type: 'thinking'; text: string } | ({ type: 'tool'; text: string } & Tool)
+export type Activity = { type: 'compaction'; active: boolean } | { type: 'delta'; text: string } | { type: 'thinking'; text: string } | ({ type: 'tool'; text: string } & Tool)
   | ({ type: 'result'; text: string } & Pick<Tool, 'id' | 'status'>);
 export interface End extends History { type: 'end'; status: 'done' | 'stopped' | 'truncated' }
 export interface ChatList { workspace: string; name: string; chats: { id: string; title: string; updatedAt: number; busy?: boolean }[] }
@@ -33,10 +33,11 @@ export interface Routes {
   branch: [{id: string; turn: string; title: string; key: string; position: 'before' | 'at'}, Pick<History, 'messages' | 'paging' | 'usage'> & {id: string}];
   rename: [{id: string; title: string}, {title: string}];
   chats: [undefined, ChatList];
-  [path: `chat?${string}`]: [undefined, History & {busy: boolean}];
+  [path: `chat?${string}`]: [undefined, History & {busy: boolean; compaction: boolean}];
   [path: `prompt?${string}`]: [undefined | Prompt, Prompt];
   [path: `upload?${string}`]: [File, Attachment & {chat: string}];
   [path: `send?${string}`]: [undefined, { status: 'unknown' } | { id: string; status: 'running' | 'failed' | End['status'] }];
   send: [{key: string; id: string | null; text: string; model: ModelRef; initialPrompt?: Prompt; attachments: string[]; thinking?: Thinking}, End];
+  compact: [{id: string; focus?: string}, {status: 'done' | 'stopped'; usage: SessionUsage}];
   stop: [{id: string}, {id: string; busy: boolean}];
 }

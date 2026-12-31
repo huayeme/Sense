@@ -91,7 +91,7 @@ async function readStream<T extends Progress, E extends {type: 'end'}>(response:
   throw new Error('DISCONNECTED');
 }
 
-export function applyEvent(turn: Turn, event: Activity) {
+export function applyEvent(turn: Turn, event: Exclude<Activity, {type: 'compaction'}>) {
   if (event.type === 'result') {
     const tool = turn.parts.findLast(part => part.role === 'tool' && part.id === event.id);
     if (tool) Object.assign(tool, { status: event.status, text: event.text });

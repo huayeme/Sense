@@ -124,7 +124,7 @@ export function createComposer<M extends Choice, T extends Choice>({
       <Slot node={attachments.root} />
       <Sender classNames={{ input: 'ui-message-input' }} value={draft} aria-label={i18n.chat.message} placeholder={state.placeholder} suffix={false}
         autoSize={{ minRows: 1, maxRows: 4 }}
-        header={/^\/\S*$/.test(draft) && <Templates query={draft.slice(1)} existing={!empty} running={running}
+        header={compacting ? <span role="status" className="t-caption">{i18n.chat.compacting}</span> : /^\/\S*$/.test(draft) && <Templates query={draft.slice(1)} existing={!empty} running={running}
           templates={templates} createTemplate={createTemplate} select={command => { changeDraft(command); focus(); }} />}
         onChange={changeDraft}
         onKeyDown={event => {

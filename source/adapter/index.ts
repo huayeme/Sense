@@ -20,7 +20,7 @@ export interface Attachment { token: string; name: string; type: string; size: n
 export type ThinkingLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type Thinking = ThinkingLevel | 'auto';
 type Tool = { id: string; name: string; args: Record<string, unknown>; status: 'running' | 'done' | 'failed' | 'stopped' };
-export type Activity = { type: 'thinking'; text: string } | ({ type: 'tool'; text: string } & Tool)
+export type Activity = { type: 'compaction'; active: boolean } | { type: 'thinking'; text: string } | ({ type: 'tool'; text: string } & Tool)
   | ({ type: 'result'; text: string } & Pick<Tool, 'id' | 'status'>);
 export type ChatMessage = {
   attachments?: Attachment[];
@@ -39,6 +39,8 @@ export type HistoryQuery = { limit?: number; before?: string; after?: string; ar
 export interface Chat {
   readonly id: string;
   readonly busy: boolean;
+  readonly compaction: boolean;
+  compact(focus?: string): Promise<'done' | 'stopped'>;
   readonly usage: Pick<SessionStats, 'tokens' | 'cost' | 'contextUsage'>;
   readonly thinking: Thinking;
   skills(): Promise<LoadedSkills>;
@@ -57,9 +59,10 @@ export interface Chat {
 
 export type ChatErrorCode = 'INVALID_WORKSPACE' | 'INVALID_INPUT' | 'NOT_FOUND'
   | 'NO_MODEL' | 'MODEL_UNAVAILABLE' | 'PROVIDER_AUTH'
+  | 'NOTHING_TO_COMPACT' | 'ALREADY_COMPACTED' | 'COMPACT_FAILED'
   | 'CLOSED' | 'BUSY' | 'SEND_FAILED' | 'ENGINE_FAILED';
 
-export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'templates';
+export type ChatOperation = 'create' | 'open' | 'list' | 'history' | 'send' | 'stop' | 'close' | 'model' | 'catalog' | 'provider' | 'defaultModel' | 'skills' | 'templates' | 'compact';
 
 export interface ModelRef { provider: string; id: string }
 export interface Catalog {
@@ -108,6 +111,11 @@ export class ChatError extends Error {
 async function invoke<T>(operation: ChatOperation, action: () => Promise<T> | T): Promise<T> {
   try { return await action(); }
   catch (error) {
+    if (operation === 'compact' && error instanceof Error) {
+      const code = error.message === 'Already compacted' ? 'ALREADY_COMPACTED'
+        : error.message === 'Nothing to compact (session too small)' ? 'NOTHING_TO_COMPACT' : 'COMPACT_FAILED';
+      throw new ChatError(code, operation, error);
+    }
     if (error instanceof engine.InvalidThinkingLevel) throw new ChatError('INVALID_INPUT', operation);
     if (error instanceof engine.ProviderAuthError) throw new ChatError('PROVIDER_AUTH', operation);
     if (error instanceof engine.ModelUnavailable) throw new ChatError('MODEL_UNAVAILABLE', operation);
@@ -177,6 +185,7 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
     get usage() { check('history'); return instance.usage; },
     get model() { check('model'); return instance.model; },
     get thinking() { check('history'); return instance.thinking; },
+    get compaction() { return !closed && instance.compaction; },
     get busy() { return !closed && instance.busy; },
     history,
     async skills() {
@@ -241,6 +250,13 @@ function handle(instance: Awaited<ReturnType<typeof engine.create>>, key: string
       }, model, instructions, files, level, event => {
         try { onActivity(event); } catch { onActivity = () => {}; }
       }));
+    },
+    async compact(focus) {
+      check('compact');
+      if (instance.busy) throw new ChatError('BUSY', 'compact');
+      if (focus !== undefined && typeof focus !== 'string') throw new ChatError('INVALID_INPUT', 'compact');
+      if (!instance.model) throw new ChatError('NO_MODEL', 'compact');
+      return invoke('compact', () => instance.compact(focus));
     },
     async stop() {
       check('stop');

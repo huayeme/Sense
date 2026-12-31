@@ -22,7 +22,10 @@ type Config = Awaited<ReturnType<typeof loadConfig>>;
 export type ChatEvent = Activity | {type: 'chat'; id: string} | {type: 'delta'; text: string}
   | ({type: 'end'; status: Awaited<ReturnType<Chat['send']>>} & Pick<Chat, 'model' | 'thinking' | 'usage'> & HistoryPage);
 
-const statusCodes: Record<string, number> = { INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SEND_FAILED: 502 };
+const statusCodes: Record<string, number> = {
+  INVALID_INPUT: 400, NOT_FOUND: 404, BUSY: 409, NO_MODEL: 409, MODEL_UNAVAILABLE: 409, CLOSED: 409, SEND_FAILED: 502,
+  NOTHING_TO_COMPACT: 409, ALREADY_COMPACTED: 409, COMPACT_FAILED: 502,
+};
 
 function authority(address: string, port: number) {
   const host = address.includes(':') ? `[${address}]` : address;
@@ -191,7 +194,16 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       try {
         const page = chat.history(cursor ? { limit, [cursor]: searchParams.get(cursor) } : { limit });
         if (!page) return json(res, 404, { code: 'NOT_FOUND' });
-        return json(res, 200, { busy: chat.busy, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...page });
+        return json(res, 200, { busy: chat.busy, compaction: chat.compaction, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...page });
+      } finally { releaseLater(chat); }
+    }
+    if (req.method === 'POST' && pathname === '/api/compact') {
+      const { id, focus } = await body(req) ?? {};
+      if (typeof id !== 'string' || !id || (focus !== undefined && typeof focus !== 'string')) return json(res, 400, { code: 'INVALID_INPUT' });
+      const chat = await openChat(workspace, id);
+      try {
+        const status = await chat.compact(focus);
+        return json(res, 200, { status, usage: chat.usage });
       } finally { releaseLater(chat); }
     }
     if (req.method === 'GET' && pathname === '/api/send') {

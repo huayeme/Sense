@@ -104,6 +104,7 @@ export interface Actions extends ConversationActions {
   loadPage(direction: Direction): Promise<void>;
   warmRecent(): void;
   scope(item: Conversation): (string | undefined)[];
+  compact(item: Conversation, focus?: string): Promise<void>;
   stopReply(item: Conversation): Promise<void>;
   forkTurn(source: Conversation, turn: Turn, action: ForkAction, active: () => boolean): Promise<void>;
   sendMessage(item: Conversation, text: string, files: DraftFile[]): Promise<void>;
@@ -141,6 +142,7 @@ export interface View {
   focusComposer(): void;
   updateAnswer(turn: Turn, part: Part): void;
   showError(error: Error): void;
+  showCompaction(status: 'done' | 'stopped'): void;
   showLengthLimit(): void;
   resume(): void;
 }

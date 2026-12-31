@@ -33,6 +33,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         mergeHistory(item, page);
         item.model = page.model;
         item.thinking ??= page.thinking;
+        item.compaction = page.compaction;
         item.generation = page.busy ? 'running' : 'done';
         if (!page.paging.after) cache.put(scope(item), page);
         selectSession(item);
@@ -44,7 +45,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       view.syncWorkspace();
       void loadWorkspace();
     },
-    selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, forkTurn, logoutSite,
+    selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite,
     login: chats.login, answer: chats.answer,
     templates(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
@@ -148,6 +149,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       mergeHistory(item, page, direction);
       if (direction === 'after' && !item.after) {
         item.model = page.model;
+        item.compaction = page.compaction;
         item.generation = page.busy ? 'running' : 'done';
         view.syncSession(item);
       }
@@ -179,12 +181,14 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       item.thinking ??= page.thinking;
       if (completed || !item.after || previous === 'error') changed = mergeHistory(item, page);
       else item.usage = page.usage;
+      item.compaction = page.compaction;
       item.generation = page.busy ? 'running' : completed ?? 'done';
       if (page.busy && (state.active === item || previous === 'running')) {
         item.poll = setTimeout(() => refresh(item), 1500);
       }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
+      item.compaction = false;
       item.generation = 'error';
       if (item === state.active && item.turns) showError(error);
     } finally {
@@ -194,6 +198,28 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         if (changed || !item.turns || previous !== item.generation) view.renderAppFrame(true);
         else view.syncModel();
       }
+    }
+  }
+
+  function setCompaction(item: Conversation, active: boolean) {
+    item.compaction = active;
+    view.syncSession(item);
+    if (state.active === item) view.syncModel();
+  }
+
+  async function compact(item: Conversation, focus?: string) {
+    if (!item.id || item.sending || item.compaction || item.generation === 'running') return showError(new Error('BUSY'));
+    setCompaction(item, true);
+    try {
+      const result = await requestJson('compact', { id: item.id, focus });
+      cache.invalidate(...scope(item));
+      item.usage = result.usage;
+      view.showCompaction(result.status);
+    } catch (error) { showError(error); }
+    finally {
+      setCompaction(item, false);
+      // Opening a background chat during compaction can start history polling.
+      if (item.poll) void refresh(item);
     }
   }
 
@@ -241,7 +267,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   }
 
   async function sendMessage(item: Conversation, text: string, files: DraftFile[]) {
-    if (item.sending || item.loading || (!text && !files.length)) return;
+    if (item.compaction || item.sending || item.loading || (!text && !files.length)) return;
     const model = models.resolveModel(item.selection ?? item.model);
     if (state.active === item) view.prepareSend(item, model);
     if (!model) return;
@@ -283,6 +309,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       item.upload.signal.throwIfAborted();
       delete item.upload;
       const result = await chats.send(key, item.id ?? null, question, model, item.initialPrompt, tokens, thinking, accept, event => {
+        if (event.type === 'compaction') return setCompaction(item, event.active);
         const part = chats.applyEvent(turn, event);
         if (item !== state.active || !part) return;
         view.updateAnswer(turn, part);
@@ -317,6 +344,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       }
     } finally {
       delete item.upload;
+      item.compaction = false;
       item.sending = false;
       if (completed) {
         item.selection = null;
