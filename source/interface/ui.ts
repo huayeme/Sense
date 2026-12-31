@@ -53,3 +53,8 @@ export { Subscript, type SubscriptProps } from './components/subscript.tsx';
 export { InlineQuote, type InlineQuoteProps } from './components/inline-quote.tsx';
 export { Abbreviation, type AbbreviationProps } from './components/abbreviation.tsx';
 export { BidiIsolate, type BidiIsolateProps } from './components/bidi-isolate.tsx';
+export { Cite, type CiteProps } from './components/cite.tsx';
+export { Variable, type VariableProps } from './components/variable.tsx';
+export { SampleOutput, type SampleOutputProps } from './components/sample-output.tsx';
+export { Definition, type DefinitionProps } from './components/definition.tsx';
+export { Small, type SmallProps } from './components/small.tsx';

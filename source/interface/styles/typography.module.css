@@ -20,6 +20,7 @@
 }
 
 .text[data-variant="caption"],
+.small,
 .time {
   font: var(--sense-type-caption);
   letter-spacing: var(--sense-tracking-caption);
@@ -115,8 +116,23 @@
   overflow-wrap: anywhere;
 }
 
-.emphasis {
+.emphasis,
+.cite,
+.variable,
+.definition {
   font-style: italic;
+}
+
+.cite,
+.variable,
+.definition {
+  overflow-wrap: anywhere;
+}
+
+.sampleOutput {
+  font-family: var(--sense-font-mono);
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
 }
 
 .strong {
