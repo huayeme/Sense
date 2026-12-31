@@ -11,8 +11,7 @@ export interface ThemeProviderProps {
 
 interface PortalSettings {
   container: RefObject<HTMLDivElement | null>;
-  panelGap?: number;
-  hintGap?: number;
+  anchorGap?: number;
   delay?: number;
 }
 
@@ -27,8 +26,7 @@ export function ThemeProvider({ theme, platform, children }: ThemeProviderProps)
     const time = tokens.getPropertyValue('--sense-delay-intent').trim();
     setPortal({
       container,
-      panelGap: parseFloat(tokens.getPropertyValue('--sense-target-gap')),
-      hintGap: parseFloat(tokens.getPropertyValue('--sense-space-xs')),
+      anchorGap: parseFloat(tokens.getPropertyValue('--sense-target-gap')),
       delay: time ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : undefined,
     });
   }, [theme, platform]);

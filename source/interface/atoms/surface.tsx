@@ -21,13 +21,12 @@ export function LayerViewport({ notice, ...props }: BoxProps & { notice?: boolea
 }
 
 export function useAnchoredPopup(kind: 'panel' | 'hint' = 'panel') {
-  const { container, panelGap, hintGap } = usePortalSettings();
-  const hint = kind === 'hint';
+  const { container, anchorGap } = usePortalSettings();
   return {
     container,
     positioner: {
-      className: hint ? styles.hintPosition : styles.position,
-      sideOffset: hint ? hintGap : panelGap,
+      className: kind === 'hint' ? styles.hintPosition : styles.position,
+      sideOffset: anchorGap,
     },
   };
 }
