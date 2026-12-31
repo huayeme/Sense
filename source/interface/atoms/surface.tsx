@@ -1,24 +1,15 @@
-import type { ComponentProps, Ref } from 'react';
+import type { ComponentProps } from 'react';
 import { usePortalSettings } from './theme.tsx';
 import styles from './styles/surface.module.css';
 
 type BoxProps = ComponentProps<'div'>;
 
-type CardAction = { label: string; onClick: () => void; ref?: Ref<HTMLButtonElement> };
+export type SurfaceProps = BoxProps & {
+  variant: 'canvas' | 'card' | 'panel' | 'dialog' | 'drawer' | 'popover' | 'menu' | 'list' | 'tooltip' | 'notice';
+};
 
-export type SurfaceProps = BoxProps & (
-  | { variant: 'card'; action?: CardAction }
-  | { variant: 'canvas' | 'panel' | 'dialog' | 'drawer' | 'popover' | 'menu' | 'list' | 'tooltip' | 'notice'; action?: never }
-);
-
-export function Surface({ variant, action, children, ...props }: SurfaceProps) {
-  return (
-    <div {...props} className={styles[variant]}>
-      {action && <button type="button" className={styles.cardAction} ref={action.ref}
-        aria-label={action.label} onClick={action.onClick} />}
-      {children}
-    </div>
-  );
+export function Surface({ variant, ...props }: SurfaceProps) {
+  return <div {...props} className={styles[variant]} />;
 }
 
 export function Backdrop({ swipe, ...props }: BoxProps & { swipe?: boolean }) {

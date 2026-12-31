@@ -82,12 +82,11 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     }
   });
 
-  await t.test('card and switch are independent; detail and edit share a panel with fixed actions', async () => {
+  await t.test('model cards expose only the enable switch', async () => {
     await page.setViewportSize({ width: 320, height: 480 });
     await page.evaluate(() => fixture.render('models'));
     const card = page.getByRole('article', { name: 'A', exact: true });
-    const open = card.getByRole('button');
-    const dialog = page.getByRole('dialog');
+    assert.equal(await card.getByRole('button').count(), 0);
     const offset = await card.evaluate(el => {
       const center = node => { const box = node.getBoundingClientRect(); return box.y + box.height / 2; };
       return center(el.querySelector('h3').parentElement) - center(el.querySelector('[role=switch]'));
@@ -95,28 +94,7 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     assert.ok(Math.abs(offset) < 1);
     await card.getByRole('switch').click();
     assert.equal(await page.evaluate(() => window.toggled), 'A');
-    assert.equal(await dialog.count(), 0);
-    await open.press('Enter');
-    await dialog.getByText((8192).toLocaleString(i18n.app.locale)).waitFor();
-    const button = name => dialog.getByRole('button', { name, exact: true });
-    await button('Edit').click();
-    const capacity = dialog.getByRole('textbox', { name: i18n.models.contextWindow });
-    assert.equal(await capacity.inputValue(), '8192');
-    await capacity.fill('2048');
-    await button('Cancel').click();
-    await button('Edit').click();
-    assert.equal(await capacity.inputValue(), '8192');
-    const save = button('Save');
-    const position = await save.boundingBox();
-    assert.ok(position.y + position.height <= 480);
-    await dialog.getByRole('textbox', { name: i18n.models.cacheWrite }).fill('0');
-    assert.deepEqual(await save.boundingBox(), position);
-    await save.click();
-    assert.equal(await page.evaluate(() => window.saved.cost.cacheWrite), '0');
-    await button('Edit').waitFor();
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'hidden' });
-    await open.and(page.locator(':focus')).waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
@@ -137,10 +115,7 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     assert.ok(await focused(toggle('A')));
     await render([]);
     assert.ok(await focused(filter));
-    await render(['A', 'B']);
-    await page.getByRole('button', { name: i18n.models.openDetail('A') }).focus();
     await render(['B']);
-    assert.ok(await focused(page.getByRole('button', { name: i18n.models.openDetail('B') })));
     await toggle('B').press('Space');
     await page.getByRole('searchbox').focus();
     await render([]);

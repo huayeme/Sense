@@ -13,8 +13,6 @@
 
 .card {
   composes: raised;
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -23,27 +21,6 @@
   padding: var(--sense-space-lg);
   border-radius: var(--sense-radius-panel);
   font-variant-numeric: var(--sense-numerals-data);
-}
-
-/* The primary action sits below the card's independently positioned controls. */
-.cardAction {
-  position: absolute;
-  inset: var(--sense-zero);
-  background: var(--sense-surface-clear);
-  border: none;
-  border-radius: inherit;
-  padding: var(--sense-space-none);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .card:has(> .cardAction:hover) { background: var(--sense-surface-hover); }
-}
-
-.card:has(> .cardAction:active) { background: var(--sense-surface-pressed); }
-.cardAction:focus-visible {
-  outline: var(--sense-focus-ring);
-  outline-offset: var(--sense-focus-offset);
 }
 
 .floating {

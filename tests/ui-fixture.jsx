@@ -2,8 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState } from 'react';
 import {
-  Button, CopyButton, FormActions, Grid, InlineEditor, ModelDetail, ModelEditForm, ModelList,
-  NavigationBar, Panel, Row, Stack, ThemeProvider,
+  Button, CopyButton, Grid, InlineEditor, ModelList, NavigationBar, Row, Stack, ThemeProvider,
 } from '../source/interface/ui.ts';
 import { i18n } from '../source/interface/i18n/index.ts';
 
@@ -30,23 +29,6 @@ function Layout({ back }) {
   </Stack>;
 }
 
-function Models({ models }) {
-  const [selection, select] = useState(null);
-  const [draft, edit] = useState(null);
-  const model = selection?.model;
-  return <>
-    <ModelList models={models} onEnabledChange={id => { window.toggled = id; }}
-      onOpen={(model, returnFocus) => select({ model, returnFocus })} />
-    <Panel open={!!model} title={draft ? 'Edit' : 'Details'} returnFocus={selection?.returnFocus}
-      onClose={() => draft ? edit(null) : select(null)} closeLabel="Close"
-      footer={draft ? <FormActions submit={{ form: 'model', label: 'Save' }} cancel={{ label: 'Cancel', onClick: () => edit(null) }} />
-        : <Button onClick={() => edit({ ...model, contextWindow: String(model.contextWindow), maxTokens: String(model.maxTokens) })}>Edit</Button>}>
-      {draft ? <ModelEditForm id="model" value={draft} onValueChange={edit} onSave={value => { window.saved = value; edit(null); }} />
-        : model && <ModelDetail model={model} />}
-    </Panel>
-  </>;
-}
-
 export function render(view, { text, back, enabled = ['A', 'B', 'C'] } = {}) {
   const models = ['A', 'B', 'C'].map(id => ({ id, name: id, enabled: enabled.includes(id),
     contextWindow: 8192, maxTokens: 1024, image: false, thinking: false }));
@@ -55,6 +37,6 @@ export function render(view, { text, back, enabled = ['A', 'B', 'C'] } = {}) {
     {view === 'copy' && <CopyButton text={text} copyLabel="Copy" copiedLabel="Copied" failedLabel="Failed"
       onError={() => { window.errors++; }} />}
     {view === 'layout' && <Layout back={back} />}
-    {view === 'models' && <Models models={models} />}
+    {view === 'models' && <ModelList models={models} onEnabledChange={id => { window.toggled = id; }} />}
   </ThemeProvider>));
 }

@@ -76,32 +76,20 @@ const settingsGroups=[
   [{id:'workspace',label:'工作区',icon:'folder',keywords:['路径']}],
 ]
 const sampleModels=[
-  {id:'atlas-pro',name:'Atlas Pro',levels:['off','minimal','low','medium','high','xhigh','max'],enabled:true,image:true,thinking:true,contextWindow:128000,maxTokens:32000,cost:{input:2.5,output:10,cacheRead:0.25,cacheWrite:3}},
+  {id:'atlas-pro',name:'Atlas Pro',enabled:true,image:true,thinking:true,contextWindow:128000,maxTokens:32000,cost:{input:2.5,output:10,cacheRead:0.25,cacheWrite:3}},
   {id:'atlas-mini',name:'Atlas Mini',enabled:false,image:true,thinking:false,contextWindow:64000,maxTokens:8192,cost:{input:0.2,output:0.8,cacheRead:0}},
-  {id:'orbit-reason',name:'Orbit Reason',readOnly:true,levels:['low','medium','high'],enabled:true,image:false,thinking:true,contextWindow:1000000,maxTokens:64000,cost:{input:1,output:4,cacheRead:0.1,cacheWrite:1.2}},
+  {id:'orbit-reason',name:'Orbit Reason',enabled:true,image:false,thinking:true,contextWindow:1000000,maxTokens:64000,cost:{input:1,output:4,cacheRead:0.1,cacheWrite:1.2}},
 ]
 function useOrganismSamples(theme,setTheme){
   const [page,setPage]=useState('appearance')
   const [provider,setProvider]=useState('studio')
-  const [models,setModels]=useState(()=>sampleModels.map(model=>({...model,key:model.id})))
-  const [selectedKey,setSelectedKey]=useState(null)
-  const selected=models.find(model=>model.key===selectedKey)
-  const returnFocus=React.useRef(null)
+  const [models,setModels]=useState(sampleModels)
   const providers=[
     {id:'studio',name:'Studio',connected:true,detail:`已启用 ${models.filter(m=>m.enabled).length} / ${models.length}`,models},
     {id:'openai',name:'OpenAI',connected:false,detail:'API 密钥'},
     {id:'anthropic',name:'Anthropic',connected:false,detail:'账号登录 · API 密钥'},
   ]
   const toggle=(id,enabled)=>setModels(list=>list.map(model=>model.id===id?{...model,enabled}:model))
-  function showDetail(model,focusTarget){
-    returnFocus.current=focusTarget
-    setSelectedKey(model.key)
-  }
-  const editable=selected&&!selected.readOnly
-  const modelPanel=<U.ModelPanel model={selected} onClose={()=>setSelectedKey(null)} returnFocus={returnFocus.current}
-    isIdTaken={id=>models.some(model=>model.id===id)}
-    onSave={editable?updated=>setModels(list=>list.map(model=>model.key===selectedKey?updated:model)):undefined}
-    removal={editable?{provider:providers[0].name,onRemove:()=>setModels(list=>list.filter(model=>model.key!==selectedKey))}:undefined}/>
   const panel={
     profile:<U.FormSection title="账户"><U.Row><U.Avatar name="林舟" size="lg"/><U.Text>林舟</U.Text></U.Row><U.Input label="显示名称" defaultValue="林舟"/></U.FormSection>,
     appearance:<U.FormSection title="界面偏好"><U.SettingRow label="主题模式"><U.SegmentedControl aria-label="主题模式" options={[{value:'light',label:'浅色'},{value:'dark',label:'深色'}]} value={theme} onValueChange={setTheme}/></U.SettingRow><U.SettingRow label="显示问候语" compact><U.Switch aria-label="显示问候语" defaultChecked/></U.SettingRow></U.FormSection>,
@@ -112,11 +100,8 @@ function useOrganismSamples(theme,setTheme){
     ['SettingsNavigation','设置导航',<U.SettingsNavigation groups={settingsGroups} current={page} onSelect={setPage}/>],
     ['SettingsPanel','设置面板',<U.SettingsPanel title={settingsGroups.flat().find(entry=>entry.id===page).label}>{panel[page]}</U.SettingsPanel>],
     ['ProviderDirectory','服务商目录',<U.ProviderDirectory providers={providers} current={provider} onSelect={setProvider}/>],
-    ['ModelCard','模型卡片',<U.ModelCard model={models[0]} onEnabledChange={enabled=>toggle(models[0].id,enabled)} onOpen={()=>showDetail(models[0])}/>],
-    ['ModelList · ModelPanel','模型列表、详情与编辑',<>
-      <U.ModelList models={models} onEnabledChange={toggle} onOpen={showDetail}/>
-      {modelPanel}
-    </>,true],
+    ['ModelCard','模型卡片',<U.ModelCard model={models[0]} onEnabledChange={enabled=>toggle(models[0].id,enabled)}/>],
+    ['ModelList','模型列表',<U.ModelList models={models} onEnabledChange={toggle}/>,true],
   ]
 }
 function Library({theme,platform,setTheme,setPlatform}){
