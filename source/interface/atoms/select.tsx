@@ -1,9 +1,8 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
 import type { Ref } from 'react';
 import { OptionCheck, OptionList, OptionRow } from './option.tsx';
-import { FloatingPositioner, Surface } from './surface.tsx';
+import { Surface, useAnchoredPopup } from './surface.tsx';
 import { selectParts } from './styles/select.ts';
-import { usePortalContainer } from './theme.tsx';
 import { FieldBox, FieldIcon } from './field-control.tsx';
 
 export interface SelectOption<Value extends string = string> {
@@ -34,7 +33,7 @@ export function Select<Value extends string>({
   options, id, name, label, 'aria-label': accessibleName, placeholder, value, defaultValue,
   onValueChange, disabled, required, readOnly, ref,
 }: SelectProps<Value>) {
-  const container = usePortalContainer();
+  const { container, positioner } = useAnchoredPopup();
   if (!(label ?? accessibleName)?.trim()) throw new TypeError('Select requires a label or aria-label');
 
   return (
@@ -58,7 +57,7 @@ export function Select<Value extends string>({
         </FieldBox>
       </div>
       <BaseSelect.Portal container={container}>
-        <BaseSelect.Positioner render={<FloatingPositioner />} align="start" alignItemWithTrigger={false}>
+        <BaseSelect.Positioner {...positioner} align="start" alignItemWithTrigger={false}>
           <BaseSelect.Popup render={<Surface variant="list" />}>
             <BaseSelect.List render={<OptionList />}>
               {options.map(option => (

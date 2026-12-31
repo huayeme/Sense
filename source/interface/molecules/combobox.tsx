@@ -2,8 +2,7 @@ import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useMemo, type Ref } from 'react';
 import { FieldAction, FieldBox, FieldControl } from '../atoms/field-control.tsx';
 import { EmptyOption, OptionCheck, OptionList, OptionRow } from '../atoms/option.tsx';
-import { FloatingPositioner, Surface } from '../atoms/surface.tsx';
-import { usePortalContainer } from '../atoms/theme.tsx';
+import { Surface, useAnchoredPopup } from '../atoms/surface.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
 
@@ -17,7 +16,7 @@ export type ComboboxProps<Value extends string = string> = FieldProps & FieldVal
 
 export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
   const { id, options, emptyText, value, defaultValue, onValueChange, required, readOnly, placeholder, ref } = props;
-  const container = usePortalContainer();
+  const { container, positioner } = useAnchoredPopup();
   const items = useMemo(() => BaseCombobox.createItems<ComboboxOption<Value>, Value>(options, {
     getValue: option => option.value,
     getLabel: option => option.label,
@@ -48,7 +47,7 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
           />
         </BaseCombobox.InputGroup>
         <BaseCombobox.Portal container={container}>
-          <BaseCombobox.Positioner render={<FloatingPositioner />} align="start">
+          <BaseCombobox.Positioner {...positioner} align="start">
             <BaseCombobox.Popup render={<Surface variant="list" />}>
               <BaseCombobox.Empty render={<EmptyOption />}>{emptyText}</BaseCombobox.Empty>
               <BaseCombobox.List render={<OptionList />}>

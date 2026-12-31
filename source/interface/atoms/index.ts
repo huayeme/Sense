@@ -47,7 +47,7 @@ export { ScrollArea, type ScrollAreaProps } from './scroll-area.tsx';
 export { Collapsible, type CollapsibleProps } from './collapsible.tsx';
 export { OrderedList, type OrderedListProps, UnorderedList, type UnorderedListProps } from './list.tsx';
 export {
-  Surface, type SurfaceProps, Backdrop, LayerViewport, FloatingPositioner, SurfaceHeader,
+  Surface, type SurfaceProps, Backdrop, LayerViewport, useAnchoredPopup, SurfaceHeader,
   SurfaceBody, SurfaceTitle, SurfaceDescription, ActionRow, NoticeIcon,
 } from './surface.tsx';
 export { FieldBox, type FieldBoxProps, FieldControl, type FieldControlProps, FieldIcon, FieldAction, FieldButton } from './field-control.tsx';

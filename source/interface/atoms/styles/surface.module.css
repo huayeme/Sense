@@ -93,8 +93,6 @@
 .hintPosition { max-inline-size: var(--available-width); }
 .position { z-index: var(--sense-layer-floating); }
 .hintPosition { z-index: var(--sense-layer-notice); }
-.hintPosition:is([data-side="top"], [data-side="bottom"]) { padding-block: var(--sense-space-xs); }
-.hintPosition:is([data-side="left"], [data-side="right"]) { padding-inline: var(--sense-space-xs); }
 
 .list {
   composes: floating;

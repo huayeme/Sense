@@ -9,30 +9,47 @@ export interface ThemeProviderProps {
   children: ReactNode;
 }
 
-const PortalContainer = createContext<RefObject<HTMLDivElement | null> | null>(null);
+interface PortalSettings {
+  container: RefObject<HTMLDivElement | null>;
+  panelGap?: number;
+  hintGap?: number;
+  delay?: number;
+}
+
+const PortalContext = createContext<PortalSettings | null>(null);
 
 export function ThemeProvider({ theme, platform, children }: ThemeProviderProps) {
   const container = useRef<HTMLDivElement>(null);
-  const [delay, setDelay] = useState<number>();
+  const [portal, setPortal] = useState<PortalSettings>({ container });
   useLayoutEffect(() => {
     if (!container.current) return;
-    const time = getComputedStyle(container.current).getPropertyValue('--sense-delay-intent').trim();
-    if (time) setDelay(parseFloat(time) * (time.endsWith('ms') ? 1 : 1000));
+    const tokens = getComputedStyle(container.current);
+    const time = tokens.getPropertyValue('--sense-delay-intent').trim();
+    setPortal({
+      container,
+      panelGap: parseFloat(tokens.getPropertyValue('--sense-target-gap')),
+      hintGap: parseFloat(tokens.getPropertyValue('--sense-space-xs')),
+      delay: time ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : undefined,
+    });
   }, [theme, platform]);
   return (
     <div data-sense-theme={theme} data-platform={platform}>
-      <PortalContainer value={container}>
-        <Tooltip.Provider delay={delay}>
+      <PortalContext value={portal}>
+        <Tooltip.Provider delay={portal.delay}>
           <div className={styles.content}>{children}</div>
         </Tooltip.Provider>
-      </PortalContainer>
+      </PortalContext>
       <div ref={container} />
     </div>
   );
 }
 
+export function usePortalSettings() {
+  const portal = useContext(PortalContext);
+  if (!portal) throw new Error('Missing ThemeProvider');
+  return portal;
+}
+
 export function usePortalContainer() {
-  const container = useContext(PortalContainer);
-  if (!container) throw new Error('Missing ThemeProvider');
-  return container;
+  return usePortalSettings().container;
 }

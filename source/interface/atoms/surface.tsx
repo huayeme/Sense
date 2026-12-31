@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { usePortalSettings } from './theme.tsx';
 import styles from './styles/surface.module.css';
 
 type BoxProps = ComponentProps<'div'>;
@@ -19,8 +20,16 @@ export function LayerViewport({ notice, ...props }: BoxProps & { notice?: boolea
   return <div {...props} className={notice ? styles.noticeViewport : styles.viewport} />;
 }
 
-export function FloatingPositioner({ hint, ...props }: BoxProps & { hint?: boolean }) {
-  return <div {...props} className={hint ? styles.hintPosition : styles.position} />;
+export function useAnchoredPopup(kind: 'panel' | 'hint' = 'panel') {
+  const { container, panelGap, hintGap } = usePortalSettings();
+  const hint = kind === 'hint';
+  return {
+    container,
+    positioner: {
+      className: hint ? styles.hintPosition : styles.position,
+      sideOffset: hint ? hintGap : panelGap,
+    },
+  };
 }
 
 export function SurfaceHeader(props: BoxProps) {

@@ -1,8 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { useRef, type KeyboardEvent } from 'react';
 import { OptionLabel, OptionRow, Shortcut, SubmenuArrow } from '../atoms/option.tsx';
-import { FloatingPositioner, Surface } from '../atoms/surface.tsx';
-import { usePortalContainer } from '../atoms/theme.tsx';
+import { Surface, useAnchoredPopup } from '../atoms/surface.tsx';
 import { triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
 import { Icon, type IconName } from '../atoms/icon.tsx';
 
@@ -42,7 +41,7 @@ function matchesShortcut(event: KeyboardEvent, shortcut: string) {
 }
 
 function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
-  const container = usePortalContainer();
+  const { container, positioner } = useAnchoredPopup();
   const actions = useRef(new Map<string, HTMLElement>());
 
   function handleShortcut(event: KeyboardEvent<HTMLDivElement>) {
@@ -57,7 +56,7 @@ function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
 
   return (
     <BaseMenu.Portal container={container}>
-      <BaseMenu.Positioner render={<FloatingPositioner />} align="start">
+      <BaseMenu.Positioner {...positioner} align="start">
         <BaseMenu.Popup render={<Surface variant="menu" />} onKeyDownCapture={handleShortcut}>
           {items.map(item => {
             const content = (

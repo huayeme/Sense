@@ -1,6 +1,5 @@
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
-import { FloatingPositioner, Surface } from '../atoms/surface.tsx';
-import { usePortalContainer } from '../atoms/theme.tsx';
+import { Surface, useAnchoredPopup } from '../atoms/surface.tsx';
 import { triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
 
 export interface TooltipProps {
@@ -9,12 +8,12 @@ export interface TooltipProps {
 }
 
 export function Tooltip({ content, children }: TooltipProps) {
-  const container = usePortalContainer();
+  const { container, positioner } = useAnchoredPopup('hint');
   return (
     <BaseTooltip.Root disabled={!content.trim()}>
       <BaseTooltip.Trigger render={triggerElement(children, 'tooltip')} />
       <BaseTooltip.Portal container={container}>
-        <BaseTooltip.Positioner render={<FloatingPositioner hint />}>
+        <BaseTooltip.Positioner {...positioner}>
           <BaseTooltip.Popup render={<Surface variant="tooltip" />}>{content}</BaseTooltip.Popup>
         </BaseTooltip.Positioner>
       </BaseTooltip.Portal>
