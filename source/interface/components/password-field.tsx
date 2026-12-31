@@ -1,4 +1,4 @@
-import { PasswordField as BasePassword } from '@base-ui/react/password-field';
+import { PasswordFieldPreview as BasePassword } from '@base-ui/react/password-field';
 import type { ComponentProps, Ref } from 'react';
 import { buttonAttributes } from '../styles/button.ts';
 import { inputParts } from '../styles/input.ts';
