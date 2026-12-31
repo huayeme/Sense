@@ -77,6 +77,8 @@
   --sense-border-width-strong: 2px;
   --sense-stroke-thin: 1;
   --sense-stroke-normal: 2;
+  --sense-control-height: 36px;
+  --sense-control-padding-block: var(--sense-space-xs);
   --sense-target-gap: var(--sense-space-sm);
   --sense-focus-offset: 2px;
   --sense-focus-ring: var(--sense-focus-width) solid var(--sense-focus-color);
@@ -277,8 +279,6 @@
   --sense-height-lg: 44px;
   --sense-height-xl: 48px;
   --sense-height-xxl: 64px;
-  --sense-button-height: var(--sense-height-sm);
-  --sense-button-padding-block: var(--sense-space-sm-nudge);
   --sense-grid-columns: 12;
   --sense-grid-gutter: var(--sense-space-xxl);
   --sense-grid-margin: var(--sense-space-xxl);
@@ -345,8 +345,6 @@
   --sense-height-lg: 56px;
   --sense-height-xl: 72px;
   --sense-height-xxl: 88px;
-  --sense-button-height: var(--sense-height-md);
-  --sense-button-padding-block: var(--sense-space-sm);
   --sense-grid-columns: 4;
   --sense-grid-gutter: var(--sense-space-lg);
   --sense-grid-margin: var(--sense-space-lg);

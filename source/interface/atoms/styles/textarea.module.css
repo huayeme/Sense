@@ -2,6 +2,7 @@
   composes: input from './input.module.css';
   display: block;
   field-sizing: content;
+  padding-block: var(--sense-space-sm);
   min-block-size: calc(var(--sense-lines-summary) * var(--sense-line-height-md) + var(--sense-space-lg) + var(--sense-border-width-strong));
   max-block-size: calc(var(--sense-viewport-height-min) - var(--sense-inset-top) - var(--sense-inset-bottom));
   resize: vertical;

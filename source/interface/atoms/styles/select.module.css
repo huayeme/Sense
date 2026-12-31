@@ -18,17 +18,22 @@
   display: grid;
   align-items: center;
   gap: var(--sense-space-sm);
-  min-block-size: var(--sense-target-min);
-  padding: var(--sense-space-sm) var(--sense-space-md);
+  padding-inline: var(--sense-space-md);
   font: var(--sense-type-body);
   text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.item { grid-template-columns: var(--sense-track-fluid) var(--sense-icon-size-sm); }
+.item {
+  grid-template-columns: var(--sense-track-fluid) var(--sense-icon-size-sm);
+  min-block-size: var(--sense-target-min);
+  padding-block: var(--sense-space-sm);
+}
 
 .trigger {
+  min-block-size: var(--sense-control-height);
+  padding-block: calc(var(--sense-control-padding-block) - var(--sense-border-width-thin));
   grid-template-columns: var(--sense-grid-single);
   inline-size: var(--sense-size-full);
   appearance: none;
