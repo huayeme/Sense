@@ -65,7 +65,7 @@ body { overflow: hidden; overscroll-behavior: none; }
   overflow: hidden;
 }
 .sense-mobile-composer {
-  width: min(100%, var(--w-chat));
+  align-self: stretch;
   min-width: 0;
   flex: none;
 }

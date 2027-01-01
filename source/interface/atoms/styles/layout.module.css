@@ -19,6 +19,11 @@
   flex-direction: column;
 }
 
+.stack[data-measure="reading"] {
+  inline-size: min(var(--sense-size-full), var(--w-chat, var(--sense-measure-reading)));
+  margin-inline: auto;
+}
+
 .stack[data-grow] { flex: var(--sense-flex-fluid) var(--sense-flex-fluid) var(--sense-width-xs); }
 
 .row {

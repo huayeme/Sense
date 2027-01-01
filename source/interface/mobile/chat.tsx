@@ -5,7 +5,7 @@ import type { createComposer } from '../components/composer.ts';
 import type { createTemplates } from '../components/templates.ts';
 import type { DraftFile } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { ChatComposer, ChatSidebar, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
+import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
 import { themed, watchTheme } from './screen.tsx';
 
 export function mountChatSidebar(host: HTMLElement) {
@@ -50,8 +50,7 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
   const { attachments, dropTarget, empty, sizeLabel } = options;
   const root = document.createElement('div');
   root.className = 'sense-mobile-composer';
-  const host = document.createElement('div');
-  const view = createRoot(host);
+  const view = createRoot(root);
   const input = createRef<HTMLTextAreaElement>();
   const picker = document.createElement('input');
   picker.type = 'file';
@@ -63,7 +62,9 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
   let disposed = false;
   const focus = () => input.current?.focus({ preventScroll: true });
   const templates = options.createTemplates(options, !empty, text => { change(text); focus(); });
-  root.append(templates.root, host);
+  function mountTemplates(host: HTMLDivElement | null) {
+    if (host) host.append(templates.root);
+  }
 
   function change(text: string) {
     if (disposed) return;
@@ -104,26 +105,31 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
     if (disposed) return;
     const groups = (model.groups ?? []).map((group, index) => ({ ...group, id: String(index) }));
     const quote = options.quote();
-    view.render(themed(<ChatComposer inputRef={input} value={state.draft} onValueChange={change}
-      placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
-      quote={quote ? { text: quote, onClear: options.clearQuote } : undefined}
-      attachments={{ items: items(), onFiles: add,
-        onAdd(kind) { picker.accept = kind === 'image' ? 'image/*' : ''; picker.click(); },
-        onRemove(id) { attachments.entries.delete(id); flushSync(render); },
-      }}
-      model={{ groups, value: model.choice?.value ?? null, loading: state.loading || state.waiting, failed: model.retry,
-        onConfigure: options.onConfigureModel,
-        onSelect(value) {
-          const next = groups.flatMap(group => group.items).find(item => item.value === value);
-          if (next) model.onChange(next);
-        },
-      }}
-      thinking={{ value: thinking.current.value, options: thinking.items, onSelect(value) {
-        const next = thinking.items.find(item => item.value === value);
-        if (next) thinking.onChange(next);
-      } }}
-      onUnavailable={() => { if (model.hint) options.onUnavailable(model.hint); }}
-      onSend={text => options.onSend(text, attachments.files)} onStop={state.canStop ? options.onStop : undefined} />));
+    view.render(themed(
+      <Stack measure="reading" gap="none">
+        <div ref={mountTemplates} />
+        <ChatComposer inputRef={input} value={state.draft} onValueChange={change}
+          placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
+          quote={quote ? { text: quote, onClear: options.clearQuote } : undefined}
+          attachments={{ items: items(), onFiles: add,
+            onAdd(kind) { picker.accept = kind === 'image' ? 'image/*' : ''; picker.click(); },
+            onRemove(id) { attachments.entries.delete(id); flushSync(render); },
+          }}
+          model={{ groups, value: model.choice?.value ?? null, loading: state.loading || state.waiting, failed: model.retry,
+            onConfigure: options.onConfigureModel,
+            onSelect(value) {
+              const next = groups.flatMap(group => group.items).find(item => item.value === value);
+              if (next) model.onChange(next);
+            },
+          }}
+          thinking={{ value: thinking.current.value, options: thinking.items, onSelect(value) {
+            const next = thinking.items.find(item => item.value === value);
+            if (next) thinking.onChange(next);
+          } }}
+          onUnavailable={() => { if (model.hint) options.onUnavailable(model.hint); }}
+          onSend={text => options.onSend(text, attachments.files)} onStop={state.canStop ? options.onStop : undefined} />
+      </Stack>,
+    ));
   }
   const stop = watchTheme(render);
   // Drops outside the editor still belong to the current conversation.

@@ -10,6 +10,7 @@ interface LayoutProps extends AriaAttributes {
 
 export interface StackProps extends LayoutProps {
   grow?: boolean;
+  measure?: 'reading';
 }
 
 export interface RowProps extends LayoutProps {
@@ -21,8 +22,8 @@ export interface GridProps extends LayoutProps {
   columns?: 1 | 2 | 3 | 4 | 'split' | 'cards' | 'balanced';
 }
 
-export function Stack({ gap = 'sm', align = 'stretch', grow, ...props }: StackProps) {
-  return <div {...props} className={styles.stack} data-gap={gap} data-align={align} data-grow={grow || undefined} />;
+export function Stack({ gap = 'sm', align = 'stretch', grow, measure, ...props }: StackProps) {
+  return <div {...props} className={styles.stack} data-gap={gap} data-align={align} data-grow={grow || undefined} data-measure={measure} />;
 }
 
 export function Row({ gap = 'sm', align = 'center', justify = 'start', wrap, ...props }: RowProps) {
