@@ -188,7 +188,7 @@
   --sense-text-link-pressed: var(--sense-text-muted);
   --sense-border-color-selected: var(--sense-border-color-strong);
 
-  --sense-accent: #005792;
+  --sense-accent: #0077cc;
   --sense-info: #19b5fe;
   --sense-success: #009855;
   --sense-warning: #ff954c;
@@ -368,10 +368,13 @@
   --sense-danger-soft: #ffeded;
   --sense-surface-canvas: var(--sense-palette-grey-98);
   --sense-surface-default: var(--sense-palette-white);
+  --sense-surface-input: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
   --sense-surface-muted: var(--sense-palette-grey-96);
   --sense-surface-hover: var(--sense-palette-grey-96);
   --sense-surface-pressed: var(--sense-palette-grey-88);
+  --sense-surface-action-hover: rgb(0 0 0 / 6.5%);
+  --sense-surface-action-pressed: rgb(0 0 0 / 11%);
   --sense-surface-selected: var(--sense-palette-grey-92);
   --sense-surface-disabled: var(--sense-palette-grey-94);
   --sense-surface-inverse: var(--sense-palette-grey-16);
@@ -385,15 +388,22 @@
 
   --sense-border-color-subtle: var(--sense-palette-grey-88);
   --sense-border-color-default: var(--sense-palette-grey-82);
+  --sense-border-color-input: var(--sense-palette-grey-84);
+  --sense-border-color-input-hover: var(--sense-palette-grey-70);
   --sense-border-color-strong: var(--sense-palette-grey-38);
   --sense-border-color-hover: var(--sense-palette-grey-34);
   --sense-border-color-pressed: var(--sense-palette-grey-30);
   --sense-border-color-disabled: var(--sense-palette-grey-88);
   --sense-focus-color: var(--sense-palette-black);
   --sense-focus-contrast: var(--sense-palette-white);
+  --sense-focus-field-border: #0091c8;
+  --sense-focus-field-shadow: 0 0 0 3px rgb(25 181 254 / 22%), 0 1px 2px rgb(0 0 0 / 4%);
+  --sense-focus-danger-shadow: 0 0 0 3px rgb(194 50 62 / 16%);
 
   --sense-shadow-ambient: rgb(0 0 0 / 12%);
   --sense-shadow-key: rgb(0 0 0 / 14%);
+  --sense-shadow-input: 0 1px 2px rgb(0 0 0 / 4%);
+  --sense-shadow-input-hover: 0 1px 2px rgb(0 0 0 / 6%);
 }
 
 [data-sense-theme="dark"] {
@@ -403,10 +413,13 @@
   --sense-danger-soft: #4a252b;
   --sense-surface-canvas: var(--sense-palette-grey-12);
   --sense-surface-default: var(--sense-palette-grey-16);
+  --sense-surface-input: #1a1a1a;
   --sense-surface-raised: var(--sense-palette-grey-20);
   --sense-surface-muted: var(--sense-palette-grey-8);
   --sense-surface-hover: var(--sense-palette-grey-24);
   --sense-surface-pressed: var(--sense-palette-grey-12);
+  --sense-surface-action-hover: rgb(255 255 255 / 10%);
+  --sense-surface-action-pressed: rgb(255 255 255 / 16%);
   --sense-surface-selected: var(--sense-palette-grey-22);
   --sense-surface-disabled: var(--sense-palette-grey-8);
   --sense-surface-inverse: var(--sense-palette-white);
@@ -420,15 +433,22 @@
 
   --sense-border-color-subtle: var(--sense-palette-grey-32);
   --sense-border-color-default: var(--sense-palette-grey-40);
+  --sense-border-color-input: #3a3a3a;
+  --sense-border-color-input-hover: #595959;
   --sense-border-color-strong: var(--sense-palette-grey-68);
   --sense-border-color-hover: var(--sense-palette-grey-74);
   --sense-border-color-pressed: var(--sense-palette-grey-70);
   --sense-border-color-disabled: var(--sense-palette-grey-26);
   --sense-focus-color: var(--sense-palette-white);
   --sense-focus-contrast: var(--sense-palette-black);
+  --sense-focus-field-border: #19b5fe;
+  --sense-focus-field-shadow: 0 0 0 3px rgb(25 181 254 / 26%);
+  --sense-focus-danger-shadow: 0 0 0 3px rgb(255 157 164 / 24%);
 
   --sense-shadow-ambient: rgb(0 0 0 / 24%);
   --sense-shadow-key: rgb(0 0 0 / 28%);
+  --sense-shadow-input: 0 1px 2px rgb(0 0 0 / 28%);
+  --sense-shadow-input-hover: 0 1px 2px rgb(0 0 0 / 34%);
 }
 
 @media (any-pointer: coarse) {
@@ -442,6 +462,7 @@
     --sense-text-secondary: var(--sense-text-default);
     --sense-text-muted: var(--sense-text-default);
     --sense-border-color-default: var(--sense-border-color-strong);
+    --sense-border-color-input: var(--sense-border-color-strong);
     --sense-border-color-subtle: var(--sense-border-color-strong);
   }
 }
@@ -450,10 +471,13 @@
   [data-sense-theme] {
     --sense-surface-canvas: Canvas;
     --sense-surface-default: Canvas;
+    --sense-surface-input: Canvas;
     --sense-surface-raised: Canvas;
     --sense-surface-muted: Canvas;
     --sense-surface-hover: ButtonFace;
     --sense-surface-pressed: ButtonFace;
+    --sense-surface-action-hover: ButtonFace;
+    --sense-surface-action-pressed: ButtonFace;
     --sense-surface-selected: SelectedItem;
     --sense-text-selected: SelectedItemText;
     --sense-surface-disabled: ButtonFace;
@@ -470,7 +494,14 @@
     --sense-selection-text: HighlightText;
     --sense-focus-color: Highlight;
     --sense-focus-contrast: Canvas;
+    --sense-focus-field-border: Highlight;
+    --sense-focus-field-shadow: none;
+    --sense-focus-danger-shadow: none;
+    --sense-shadow-input: none;
+    --sense-shadow-input-hover: none;
     --sense-border-color-default: ButtonText;
+    --sense-border-color-input: ButtonText;
+    --sense-border-color-input-hover: ButtonText;
     --sense-border-color-subtle: ButtonBorder;
     --sense-border-color-strong: ButtonText;
     --sense-border-color-hover: ButtonText;

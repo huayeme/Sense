@@ -7,7 +7,10 @@
   font: var(--sense-type-secondary);
   overflow-wrap: anywhere;
 }
-.image[data-size="mark"] { inline-size: var(--sense-size-xl); block-size: var(--sense-size-xl); }
+.image[data-size="mark"] {
+  inline-size: calc(var(--sense-size-xl) + var(--sense-space-sm));
+  block-size: calc(var(--sense-size-xl) + var(--sense-space-sm));
+}
 .picture {
   background: none;
   display: block;

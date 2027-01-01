@@ -113,6 +113,10 @@
   }
 }
 
+.button[data-size="md"] {
+  min-block-size: var(--sense-height-md);
+}
+
 .button[data-large] {
   inline-size: var(--sense-size-full);
   min-block-size: var(--sense-height-lg);

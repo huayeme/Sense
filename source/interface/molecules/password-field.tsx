@@ -5,13 +5,14 @@ import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field
 
 export type PasswordFieldProps = FieldProps & FieldValue<string> & {
   toggleLabel: string;
+  size?: 'md';
   autoComplete?: ComponentProps<'input'>['autoComplete'];
   maxLength?: number;
   ref?: Ref<HTMLInputElement>;
 };
 
 export function PasswordField(props: PasswordFieldProps) {
-  const { id, value, defaultValue, onValueChange, toggleLabel, autoComplete, maxLength, ref } = props;
+  const { id, size, value, defaultValue, onValueChange, toggleLabel, autoComplete, maxLength, ref } = props;
   if (!toggleLabel.trim()) throw new TypeError('PasswordField requires a toggle label');
   const toggle = (
     <BasePassword.Toggle
@@ -22,7 +23,7 @@ export function PasswordField(props: PasswordFieldProps) {
   return (
     <FormField field={props}>
       <BasePassword.Root id={id}>
-        <BasePassword.Group render={<FieldBox endSlot={toggle} />}>
+        <BasePassword.Group render={<FieldBox size={size} endSlot={toggle} />}>
           <BasePassword.Input
             render={<FieldControl />}
             ref={ref}

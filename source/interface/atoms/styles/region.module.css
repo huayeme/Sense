@@ -2,9 +2,9 @@
   display: flex;
   block-size: var(--sense-size-full);
   overflow: auto;
-  padding: var(--sense-grid-margin);
+  padding: var(--sense-grid-margin) var(--sense-grid-margin) max(var(--sense-grid-margin), 8dvh);
 }
-.center > * { margin: auto; inline-size: min(var(--sense-width-lg), var(--sense-size-full)); }
+.center > * { margin: auto; inline-size: min(280px, var(--sense-size-full)); }
 .cover {
   composes: center;
   position: fixed;

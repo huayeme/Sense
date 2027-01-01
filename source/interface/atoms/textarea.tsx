@@ -15,7 +15,7 @@ export function Textarea(props: TextareaProps) {
     <FormField field={props}>
       <Field.Control
         {...(props.variant === 'message' ? textareaParts.message : textareaParts.control)}
-        render={<textarea ref={ref} rows={props.variant === 'message' ? 1 : undefined}
+        render={<textarea title="" ref={ref} rows={props.variant === 'message' ? 1 : undefined}
           data-variant={props.variant} onKeyDown={props.onKeyDown} onPaste={props.onPaste} onBlur={props.onBlur} />}
         id={id}
         aria-label={props['aria-label']}

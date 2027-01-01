@@ -56,14 +56,17 @@ async function buildEntry(entry: Entry) {
   if (js?.type !== 'chunk' || css?.type !== 'asset') throw new Error('Incomplete UI bundle');
   return { js: js.code, css: css.source };
 }
-const bundles = new Map<Entry, ReturnType<typeof buildEntry>>();
+const building = new Map<Entry, ReturnType<typeof buildEntry>>();
 
 async function readAsset(path: string) {
   const match = /^\/interface\/(access|app)\.(js|css)$/.exec(path);
   if (match) {
     const entry = match[1] as Entry;
-    const pending = bundles.get(entry) ?? buildEntry(entry).catch(error => { bundles.delete(entry); throw error; });
-    bundles.set(entry, pending);
+    let pending = building.get(entry);
+    if (!pending) {
+      pending = buildEntry(entry).finally(() => { building.delete(entry); });
+      building.set(entry, pending);
+    }
     return (await pending)[match[2] === 'js' ? 'js' : 'css'];
   }
   if (path === diagramScript || (!uiPath.test(path) && !providerIcon.test(path))) return null;

@@ -15,5 +15,6 @@
   padding: var(--sense-space-none) var(--sense-space-sm);
   border: none;
   background: var(--sense-surface-clear);
+  box-shadow: var(--sense-shadow-none);
   resize: none;
 }

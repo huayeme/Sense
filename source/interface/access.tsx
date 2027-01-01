@@ -54,19 +54,21 @@ function Login({ setup, authenticate }: { setup: boolean; authenticate: Authenti
   }
   function field(name: string, label: string, placeholder?: string) {
     const code = name === 'code';
-    return <PasswordField name={name} id={'access-' + name} {...(setup ? { label } : { 'aria-label': label })}
+    return <PasswordField size="md" name={name} id={'access-' + name} {...(setup ? { label } : { 'aria-label': label })}
       autoComplete={code ? 'one-time-code' : setup ? 'new-password' : 'current-password'} required readOnly={busy}
       placeholder={placeholder} toggleLabel={code ? text.showCode : i18n.ui.showPassword}
       error={error?.name === name ? error.message : undefined} onValueChange={() => report(undefined)} />;
   }
   return <form method="post" noValidate onSubmit={submit}>
-    <Stack gap="lg">
-      <Stack align="center"><Image src="/sense.svg" alt="" size="mark" loading="eager" /><Heading level={1}>{i18n.app.name}</Heading></Stack>
-      {setup && field('code', text.code)}
-      {field('password', setup ? text.setPassword : text.password, setup ? text.requirements : text.password)}
-      {setup && field('confirm', text.confirm)}
-      {error && !error.name && <Status tone="error">{error.message}</Status>}
-      <Button type="submit" variant="primary" loading={busy}>{setup ? text.initialize : text.login}</Button>
+    <Stack gap="xl">
+      <Stack align="center" gap="md"><Image src="/sense.svg" alt="" size="mark" loading="eager" /><Heading level={1} variant="display">{i18n.app.name}</Heading></Stack>
+      <Stack gap="lg">
+        {setup && field('code', text.code)}
+        {field('password', setup ? text.setPassword : text.password, setup ? text.requirements : text.passwordPlaceholder)}
+        {setup && field('confirm', text.confirm)}
+        {error && !error.name && <Status tone="error">{error.message}</Status>}
+        <Button type="submit" size="md" variant="primary" loading={busy}>{setup ? text.initialize : text.login}</Button>
+      </Stack>
     </Stack>
   </form>;
 }

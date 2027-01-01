@@ -4,15 +4,16 @@ import styles from './styles/input.module.css';
 
 export type FieldBoxProps = ComponentProps<'div'> & {
   variant?: 'control' | 'stepper' | 'slots';
+  size?: 'md';
   startIcon?: IconName;
   endSlot?: ReactElement;
 };
 
 export type FieldControlProps = ComponentProps<'input'> & { variant?: 'input' | 'numeric' | 'slot' };
 
-export function FieldBox({ variant = 'control', startIcon, endSlot, children, ...props }: FieldBoxProps) {
+export function FieldBox({ variant = 'control', size, startIcon, endSlot, children, ...props }: FieldBoxProps) {
   return (
-    <div {...props} className={styles[variant]} data-start={startIcon && ''} data-end={endSlot && ''}>
+    <div {...props} className={styles[variant]} data-size={size} data-start={startIcon && ''} data-end={endSlot && ''}>
       {startIcon && <span className={styles.start}><FieldIcon icon={startIcon} /></span>}
       {children}
       {endSlot && <span className={styles.end}>{endSlot}</span>}
@@ -20,8 +21,8 @@ export function FieldBox({ variant = 'control', startIcon, endSlot, children, ..
   );
 }
 
-export function FieldControl({ variant = 'input', className, ...props }: FieldControlProps) {
-  return <input {...props} className={className ? `${styles[variant]} ${className}` : styles[variant]} />;
+export function FieldControl({ variant = 'input', className, title = '', ...props }: FieldControlProps) {
+  return <input {...props} title={title} className={className ? `${styles[variant]} ${className}` : styles[variant]} />;
 }
 
 export function FieldIcon({ icon }: { icon: IconName }) {

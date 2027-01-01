@@ -7,6 +7,7 @@
 .layout[data-gap="sm"] { gap: var(--sense-space-sm); }
 .layout[data-gap="md"] { gap: var(--sense-space-md); }
 .layout[data-gap="lg"] { gap: var(--sense-space-lg); }
+.layout[data-gap="xl"] { gap: var(--sense-space-xxxl); }
 .layout[data-gap="section"] { gap: var(--sense-grid-gutter); }
 .layout[data-align="start"] { align-items: start; }
 .layout[data-align="center"] { align-items: center; }

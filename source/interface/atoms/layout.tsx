@@ -4,7 +4,7 @@ import styles from './styles/layout.module.css';
 interface LayoutProps extends AriaAttributes {
   children: ReactNode;
   role?: AriaRole;
-  gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'section';
+  gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'section';
   align?: 'start' | 'center' | 'end' | 'stretch';
 }
 

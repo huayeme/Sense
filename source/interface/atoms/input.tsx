@@ -8,6 +8,7 @@ export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'
   'autoComplete' | 'inputMode' | 'maxLength' | 'onFocus' | 'onBlur' | 'onKeyDown'
 > & {
   align?: 'start' | 'end';
+  size?: 'md';
   type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url';
   icon?: IconName;
   startIcon?: IconName;
@@ -20,7 +21,7 @@ export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'
 
 export function Input(props: InputProps) {
   const {
-    id, startIcon = props.icon, endIcon, endLabel, onEndClick, type = 'text', value, defaultValue,
+    id, size, startIcon = props.icon, endIcon, endLabel, onEndClick, type = 'text', value, defaultValue,
     onValueChange, placeholder, autoComplete, inputMode, required, disabled, readOnly, maxLength,
     onFocus, onBlur, onKeyDown, ref,
   } = props;
@@ -30,7 +31,7 @@ export function Input(props: InputProps) {
 
   return (
     <FormField field={props}>
-      <FieldBox startIcon={startIcon} endSlot={endSlot}>
+      <FieldBox size={size} startIcon={startIcon} endSlot={endSlot}>
         <BaseInput
           render={<FieldControl />}
           id={id}

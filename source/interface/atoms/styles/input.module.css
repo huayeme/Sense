@@ -13,18 +13,26 @@
 }
 
 .control {
+  --field-height: var(--sense-height-sm);
+  --field-slot-inset: var(--sense-space-xs);
   position: relative;
   display: flex;
   align-items: center;
 }
 
+.control[data-size="md"] {
+  --field-height: var(--sense-height-md);
+}
+
 .start,
 .end {
   position: absolute;
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  inline-size: var(--sense-height-sm);
-  block-size: var(--sense-height-sm);
+  inline-size: var(--field-height);
+  block-size: var(--field-height);
+  padding: var(--field-slot-inset);
   color: var(--sense-icon-muted);
   pointer-events: none;
 }
@@ -32,8 +40,8 @@
 .start { inset-inline-start: var(--sense-zero); }
 .end { inset-inline-end: var(--sense-zero); }
 
-.control[data-start] > .input { padding-inline-start: var(--sense-height-sm); }
-.control[data-end] > :is(.input, button) { padding-inline-end: var(--sense-height-sm); }
+.control[data-start] > .input { padding-inline-start: var(--field-height); }
+.control[data-end] > :is(.input, button) { padding-inline-end: var(--field-height); }
 .control[data-end] > .input::-webkit-search-cancel-button { appearance: none; }
 
 .action {
@@ -44,21 +52,30 @@
   block-size: var(--sense-size-full);
   padding: var(--sense-space-none);
   border: none;
-  border-radius: var(--sense-radius-control);
+  border-radius: var(--sense-radius-md);
   background: var(--sense-surface-clear);
   color: inherit;
   pointer-events: auto;
   cursor: pointer;
+  transition:
+    background-color var(--sense-duration-fast) var(--sense-ease-standard),
+    color var(--sense-duration-fast) var(--sense-ease-standard);
 }
 
 .action[data-readonly] { cursor: default; }
 .action:is(:disabled, [data-disabled]) { color: var(--sense-icon-disabled); cursor: not-allowed; }
 
 @media (hover: hover) {
-  .action:enabled:not([data-readonly], [data-disabled]):hover { background: var(--sense-surface-hover); }
+  .action:enabled:not([data-readonly], [data-disabled]):hover {
+    background: var(--sense-surface-action-hover);
+    color: var(--sense-icon-default);
+  }
 }
 
-.action:enabled:not([data-readonly], [data-disabled]):active { background: var(--sense-surface-pressed); }
+.action:enabled:not([data-readonly], [data-disabled]):active {
+  background: var(--sense-surface-action-pressed);
+  color: var(--sense-icon-default);
+}
 
 .action:focus-visible {
   outline: var(--sense-focus-ring);
@@ -69,15 +86,18 @@
   box-sizing: border-box;
   inline-size: var(--sense-size-full);
   min-inline-size: var(--sense-zero);
-  min-block-size: var(--sense-height-sm);
+  min-block-size: var(--field-height, var(--sense-height-sm));
   margin: var(--sense-space-none);
   padding: calc(var(--sense-space-xs) - var(--sense-border-width-thin)) var(--sense-space-md);
-  border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-input);
   border-radius: var(--sense-radius-control);
-  background-color: var(--control-fill, var(--sense-surface-muted));
+  background-color: var(--sense-surface-input);
+  box-shadow: var(--sense-shadow-input);
   color: var(--sense-text-default);
   font: var(--sense-type-body);
-  transition: border-color var(--sense-duration-fast) var(--sense-ease-standard);
+  transition:
+    border-color var(--sense-duration-fast) var(--sense-ease-standard),
+    box-shadow var(--sense-duration-fast) var(--sense-ease-standard);
 }
 
 .input[data-align="end"] {
@@ -97,23 +117,31 @@
 
 @media (hover: hover) {
   .input:where(:read-write):hover {
-    border-color: var(--sense-border-color-hover);
+    border-color: var(--sense-border-color-input-hover);
+    box-shadow: var(--sense-shadow-input-hover);
   }
 }
 
 .input:focus {
-  outline: var(--sense-focus-ring);
-  outline-offset: var(--sense-focus-offset);
-  box-shadow: var(--sense-focus-halo);
+  border-color: var(--sense-focus-field-border);
+  outline: var(--sense-focus-width) solid transparent;
+  outline-offset: var(--sense-zero);
+  box-shadow: var(--sense-focus-field-shadow);
 }
 
 .input[data-invalid] {
   border-color: var(--sense-danger-border);
 }
 
+.input[data-invalid]:focus {
+  border-color: var(--sense-danger-border);
+  box-shadow: var(--sense-focus-danger-shadow);
+}
+
 .input:disabled {
   background-color: var(--sense-surface-disabled);
   border-color: var(--sense-border-color-disabled);
+  box-shadow: var(--sense-shadow-none);
   cursor: not-allowed;
 }
 
@@ -142,6 +170,11 @@
 @media (forced-colors: active) {
   .input {
     border-color: var(--sense-border-color-default);
+  }
+
+  .input:focus {
+    outline: var(--sense-focus-ring);
+    outline-offset: var(--sense-focus-offset);
   }
 }
 
