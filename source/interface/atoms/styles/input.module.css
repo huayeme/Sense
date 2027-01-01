@@ -46,19 +46,15 @@
 }
 
 @media (hover: hover) {
-  .control[data-suffix]:hover:not(:focus-within, :has(> :disabled), :has(> :read-only)) {
+  .control[data-suffix]:hover:not(:focus-within):has(> .input:read-write:not([data-invalid])) {
     border-color: var(--sense-border-color-input-hover);
     box-shadow: var(--sense-shadow-input-hover);
   }
 }
 
-.control[data-suffix]:has(> :read-only) {
+.control[data-suffix]:has(> :where(.input[readonly]:enabled)) {
   background-color: var(--sense-surface-sidebar);
   border-color: var(--sense-border-color-default);
-}
-
-.control[data-suffix]:has(> :read-only) > .input {
-  color: var(--sense-text-secondary);
 }
 
 .control[data-suffix]:focus-within {
@@ -66,16 +62,16 @@
   box-shadow: var(--sense-focus-field-shadow);
 }
 
-.control[data-suffix]:has(> [data-invalid]) {
+.control[data-suffix]:has(> .input[data-invalid]) {
   border-color: var(--sense-danger-border);
 }
 
-.control[data-suffix]:has(> [data-invalid]):focus-within {
+.control[data-suffix]:has(> .input[data-invalid]):focus-within {
   border-color: var(--sense-danger-border);
   box-shadow: var(--sense-focus-danger-shadow);
 }
 
-.control[data-suffix]:has(> :disabled) {
+.control[data-suffix]:has(> .input:disabled) {
   background-color: var(--sense-surface-disabled);
   border-color: var(--sense-border-color-disabled);
   box-shadow: var(--sense-shadow-none);
@@ -111,7 +107,7 @@
   user-select: none;
 }
 
-.control[data-suffix]:has(> :disabled) > .suffix {
+.control[data-suffix]:has(> .input:disabled) > .suffix {
   background-color: var(--sense-surface-clear);
   color: var(--sense-text-disabled);
 }

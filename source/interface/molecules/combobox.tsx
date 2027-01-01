@@ -1,7 +1,7 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useMemo, type Ref } from 'react';
 import { FieldAction, FieldBox, FieldControl } from '../atoms/field-control.tsx';
-import { EmptyOption, OptionCheck, OptionList, OptionRow } from '../atoms/option.tsx';
+import { EmptyOption, OptionCheck, OptionLabel, OptionList, OptionRow } from '../atoms/option.tsx';
 import { Surface, useAnchoredPopup } from '../atoms/surface.tsx';
 import { FormField, type FieldProps, type FieldValue } from '../atoms/form-field.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
@@ -59,7 +59,7 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
                     index={index}
                     disabled={option.disabled}
                   >
-                    <span>{option.label}</span>
+                    <OptionLabel>{option.label}</OptionLabel>
                     <BaseCombobox.ItemIndicator render={<OptionCheck />} />
                   </BaseCombobox.Item>
                 )}

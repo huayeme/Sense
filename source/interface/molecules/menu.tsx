@@ -82,7 +82,7 @@ function MenuPopup({ items, side, kind = 'action' }: Pick<MenuProps, 'items' | '
             }
             return (
               <BaseMenu.Item
-                render={<OptionRow action />}
+                render={<OptionRow action destructive={item.destructive} />}
                 key={item.id}
                 ref={element => {
                   if (element) actions.current.set(item.id, element);
@@ -91,7 +91,6 @@ function MenuPopup({ items, side, kind = 'action' }: Pick<MenuProps, 'items' | '
                 label={item.label}
                 disabled={item.disabled}
                 data-selected={item.selected || undefined}
-                data-destructive={item.destructive || undefined}
                 aria-keyshortcuts={item.shortcut}
                 onClick={item.onSelect}
               >

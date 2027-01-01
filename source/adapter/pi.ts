@@ -15,7 +15,7 @@ type Upload = Attachment & { path: string };
 type Metadata = { text: string; attachments: Attachment[] };
 
 const { sdk, agentDir } = await agentRuntime();
-const { getSupportedThinkingLevels } = await import('@earendil-works/pi-ai/compat');
+const { clampThinkingLevel, getSupportedThinkingLevels } = await import('@earendil-works/pi-ai/compat');
 const { createAgentSession, DefaultResourceLoader, SessionManager, ModelRuntime, SettingsManager } = sdk;
 const modelsPath = join(agentDir, 'models.json');
 let catalogRevision = 0;
@@ -28,6 +28,12 @@ function writeCatalog<T>(action: (runtime: Runtime) => Promise<T>) {
 
 export function settingsFor(cwd: string) {
   return SettingsManager.create(cwd, agentDir, { projectTrusted: false });
+}
+
+// The catalog previews the same automatic choice as a send. Never persist it as a user selection.
+function automaticThinking(model: Parameters<typeof clampThinkingLevel>[0], settings: ReturnType<typeof settingsFor> | null) {
+  const requested = settings?.getModelThinkingLevel(model.provider, model.id) ?? settings?.getDefaultThinkingLevel() ?? 'medium';
+  return clampThinkingLevel(model, requested);
 }
 
 function templateInfo({ name, description, argumentHint }: { name: string; description: string; argumentHint?: string }) {
@@ -314,11 +320,11 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
           }
         }
         const model = session.model;
+        if (!model) throw new ModelUnavailable();
         const available = session.getAvailableThinkingLevels();
         const selected = level ?? (thinking !== 'auto' && available.includes(thinking) ? thinking : 'auto');
         if (selected !== 'auto' && !available.includes(selected)) throw new InvalidThinkingLevel();
-        const defaultLevel = model && settingsManager.getModelThinkingLevel(model.provider, model.id);
-        session.setThinkingLevel(selected === 'auto' ? defaultLevel ?? settingsManager.getDefaultThinkingLevel() ?? 'medium' : selected);
+        session.setThinkingLevel(selected === 'auto' ? automaticThinking(model, settingsManager) : selected);
         if (thinking !== selected) {
           manager.appendCustomEntry(thinkingEntry, selected);
           thinking = selected;
@@ -437,7 +443,6 @@ export function catalog(cwd: string | null) {
     const available = new Set(cwd ? runtime.getAvailableSnapshot().map(m => JSON.stringify([m.provider, m.id])) : []);
     const stored = new Map(cwd ? (await runtime.listCredentials()).map(c => [c.providerId, c.type]) : []);
     const settings = cwd ? settingsFor(cwd) : null;
-    const globalThinking = settings?.getDefaultThinkingLevel();
     const providers = runtime.getProviders().map<Catalog['providers'][number]>(p => {
       const supports: ('oauth' | 'apikey')[] = [];
       if (p.auth?.oauth) supports.push('oauth');
@@ -446,10 +451,7 @@ export function catalog(cwd: string | null) {
       const runtimeModels = runtime.getModels(p.id);
       const models = runtimeModels.map(m => {
         const levels = getSupportedThinkingLevels(m);
-        const configured = settings?.getModelThinkingLevel(p.id, m.id) ?? globalThinking;
-        const defaultThinking = m.reasoning && levels.length
-          ? (configured && levels.includes(configured) ? configured : levels.includes('medium') ? 'medium' : levels[0])
-          : undefined;
+        const defaultThinking = m.reasoning && levels.length ? automaticThinking(m, settings) : undefined;
         return {
           id: m.id, name: m.name || m.id, contextWindow: m.contextWindow, maxTokens: m.maxTokens,
           thinking: !!m.reasoning, levels, defaultThinking, image: m.input.includes('image'),

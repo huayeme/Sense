@@ -363,7 +363,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       } });
       const items = availability.choice?.levels ?? [];
       const current = actions.resolveThinking(item);
-      composer.setThinking({ items, current: items.find(option => option.value === current) ?? items[0],
+      composer.setThinking({ items, current: items.find(option => option.value === current),
         onChange({ value }) {
           actions.setThinking(item, value);
           syncModel();

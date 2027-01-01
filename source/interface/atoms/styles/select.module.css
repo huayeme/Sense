@@ -50,7 +50,8 @@
   font-weight: var(--sense-weight-medium);
 }
 
-.item > :first-child {
+.item > .optionLabel,
+.action[role="menuitem"] .optionLabel {
   min-inline-size: var(--sense-zero);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -235,13 +236,6 @@
 
 [data-platform="mobile"] .action[role="menuitem"] {
   min-block-size: var(--sense-height-sm);
-}
-
-.action[role="menuitem"] .optionLabel {
-  min-inline-size: var(--sense-zero);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .optionLabel { flex-grow: var(--sense-flex-fluid); }

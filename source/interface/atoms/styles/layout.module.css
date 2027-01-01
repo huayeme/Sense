@@ -53,6 +53,8 @@
   grid-template-columns: var(--sense-grid-single);
 }
 
+.grid[data-columns="trailing"] { grid-template-columns: var(--sense-track-fluid) auto; }
+
 .grid[data-columns="balanced"] {
   grid-template-columns: var(--sense-height-sm) var(--sense-track-fluid) var(--sense-height-sm);
   text-align: center;

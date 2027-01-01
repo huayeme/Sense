@@ -1,4 +1,4 @@
-import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile, ForkAction, Thinking } from '../interface/index.ts';
+import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile, ForkAction } from '../interface/index.ts';
 import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
@@ -15,7 +15,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   const sessions = state.workspace.sessions;
   const models = modelActions(state.catalog);
   const view = await mount(state, {
-    ...conversationActions(), ...models, resolveThinking,
+    ...conversationActions(), ...models,
+    resolveThinking: item => thinkingFor(item).effective,
     async searchMessages(query, signal) {
       let partial = false;
       const hits = await requestJson('search', { query }, AbortSignal.any([signal, AbortSignal.timeout(30000)]),
@@ -86,14 +87,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
   }, ready);
 
-  function resolveThinking(item: Conversation): Thinking {
+  function thinkingFor(item: Conversation) {
     const level = item.thinking ?? (item.id ? 'auto' : preferences.defaultThinking);
     const ref = models.resolveModel(item.selection ?? item.model);
     const model = state.catalog.providers.find(p => p.id === ref?.provider)?.models.find(m => m.id === ref?.id);
-    if (!model?.thinking || !model.levels.length) return 'auto';
-    if (level !== 'auto' && model.levels.includes(level)) return level;
-    if (model.defaultThinking && model.levels.includes(model.defaultThinking)) return model.defaultThinking;
-    return model.levels.includes('medium') ? 'medium' : model.levels[0];
+    const requested = level !== 'auto' && model?.thinking && model.levels.includes(level) ? level : 'auto';
+    return { requested, effective: requested === 'auto' ? model?.defaultThinking : requested } as const;
   }
 
   function showError(error: unknown) {
@@ -264,7 +263,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const send = action === 'regenerate' || typeof action === 'object';
     const model = models.resolveModel(source.selection ?? source.model);
     if (send && !model) throw new Error('MODEL_UNAVAILABLE');
-    const thinking = resolveThinking(source);
+    const thinking = thinkingFor(source).requested;
     const text = typeof action === 'object' ? action.edit : turn.question ?? '';
     const files = turn.attachments ?? [];
     const title = Array.from((text.trim() || files[0]?.name || source.title || titles.newTitle).replace(/\s+/g, ' ')).slice(0, 64).join('');
@@ -299,7 +298,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
     if (item.id) cache.invalidate(...scope(item));
-    const thinking = resolveThinking(item);
+    const thinking = thinkingFor(item).requested;
     if (item === blank) blank = undefined;
     const quote = item.quoteDraft;
     const question = quote ? `> ${quote}\n\n${text}` : text;

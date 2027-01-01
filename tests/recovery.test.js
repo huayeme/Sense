@@ -1001,3 +1001,108 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.equal(await modal.count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test('chat menus preserve danger and keyboard selection on either side of the search threshold', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(30000);
+  const { chat, ui } = i18n;
+  const provider = { id: 'sample', name: 'Sample', connected: true, supports: ['apikey'],
+    models: ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'].map(id => ({ id, name: id, enabled: true,
+      thinking: true, levels: ['off', 'low', 'high'], defaultThinking: 'high' })) };
+  const models = { providers: [provider], defaultModel: { provider: provider.id, id: 'Alpha' }, readOnly: false };
+  await page.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname.slice(5);
+    if (key === 'send') return route.fulfill(failed);
+    return route.fulfill({ json: key === 'models' ? models : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await sidebar(page).getByText('Plan').hover();
+  await button(sidebar(page), ui.withMeta(chat.more, 'Plan')).click();
+  const remove = page.getByRole('menuitem', { name: chat.deleteChat });
+  await remove.hover();
+  assert.ok(await remove.evaluate(node => node.hasAttribute('data-destructive')));
+  await page.keyboard.press('Escape');
+  const picker = name => composer(page).getByLabel(ui.withMeta(chat.selectModel, name), { exact: true });
+  const search = page.getByPlaceholder(chat.searchModels);
+  await picker('Alpha').press('Enter');
+  await page.getByRole('option', { name: 'Alpha' }).waitFor();
+  assert.equal(await search.count(), 0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await picker('Beta').waitFor();
+  await button(composer(page), ui.withMeta(chat.thinking, chat.high)).waitFor();
+  await message(page).fill('sample');
+  const [sent] = await Promise.all([page.waitForRequest('**/api/send'), message(page).press('Enter')]);
+  assert.equal(sent.postDataJSON().thinking, 'auto');
+  provider.models.push({ ...provider.models[0], id: 'Zeta', name: 'Zeta' });
+  await page.reload();
+  await picker('Alpha').press('Enter');
+  await search.fill('missing');
+  await page.getByText(i18n.providers.noMatches).waitFor();
+  await search.fill('Zet');
+  await page.getByRole('option', { name: 'Alpha' }).waitFor({ state: 'hidden' });
+  await search.press('Enter');
+  await picker('Zeta').waitFor();
+  await button(composer(page), ui.withMeta(chat.thinking, chat.high)).click();
+  await page.getByRole('menuitem', { name: chat.low, exact: true }).click();
+  await message(page).fill('sample');
+  const [explicit] = await Promise.all([page.waitForRequest('**/api/send'), message(page).press('Enter')]);
+  assert.equal(explicit.postDataJSON().thinking, 'low');
+});
+
+test('provider errors follow changes in sibling rows and header replacement requirements', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(30000);
+  const { providers: p, models: m } = i18n;
+  const provider = { id: 'sample', name: 'Sample', connected: true, supports: ['apikey'], custom: true,
+    baseUrl: 'https://example.org', protocol: 'openai-completions', headerNames: ['X-Existing'], models: [] };
+  await page.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname.slice(5);
+    return route.fulfill({ json: ['models', 'provider-catalog'].includes(key) ? { ...catalog, providers: [provider] } : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page, i18n.settings.models);
+  const modal = dialog(page);
+  const action = label => button(modal, label).click();
+  await modal.getByText(provider.name, { exact: true }).click();
+  await action(p.addRow);
+  await action(i18n.prompts.save);
+  const replace = modal.getByText(p.replaceHeaders, { exact: true });
+  assert.equal(await replace.count(), 2);
+  await action(p.removeHeader);
+  assert.equal(await replace.count(), 1);
+  await action(p.addModel);
+  await action(p.addModel);
+  const ids = modal.getByLabel(m.id, { exact: true });
+  await ids.first().fill('same');
+  await ids.last().fill('same');
+  await action(i18n.prompts.save);
+  const duplicate = modal.getByText(m.duplicateId);
+  await duplicate.waitFor();
+  await ids.first().fill('other');
+  await duplicate.waitFor({ state: 'hidden' });
+  await ids.first().fill('same');
+  await duplicate.waitFor();
+  await button(modal, m.removeModel).first().click();
+  await duplicate.waitFor({ state: 'hidden' });
+  await modal.getByRole('switch', { name: p.replaceHeaders }).click();
+  for (const key of ['X-Test', 'x-test']) {
+    await action(p.addRow);
+    await modal.getByLabel(p.headerName, { exact: true }).last().fill(key);
+    await modal.getByLabel(p.headerValue, { exact: true }).last().fill('value');
+  }
+  await modal.getByText(p.duplicateHeader).waitFor();
+  await modal.getByLabel(p.headerName, { exact: true }).first().fill('X-Other');
+  await modal.getByText(p.duplicateHeader).waitFor({ state: 'hidden' });
+  const [saved] = await Promise.all([page.waitForRequest('**/api/provider-catalog'), action(i18n.prompts.save)]);
+  assert.deepEqual(saved.postDataJSON().headers.map(entry => entry.key), ['X-Other', 'x-test']);
+  assert.deepEqual(saved.postDataJSON().models.map(model => model.id), ['same']);
+});

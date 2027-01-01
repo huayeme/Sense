@@ -124,7 +124,7 @@ export interface Actions extends ConversationActions {
   loadCatalog(force: boolean): Promise<boolean>;
   enabledModels(provider: Provider): Model[];
   changeProvider(change: ProviderChange): Promise<void>;
-  resolveThinking(item: Conversation): Thinking;
+  resolveThinking(item: Conversation): Exclude<Thinking, 'auto'> | undefined;
   resolveModel(selection?: ModelRef | null): ModelRef | undefined;
   logout(provider: string): Promise<void>;
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;

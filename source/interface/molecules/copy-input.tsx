@@ -1,18 +1,16 @@
 import { useRef } from 'react';
 import type { FieldProps } from '../atoms/form-field.tsx';
 import { Input, type InputProps } from '../atoms/input.tsx';
-import { useClipboardCopy, type CopyButtonProps } from './copy-button.tsx';
+import { useClipboardCopy, type CopyLabels } from './use-clipboard-copy.ts';
 
-export type CopyInputProps = FieldProps & Pick<CopyButtonProps, 'copyLabel' | 'copiedLabel' | 'failedLabel'> & {
+export type CopyInputProps = FieldProps & CopyLabels & {
   value: string;
   size?: InputProps['size'];
 };
 
 export function CopyInput({ value, copyLabel, copiedLabel, failedLabel, ...props }: CopyInputProps) {
   const input = useRef<HTMLInputElement>(null);
-  const { state, copy } = useClipboardCopy(value, () => input.current?.select());
-  const icon = state === 'copied' ? 'check' : state === 'failed' ? 'alertCircle' : 'copy';
-  const label = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : copyLabel;
+  const { icon, label, copy, loading } = useClipboardCopy(value, { copyLabel, copiedLabel, failedLabel }, () => input.current?.select());
 
   return (
     <Input
@@ -22,7 +20,8 @@ export function CopyInput({ value, copyLabel, copiedLabel, failedLabel, ...props
       readOnly
       endIcon={icon}
       endLabel={label}
-      onEndClick={() => { if (state !== 'copying') void copy(); }}
+      endBusy={loading}
+      onEndClick={copy}
     />
   );
 }

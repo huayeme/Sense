@@ -1,6 +1,6 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
 import type { Ref } from 'react';
-import { OptionCheck, OptionList, OptionRow } from './option.tsx';
+import { OptionCheck, OptionLabel, OptionList, OptionRow } from './option.tsx';
 import { Surface, useAnchoredPopup } from './surface.tsx';
 import { selectParts } from './styles/select.ts';
 import { FieldBox, FieldIcon } from './field-control.tsx';
@@ -9,6 +9,15 @@ export interface SelectOption<Value extends string = string> {
   value: Value;
   label: string;
   disabled?: boolean;
+}
+
+export function SelectItem({ option, compact }: { option: SelectOption; compact?: boolean }) {
+  return (
+    <BaseSelect.Item render={<OptionRow compact={compact} />} value={option.value} label={option.label} disabled={option.disabled}>
+      <BaseSelect.ItemText render={<OptionLabel />}>{option.label}</BaseSelect.ItemText>
+      <BaseSelect.ItemIndicator render={<OptionCheck />} />
+    </BaseSelect.Item>
+  );
 }
 
 export type SelectProps<Value extends string = string> = {
@@ -59,18 +68,7 @@ export function Select<Value extends string>({
         <BaseSelect.Positioner {...positioner} align="center" alignItemWithTrigger={false}>
           <BaseSelect.Popup render={<Surface variant="list" />}>
             <BaseSelect.List render={<OptionList />}>
-              {options.map(option => (
-                <BaseSelect.Item
-                  render={<OptionRow />}
-                  key={option.value}
-                  value={option.value}
-                  label={option.label}
-                  disabled={option.disabled}
-                >
-                  <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
-                  <BaseSelect.ItemIndicator render={<OptionCheck />} />
-                </BaseSelect.Item>
-              ))}
+              {options.map(option => <SelectItem key={option.value} option={option} />)}
             </BaseSelect.List>
           </BaseSelect.Popup>
         </BaseSelect.Positioner>

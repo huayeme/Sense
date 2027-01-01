@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setupModel } from '../../tests/model.js';
 
 test(fixture.chat, { timeout: 30000 }, async t => {
-  const {root, cwd, requests} = await setupModel(t);
+  const {root, cwd, requests} = await setupModel(t, undefined, { thinkingLevelMap: { minimal: null, medium: null } });
   const {createChat, listChats, openChat, ChatError} = await import('./index.ts');
   await t.test(fixture.credentials, async () => {
     const {getBuiltinCatalog, getCatalog, setProviderKey} = await import('./index.ts');
@@ -112,5 +112,19 @@ test(fixture.chat, { timeout: 30000 }, async t => {
       await chat.close();
       await chat.close();
     }
+  });
+
+  await t.test('catalog and automatic sends use the same supported level without pinning it', async () => {
+    const { getCatalog } = await import('./index.ts');
+    const { providers } = await getCatalog(cwd);
+    const model = providers.find(p => p.id === 'fixture').models.find(m => m.id === 'alt/model');
+    assert.deepEqual(model.levels, ['off', 'low', 'high']);
+    assert.equal(model.defaultThinking, 'high');
+    const chat = await createChat(cwd);
+    try {
+      await chat.send(fixture.first, undefined, { provider: 'fixture', id: model.id });
+      assert.equal(requests.at(-1).reasoning_effort, model.defaultThinking);
+      assert.equal(chat.thinking, 'auto');
+    } finally { await chat.close(); }
   });
 });

@@ -5,7 +5,7 @@ import { project, trackServer } from './project.js';
 import { agentRuntime } from '../source/adapter/runtime.ts';
 import { join } from 'node:path';
 
-export async function setupModel(t, root, { usage, cost } = {}) {
+export async function setupModel(t, root, { usage, cost, thinkingLevelMap } = {}) {
   root ??= (await project(t)).root;
   const dir = join(root, 'agent'), cwd = join(root, 'work');
   await mkdir(cwd);
@@ -46,7 +46,7 @@ export async function setupModel(t, root, { usage, cost } = {}) {
   trackServer(t, server);
   const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
   await writeFile(join(dir,'models.json'), JSON.stringify({
-    providers:{fixture:{baseUrl,api:'openai-completions',apiKey:'test',models:[{id:'local'},{id:'alt/model',cost,reasoning:true,input:['text','image']}]}},
+    providers:{fixture:{baseUrl,api:'openai-completions',apiKey:'test',models:[{id:'local'},{id:'alt/model',cost,reasoning:true,thinkingLevelMap,input:['text','image']}]}},
     senseEnabledModels: [['fixture', 'local'], ['fixture', 'alt/model']],
   }));
   await writeFile(join(dir,'settings.json'), JSON.stringify({defaultProvider:'fixture',defaultModel:'local',retry:{enabled:false}}));

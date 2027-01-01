@@ -17,18 +17,19 @@ export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'
   endIcon?: IconName;
   ref?: Ref<HTMLInputElement>;
 } & (
-  | { onEndClick: MouseEventHandler<HTMLButtonElement>; endLabel: string }
-  | { onEndClick?: never; endLabel?: never }
+  | { onEndClick: MouseEventHandler<HTMLButtonElement>; endLabel: string; endBusy?: boolean }
+  | { onEndClick?: never; endLabel?: never; endBusy?: never }
 );
 
 export function Input(props: InputProps) {
   const {
-    id, size, suffix, startIcon = props.icon, endIcon, endLabel, onEndClick, type = 'text', value, defaultValue,
+    id, size, suffix, startIcon = props.icon, endIcon, endLabel, endBusy, onEndClick, type = 'text', value, defaultValue,
     onValueChange, placeholder, autoComplete, inputMode, required, disabled, readOnly, maxLength,
     onFocus, onBlur, onKeyDown, ref,
   } = props;
   const endSlot = endIcon && (onEndClick
-    ? <FieldAction icon={endIcon} aria-label={endLabel} disabled={disabled} onClick={onEndClick} />
+    ? <FieldAction icon={endIcon} aria-label={endLabel} aria-busy={endBusy || undefined} aria-disabled={endBusy || undefined}
+        disabled={disabled} onClick={endBusy ? undefined : onEndClick} />
     : <FieldIcon icon={endIcon} />);
 
   return (

@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState } from 'react';
 import {
-  Button, CopyButton, Grid, InlineEditor, Input, ModelList, NavigationBar, Row, SettingsPanel, Stack, ThemeProvider,
+  Button, Combobox, CopyButton, CopyInput, Grid, InlineEditor, Input, ModelList, NavigationBar, Row, Select, SettingsPanel, Stack, ThemeProvider,
 } from '../source/interface/ui.ts';
 import { Markdown } from '../source/interface/screens/markdown.tsx';
 import { i18n } from '../source/interface/i18n/index.ts';
@@ -33,11 +33,21 @@ function Layout({ back }) {
 export function render(view, { text, back, platform = 'mobile', current, child, enabled = ['A', 'B', 'C'] } = {}) {
   const models = ['A', 'B', 'C'].map(id => ({ id, name: id, enabled: enabled.includes(id),
     contextWindow: 8192, maxTokens: 1024, image: false, thinking: false }));
+  const options = [{ value: 'a', label: 'Short' }, { value: 'b', label: text }];
   flushSync(() => root.render(<ThemeProvider platform={platform} theme="light">
     {view === 'markdown' && <Markdown text={text} partial={false} />}
     {view === 'editor' && <Editor />}
     {view === 'copy' && <CopyButton text={text} copyLabel="Copy" copiedLabel="Copied" failedLabel="Failed"
       onError={() => { window.errors++; }} />}
+    {view === 'copy-input' && <CopyInput aria-label="Path" value={text} copyLabel="Copy" copiedLabel="Copied" failedLabel="Failed" />}
+    {view === 'fields' && <Stack>
+      <Input aria-label="Price" suffix="USD" />
+      <Input aria-label="Fixed" suffix="USD" readOnly />
+      <Select label="Select" options={options} />
+      <Combobox label="Search" options={options} emptyText="None" />
+    </Stack>}
+    {view === 'cards' && <ModelList models={models.map(model => ({ ...model, name: text, editable: true }))}
+      onEdit={() => {}} onDelete={() => {}} onEnabledChange={() => {}} />}
     {view === 'layout' && <Layout back={back} />}
     {view === 'settings' && <SettingsPanel title="Settings" back={{ label: 'Back' }} close={{ label: 'Close' }}
       navigation={{ groups: [[{ id: 'user', label: 'User', icon: 'user' }]], current, onSelect() {} }}

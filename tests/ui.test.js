@@ -55,6 +55,54 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     await copy('C');
     await page.evaluate(() => { fixture.render(null); writes[3].reject(); });
     assert.equal(await page.evaluate(() => window.errors), 0);
+    await page.evaluate(() => fixture.render('copy-input', { text: 'Path' }));
+    const action = page.getByRole('button');
+    await action.evaluate(button => { button.click(); button.click(); });
+    assert.equal(await page.evaluate(() => writes.length), 5);
+    await page.evaluate(() => writes[4].reject());
+    await page.getByRole('button', { name: 'Failed' }).click();
+    await page.evaluate(() => writes[5].resolve());
+    await page.getByRole('button', { name: 'Copied' }).waitFor();
+  });
+
+  await t.test('suffix fields reflect input state and both option lists reveal only truncated labels', async () => {
+    const text = 'Long label '.repeat(20).trim();
+    await page.mouse.move(0, 0);
+    await page.evaluate(text => fixture.render('fields', { text }), text);
+    const price = page.getByLabel('Price');
+    const fill = input => input.evaluate(node => getComputedStyle(node.parentElement).backgroundColor);
+    assert.notEqual(await fill(price), await fill(page.getByLabel('Fixed')));
+    const border = await price.evaluate(node => getComputedStyle(node.parentElement).borderColor);
+    await price.hover();
+    await page.waitForFunction(before => getComputedStyle(document.querySelector('[data-suffix]')).borderColor !== before, border);
+    for (const name of ['Select', 'Search']) {
+      await page.getByRole('combobox', { name }).click();
+      for (const label of ['Short', text]) {
+        const item = page.getByRole('option', { name: label }).getByText(label);
+        await item.hover();
+        assert.equal(await item.getAttribute('title'), label === text ? text : null);
+      }
+      await page.keyboard.press('Escape');
+      await page.getByRole('listbox').waitFor({ state: 'hidden' });
+    }
+  });
+
+  await t.test('long model names leave room for all card actions', async () => {
+    for (const width of [320, 390, 600, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(width => fixture.render('cards', { text: 'LongName'.repeat(12),
+        platform: width <= 860 ? 'mobile' : 'desktop' }), width);
+      const card = page.getByRole('article').first();
+      assert.equal(await card.getByRole('button').count(), 2);
+      assert.ok(await card.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const heading = node.querySelector('h3').getBoundingClientRect();
+        const toggle = node.querySelector('[role=switch]').getBoundingClientRect();
+        return node.scrollWidth <= node.clientWidth && toggle.right <= box.right &&
+          heading.right <= node.querySelector('button').getBoundingClientRect().left;
+      }), `width ${width}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
   });
 
   await t.test('adaptive grids fill remaining width without displacing adjacent controls', async () => {
