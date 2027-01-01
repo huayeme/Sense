@@ -140,7 +140,39 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     return ['history', state.workspace.dir, item.id];
   }
 
+  // A history entry with the same text is not proof that this particular send arrived.
+  // Only reconcile saved drafts; never touch a draft the user has already taken back.
+  const checking = new Set<string>();
+  function checkDrafts(item: Conversation) {
+    for (const draft of item.savedDrafts ?? []) {
+      const key = draft.receiptKey;
+      if (!key || checking.has(key)) continue;
+      checking.add(key);
+      void chats.readReceipt(key).then(result => {
+        if (result.status === 'unknown' || !result.id || (item.id ? item.id !== result.id : item.sending)) return;
+        const drafts = item.savedDrafts;
+        const index = drafts?.indexOf(draft) ?? -1;
+        if (!drafts || index < 0) return;
+        if (result.status === 'failed') delete draft.receiptKey;
+        else if (['running', 'done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
+        else return;
+        const recoveredId = !item.id;
+        if (recoveredId) {
+          item.id = result.id;
+          delete item.initialPrompt;
+          if (state.active === item) remember();
+        }
+        if (state.active === item) view.syncSavedDraft(item);
+        view.syncSession(item);
+        if (recoveredId || (result.status === 'running' && item.generation !== 'running')) void refresh(item);
+      }, () => { /* Keep the draft until the next successful connection. */ })
+        .finally(() => checking.delete(key));
+    }
+  }
+  addEventListener('online', () => sessions.forEach(checkDrafts));
+
   function loadHistory(item: Conversation) {
+    checkDrafts(item);
     if (!item.id || item.sending || item.loading || item.paging) return;
     if (item.after && item.generation !== 'running') return;
     if (item.turns && item.generation !== 'running' && item.generation !== 'error' &&
@@ -197,7 +229,6 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const anchor = item.turns ? undefined : view.savedAnchor(item);
     let changed = false;
     item.loading = true;
-    if (item === state.active && item.turns) view.syncModel();
     try {
       const page = await chats.historyOf(scope(item), anchor ? 'around' : null, anchor, true);
       if (anchor && !page.paging.after) cache.put(scope(item), page);
@@ -207,6 +238,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       else item.usage = page.usage;
       item.compaction = page.compaction;
       item.generation = page.busy ? 'running' : completed ?? 'done';
+      if (previous === 'error' || (previous === 'running' && !page.busy)) checkDrafts(item);
       if (page.busy && (state.active === item || previous === 'running')) {
         item.poll = setTimeout(() => refresh(item), 1500);
       }
@@ -354,8 +386,10 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       } else {
         item.generation = 'error';
         item.turns.pop();
-        view.recoverDraft(item, { text, quote, files, uncertain: outcome === 'unknown' });
-        if (!item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
+        view.recoverDraft(item, { text, quote, files, receiptKey: outcome === 'unknown' ? key : undefined });
+        if (outcome === 'unknown' && !item.id) setTimeout(() => checkDrafts(item), 1500);
+        // Unknown sends already have a recovery banner. A failed history refresh reports its own error.
+        if (outcome === 'failed' && !item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
         if (error instanceof Error && (error.message === 'NO_MODEL' || error.message === 'MODEL_UNAVAILABLE')) view.reloadModels();
         // Return to the welcome composer only when it can hold all the work.
         if (!item.id && !blank && !item.savedDrafts?.length && item === state.active) {

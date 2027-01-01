@@ -58,9 +58,13 @@ export async function upload(files: DraftFile[], id: string | undefined, signal:
   return tokens;
 }
 
+export function readReceipt(key: string) {
+  return requestJson(`send?key=${key}`, undefined, AbortSignal.timeout(15000));
+}
+
 export async function receipt(key: string, onId: (id: string) => void) {
   for (;;) {
-    const result = await requestJson(`send?key=${key}`, undefined, AbortSignal.timeout(15000));
+    const result = await readReceipt(key);
     if (result.status === 'unknown' || !result.id) return 'unknown';
     onId(result.id);
     if (result.status !== 'running') return result.status;

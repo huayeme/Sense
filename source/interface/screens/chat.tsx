@@ -52,11 +52,11 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   const input = createRef<HTMLTextAreaElement>();
   const previews = new Map<string, string>();
   let model: {
-    groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; hint?: string; onChange(choice: M): void;
+    groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; loading?: boolean; hint?: string; onChange(choice: M): void;
   };
   let thinking: { current?: T; items: T[]; onChange(choice: T): void };
   let state: {
-    draft: string; placeholder: string; archived: boolean; loading: boolean; waiting: boolean;
+    draft: string; placeholder: string; archived: boolean;
     blocked: boolean; running: boolean; compacting: boolean;
   };
   let disposed = false;
@@ -105,7 +105,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
           attachments={{ items: items(), onFiles: add, dropTarget,
             onRemove(id) { attachments.entries.delete(id); flushSync(render); },
           }}
-          model={{ groups, value: model.choice?.value ?? null, loading: state.loading || state.waiting, failed: model.retry,
+          model={{ groups, value: model.choice?.value ?? null, loading: !!model.loading, failed: model.retry,
             onConfigure: options.onConfigureModel,
             onSelect(value) {
               const next = groups.flatMap(group => group.items).find(item => item.value === value);

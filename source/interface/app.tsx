@@ -50,7 +50,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
 
   let historyView: ReturnType<typeof openHistory> | null;
   function sessionStatus(item: Conversation) {
-    if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.uncertain) ? i18n.chat.sendUnknown : i18n.chat.unsent;
+    if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.receiptKey) ? i18n.chat.sendUnknown : i18n.chat.unsent;
     if (item.compaction) return i18n.chat.compacting;
     if (item.generation === 'running') return i18n.chat.generating;
     if (item.generation === 'stopped') return i18n.chat.stopped;
@@ -323,7 +323,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const drafts = item.savedDrafts;
     const draft = drafts?.[0];
     if (!draft) return frame.update({ draft: undefined });
-    const label = draft.uncertain ? i18n.chat.sendUnknown : i18n.chat.unsent;
+    const label = draft.receiptKey ? i18n.chat.sendUnknown : i18n.chat.unsent;
     const preview = [draft.text, ...draft.files.map(file => file.name)].filter(Boolean).join(' · ') || draft.quote;
     frame.update({ draft: { preview: i18n.chat.draftPreview(label, preview ?? ''), swap() {
       const current = currentDraft(item);
@@ -377,9 +377,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         },
       });
       const missingHistory = item.mode === 'chat' && !item.turns;
-      const waiting = missingHistory ? !!item.loading : !!availability.loading;
       composer.update({ draft: item.messageDraft ?? '', placeholder: draft ? placeholder : availability.hint || placeholder,
-        archived: !!item.archived, loading: !!item.loading, waiting, blocked: missingHistory || waiting,
+        archived: !!item.archived, blocked: missingHistory || !!availability.loading,
         running: item.generation === 'running' || !!item.compaction, compacting: !!item.compaction,
       });
     };
@@ -439,7 +438,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     },
     renderSessions: renderSidebar, renderAppFrame, syncModel: () => syncModel(),
     reloadModels: settings.loadCatalog,
-    syncSession: renderSidebar,
+    syncSession: renderSidebar, syncSavedDraft,
     sidebarOpen: () => sidebar.open,
     canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
     editing: () => Boolean(closePromptEditor),
@@ -466,7 +465,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       }
     },
     recoverDraft(item, draft) {
-      if (draft.uncertain || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);
+      if (draft.receiptKey || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);
       else setDraft(item, draft);
     },
     focusComposer() {

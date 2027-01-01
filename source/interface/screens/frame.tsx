@@ -40,7 +40,7 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
         </Region>
         <Region kind="dock" hidden={waiting || empty || state.archived}>
           {draft && <Stack measure="content"><Row aria-live="polite" justify="between">
-            <Text variant="secondary" truncate>{draft.preview}</Text>
+            <Stack grow><Text variant="secondary" truncate>{draft.preview}</Text></Stack>
             <Button variant="ghost" onClick={draft.swap}>{chat.switchDraft}</Button>
           </Row></Stack>}
           <div ref={foot} />

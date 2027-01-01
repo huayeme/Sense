@@ -751,6 +751,69 @@ test('stale list, independent composer drafts and interrupted sends (light)', { 
   assert.deepEqual(errors, []);
 });
 
+test('lost receipt: reconcile only the matching saved draft, without flashing the model picker during polling', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+  page.setDefaultTimeout(8000);
+  const model = { provider: 'sample', id: 'chat' };
+  const models = { readOnly: false, defaultModel: model, providers: [{ id: model.provider, name: 'Sample',
+    connected: true, supports: ['apikey'], models: [{ id: model.id, name: 'Chat', enabled: true, levels: [] }] }] };
+  const text = 'repeat '.repeat(12).trim();
+  const keys = [], reads = [], poll = Promise.withResolvers(), finish = Promise.withResolvers();
+  let busy = false, historyReads = 0;
+  await page.route('**/api/**', async route => {
+    const req = route.request(), url = new URL(req.url()), path = url.pathname.slice(5);
+    if (path === 'send' && req.method() === 'POST') {
+      keys.push(req.postDataJSON().key);
+      return route.fulfill({ body: '{"type":"chat","id":"one"}\n' }); // No final event.
+    }
+    if (path === 'send') {
+      const key = url.searchParams.get('key');
+      reads.push(key);
+      if (key === keys[0]) return route.fulfill({ json: { status: 'unknown' } });
+      if (reads.filter(k => k === key).length === 1) { busy = true; return route.abort('timedout'); }
+      return route.fulfill({ json: { id: 'one', status: 'running' } });
+    }
+    if (path === 'chat') {
+      historyReads++;
+      if (busy && historyReads > 2) { poll.resolve(); await finish.promise; busy = false; }
+      return route.fulfill({ json: { model, busy, paging: { ids: ['q'] }, messages: [
+        { role: 'user', text }, { role: 'assistant', text: busy ? 'working' : 'finished' },
+      ] } });
+    }
+    return route.fulfill({ json: path === 'models' ? models : data[path] ?? {} });
+  });
+  await page.goto(base);
+  const draft = message(page), send = button(composer(page), i18n.chat.send), swap = button(page, i18n.chat.switchDraft);
+  await draft.fill(text);
+  await send.click();
+  await page.getByText('finished', { exact: true }).waitFor();
+  await swap.waitFor();
+  assert.equal(await swap.evaluate(el => {
+    const range = document.createRange(); range.selectNodeContents(el.querySelector('span span'));
+    return range.getClientRects().length;
+  }), 1);
+  await draft.fill(text);
+  await send.click();
+  await page.getByText('working', { exact: true }).waitFor();
+  await draft.fill('next draft');
+  await Promise.race([poll.promise, page.waitForTimeout(4000)]);
+  assert.equal(historyReads, 3);
+  assert.equal(await composer(page).getByRole('combobox').getAttribute('aria-busy'), null);
+  finish.resolve();
+  await page.getByText('finished', { exact: true }).waitFor();
+  assert.equal(await draft.inputValue(), 'next draft');
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0], keys[1]);
+  assert.equal(reads.filter(key => key === keys[1]).length, 2);
+  await swap.click();
+  assert.equal(await draft.inputValue(), text);
+  await swap.click();
+  assert.equal(await draft.inputValue(), 'next draft');
+});
+
 test('native chat controls retain Pi usage, templates and workspace resources', { skip: !process.env.CHROMIUM_PATH }, async t => {
   const { browser, base } = await lightSite(t);
   const chat = {

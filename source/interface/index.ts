@@ -66,7 +66,7 @@ export interface Turn {
 }
 export type DraftFile = NonNullable<Turn['attachments']>[number];
 export interface MessageDraft {
-  text: string; quote?: string; files: DraftFile[]; uncertain?: boolean;
+  text: string; quote?: string; files: DraftFile[]; receiptKey?: string;
 }
 export interface SessionUsage {
   contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null };
@@ -149,6 +149,7 @@ export interface View {
   syncModel(): void;
   reloadModels(force?: boolean): Promise<void>;
   syncSession(item: Conversation): void;
+  syncSavedDraft(item: Conversation): void;
   sidebarOpen(): boolean;
   canRestore(): boolean;
   editing(): boolean;
