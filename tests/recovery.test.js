@@ -765,10 +765,11 @@ test('lost receipt: reconcile only the matching saved draft, without flashing th
     connected: true, supports: ['apikey'], models: [{ id: model.id, name: 'Chat', enabled: true, levels: [] }] }] };
   const text = 'repeat '.repeat(12).trim();
   const keys = [], reads = [], poll = Promise.withResolvers(), finish = Promise.withResolvers();
-  let busy = false, historyReads = 0;
+  let busy = false, historyReads = 0, sentAt = 0;
   await page.route('**/api/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname.slice(5);
     if (path === 'send' && req.method() === 'POST') {
+      sentAt = historyReads;
       keys.push(req.postDataJSON().key);
       return route.fulfill({ body: '{"type":"chat","id":"one"}\n' }); // No final event.
     }
@@ -777,11 +778,11 @@ test('lost receipt: reconcile only the matching saved draft, without flashing th
       reads.push(key);
       if (key === keys[0]) return route.fulfill({ json: { status: 'unknown' } });
       if (reads.filter(k => k === key).length === 1) { busy = true; return route.abort('timedout'); }
-      return route.fulfill({ json: { id: 'one', status: 'running' } });
+      return route.fulfill({ json: { id: 'one', status: busy ? 'running' : key === keys[1] ? 'done' : 'failed' } });
     }
     if (path === 'chat') {
       historyReads++;
-      if (busy && historyReads > 2) { poll.resolve(); await finish.promise; busy = false; }
+      if (busy && historyReads > sentAt + 1) { poll.resolve(); await finish.promise; busy = false; }
       return route.fulfill({ json: { model, busy, paging: { ids: ['q'] }, messages: [
         { role: 'user', text }, { role: 'assistant', text: busy ? 'working' : 'finished' },
       ] } });
@@ -810,9 +811,19 @@ test('lost receipt: reconcile only the matching saved draft, without flashing th
   assert.equal(await draft.inputValue(), 'next draft');
   assert.equal(keys.length, 2);
   assert.notEqual(keys[0], keys[1]);
-  assert.equal(reads.filter(key => key === keys[1]).length, 2);
   await swap.click();
   assert.equal(await draft.inputValue(), text);
+  await swap.click();
+  assert.equal(await draft.inputValue(), 'next draft');
+  assert.equal(reads.filter(key => key === keys[1]).length, 3);
+
+  // Running is not a terminal receipt: a later provider failure must not lose the draft.
+  await send.click();
+  await page.getByText('working', { exact: true }).waitFor();
+  await draft.fill('do not overwrite');
+  const preview = page.getByText(i18n.chat.draftPreview(i18n.chat.unsent, 'next draft'), { exact: true });
+  await preview.waitFor();
+  assert.equal(await draft.inputValue(), 'do not overwrite');
   await swap.click();
   assert.equal(await draft.inputValue(), 'next draft');
 });

@@ -50,7 +50,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
 
   let historyView: ReturnType<typeof openHistory> | null;
   function sessionStatus(item: Conversation) {
-    if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.receiptKey) ? i18n.chat.sendUnknown : i18n.chat.unsent;
+    if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.receipt) ? i18n.chat.sendUnknown : i18n.chat.unsent;
     if (item.compaction) return i18n.chat.compacting;
     if (item.generation === 'running') return i18n.chat.generating;
     if (item.generation === 'stopped') return i18n.chat.stopped;
@@ -321,13 +321,15 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
 
   function syncSavedDraft(item: Conversation) {
     const drafts = item.savedDrafts;
-    const draft = drafts?.[0];
-    if (!draft) return frame.update({ draft: undefined });
-    const label = draft.receiptKey ? i18n.chat.sendUnknown : i18n.chat.unsent;
+    const draft = drafts?.find(d => d.receipt?.status !== 'running' || item.generation === 'error');
+    if (!drafts || !draft) return frame.update({ draft: undefined });
+    const label = draft.receipt ? i18n.chat.sendUnknown : i18n.chat.unsent;
     const preview = [draft.text, ...draft.files.map(file => file.name)].filter(Boolean).join(' · ') || draft.quote;
     frame.update({ draft: { preview: i18n.chat.draftPreview(label, preview ?? ''), swap() {
+      const index = drafts.indexOf(draft);
+      if (index < 0) return;
       const current = currentDraft(item);
-      drafts.shift();
+      drafts.splice(index, 1);
       if (current) drafts.push(current);
       setDraft(item, draft);
       syncSavedDraft(item);
@@ -465,7 +467,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       }
     },
     recoverDraft(item, draft) {
-      if (draft.receiptKey || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);
+      if (draft.receipt || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);
       else setDraft(item, draft);
     },
     focusComposer() {

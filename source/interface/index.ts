@@ -66,7 +66,8 @@ export interface Turn {
 }
 export type DraftFile = NonNullable<Turn['attachments']>[number];
 export interface MessageDraft {
-  text: string; quote?: string; files: DraftFile[]; receiptKey?: string;
+  text: string; quote?: string; files: DraftFile[];
+  receipt?: { key: string; status: 'unknown' | 'running' };
 }
 export interface SessionUsage {
   contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null };

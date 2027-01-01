@@ -145,16 +145,26 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   const checking = new Set<string>();
   function checkDrafts(item: Conversation) {
     for (const draft of item.savedDrafts ?? []) {
-      const key = draft.receiptKey;
-      if (!key || checking.has(key)) continue;
+      const { receipt } = draft;
+      if (!receipt || checking.has(receipt.key)) continue;
+      const { key } = receipt;
       checking.add(key);
-      void chats.readReceipt(key).then(result => {
-        if (result.status === 'unknown' || !result.id || (item.id ? item.id !== result.id : item.sending)) return;
+      void chats.readReceipt(key).catch(() => ({ status: 'unknown' as const })).then(result => {
         const drafts = item.savedDrafts;
         const index = drafts?.indexOf(draft) ?? -1;
         if (!drafts || index < 0) return;
-        if (result.status === 'failed') delete draft.receiptKey;
-        else if (['running', 'done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
+        if (result.status === 'unknown' || !result.id || (item.id ? item.id !== result.id : item.sending)) {
+          if (receipt.status === 'running' && item.generation !== 'running') {
+            receipt.status = 'unknown';
+            if (state.active === item) view.syncSavedDraft(item);
+          }
+          return;
+        }
+        // The server registers a running receipt before model validation. Keep a fallback
+        // until history stops being busy and the final receipt confirms success.
+        if (result.status === 'running') receipt.status = 'running';
+        else if (result.status === 'failed') delete draft.receipt;
+        else if (['done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
         else return;
         const recoveredId = !item.id;
         if (recoveredId) {
@@ -164,9 +174,11 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         }
         if (state.active === item) view.syncSavedDraft(item);
         view.syncSession(item);
-        if (recoveredId || (result.status === 'running' && item.generation !== 'running')) void refresh(item);
-      }, () => { /* Keep the draft until the next successful connection. */ })
-        .finally(() => checking.delete(key));
+        if (recoveredId) void refresh(item);
+        else if (result.status === 'running' && item.generation !== 'running' && !item.poll) {
+          item.poll = setTimeout(() => refresh(item), 1500);
+        }
+      }).finally(() => checking.delete(key));
     }
   }
   addEventListener('online', () => sessions.forEach(checkDrafts));
@@ -238,7 +250,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       else item.usage = page.usage;
       item.compaction = page.compaction;
       item.generation = page.busy ? 'running' : completed ?? 'done';
-      if (previous === 'error' || (previous === 'running' && !page.busy)) checkDrafts(item);
+      const finishing = !page.busy && (previous === 'running' || item.savedDrafts?.some(d => d.receipt?.status === 'running'));
+      if (previous === 'error' || finishing) checkDrafts(item);
       if (page.busy && (state.active === item || previous === 'running')) {
         item.poll = setTimeout(() => refresh(item), 1500);
       }
@@ -386,7 +399,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       } else {
         item.generation = 'error';
         item.turns.pop();
-        view.recoverDraft(item, { text, quote, files, receiptKey: outcome === 'unknown' ? key : undefined });
+        view.recoverDraft(item, { text, quote, files, receipt: outcome === 'unknown' ? { key, status: outcome } : undefined });
         if (outcome === 'unknown' && !item.id) setTimeout(() => checkDrafts(item), 1500);
         // Unknown sends already have a recovery banner. A failed history refresh reports its own error.
         if (outcome === 'failed' && !item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
