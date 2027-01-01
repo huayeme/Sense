@@ -1,15 +1,2 @@
 .ui-icon { display: inline-grid; place-items: center; flex: none; line-height: 0; }
-.ui-icon svg { display: block; }
-svg.ui-glyph:not(.ui-provider-icon > svg) {
-  width: var(--icon-size);
-  height: var(--icon-size);
-  flex: none;
-}
-
-.ui-provider-icon, .ui-provider-icon :is(img, svg) { width: var(--provider-icon-size); height: var(--provider-icon-size); object-fit: contain; }
 .ui-row-label > .ui-provider-icon { margin-right: var(--gap-inline); vertical-align: middle; }
-:is(.ui-row-label, .ui-modal-head) .ui-provider-icon,
-:is(.ui-row-label, .ui-modal-head) .ui-provider-icon :is(img, svg) { width: var(--provider-icon-lg); height: var(--provider-icon-lg); }
-html[data-theme="dark"] .ui-provider-icon img:is(.baseten, .github-copilot, .moonshotai, .openai, .opencode, .openrouter, .typesafe, .vercel-ai-gateway, .xai, .xiaomi, .zai) { filter: invert(1); }
-
-.ui-glyph [data-solid] { fill: currentColor; stroke: none; }

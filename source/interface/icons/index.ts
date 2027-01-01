@@ -100,8 +100,14 @@ const geometry = Object.freeze({
 export type IconName = keyof typeof geometry;
 export const ICONS: Readonly<Record<string, string>> = geometry;
 
-// Non-JSX surfaces (e.g. Markdown toolbars) need the same SVG viewport as Icon.
-export function glyph(name: string) {
-  if (!Object.hasOwn(ICONS, name)) return '';
-  return `<svg class="ui-glyph" aria-hidden="true" viewBox="0 0 20 20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" fill="none">${ICONS[name]}</svg>`;
+const aliases = new Map([
+  ['cloudflare-ai-gateway', 'cloudflare-workers-ai'],
+  ['opencode-go', 'opencode'],
+  ['zai-coding', 'zai'],
+]);
+
+export function providerName(provider: string) {
+  const id = provider.trim().toLowerCase().replace(/-cn$/, '');
+  return id.startsWith('qwen-') ? 'qwen-token-plan'
+    : id.startsWith('xiaomi-') ? 'xiaomi' : aliases.get(id) ?? id;
 }

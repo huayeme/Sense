@@ -1,11 +1,11 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, createRef, useContext, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../index.ts';
 import type { MobileNavigationOptions, Modal, openConfirmDialog, pickImage } from '../components/index.ts';
 import type { createWorkspaceView } from '../features/workspace.ts';
 import { i18n } from '../i18n/index.ts';
-import { Button, Row, SearchField, NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
+import { Button, type ButtonProps, Row, SearchField, NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
 
 interface Advanced {
   budgets: { minimal: number; low: number; medium: number; high: number };
@@ -45,16 +45,21 @@ export function watchTheme(refresh: () => void) {
   return () => observer.disconnect();
 }
 
-export function mountSearchTrigger(host: HTMLElement, open: () => void) {
+// The top bar inherits the document's theme. Keep native targets for drawer focus and popovers.
+export function mountTopbarButton(host: HTMLElement, props: ButtonProps) {
   const root = createRoot(host);
-  const render = () => root.render(themed(
-    <Button icon="search" variant="ghost" title={i18n.search.global} aria-label={i18n.search.global}
-      aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={open} />,
-  ));
-  flushSync(render);
-  const stop = watchTheme(() => {
-    if (host.isConnected) render();
-    else { stop(); root.unmount(); }
+  const ref = createRef<HTMLButtonElement>();
+  function render(next: ButtonProps) {
+    flushSync(() => root.render(<Button variant="ghost" {...next} ref={ref} />));
+  }
+  render(props);
+  return { button: ref.current!, render };
+}
+
+export function mountSearchTrigger(host: HTMLElement, open: () => void) {
+  mountTopbarButton(host, {
+    icon: 'search', title: i18n.search.global, 'aria-label': i18n.search.global,
+    'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Control+K Meta+K', onClick: open,
   });
 }
 

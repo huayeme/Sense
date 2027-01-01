@@ -16,6 +16,7 @@ const publicFiles = new Set([
   '/sense.svg',
   '/frontend/main.js', '/frontend/access.js', '/frontend/session.js',
   '/interface/index.js', '/interface/access.js', '/interface/preferences.js',
+  '/interface/atoms/icon-shape.js', '/interface/atoms/icons.css',
   '/interface/components/index.js', '/interface/icons/index.js', '/interface/icons/desk.js',
   '/interface/i18n/index.js', '/interface/i18n/zh-CN.js',
 ]);
@@ -102,7 +103,7 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
   vendors.set('/interface/styles/katex.css', new URL('katex.min.css', katex));
 
   function isPublic(path: string) {
-    return path === '/interface/login' || publicFiles.has(path) || /^\/interface\/(?:styles|components|icons|fonts)\/[\w-]+\.(css|woff2)$/.test(path);
+    return path === '/interface/login' || publicFiles.has(path) || /^\/interface\/(?:styles|components|icons|fonts|atoms\/styles)\/[\w-]+\.(css|woff2)$/.test(path);
   }
 
   async function serve(path: string, res: ServerResponse, navigation = false) {

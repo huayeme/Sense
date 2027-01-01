@@ -6,14 +6,30 @@ const number = new Intl.NumberFormat(i18n.app.locale);
 const dollars = new Intl.NumberFormat(i18n.app.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
 const percent = new Intl.NumberFormat(i18n.app.locale, { maximumFractionDigits: 2 });
 
-export function createUsage() {
+function usageTrigger(mount?: typeof import('../mobile/settings.js').mountTopbarButton) {
+  const { title } = i18n.usage;
+  if (mount) {
+    const host = el('div', 'ui-topbar-trigger');
+    const { button, render } = mount(host, { icon: 'cpu', title, children: title });
+    return { host, button, update(label: string, name: string) {
+      render({ icon: 'cpu', title, children: label, 'aria-label': name });
+    } };
+  }
+  const button = createButton(title, { variant: 'ghost', icon: 'cpu' });
+  button.title = title;
+  return { host: button, button, update(label: string, name: string) {
+    button.setLabel(label);
+    button.ariaLabel = name;
+  } };
+}
+
+export function createUsage(mount?: typeof import('../mobile/settings.js').mountTopbarButton) {
   const labels = i18n.usage;
   const root = el('div');
-  const button = createButton(labels.title, { variant: 'ghost', icon: 'cpu' });
+  const trigger = usageTrigger(mount);
   const panel = el('div', 'sense-usage');
   panel.popover = 'auto';
-  button.popoverTargetElement = panel;
-  button.title = labels.title;
+  trigger.button.popoverTargetElement = panel;
   const facts = el('dl');
   panel.append(el('h3', 't-heading', labels.title), facts, el('p', 't-caption', labels.note));
 
@@ -24,11 +40,10 @@ export function createUsage() {
       root.replaceChildren();
       return;
     }
-    if (!root.firstChild) root.append(button, panel);
+    if (!root.firstChild) root.append(trigger.host, panel);
     const { contextUsage: context, tokens, cost } = usage;
     const ratio = context?.percent == null ? '' : `${percent.format(context.percent)}%`;
-    button.setLabel(ratio || labels.title);
-    button.ariaLabel = `${labels.title} ${ratio}`.trim();
+    trigger.update(ratio || labels.title, `${labels.title} ${ratio}`.trim());
     const used = context?.tokens == null ? labels.unknown : number.format(context.tokens);
     const rows = [
       [labels.context, context ? `${used} / ${number.format(context.contextWindow)}` : used],

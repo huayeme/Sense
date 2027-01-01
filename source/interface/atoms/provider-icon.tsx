@@ -1,5 +1,5 @@
 import { providerLogo } from '../icons/providers.ts';
-import { providerIconAttributes } from './styles/icon.ts';
+import { providerIconAttributes } from './icon-shape.ts';
 import { Icon, type IconSize } from './icon.tsx';
 
 export interface ProviderIconProps {

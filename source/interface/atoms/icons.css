@@ -1,0 +1,67 @@
+@import './styles/design-tokens.css';
+
+.sense-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  inline-size: var(--icon-extent);
+  block-size: var(--icon-extent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--sense-icon-stroke);
+  stroke-linecap: var(--sense-icon-linecap);
+  stroke-linejoin: var(--sense-icon-linejoin);
+}
+
+.sense-icon [data-solid] {
+  fill: currentColor;
+  stroke: none;
+}
+
+.sense-icon[data-size="xs"] { --icon-extent: var(--sense-icon-size-xs); }
+.sense-icon[data-size="sm"] { --icon-extent: var(--sense-icon-size-sm); }
+.sense-icon[data-size="md"] { --icon-extent: var(--sense-icon-size-md); }
+.sense-icon[data-size="lg"] { --icon-extent: var(--sense-icon-size-lg); }
+.sense-icon[data-size="xl"] { --icon-extent: var(--sense-icon-size-xl); }
+
+.sense-icon[data-tone="default"] { color: var(--sense-icon-default); }
+.sense-icon[data-tone="muted"] { color: var(--sense-icon-muted); }
+.sense-icon[data-tone="disabled"] { color: var(--sense-icon-disabled); }
+.sense-icon[data-tone="inherit"] { color: inherit; }
+
+.sense-provider-icon {
+  object-fit: contain;
+}
+
+[data-sense-theme="dark"] .sense-provider-icon[data-monochrome] {
+  filter: invert(var(--sense-opacity-full));
+}
+
+.sense-spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  flex: none;
+  vertical-align: middle;
+  inline-size: var(--spinner-size);
+  block-size: var(--spinner-size);
+  border: var(--sense-border-width-strong) solid currentColor;
+  border-inline-end-color: var(--sense-surface-clear);
+  border-radius: var(--sense-radius-circle);
+}
+
+.sense-spinner[role="status"] { color: var(--sense-icon-default); }
+.sense-spinner[data-size="sm"] { --spinner-size: var(--sense-icon-size-sm); }
+.sense-spinner[data-size="md"] { --spinner-size: var(--sense-icon-size-md); }
+.sense-spinner[data-size="lg"] { --spinner-size: var(--sense-icon-size-lg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sense-spinner { animation: sense-spin var(--sense-duration-loop) var(--sense-ease-linear) infinite; }
+}
+
+@keyframes sense-spin {
+  to { transform: rotate(var(--sense-angle-turn)); }
+}
+
+@media (forced-colors: active) {
+  .sense-spinner { forced-color-adjust: none; }
+}

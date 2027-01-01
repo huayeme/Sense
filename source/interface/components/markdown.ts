@@ -1,4 +1,4 @@
-import { glyph as icon } from '../icons/index.ts';
+import { iconMarkup as icon } from '../atoms/icon-shape.ts';
 import { i18n } from '../i18n/index.ts';
 import { createButton, createIconButton, el, copyFeedback } from './index.ts';
 

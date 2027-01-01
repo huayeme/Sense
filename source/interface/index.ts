@@ -1,4 +1,5 @@
 import { i18n } from './i18n/index.ts';
+import { applyTheme } from './preferences.ts';
 
 export type SessionState = { authenticated: boolean; setupRequired: boolean; csrfToken: string; expiresInMs?: number };
 export type Authenticate = (setup: boolean, data: { password: string; code?: string }, reset: () => void) => Promise<SessionState>;
@@ -185,7 +186,8 @@ const compact = matchMedia('(max-width: 53.75em)');
 const phone = !desktopSafari && (compact.matches ||
   (matchMedia('(width < 61.25em)').matches && /Mobi|iPhone/i.test(ua)));
 root.toggleAttribute('data-mobile', phone);
-root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+root.dataset.platform = phone ? 'mobile' : 'desktop';
+applyTheme('system');
 function fitViewport() {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale !== 1) return;

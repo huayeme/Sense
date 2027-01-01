@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
-import './styles/design-tokens.css';
+import './icons.css';
 import styles from './styles/theme.module.css';
 
 export interface ThemeProviderProps {

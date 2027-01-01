@@ -358,18 +358,19 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   renderWorkspace();
 
   const pane = el('div', 'sense-chat-pane');
-  const expandSideBtn = createIconButton('sidebar', {
-    label: i18n.chat.expandSidebar,
-  });
+  const expandHost = mobileUI && el('div', 'ui-topbar-trigger');
+  const expandSideBtn = mobileUI && expandHost ? mobileUI.mountTopbarButton(expandHost, {
+    icon: 'sidebar', title: i18n.chat.expandSidebar, 'aria-label': i18n.chat.expandSidebar,
+  }).button : createIconButton('sidebar', { label: i18n.chat.expandSidebar });
   expandSideBtn.hidden = true;
   const chatTitle = el('span', 't-heading', i18n.chat.newTitle);
 
-  const globalSearchBtn = mobile ? el('div', 'ui-mobile-search-trigger') : createIconButton('search', {
+  const globalSearchBtn = mobile ? el('div', 'ui-topbar-trigger') : createIconButton('search', {
     label: i18n.chat.shortcut,
     onClick: () => triggerGlobalSearch(), popup: 'dialog', shortcut: 'Control+K Meta+K',
   });
-  const usage = createUsage();
-  const chatTop = createTopbar([expandSideBtn, chatTitle], [usage.root, globalSearchBtn], 'chat');
+  const usage = createUsage(mobileUI?.mountTopbarButton);
+  const chatTop = createTopbar([expandHost ?? expandSideBtn, chatTitle], [usage.root, globalSearchBtn], 'chat');
   const chatBody = el('div', 'sense-chat-body');
   setupMarkdown(chatBody);
   const chatFoot = el('div', 'sense-chat-foot');

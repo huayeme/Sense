@@ -1,7 +1,3 @@
-@keyframes ui-spin {
-  to { transform: rotate(360deg); }
-}
-
 :where(.ui-btn, .ui-icon-btn, .ui-checkbox, .ui-model-pill > button, .ui-option, .ui-row-link,
   .ui-details > summary, .ui-segmented > button, .ui-input, .ui-textarea, .ui-select-trigger,
   button.ui-attachment-thumb) {
@@ -107,16 +103,6 @@
 }
 .ui-btn[data-loading="true"] > :not(.ui-spinner) { opacity: 0; }
 .ui-btn[data-loading="true"] > .ui-spinner { position: absolute; inset: 0; margin: auto; }
-.ui-spinner {
-  width: var(--icon-size);
-  height: var(--icon-size);
-  flex: none;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent);
-  border-top-color: currentColor;
-  animation: ui-spin 720ms linear infinite;
-}
-
 .ui-icon-btn {
   position: relative;
   isolation: isolate;
@@ -731,7 +717,6 @@ html:has(.ui-attachment-dialog:modal) { overflow: hidden; }
   justify-items: center;
   text-align: center;
   gap: var(--sp-2);
-  --provider-icon-size: 2.5rem;
 }
 .ui-login-form {
   display: grid;
@@ -854,7 +839,6 @@ html:root .ui-settings .ui-modal-subpage-body:has(> .ui-model-catalog) { backgro
 .ui-directory-group {
   & > .t-section { margin: 0 var(--sp-2) var(--gap-inline); font-size: var(--fs-control); color: var(--fg-secondary); }
   & .ui-provider-link {
-    --provider-icon-size: var(--provider-icon-lg);
     min-height: 3.5rem;
     border-radius: 0;
     padding: var(--sp-2) var(--sp-3);
@@ -1279,7 +1263,7 @@ html:root .ui-backdrop:has(> .ui-search-modal) {
   gap: var(--sp-1);
   padding: var(--sp-3);
 }
-.ui-mobile-search-trigger { flex: none; width: var(--icon-button-size); min-height: var(--icon-button-size); }
+.ui-topbar-trigger { display: flex; flex: none; }
 html[data-mobile] .ui-search-modal-field { display: block; }
 .ui-search-modal-field .ui-search { min-width: 0; }
 .ui-search-modal-field > .ui-btn { flex: none; }
@@ -1497,7 +1481,6 @@ html[data-mobile] {
   & :is(.ui-input, .ui-textarea)::placeholder { font-size: var(--fs-body); }
   & .ui-model-limit { min-height: var(--h-md); }
   & .ui-search .ui-input { padding-inline-start: 36px; }
-  & .ui-search-icon { left: 12px; }
   & label.ui-switch { width: var(--h-md); height: var(--h-md); justify-content: center; }
   & .ui-switch-track { width: 34px; height: 20px; }
   & .ui-switch-track::after { width: 16px; height: 16px; }

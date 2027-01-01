@@ -1,8 +1,9 @@
 import type { SettingsEntry } from '../organisms/settings-navigation.tsx';
 import type { Turn } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
+import { providerName } from '../icons/index.ts';
 import { drawings } from '../icons/desk.ts';
-import { glyph } from '../icons/index.ts';
+import { iconMarkup, providerIconAttributes, spinnerAttributes, type IconSize } from '../atoms/icon-shape.ts';
 
 type Attachment = NonNullable<Turn['attachments']>[number];
 
@@ -102,9 +103,11 @@ export function createTopbar(left: HTMLElement[], right: HTMLElement[], kind?: '
 }
 
 export function createSpinner(label?: string) {
-  const spinner = el('span', 'ui-spinner');
+  const attributes = spinnerAttributes();
+  const spinner = el('span', `ui-spinner ${attributes.className}`);
+  spinner.dataset.size = attributes['data-size'];
   if (label) {
-    spinner.setAttribute('role', 'img');
+    spinner.setAttribute('role', 'status');
     spinner.ariaLabel = label;
   } else spinner.ariaHidden = 'true';
   return spinner;
@@ -376,9 +379,9 @@ function setPopup(button: HTMLButtonElement, popup?: ButtonOptions['popup']) {
   if (popup !== 'dialog') button.setAttribute('aria-expanded', 'false');
 }
 
-export function iconEl(name: string, className = '') {
+export function iconEl(name: string, className = '', size?: IconSize) {
   const span = el('span', className ? `ui-icon ${className}` : 'ui-icon');
-  span.innerHTML = glyph(name);
+  span.innerHTML = iconMarkup(name, size);
   return span;
 }
 
@@ -389,17 +392,15 @@ const providerIcons = new Set(`amazon-bedrock ant-ling anthropic azure baseten c
   openrouter qwen-token-plan together typesafe vercel-ai-gateway xai
   xiaomi zai`.split(/\s+/));
 
-export function providerIcon(id: string, className = '') {
-  let name = id.replace(/-cn$/, '');
-  if (name.startsWith('qwen-')) name = 'qwen-token-plan';
-  if (name.startsWith('xiaomi-')) name = 'xiaomi';
-  if (name === 'opencode-go') name = 'opencode';
-  if (name === 'zai-coding') name = 'zai';
-  if (name === 'cloudflare-ai-gateway') name = 'cloudflare-workers-ai';
+export function providerIcon(id: string, className = '', size: IconSize = 'sm') {
+  const name = providerName(id);
   const classes = `ui-provider-icon ${className}`.trimEnd();
-  if (!providerIcons.has(name)) return iconEl('server', classes);
+  if (!providerIcons.has(name)) return iconEl('server', classes, size);
   const logo = el('span', `ui-icon ${classes}`);
-  const image = el('img', name);
+  const attributes = providerIconAttributes(size, name);
+  const image = el('img', attributes.className);
+  image.dataset.size = attributes['data-size'];
+  if (attributes['data-monochrome']) image.dataset.monochrome = '';
   image.alt = '';
   image.src = `/interface/icons/providers/${name}.svg`;
   logo.append(image);
@@ -1053,7 +1054,7 @@ export function pickImage(onSelect: (file: File) => void) {
 export function createLoginStage(id: string, name: string) {
   const root = el('div', 'ui-login-stage');
   const brand = el('div', 'ui-login-brand');
-  brand.append(providerIcon(id), el('h3', 't-title', name));
+  brand.append(providerIcon(id, '', 'xl'), el('h3', 't-title', name));
   const form = el('div', 'ui-login-form');
   root.append(brand, form);
   return { root, form };
@@ -1070,7 +1071,7 @@ export function createProviderLink(id: string, title: string, detail: string, on
   const item = createSearchItem({ title, detail, onClick });
   item.classList.add('ui-provider-link');
   item.dataset.focusKey = `provider:${id}`;
-  item.prepend(providerIcon(id));
+  item.prepend(providerIcon(id, '', 'lg'));
   item.append(iconEl('chevronRight', 'ui-search-item-icon'));
   return item;
 }
@@ -1524,7 +1525,7 @@ export function createSettingRow(label: string, control: HTMLElement | HTMLEleme
   }
   const textWrap = el('div', 'ui-row-text');
   const labelNode = el('span', 'ui-row-label', label);
-  if (providerId) labelNode.prepend(providerIcon(providerId));
+  if (providerId) labelNode.prepend(providerIcon(providerId, '', 'lg'));
   const badgeGroup = badges.length ? el('div', 'ui-row-label-wrap') : null;
   if (badgeGroup && !badgesBelow) {
     badgeGroup.append(labelNode);
@@ -1916,7 +1917,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     backBtn.hidden = !canGoBack;
     titleEl.textContent = currentTitle;
     if (titleEl.previousElementSibling?.matches('.ui-provider-icon')) titleEl.previousElementSibling.remove();
-    if (top?.providerId) titleEl.before(providerIcon(top.providerId));
+    if (top?.providerId) titleEl.before(providerIcon(top.providerId, '', 'lg'));
   }
 
   // A route name can be revisited. Only the originating visit may continue navigation.

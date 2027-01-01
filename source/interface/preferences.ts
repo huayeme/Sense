@@ -3,7 +3,8 @@ import type { Appearance, ReadingMode } from './index.ts';
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
 export function applyTheme(theme: Appearance['theme']) {
-  document.documentElement.dataset.theme = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
+  const { dataset } = document.documentElement;
+  dataset.senseTheme = dataset.theme = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
 }
 
 export function setReadingMode(appearance: Appearance, key: 'thinking' | 'tools', mode: ReadingMode) {

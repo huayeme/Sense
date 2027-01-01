@@ -1,4 +1,5 @@
-import { spinnerAttributes, type SpinnerSize } from './styles/loading.ts';
+import { spinnerAttributes, type SpinnerSize } from './icon-shape.ts';
+import './icons.css';
 
 export type { SpinnerSize };
 
