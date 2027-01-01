@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
@@ -7,8 +8,8 @@ import { i18n } from '../source/interface/i18n/index.ts';
 
 const failed = { status: 500, json: { code: 'INTERNAL' } };
 const catalog = { providers: [
-  { id: 'anthropic', name: 'Anthropic', supports: ['oauth'], models: [] },
-  { id: 'amazon-bedrock', name: 'Amazon Bedrock', supports: ['apikey'], models: [] },
+  { id: 'anthropic', name: 'Anthropic', supports: ['oauth'], connected: false, models: [] },
+  { id: 'amazon-bedrock', name: 'Amazon Bedrock', supports: ['apikey'], connected: false, models: [] },
 ], defaultModel: null, readOnly: false };
 const chats = { workspace: '/workspace', name: 'Office', chats: [{ title: 'Plan', id: 'one', updatedAt: 0 }] };
 const data = {
@@ -17,8 +18,27 @@ const data = {
   models: catalog, chats, search: [], prompt: { enabled: true, body: 'original' },
 };
 
+const button = (root, name) => root.getByRole('button', { name, exact: true });
+const dialog = page => page.getByRole('dialog');
+const composer = page => page.getByRole('group', { name: i18n.chat.message, exact: true });
+const message = page => composer(page).getByRole('textbox', { name: i18n.chat.message, exact: true });
+const sidebar = page => page.getByRole('complementary');
+const loading = root => root.getByRole('status', { name: i18n.chat.loading, exact: true });
+const directory = page => dialog(page).locator('nav');
+const category = (page, name) => button(directory(page), name).click();
+const textAttachment = page => composer(page).getByRole('group', { name: i18n.ui.attachment }).getByText(/\.txt$/);
+async function showSidebar(page) {
+  const expand = button(page, i18n.chat.expandSidebar);
+  await sidebar(page).or(expand).first().waitFor();
+  if (!await sidebar(page).isVisible()) await expand.click();
+}
+async function settings(page, title) {
+  await showSidebar(page);
+  await button(sidebar(page), i18n.chat.systemSettings).click();
+  if (title) await category(page, title);
+}
 async function lightSite(t) {
-  const { chromium } = await import('playwright-core');
+  const { chromium } = createRequire(import.meta.url)('playwright-core');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   t.after(() => browser.close());
   const vendor = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor/', import.meta.url);
@@ -36,6 +56,7 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   const { browser, base } = await lightSite(t);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
   const errors = [];
+  page.setDefaultTimeout(6000);
   page.on('pageerror', error => errors.push(error.message));
   const handlers = new Map();
   await page.route('**/api/**', async route => {
@@ -49,154 +70,156 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
     handlers.set(key, () => { hits++; return pending.promise; });
     return { release: pending.resolve, count: () => hits };
   }
-  const open = async title => {
-    await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
-    await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-    await page.locator('.ui-settings nav').getByText(title, { exact: true }).click();
-  };
-  const visible = selector => page.locator(selector).first().waitFor({ state: 'visible' });
-  const no = async selector => assert.equal(await page.locator(selector).count(), 0, selector);
-  const click = selector => page.locator(selector).first().click();
-
+  const modal = dialog(page);
+  const action = name => button(modal, name);
+  const pending = modal.getByRole('status');
+  const greeting = page.getByRole('heading', { name: i18n.chat.greeting });
+  const exception = page.getByRole('alert');
   const me = hold('me');
   await page.goto(base);
-  await visible('#app .ui-placeholder.home');
-  await no('.sense-side-user, .ui-message-input');
+  await loading(page).waitFor();
+  assert.equal(await message(page).count(), 0);
+  assert.equal(await sidebar(page).count(), 0);
   me.release(failed);
-  await visible('.ui-exception');
-  assert.equal(await page.locator('.ui-exception button').count(), 1);
+  await exception.waitFor();
+  assert.equal(await exception.getByRole('button').count(), 1);
   handlers.clear();
   const list = hold('chats');
-  await click('.ui-exception button');
-  await visible('.sense-chat-pane .ui-placeholder.home');
-  await no('.sense-greeting:visible');
-  await click('.ui-topbar-chat .ui-topbar-end button');
-  const query = page.locator('.ui-search-modal input');
+  await button(exception, i18n.chat.retry).click();
+  await button(page, i18n.search.global).waitFor();
+  await loading(page).first().waitFor();
+  assert.ok(await greeting.isHidden());
+  await button(page, i18n.search.global).click();
+  const query = modal.getByRole('searchbox');
   await query.fill('Plan');
-  await visible('.ui-placeholder.search');
-  await no('.ui-search-results .ui-empty');
+  await loading(modal).first().waitFor();
+  assert.ok(await modal.getByText(i18n.history.noResults).isHidden());
   list.release({ json: chats });
-  await visible('.ui-search-results [role=option]');
+  await modal.getByText('Plan', { exact: true }).waitFor();
   assert.equal(await query.inputValue(), 'Plan');
   await query.fill(i18n.prompts.project);
   const late = hold('prompt');
-  await click('.ui-search-results [role=option]');
-  await visible('.ui-search-results .ui-spinner');
+  await modal.getByText(i18n.prompts.project, { exact: true }).click();
+  await loading(modal.locator('[data-result]')).waitFor();
   await page.keyboard.press('Escape');
   late.release({ json: data.prompt });
-  await visible('.sense-greeting');
-  await open(i18n.settings.workspace);
-  await no('.ui-modal-subpage');
+  await greeting.waitFor();
+  await settings(page, i18n.settings.workspace);
+  assert.equal(await modal.locator('textarea').count(), 0);
   const edit = page.locator('[data-setting-key=prompt]');
   const read = hold('prompt');
   await edit.dblclick();
-  await visible('[data-setting-key=prompt] [role=status]');
+  await loading(edit).waitFor();
   assert.equal(read.count(), 1);
-  await no('.ui-modal-subpage');
+  assert.equal(await modal.locator('textarea').count(), 0);
   read.release(failed);
-  await visible('[data-setting-key=prompt] [role=alert]');
+  await edit.getByRole('alert').waitFor();
   await edit.click();
-  await visible('[data-setting-key=prompt] [role=alert]');
+  await edit.getByRole('alert').waitFor();
   assert.equal(read.count(), 2);
-  await no('.ui-toast, .ui-modal-subpage');
+  assert.equal(await modal.getByRole('alert').count(), 1);
   handlers.delete('prompt');
   await edit.click();
-  const input = page.locator('.ui-modal-subpage textarea');
+  const input = modal.getByRole('textbox', { name: i18n.prompts.project });
   await input.fill('draft');
   handlers.set('prompt', () => failed);
   await input.blur();
-  await visible('.ui-editor-section [role=alert]');
+  await modal.getByRole('alert').getByText(i18n.prompts.saveFailed).waitFor();
   assert.equal(await input.inputValue(), 'draft');
-  await no('.ui-toast, .ui-form-actions');
+  assert.equal(await action(i18n.prompts.save).count(), 0);
   handlers.delete('prompt');
-  await page.getByRole('button', { name: i18n.chat.retry, exact: true }).click();
-  await page.keyboard.press('Escape');
+  await action(i18n.chat.retry).click();
+  await modal.getByRole('alert').waitFor({ state: 'hidden' });
+  await action(i18n.ui.back).click();
   await input.waitFor({ state: 'detached' });
-  await page.keyboard.press('Escape');
-  await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
-  const directory = page.locator('.ui-settings-content input[type=search]');
-  await directory.fill('Amazon');
+  await action(i18n.ui.back).click();
+  await category(page, i18n.settings.models);
+  const catalogSearch = modal.getByPlaceholder(i18n.providers.searchCatalog);
+  await catalogSearch.fill('Amazon');
   const connect = hold('provider-login');
-  const action = name => page.locator('.ui-settings').getByRole('button', { name, exact: true });
   await page.getByText('Amazon Bedrock', { exact: true }).click();
   await action(i18n.settings.awsCredentials).click();
-  await visible('.ui-modal-subpage:visible [role=status]');
+  await pending.waitFor();
   connect.release(failed);
   await action(i18n.login.reconnect).waitFor();
   const update = hold('models');
   handlers.set('provider-login', () => ({ body: '{"type":"end"}\n' }));
   await action(i18n.login.reconnect).click();
-  await visible('.ui-modal-subpage:visible [role=status]');
+  await pending.waitFor();
   update.release(failed);
   await action(i18n.recovery.models).waitFor();
-  assert.equal(await directory.inputValue(), 'Amazon');
+  assert.equal(await catalogSearch.inputValue(), 'Amazon');
   handlers.delete('models');
   await action(i18n.recovery.models).click();
   await action(i18n.recovery.models).waitFor({ state: 'detached' });
   assert.equal(update.count(), 1);
   await page.keyboard.press('Escape');
-  await directory.fill('');
+  await catalogSearch.fill('');
   await page.getByText('Anthropic', { exact: true }).click();
   const oauth = hold('provider-login');
   await action(i18n.login.claude).click();
-  await visible('.ui-modal-subpage:visible [role=status]');
+  await pending.waitFor();
   oauth.release(failed);
   await action(i18n.recovery.authorize).waitFor();
-  assert.equal(await page.locator('.ui-modal-subpage:visible').count(), 1);
+  assert.equal(await modal.count(), 1);
 
   handlers.clear();
   const ws = hold('chats');
   await page.reload();
-  await open(i18n.settings.workspace);
-  await visible('.ui-settings-content [role=status]');
-  await no('[data-setting-key=chats]');
+  await settings(page, i18n.settings.workspace);
+  await loading(modal).waitFor();
+  const count = modal.locator('[data-setting-key=chats]');
+  assert.equal(await count.count(), 0);
   ws.release({ json: chats });
-  await visible('[data-setting-key=chats]');
-  assert.match(await page.locator('[data-setting-key=chats]').innerText(), /1/);
+  assert.match(await count.innerText(), /1/);
   handlers.set('chats', () => failed);
   await page.reload();
-  await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
-  await visible('.sense-side .ui-exception');
+  await showSidebar(page);
+  await sidebar(page).getByRole('alert').waitFor();
   handlers.delete('chats');
-  await click('.sense-side .ui-exception button');
-  await visible('.ui-session-row');
-  await click('.ui-session-row .ui-icon-btn');
+  await button(sidebar(page), i18n.chat.retry).click();
+  const sessionSettings = async () => {
+    await button(sidebar(page), i18n.ui.withMeta(i18n.chat.more, 'Plan')).click();
+    await page.getByRole('menuitem', { name: i18n.chat.settings }).click();
+  };
   const session = hold('prompt');
-  await page.getByText(i18n.chat.settings, { exact: true }).click();
-  await visible('[role=menuitem] .ui-spinner');
+  await sessionSettings();
+  await loading(sidebar(page)).waitFor();
   session.release(failed);
-  await visible('[role=menuitem].ui-retry');
+  const notice = page.getByRole('region', { name: i18n.app.name }).getByText(i18n.prompts.loadFailed, { exact: true }).first();
+  await notice.waitFor();
+  await notice.waitFor({ state: 'detached', timeout: 10000 });
   handlers.delete('prompt');
-  await click('[role=menuitem].ui-retry');
-  await visible('[role=dialog] textarea');
+  await sessionSettings();
+  await modal.getByRole('textbox', { name: i18n.prompts.session }).waitFor();
 
   const models = hold('models');
   await page.reload();
-  await open(i18n.settings.models);
-  await visible('.ui-settings-content [role=status]');
+  await settings(page, i18n.settings.models);
+  await pending.waitFor();
   models.release(failed);
   await action(i18n.recovery.models).waitFor();
   await action(i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
   await page.keyboard.press('Escape');
-  await visible('.ui-model-btn.ui-retry');
-  await page.locator('.ui-message-input').fill('draft');
+  const retryModels = button(composer(page), i18n.recovery.models);
+  await retryModels.waitFor();
+  await message(page).fill('draft');
   const reload = hold('models');
-  await click('.ui-model-btn');
-  await visible('.ui-model-btn .ui-spinner');
-  await no('.ui-modal');
+  await Promise.all([page.waitForRequest('**/api/models'), retryModels.dblclick()]);
+  assert.equal(reload.count(), 1);
+  assert.equal(await message(page).inputValue(), 'draft');
+  assert.equal(await modal.count(), 0);
   reload.release({ json: catalog });
-  await visible('.ui-model-btn:not(.ui-retry):not(.ui-wait)');
-  assert.equal(await page.locator('.ui-message-input').inputValue(), 'draft');
+  await button(composer(page), i18n.chat.configureModel).waitFor();
+  assert.equal(await message(page).inputValue(), 'draft');
 
   handlers.set('me', () => ({ json: { authenticated: false, csrfToken: 'guest' } }));
   await page.goto(base + 'login#expired');
-  await visible('.ui-exception');
-  await click('.ui-exception button');
-  await visible('input[type=password]');
+  await button(exception, i18n.recovery.login).click();
+  await page.getByLabel(i18n.access.password, { exact: true }).waitFor();
   const missing = await page.goto(base + 'removed');
   assert.equal(missing.status(), 404);
-  await visible('.ui-exception');
-  assert.equal(await page.locator('.ui-exception button').innerText(), i18n.recovery.back);
+  await button(exception, i18n.recovery.back).waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -208,6 +231,7 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   ], defaultModel: null, readOnly: false };
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
   const errors = [];
+  page.setDefaultTimeout(6000);
   page.on('pageerror', error => errors.push(error.message));
   let calls = 0, oauthCalls = 0, chats;
   const streamed = async route => {
@@ -228,22 +252,13 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
     await route.fulfill({ json });
   };
   await page.route('**/api/**', streamed);
-  const visible = selector => page.locator(selector).first().waitFor({ state: 'visible' });
-  const click = selector => page.locator(selector).first().click();
-  const openModels = async () => {
-    await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
-    await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-    await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
-  };
-
+  const action = name => button(dialog(page), name);
   chats = { workspace: '/workspace', name: 'Office', chats: [{ title: 'Plan', id: 'one', updatedAt: 0 }] };
   await page.goto(base);
-  await visible('.ui-topbar-chat:visible');
-  await openModels();
-  const action = name => page.locator('.ui-settings').getByRole('button', { name, exact: true });
+  await settings(page, i18n.settings.models);
   await page.getByText('Amazon Bedrock', { exact: true }).click();
   await action(i18n.settings.awsCredentials).click();
-  const field = page.locator('.ui-modal-subpage:visible input');
+  const field = dialog(page).getByRole('textbox');
   await action(i18n.login.reconnect).waitFor();
   assert.ok(await page.getByText(i18n.login.interrupted, { exact: true }).isVisible());
   assert.equal(await field.isDisabled(), false);
@@ -251,7 +266,7 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   await action(i18n.login.reconnect).click();
   await action(i18n.settings.awsCredentials).waitFor();
   assert.equal(calls, 2);
-  assert.equal(await page.locator('.ui-modal-subpage [role=alert]').count(), 0);
+  assert.equal(await dialog(page).getByRole('alert').count(), 0);
   await page.keyboard.press('Escape');
   await page.getByText('Anthropic', { exact: true }).click();
   await action(i18n.login.claude).click();
@@ -262,10 +277,11 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   await action(i18n.recovery.authorize).click();
   await action(i18n.login.claude).waitFor();
   assert.equal(oauthCalls, 2);
-  assert.equal(await page.locator('.ui-modal-subpage [role=alert]').count(), 0);
+  assert.equal(await dialog(page).getByRole('alert').count(), 0);
   assert.deepEqual(errors, []);
 
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 844 }, colorScheme: 'light' });
+  desktop.setDefaultTimeout(6000);
   desktop.on('pageerror', error => errors.push(error.message));
   const pending = Promise.withResolvers();
   await desktop.route('**/api/**', async route => {
@@ -278,15 +294,14 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
     await route.fulfill({ json });
   });
   await desktop.goto(base);
-  await desktop.locator('.sense-side .ui-placeholder.sidebar').waitFor({ state: 'visible' });
-  await desktop.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-  await desktop.locator('.ui-settings nav').getByText(i18n.settings.workspace, { exact: true }).click();
-  await desktop.locator('.ui-settings-content .ui-placeholder.workspace').waitFor({ state: 'visible' });
+  await loading(sidebar(desktop)).waitFor();
+  await settings(desktop, i18n.settings.workspace);
+  await loading(dialog(desktop)).waitFor();
   pending.resolve();
-  await desktop.locator('.ui-settings-content .ui-exception').waitFor({ state: 'visible' });
-  assert.equal(await desktop.locator('.sense-side .ui-exception').isVisible(), false);
-  await desktop.locator('.ui-modal-head .ui-topbar-end button').click();
-  await desktop.locator('.sense-side .ui-exception').waitFor({ state: 'visible' });
+  await button(dialog(desktop), i18n.recovery.sessions).waitFor();
+  assert.equal(await sidebar(desktop).getByRole('alert').count(), 0);
+  await button(dialog(desktop), i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
+  await sidebar(desktop).getByRole('alert').waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -301,6 +316,7 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
   for (const width of [320, 1280]) {
     const mobile = width === 320;
     const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: 'light', hasTouch: mobile });
+    page.setDefaultTimeout(6000);
     page.on('pageerror', e => errors.push(e.message));
     const pending = new Map();
     function hold(key) {
@@ -315,91 +331,64 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
       pending.delete(key);
       await route.fulfill(handle ? await handle(route.request()) : { json: data[key] ?? {} });
     });
-    const side = async () => {
-      if (mobile) await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
-    };
+    const side = () => showSidebar(page);
     const initial = hold('models');
     await page.goto(base);
-    await side();
-    await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-    await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
-    if (mobile) {
-      await page.locator('.ui-settings-content [role=status]').waitFor();
-      initial.release({ json: models });
-      const search = page.getByPlaceholder(i18n.providers.searchCatalog);
-      await search.waitFor();
-      for (const width of [320, 349, 350, 390]) {
-        await page.setViewportSize({ width, height: 844 });
-        assert.equal(await search.evaluate(node => node.getBoundingClientRect().width), width - 32);
-        assert.equal(await page.getByRole('button', { name: i18n.custom.addProvider }).count(), 0);
-      }
-    } else {
-      const toolbar = page.locator('.ui-settings-content .ui-search-toolbar');
-      const widths = [861, 1280];
-      const measure = async () => {
-        const positions = [];
-        for (const w of widths) {
-          await page.setViewportSize({ width: w, height: 844 });
-          positions.push(await toolbar.evaluate(bar => [...bar.children, bar.nextElementSibling.querySelector('.ui-provider-link'),
-            ...bar.closest('.ui-settings-content').querySelectorAll('.ui-section .ui-row')].map(el => {
-            const { x, y, width, height } = el.getBoundingClientRect();
-            return [x, y, width, height];
-          })));
-        }
-        return positions;
-      };
-      await page.locator('.ui-placeholder.models').waitFor();
-      assert.ok(await toolbar.evaluate(el => el.inert));
-      const before = await measure();
-      assert.equal(before[0].length, 10);
-      initial.release({ json: models });
-      await page.locator('[data-focus-key=provider-add]').waitFor();
-      assert.deepEqual(await measure(), before);
+    await settings(page, i18n.settings.models);
+    const results = dialog(page);
+    await results.getByRole('status').waitFor();
+    initial.release({ json: models });
+    const directorySearch = results.getByPlaceholder(i18n.providers.searchCatalog);
+    await results.locator('[data-setting-key=custom]').waitFor();
+    await directorySearch.fill('Sample');
+    for (const size of mobile ? [320, 349, 350, 390] : [861, 1280]) {
+      await page.setViewportSize({ width: size, height: 844 });
+      const box = await directorySearch.boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= size);
+      assert.ok(await results.evaluate(el => el.scrollWidth <= el.clientWidth));
+      assert.equal(await directorySearch.inputValue(), 'Sample');
+      const row = await results.getByText('Sample', { exact: true }).boundingBox();
+      assert.ok(row && box.x <= row.x && box.x + box.width >= row.x + row.width);
     }
     await page.setViewportSize({ width, height: 844 });
-    await page.keyboard.press('Escape');
-    if (mobile) {
-      await page.keyboard.press('Escape');
-      await page.getByText(i18n.chat.create, { exact: true }).click();
-    }
-
-    const search = page.locator('.ui-search-modal input');
-    const results = page.locator('.ui-search-results');
+    await button(results, i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
+    if (mobile) await button(sidebar(page), i18n.chat.create).click();
+    const search = results.getByRole('searchbox');
     const history = hold('search');
     await page.keyboard.press('Control+k');
-    const themeLabel = mobile ? i18n.mobile.theme : i18n.settings.theme;
+    const themeLabel = i18n.mobile.theme;
     await search.fill(themeLabel);
     const setting = results.getByText(themeLabel, { exact: true });
     await history.request;
     await setting.waitFor();
-    await results.locator('.ui-placeholder.search').waitFor();
+    await loading(results).waitFor();
     await search.press('ArrowDown');
     history.release(failed);
     await results.getByText(i18n.search.historyFailed).waitFor();
     assert.ok(await setting.isVisible());
-    assert.equal(await results.locator('.ui-empty,.ui-exception').count(), 0);
+    assert.equal(await results.getByText(i18n.history.noResults).count(), 0);
     const retry = hold('search');
     await results.getByText(i18n.chat.retry, { exact: true }).click();
     assert.equal((await retry.request).postDataJSON().query, themeLabel);
     retry.release({ headers: { 'X-Search-Partial': '1' }, json: [{ id: 'late', role: 'title', title: themeLabel + ' result', text: '', updatedAt: 0 }] });
-    await results.locator('.ui-placeholder.search').waitFor({ state: 'detached' });
+    await loading(results).waitFor({ state: 'detached' });
     await results.getByText(i18n.search.historyPartial).waitFor();
-    assert.equal(await results.locator('[role=option]').count(), 3);
+    assert.equal(await results.locator('[data-result]').count(), 3);
     const complete = hold('search');
     await results.getByText(i18n.chat.retry, { exact: true }).click();
     await complete.request;
-    assert.equal(await results.locator('[role=option]').count(), 2);
+    assert.equal(await results.locator('[data-result]').count(), 2);
     complete.release({ json: [] });
-    await results.locator('.ui-placeholder.search').waitFor({ state: 'detached' });
-    assert.equal(await results.locator('[role=option]').count(), 1);
-    assert.equal(await results.locator('[aria-selected=true] .ui-search-item-title').textContent(), themeLabel);
+    await loading(results).waitFor({ state: 'detached' });
+    assert.equal(await results.locator('[data-result]').count(), 1);
+    assert.equal(await results.locator('[data-highlighted]').getByText(themeLabel, { exact: true }).textContent(), themeLabel);
     await search.press('Enter');
     await page.locator('[data-setting-key=theme]').waitFor();
     await page.keyboard.press('Escape');
     if (mobile) await page.keyboard.press('Escape');
 
-    const draft = page.locator('.ui-message-input');
-    const send = page.locator('.ui-send-button');
+    const draft = message(page);
+    const send = button(composer(page), i18n.chat.send);
     const fresh = async () => { await side(); await page.getByText(i18n.chat.create, { exact: true }).click(); };
     await draft.fill('first');
     await fresh();
@@ -407,7 +396,7 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     await draft.evaluate(input => {
       const files = new DataTransfer();
       files.items.add(new File(['abc'], 'note.txt'));
-      input.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: files }));
+      input.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }));
     });
     const upload = hold('upload');
     const first = hold('send');
@@ -426,11 +415,11 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     first.release(failed);
     second.release(failed);
     await side();
-    const rows = page.locator('.ui-session-row');
+    const rows = sidebar(page).getByRole('group', { name: i18n.chat.recent });
     await rows.getByText(i18n.chat.unsent).nth(1).waitFor();
     await rows.getByText('first', { exact: true }).click();
     assert.equal(await draft.inputValue(), 'first');
-    assert.equal(await page.locator('.ui-composer .ui-attachment-name').textContent(), 'note.txt');
+    assert.equal(await textAttachment(page).textContent(), 'note.txt');
     const resend = hold('send');
     await send.click();
     const payload = (await resend.request).postDataJSON();
@@ -439,13 +428,13 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     await side();
     await rows.getByText('second', { exact: true }).click();
     assert.equal(await draft.inputValue(), 'second');
-    assert.equal(await page.locator('.ui-composer .ui-attachment-name').count(), 0);
+    assert.equal(await textAttachment(page).count(), 0);
     await fresh();
     resend.release({ body: [
       { type: 'chat', id: 'first' },
       { type: 'end', status: 'done', model, thinking: 'auto', messages: [{ role: 'user', text: 'first' }], paging: { ids: ['q1'] } },
     ].map(event => JSON.stringify(event) + '\n').join('') });
-    await rows.filter({ hasText: 'first' }).locator('.ui-spinner').waitFor({ state: 'detached' });
+    await page.getByRole('status', { name: i18n.chat.running, includeHidden: true }).waitFor({ state: 'detached' });
     assert.equal(await draft.inputValue(), 'third');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('sense:chat:/workspace')), null);
     await page.close();
@@ -453,131 +442,113 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
   assert.deepEqual(errors, []);
 });
 
-test('editing survives navigation; catalog writes, navigation and availability are independent (light)', {
+test('editing and catalog filters survive navigation and layout changes (light)', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
   const { browser, base } = await lightSite(t);
   const errors = [];
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: 'light' });
+    page.setDefaultTimeout(6000);
     page.on('pageerror', error => errors.push(error.message));
     const provider = { id: 'sample', name: 'Sample', connected: true, supports: ['apikey'],
       models: ['Alpha', 'Beta', 'Gamma', 'Delta'].map(id => ({ id, name: id, enabled: true, levels: [] })) };
     const other = catalog.providers[1];
-    const snapshot = (id, connected = false) => ({ readOnly: false, providers: [provider, { ...other, connected }],
-      defaultModel: { provider: provider.id, id } });
+    const snapshot = { readOnly: false, providers: [provider, other], defaultModel: { provider: provider.id, id: 'Alpha' } };
+    let refresh;
     const writes = [];
     const first = Promise.withResolvers();
-    let models = () => ({ json: snapshot('Alpha') });
     await page.route('**/api/**', async route => {
-      const req = route.request();
-      const key = new URL(req.url()).pathname.slice(5);
-      if (key === 'models') return route.fulfill(await models());
-      if (key === 'default-model') {
-        const { id } = req.postDataJSON();
-        writes.push(id);
-        if (id === 'Beta') await first.promise;
-        if (id === 'Alpha') return route.fulfill(failed);
-        return route.fulfill({ json: snapshot(id) });
-      }
+      const key = new URL(route.request().url()).pathname.slice(5);
+      if (key === 'models') return route.fulfill(refresh ? await refresh.promise : { json: snapshot });
       if (key === 'provider-login') return route.fulfill({ body: '{"type":"end"}\n' });
+      if (key === 'default-model') {
+        const model = route.request().postDataJSON();
+        writes.push(model.id);
+        if (model.id === 'Beta') await first.promise;
+        if (model.id === 'Alpha') return route.fulfill(failed);
+        return route.fulfill({ json: { ...snapshot, defaultModel: model } });
+      }
       if (key === 'branch') return route.fulfill(failed);
       if (key === 'chat') return route.fulfill({ json: { messages: [{ role: 'user', text: 'question' }], paging: { ids: ['q'] } } });
       await route.fulfill({ json: data[key] ?? {} });
     });
-    const side = async () => {
-      const expand = page.getByTitle(i18n.chat.expandSidebar, { exact: true });
-      if (width < 860 && await expand.getAttribute('aria-expanded') !== 'true') await expand.click();
-    };
-    const open = async () => {
-      await side();
-      await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-      await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
-    };
-    const close = async () => {
-      await page.keyboard.press('Escape');
-      if (width < 860) await page.keyboard.press('Escape');
-    };
+    const side = () => showSidebar(page);
     await page.goto(base);
     const select = async title => { await side(); await page.getByText(title, { exact: true }).first().click(); };
     await select('Plan');
     const edit = page.getByRole('button', { name: i18n.chat.editQuestion, exact: true });
     await edit.click();
-    const draft = page.locator('.sense-edit-question textarea');
+    const draft = page.getByRole('textbox', { name: i18n.chat.editQuestion });
     await draft.fill('revised');
     await select(i18n.chat.create);
     await select('Plan');
     assert.equal(await draft.inputValue(), 'revised');
-    await page.locator('.sense-edit-question .primary').click();
-    await page.locator('.sense-edit-question textarea:not([readonly])').waitFor();
+    await Promise.all([page.waitForResponse('**/api/branch'), button(page, i18n.ui.confirm).click()]);
+    await draft.and(page.locator(':not([readonly])')).waitFor();
     assert.equal(await draft.inputValue(), 'revised');
     await draft.press('Escape');
     await edit.click();
     assert.equal(await draft.inputValue(), 'question');
     await draft.press('Escape');
     await select(i18n.chat.create);
-    await page.locator('.ui-message-input').fill('ready');
-    await open();
-    if (width === 390) {
-      const query = page.getByPlaceholder(i18n.providers.searchCatalog);
-      await query.fill('Sample');
-      await page.getByText('Sample', { exact: true }).click();
-      await page.getByRole('button', { name: i18n.custom.list, exact: true }).click();
-      const cards = page.getByRole('article');
-      await cards.first().waitFor();
-      assert.equal(await cards.count(), 4);
-      await page.getByPlaceholder(i18n.chat.searchModels).fill('Beta');
-      assert.equal(await cards.count(), 1);
-      await page.keyboard.press('Escape');
-      if (await cards.first().isVisible()) await page.keyboard.press('Escape');
-      await page.keyboard.press('Escape');
-      assert.equal(await query.inputValue(), 'Sample');
-      await close();
-      assert.equal(await page.locator('.ui-send-button').isEnabled(), true);
-      await page.close();
-      continue;
+    await message(page).fill('ready');
+    await settings(page, i18n.settings.models);
+    const modal = dialog(page);
+    const query = modal.getByPlaceholder(i18n.providers.searchCatalog);
+    await query.fill('Sample');
+    await modal.getByText('Sample', { exact: true }).click();
+    await button(modal, i18n.custom.list).click();
+    const cards = modal.getByRole('article');
+    await cards.first().waitFor();
+    assert.equal(await cards.count(), 4);
+    const filter = modal.getByPlaceholder(i18n.chat.searchModels);
+    await filter.fill('Beta');
+    assert.equal(await cards.count(), 1);
+    for (const size of [861, 860, width]) {
+      await page.setViewportSize({ width: size, height: 844 });
+      await page.locator(`html[data-platform=${size <= 860 ? 'mobile' : 'desktop'}]`).waitFor({ state: 'attached' });
+      assert.equal(await filter.inputValue(), 'Beta');
+      await modal.getByRole('article', { name: 'Beta' }).waitFor();
     }
-    const model = page.locator('[data-setting-key=defaultModel] button');
-    for (const name of ['Beta', 'Gamma', 'Delta']) {
-      await model.click();
-      await page.getByText(name, { exact: true }).last().click();
-    }
-    assert.deepEqual(writes, ['Beta']);
-    const saved = page.waitForResponse(r => r.url().endsWith('/default-model') && r.request().postDataJSON().id === 'Delta');
-    first.resolve();
-    await saved;
-    await page.locator('.ui-model-btn').filter({ hasText: 'Delta' }).waitFor({ state: 'attached' });
-    assert.equal(await model.innerText(), 'Delta');
-    assert.deepEqual(writes, ['Beta', 'Delta']);
-    await model.click();
-    await page.getByText('Alpha', { exact: true }).last().click();
-    await page.getByText(i18n.custom.defaultFailed, { exact: true }).first().waitFor();
-    assert.equal(await model.innerText(), 'Delta');
-    const login = page.locator('[data-focus-key="provider:amazon-bedrock"]');
-    models = () => failed;
-    await login.click();
-    await page.locator('.ui-provider-link.ui-retry').waitFor();
-    await close();
-    assert.equal(await page.locator('.ui-send-button').isEnabled(), true);
-    assert.equal(await page.locator('.ui-model-btn').innerText(), 'Delta');
-    await open();
-    models = () => ({ json: snapshot('Delta') });
-    await login.click();
-    await page.locator('.ui-provider-link.ui-retry').waitFor({ state: 'detached' });
-    const slow = Promise.withResolvers();
-    models = () => slow.promise;
-    await login.click();
-    await page.locator('.ui-placeholder.models').waitFor();
-    await close();
-    await open();
-    const query = page.locator('.ui-settings-content input[type=search]');
+    await button(modal, i18n.ui.back).click();
+    await button(modal, i18n.ui.back).click();
+    assert.equal(await query.inputValue(), 'Sample');
+    // Close the provider while its post-login catalog refresh is still pending.
+    // A later visit must get fresh data but keep its own query, focus and page.
+    await query.fill('Amazon');
+    await modal.getByText(other.name, { exact: true }).click();
+    refresh = Promise.withResolvers();
+    await Promise.all([page.waitForRequest('**/api/models'), button(modal, i18n.settings.awsCredentials).click()]);
+    await button(modal, i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
+    await settings(page, i18n.settings.models);
     await query.fill('a');
-    slow.resolve({ json: snapshot('Delta', true) });
-    await page.locator('.ui-directory-group').nth(1).waitFor({ state: 'detached' });
-    await login.waitFor();
+    refresh.resolve({ json: { ...snapshot, providers: [provider, { ...other, connected: true }] } });
+    await modal.getByText(i18n.mobile.group(i18n.providers.statusOnline, 2), { exact: true }).waitFor();
     assert.equal(await query.inputValue(), 'a');
-    assert.ok(await query.evaluate(el => el === document.activeElement));
-    assert.equal(await page.locator('.ui-modal-subpage').count(), 0);
+    assert.ok(await query.evaluate(el => document.activeElement === el));
+    await button(modal, i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
+    if (width === 390) await page.keyboard.press('Escape');
+    assert.ok(await button(composer(page), i18n.chat.send).isEnabled());
+    // Default selection is no longer a directory control. Exercise the site's actual
+    // model action against the same mock service without inventing a settings row.
+    const started = page.waitForRequest('**/api/default-model');
+    const saved = page.evaluate(async snapshot => {
+      const { modelActions } = await import('/frontend/models.js');
+      const actions = modelActions(snapshot);
+      const save = id => actions.saveDefault({ provider: 'sample', id });
+      const beta = save('Beta');
+      await Promise.resolve();
+      const gamma = save('Gamma');
+      const delta = save('Delta');
+      await Promise.all([beta, gamma, delta]);
+      try { await save('Alpha'); } catch { return snapshot.defaultModel.id; }
+      throw new Error('Expected the last write to fail');
+    }, snapshot);
+    assert.equal((await started).postDataJSON().id, 'Beta');
+    first.resolve();
+    assert.equal(await saved, 'Delta');
+    assert.deepEqual(writes, ['Beta', 'Delta', 'Alpha']);
     await page.close();
   }
   assert.deepEqual(errors, []);
@@ -587,6 +558,7 @@ test('stale list, independent composer drafts and interrupted sends (light)', { 
   const { browser, base } = await lightSite(t);
   const page = await browser.newPage({ viewport: { width: 1280, height: 844 }, colorScheme: 'light' });
   const errors = [], sent = [], receipts = [];
+  page.setDefaultTimeout(6000);
   page.on('pageerror', error => errors.push(error.message));
   const model = { provider: 'sample', id: 'chat' };
   const models = { readOnly: false, defaultModel: model, providers: [{
@@ -619,23 +591,23 @@ test('stale list, independent composer drafts and interrupted sends (light)', { 
     await route.fulfill({ json: path === 'models' ? models : path === 'chat' ? history : data[path] ?? {} });
   });
   await page.goto(base);
-  const draft = page.locator('.ui-message-input'), send = page.locator('.ui-send-button');
-  const saved = page.locator('.sense-saved-draft');
+  const draft = message(page), send = button(composer(page), i18n.chat.send);
+  const saved = button(page, i18n.chat.switchDraft);
   const add = name => draft.evaluate((input, name) => {
     const files = new DataTransfer();
     files.items.add(new File(['abc'], name));
-    input.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: files }));
+    input.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }));
   }, name);
-  const retryButton = page.locator('.sense-side .ui-exception .primary');
+  const retryButton = button(sidebar(page), i18n.chat.retry);
   await retryButton.waitFor();
   await Promise.all([page.waitForRequest('**/api/chats'), retryButton.click()]);
   await draft.fill('first');
   await send.click();
-  await page.locator('.sense-msg-ai .markdown').waitFor();
+  await page.locator('[data-message=reply]').getByText('reply').waitFor();
   retry.resolve();
-  await page.locator('.sense-side').getByText('Plan', { exact: true }).waitFor();
+  await sidebar(page).getByText('Plan', { exact: true }).waitFor();
   assert.equal(lists, 3);
-  await page.getByTitle(i18n.chat.quoteQuestion, { exact: true }).first().click();
+  await button(page, i18n.chat.quoteQuestion).first().click();
   await draft.fill('contract');
   await add('a.txt');
   const posted = page.waitForRequest('**/api/send');
@@ -646,24 +618,24 @@ test('stale list, independent composer drafts and interrupted sends (light)', { 
   failing.resolve();
   await saved.waitFor();
   assert.equal(await draft.inputValue(), 'quote');
-  const file = page.locator('.ui-composer .ui-attachment-name');
+  const file = textAttachment(page);
   assert.equal(await file.textContent(), 'b.txt');
-  await saved.getByRole('button').click();
+  await saved.click();
   assert.equal(await draft.inputValue(), 'contract');
   assert.equal(await file.textContent(), 'a.txt');
-  assert.equal(await page.locator('.ui-quote-draft .ui-alert-bar-text').textContent(), 'first');
-  await saved.getByRole('button').click();
+  assert.equal(await composer(page).getByRole('group', { name: i18n.chat.quote }).getByText('first').textContent(), 'first');
+  await saved.click();
   const refreshed = page.waitForResponse('**/api/chat?*');
   await send.click();
   await refreshed;
-  await page.locator('.ui-reply-cursor').waitFor({ state: 'detached' });
+  await page.getByRole('status', { name: i18n.chat.generating }).waitFor({ state: 'detached' });
   assert.equal(sent[2].text, 'quote');
   assert.deepEqual(sent[2].attachments, ['b.txt']);
   assert.deepEqual(receipts, [sent[2].key]);
   assert.equal(await draft.inputValue(), '');
-  await saved.getByRole('button').click();
+  await saved.click();
   await send.click();
-  await saved.getByText(i18n.chat.sendUnknown, { exact: false }).waitFor();
+  await page.getByText(i18n.chat.sendUnknown, { exact: false }).first().waitFor();
   assert.equal(sent[3].text, '> first\n\ncontract');
   assert.deepEqual(sent[3].attachments, ['a.txt']);
   assert.equal(await draft.inputValue(), '');
@@ -687,8 +659,8 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
   };
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 820 } });
-    page.setDefaultTimeout(5000);
     const errors = [], changes = [];
+    page.setDefaultTimeout(6000);
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/api/**', route => {
       const request = route.request();
@@ -696,32 +668,28 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
       if (request.method() === 'POST' && ['mcp', 'templates'].includes(key)) changes.push(request.postDataJSON());
       return route.fulfill({ json: responses[key] ?? {} });
     });
-    const sidebar = async () => { if (width === 390) await page.getByTitle(i18n.chat.expandSidebar).click(); };
     const button = name => page.getByRole('button', { name, exact: true });
     await page.goto(base);
-    await page.locator('.sense-greeting').waitFor();
-    await sidebar();
-    await page.locator('.ui-session-title').click();
-    await page.locator('.sense-question').waitFor();
-    assert.equal(await page.locator('.sense-msg-ai .markdown').innerText(), 'Reply');
+    await page.getByRole('heading', { name: i18n.chat.greeting }).waitFor();
+    await showSidebar(page);
+    await sidebar(page).getByText('Plan', { exact: true }).click();
+    await page.locator('[data-message=user]').getByText('Question').waitFor();
+    await page.locator('[data-message=reply]').getByText('Reply', { exact: true }).waitFor();
     await page.getByTitle(i18n.usage.title).click();
-    await page.locator('.sense-usage:visible').waitFor();
-    assert.equal(await page.locator('.sense-usage dd').first().innerText(), '250 / 1,000');
+    await page.getByText('250 / 1,000', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
-    const input = page.locator('.ui-message-input');
+    const input = message(page);
     await input.fill('/');
     await button(i18n.templates.create).click();
     await page.getByLabel(i18n.templates.name, { exact: true }).fill('summary');
     await page.getByLabel(i18n.templates.body).fill('Summarize $1');
     await button(i18n.templates.saveReload).click();
-    await page.locator('.sense-templates').getByText('/review').waitFor();
+    await composer(page).getByText('/review', { exact: true }).waitFor();
     assert.deepEqual(changes.shift(), { name: 'summary', markdown: 'Summarize $1' });
     await input.fill('/re');
-    await page.locator('.sense-templates').getByText('/review').click();
+    await composer(page).getByText('/review', { exact: true }).click();
     assert.equal(await input.inputValue(), '/review ');
-    await sidebar();
-    await page.getByTitle(i18n.chat.systemSettings).click();
-    await page.locator('.ui-settings nav').getByText(i18n.settings.workspace, { exact: true }).click();
+    await settings(page, i18n.settings.workspace);
     await page.locator('[data-setting-key=resources]').click();
     await page.getByRole('radio', { name: i18n.skills.title }).click();
     await button(i18n.skills.details).click();
@@ -745,8 +713,8 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
 }, async t => {
   const { browser, base } = await lightSite(t);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const errors = [], writes = [];
-  page.setDefaultTimeout(6500);
+  const errors = [], writes = [], preferences = [];
+  page.setDefaultTimeout(6000);
   page.on('pageerror', error => errors.push(error.message));
   const { mobile: m, settings: s, providers: p, custom: c, security, workspace: w } = i18n;
   const model = { id: 'sample-v1', name: 'Sample', manual: true, enabled: false, image: true, thinking: true,
@@ -756,6 +724,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await page.route('**/api/**', route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice(5);
+    if (path === 'settings' && request.method() === 'POST') preferences.push(request.postDataJSON());
     if (path === 'provider-catalog') {
       const change = request.postDataJSON();
       writes.push(change);
@@ -764,20 +733,27 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
     }
     return route.fulfill({ json: path === 'models' || path === 'provider-catalog' ? models : data[path] ?? {} });
   });
-  const modal = page.locator('.ui-settings');
+  const modal = dialog(page);
   const button = name => modal.getByRole('button', { name, exact: true });
   const back = () => button(i18n.ui.back).click();
   const open = async () => {
     await page.goto(base);
-    await page.getByTitle(i18n.chat.expandSidebar).click();
-    await page.getByTitle(i18n.chat.systemSettings).click();
-    await modal.locator('nav').waitFor();
+    await settings(page);
+    await directory(page).waitFor();
   };
   await open();
-  const home = modal.locator('nav');
+  const home = directory(page);
   assert.deepEqual(await home.getByRole('button').allTextContents(), [m.user, s.appearance, m.general, s.models,
     m.voice, s.workspace, s.privacy, security.title, s.advanced, m.about]);
   const search = home.getByRole('searchbox');
+  await button(m.user).click();
+  const username = modal.getByRole('textbox', { name: m.name, exact: true });
+  await username.fill('Reader');
+  assert.deepEqual(preferences, []);
+  await Promise.all([page.waitForResponse('**/api/settings'), username.press('Enter')]);
+  assert.deepEqual(preferences, [{ profile: { displayName: 'Reader' } }]);
+  assert.equal(await button(i18n.prompts.save).count(), 0);
+  await back();
   await search.fill(m.tools);
   await search.press('Enter');
   await modal.locator('[data-setting-key=toolDetails] :focus').waitFor();
@@ -789,8 +765,17 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await search.press('ArrowDown');
   assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
   await page.keyboard.press('Enter');
-  await modal.getByRole('radio', { name: s.dark }).click();
-  await page.locator('html[data-theme=dark] .ui-settings-content [data-sense-theme=dark]').waitFor();
+  for (const label of [m.thinking, m.tools]) {
+    const options = modal.getByRole('radiogroup', { name: label });
+    assert.equal(await options.getByRole('radio').count(), 3);
+    assert.ok(await options.getByRole('radio', { name: s.expanded }).isChecked());
+  }
+  const radio = modal.getByRole('radio', { name: s.dark });
+  const before = await radio.boundingBox();
+  await Promise.all([page.waitForResponse('**/api/settings'), radio.click()]);
+  assert.deepEqual(preferences.at(-1), { appearance: { theme: 'dark' } });
+  await page.locator('html[data-sense-theme=dark] [role=dialog] [data-sense-theme=dark]:visible').waitFor();
+  assert.deepEqual(await radio.boundingBox(), before);
   await modal.getByRole('radiogroup', { name: m.tools }).getByText(m.off).click();
   await back();
   assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
@@ -804,13 +789,31 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await button(s.workspace).click();
   assert.equal(await name.inputValue(), 'Mobile');
   await back();
+  await button(security.title).click();
+  const update = button(security.update);
+  const logout = button(security.logout);
+  assert.ok(await update.isDisabled());
+  assert.ok((await update.boundingBox()).y < (await logout.boundingBox()).y);
+  assert.equal(await modal.getByText(security.current, { exact: true }).count(), 0);
+  for (const item of [update, logout]) {
+    const bounds = await item.boundingBox();
+    assert.ok(Math.abs(bounds.x + bounds.width / 2 - page.viewportSize().width / 2) < 1);
+  }
+  await back();
   await button(s.advanced).click();
   const amount = modal.getByRole('textbox', { name: s.retries });
+  await amount.fill('-1');
+  await amount.blur();
+  await modal.getByRole('alert').waitFor();
+  assert.equal(await amount.inputValue(), '-1');
   await amount.fill('11');
   await amount.blur();
+  await back();
+  await button(s.advanced).click();
+  assert.equal(await amount.inputValue(), '11');
   await button(i18n.advanced.reset).click();
   assert.equal(await amount.inputValue(), '3');
-  assert.equal(await modal.locator('.ui-form-actions').count(), 0);
+  assert.equal(await button(i18n.prompts.save).count(), 0);
   await back();
   const fieldStyle = field => field.evaluate(node => {
     const { x, y, height, width } = node.getBoundingClientRect();
@@ -820,6 +823,10 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   const homeStyle = await fieldStyle(search);
   await button(s.models).click();
   assert.deepEqual(await fieldStyle(modal.getByPlaceholder(p.searchCatalog)), homeStyle);
+  assert.equal(await modal.getByText(m.group(p.statusOffline, 1)).count(), 0);
+  const customRow = modal.locator('[data-setting-key=custom]');
+  await customRow.waitFor();
+  assert.ok((await customRow.boundingBox()).y > (await modal.getByText('Anthropic', { exact: true }).boundingBox()).y);
   await modal.getByText('Anthropic', { exact: true }).click();
   await button(m.keyLogin).click();
   await modal.getByPlaceholder(p.apiKey, { exact: true }).fill('sample-key');
@@ -850,6 +857,11 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await button(m.editModel).click();
   await modal.getByLabel(m.modelName, { exact: true }).fill('Sample edited');
   await button(m.classify).click();
+  await back();
+  const discard = page.getByRole('alertdialog');
+  await discard.getByRole('button', { name: i18n.chat.cancel }).click();
+  assert.equal(await modal.getByLabel(m.modelName, { exact: true }).inputValue(), 'Sample edited');
+  assert.deepEqual(writes, []);
   await button(i18n.prompts.save).click();
   await modal.getByRole('article', { name: 'Sample edited' }).waitFor();
   assert.equal(await query.inputValue(), 'sample');

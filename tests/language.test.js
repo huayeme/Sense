@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { i18n } from '../source/interface/i18n/index.ts';
 
 // Exclude local installations and generated data, not checked-in dependencies.
-const local = new Set(['.git', 'runtime', 'agent', 'data', 'temp', 'PiSource', 'config.json']);
+const local = new Set(['.git', 'dist', 'runtime', 'agent', 'data', 'temp', 'PiSource', 'config.json']);
 function* projectFiles(dir = '.') {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -20,7 +20,9 @@ test('Chinese text and punctuation are confined to interface localization', () =
   const chinese = /[\p{Script=Han}\u3001\u3002\u3008-\u3011\uff01-\uff5e]/u;
   for (const path of projectFiles()) {
     if (path.startsWith('source/interface/i18n/')) continue;
-    const source = readFileSync(path, 'utf8');
+    const raw = readFileSync(path, 'utf8');
+    // Palette attribution and color names are comments, not UI strings.
+    const source = path.endsWith('.css') ? raw.replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ' ')) : raw;
     if (!chinese.test(source)) continue;
     source.split('\n').forEach((line, i) => {
       if (chinese.test(line)) errors.push(`${path}:${i + 1}`);

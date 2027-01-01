@@ -1,24 +1,42 @@
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+test('design references point to existing source files and tests', () => {
+  const broken = [];
+  for (const file of globSync('*.md')) {
+    const text = readFileSync(file, 'utf8');
+    for (const [, path] of text.matchAll(/(?:\]\(|`)((?:source|tests)\/[^`)#\s]+)/g)) {
+      if (!existsSync(path)) broken.push(`${file}: ${path}`);
+    }
+  }
+  assert.deepEqual(broken, []);
+});
+
 test('settings forms do not introduce collapsible fields', () => {
-  const files = globSync('source/interface/features/*.ts');
+  const files = globSync('source/interface/screens/{settings,models,providers,workspace,resources,mcp,prompts,templates}.tsx');
+  assert.ok(files.includes('source/interface/screens/settings.tsx'));
   for (const file of files) {
-    assert.doesNotMatch(readFileSync(file, 'utf8'), /(?:el|createElement)\(\s*['"]details['"]|<details\b|createDisclosure/, file);
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /createElement\(\s*['"]details['"]|<(?:details|Collapsible|Disclosure\w*|Accordion)\b/, file);
   }
 });
 
 test('theme selection cannot change feature logic or page layout', () => {
-  for (const file of globSync('source/interface/{features,markdown}/**/*.ts')) {
-    assert.doesNotMatch(readFileSync(file, 'utf8'), /dataset\.theme|data-theme|prefers-color-scheme/, file);
+  for (const file of globSync('source/interface/{features,screens,markdown,organisms,molecules}/**/*.{ts,tsx}')) {
+    // Only the shared root reads and observes the theme for ThemeProvider.
+    if (file === 'source/interface/screens/screen.tsx') continue;
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /\bsenseTheme\b|data-sense-theme|prefers-color-scheme/, file);
   }
+  let selectors = 0;
   for (const file of globSync('source/interface/**/*.css')) {
     const css = readFileSync(file, 'utf8');
-    for (const [, declarations] of css.matchAll(/\[data-theme[^\]]*\][^{]*\{([^}]*)\}/g)) {
+    // [data-sense-theme] alone scopes the token set, not a light/dark override.
+    for (const [, declarations] of css.matchAll(/\[data-sense-theme\s*=[^\]]+\][^{]*\{([^}]*)\}/g)) {
+      selectors++;
       for (const rule of declarations.split(';').map(line => line.trim()).filter(Boolean)) {
-        assert.match(rule, /^(?:--[\w-]+|color-scheme|filter):/, `${file}: ${rule}`);
+        assert.match(rule, /^(?:--sense-(?:surface|text|border-color|focus|danger|on-danger|shadow)[\w-]*|color-scheme|filter):/, `${file}: ${rule}`);
       }
     }
   }
+  assert.ok(selectors >= 2);
 });
