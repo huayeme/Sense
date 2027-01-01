@@ -52,7 +52,7 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   const open = async title => {
     await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
     await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-    await page.locator('.ui-settings-nav').getByText(title, { exact: true }).click();
+    await page.locator('.ui-settings nav').getByText(title, { exact: true }).click();
   };
   const visible = selector => page.locator(selector).first().waitFor({ state: 'visible' });
   const no = async selector => assert.equal(await page.locator(selector).count(), 0, selector);
@@ -113,7 +113,7 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   await page.keyboard.press('Escape');
   await input.waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
-  await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
+  await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
   const directory = page.locator('.ui-settings-content input[type=search]');
   await directory.fill('Amazon');
   const connect = hold('provider-login');
@@ -176,7 +176,7 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   await visible('.ui-settings-content [role=status]');
   models.release(failed);
   await action(i18n.recovery.models).waitFor();
-  await click('.ui-modal-head .ui-topbar-end button');
+  await action(i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
   await page.keyboard.press('Escape');
   await visible('.ui-model-btn.ui-retry');
   await page.locator('.ui-message-input').fill('draft');
@@ -233,7 +233,7 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   const openModels = async () => {
     await page.getByTitle(i18n.chat.expandSidebar, { exact: true }).click();
     await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-    await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
+    await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
   };
 
   chats = { workspace: '/workspace', name: 'Office', chats: [{ title: 'Plan', id: 'one', updatedAt: 0 }] };
@@ -280,7 +280,7 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   await desktop.goto(base);
   await desktop.locator('.sense-side .ui-placeholder.sidebar').waitFor({ state: 'visible' });
   await desktop.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-  await desktop.locator('.ui-settings-nav').getByText(i18n.settings.workspace, { exact: true }).click();
+  await desktop.locator('.ui-settings nav').getByText(i18n.settings.workspace, { exact: true }).click();
   await desktop.locator('.ui-settings-content .ui-placeholder.workspace').waitFor({ state: 'visible' });
   pending.resolve();
   await desktop.locator('.ui-settings-content .ui-exception').waitFor({ state: 'visible' });
@@ -322,7 +322,7 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     await page.goto(base);
     await side();
     await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-    await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
+    await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
     if (mobile) {
       await page.locator('.ui-settings-content [role=status]').waitFor();
       initial.release({ json: models });
@@ -492,7 +492,7 @@ test('editing survives navigation; catalog writes, navigation and availability a
     const open = async () => {
       await side();
       await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
-      await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
+      await page.locator('.ui-settings nav').getByText(i18n.settings.models, { exact: true }).click();
     };
     const close = async () => {
       await page.keyboard.press('Escape');
@@ -721,7 +721,7 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
     assert.equal(await input.inputValue(), '/review ');
     await sidebar();
     await page.getByTitle(i18n.chat.systemSettings).click();
-    await page.locator('.ui-settings-nav').getByText(i18n.settings.workspace, { exact: true }).click();
+    await page.locator('.ui-settings nav').getByText(i18n.settings.workspace, { exact: true }).click();
     await page.locator('[data-setting-key=resources]').click();
     await page.getByRole('radio', { name: i18n.skills.title }).click();
     await button(i18n.skills.details).click();
@@ -766,21 +766,36 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   });
   const modal = page.locator('.ui-settings');
   const button = name => modal.getByRole('button', { name, exact: true });
-  const back = () => modal.locator('.ui-topbar-start button').click();
+  const back = () => button(i18n.ui.back).click();
   const open = async () => {
     await page.goto(base);
     await page.getByTitle(i18n.chat.expandSidebar).click();
     await page.getByTitle(i18n.chat.systemSettings).click();
-    await modal.locator('.ui-settings-nav').waitFor();
+    await modal.locator('nav').waitFor();
   };
   await open();
-  assert.deepEqual(await modal.locator('.ui-nav-item').allTextContents(), [m.user, s.appearance, m.general, s.models,
+  const home = modal.locator('nav');
+  assert.deepEqual(await home.getByRole('button').allTextContents(), [m.user, s.appearance, m.general, s.models,
     m.voice, s.workspace, s.privacy, security.title, s.advanced, m.about]);
-  await button(s.appearance).click();
+  const search = home.getByRole('searchbox');
+  await search.fill(m.tools);
+  await search.press('Enter');
+  await modal.locator('[data-setting-key=toolDetails] :focus').waitFor();
+  await back();
+  assert.equal(await search.inputValue(), m.tools);
+  await search.press('Escape');
+  assert.equal(await search.inputValue(), '');
+  await search.fill(s.appearance);
+  await search.press('ArrowDown');
+  assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
+  await page.keyboard.press('Enter');
   await modal.getByRole('radio', { name: s.dark }).click();
-  await page.locator('html[data-theme=dark] [data-sense-theme=dark]').waitFor();
+  await page.locator('html[data-theme=dark] .ui-settings-content [data-sense-theme=dark]').waitFor();
   await modal.getByRole('radiogroup', { name: m.tools }).getByText(m.off).click();
   await back();
+  assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
+  await home.getByRole('button', { name: i18n.ui.clear }).click();
+  assert.ok(await search.evaluate(node => !!node.closest('[data-sense-theme=dark]')));
   await button(s.workspace).click();
   const name = modal.getByRole('textbox', { name: w.name });
   await name.fill('Mobile');
@@ -797,7 +812,14 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.equal(await amount.inputValue(), '3');
   assert.equal(await modal.locator('.ui-form-actions').count(), 0);
   await back();
+  const fieldStyle = field => field.evaluate(node => {
+    const { x, y, height, width } = node.getBoundingClientRect();
+    const { borderRadius, fontSize, backgroundColor, paddingLeft } = getComputedStyle(node);
+    return { x, y, width, height, borderRadius, fontSize, backgroundColor, paddingLeft };
+  });
+  const homeStyle = await fieldStyle(search);
   await button(s.models).click();
+  assert.deepEqual(await fieldStyle(modal.getByPlaceholder(p.searchCatalog)), homeStyle);
   await modal.getByText('Anthropic', { exact: true }).click();
   await button(m.keyLogin).click();
   await modal.getByPlaceholder(p.apiKey, { exact: true }).fill('sample-key');
@@ -841,7 +863,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await confirm.getByRole('button', { name: m.deleteModel }).click();
   await modal.getByRole('article').waitFor({ state: 'detached' });
   assert.equal(writes[1].op, 'removeModel');
-  await modal.locator('.ui-topbar-end button').click();
+  await button(i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
   assert.equal(await modal.count(), 0);
   assert.deepEqual(errors, []);
 });

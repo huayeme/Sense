@@ -203,5 +203,4 @@ html:root {
   &:not([data-mobile]) .ui-settings .ui-modal-rail { background: var(--bg-subtle); }
   &:not([data-mobile]) .ui-settings .ui-nav-item { --interaction-selected: var(--bg-panel); }
   &:not([data-mobile]) .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--bg-panel); }
-  &[data-mobile] .ui-settings .ui-modal-rail .ui-search { --bg-control: var(--settings-search); }
 }

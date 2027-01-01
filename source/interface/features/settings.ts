@@ -222,14 +222,14 @@ export function createSettings({
     title: i18n.chat.systemSettings,
     background: app,
     active: 'general',
-    searchPlaceholder: mobile ? i18n.settings.searchSettings : i18n.settings.search,
+    searchPlaceholder: i18n.settings.search,
+    loadNavigation: mobile ? async () => (await mobileAssets())[0].mountNavigation : undefined,
     onLeave: leavePage,
     categories: (mobile ? mobileCategories : categories).map(category => {
       const matches = entries.filter(item => item.catId === category.id);
       return {
         ...category,
-        profile: !mobile && category.id === 'general' ? () => profileState : undefined,
-        matches: query => matches.some(item => item.title.toLowerCase().includes(query)),
+        keywords: matches.map(item => item.title),
         onSearch(query) {
           const hit = matches.find(item => item.title.toLowerCase() === query)
             || matches.find(item => item.title.toLowerCase().includes(query));
@@ -639,7 +639,6 @@ export function createSettings({
 
   const openSettingsCategory = async (id?: string, page?: string, prompt?: Prompt) => {
     if (id && !await settingsModal.select(id)) return false;
-    if (mobile) void mobileAssets().catch(() => {});
     settingsModal.open();
     if (page === archiveEntry.page) showHistory();
     else if (prompt) openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt);

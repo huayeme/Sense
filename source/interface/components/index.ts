@@ -1,3 +1,4 @@
+import type { SettingsEntry } from '../organisms/settings-navigation.tsx';
 import type { Turn } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { drawings } from '../icons/desk.ts';
@@ -58,17 +59,26 @@ type Buttons = HTMLElement | (HTMLElement | null | undefined)[];
 
 type MenuItem = { meta?: string; value: string; label: string; icon?: string; providerId?: string; variant?: 'destructive' };
 
-interface Category {
+interface Category extends SettingsEntry {
   startsGroup?: boolean;
-  id: string; label: string; icon?: string;
-  matches?(query: string): boolean; onSearch?(query: string): void; profile?: () => Avatar;
+  onSearch?(query: string): void;
 }
 interface SplitPane {
   categories: Category[]; active?: string; searchPlaceholder?: string;
   onLeave?(): void;
-  renderContent(content: HTMLElement, id: string): void; onNavigate?(id: string): Promise<boolean>;
+  renderContent(content: HTMLElement, id: string): void; onNavigate(id: string): Promise<boolean>;
 }
-interface Navigation extends SplitPane {
+export interface MobileNavigationOptions {
+  header: HTMLElement; home: HTMLElement; categories: Category[];
+  select(id: string, query: string): void;
+  back(): void; close(): void;
+}
+interface MobileNavigation {
+  update(title: string, canGoBack: boolean): void;
+  dispose(): void;
+}
+interface Navigation extends Omit<SplitPane, 'onNavigate'> {
+  loadNavigation?(): Promise<(options: MobileNavigationOptions) => MobileNavigation>;
   title: string; background: HTMLElement; isDirty(): boolean; confirmDiscard(): Promise<boolean>;
 }
 export type Modal = ReturnType<typeof createNavigationModal>;
@@ -347,7 +357,7 @@ export function createStatus(message: string, error = false) {
 }
 
 interface Avatar { displayName: string; avatar?: string | null }
-export function createAvatar(profile: Avatar, size: 'sidebar' | 'navigation' | 'profile' = 'profile') {
+export function createAvatar(profile: Avatar, size: 'sidebar' | 'profile' = 'profile') {
   const root = el('span', 'ui-avatar');
   root.dataset.size = size;
   root.ariaHidden = 'true';
@@ -1602,17 +1612,9 @@ export function createSwitchRow(label: string, switchOpts: SwitchOptions & {desc
   return { root: row, input: sw.input };
 }
 
-function buildSplitPane(config: SplitPane) {
-  const { categories, active, searchPlaceholder = i18n.settings.search, renderContent, onNavigate } = config;
-  const drillDown = isMobile();
-  let activeId = drillDown ? null : active || categories[0]?.id;
-  const body = el('div', 'ui-modal-body');
-  const rail = el('div', 'ui-modal-rail');
+function buildDesktopRail(rail: HTMLElement, { categories, searchPlaceholder, onNavigate }: SplitPane) {
   const nav = el('nav', 'ui-settings-nav');
-
-  const main = el('div', 'ui-modal-main');
-  const content = el('div', 'ui-settings-content');
-
+  let activeId: string | null = null;
   const navItems: {cat: Category; btn: HTMLButtonElement}[] = [];
   function renderNav(filter = '') {
     nav.replaceChildren();
@@ -1620,24 +1622,15 @@ function buildSplitPane(config: SplitPane) {
     const q = filter.trim().toLowerCase();
     let visibleCount = 0;
     for (const cat of categories) {
-      const hit = !q || cat.label.toLowerCase().includes(q) || cat.matches?.(q);
+      const hit = !q || cat.label.toLowerCase().includes(q) || cat.keywords?.some(word => word.toLowerCase().includes(q));
       if (!hit) continue;
       const btn = el('button', 'ui-nav-item ui-option');
       if (cat.startsGroup && !q) btn.dataset.groupStart = '';
       btn.type = 'button';
-      if (drillDown && cat.profile) {
-        const profile = cat.profile();
-        const text = el('span', 'ui-nav-profile');
-        text.append(el('span', 't-heading', profile.displayName), el('span', 't-caption', cat.label));
-        btn.append(createAvatar(profile, 'navigation').root, text);
-      } else {
-        if (cat.icon) btn.append(iconEl(cat.icon));
-        btn.append(el('span', '', cat.label));
-      }
-      if (drillDown) btn.append(iconEl('chevronRight', 'ui-nav-chevron'));
+      btn.append(iconEl(cat.icon), el('span', '', cat.label));
       btn.setAttribute('aria-current', cat.id === activeId ? 'page' : 'false');
       btn.onclick = async () => {
-        if (cat.id !== activeId && await (onNavigate || select)(cat.id) === false) return;
+        if (cat.id !== activeId && await onNavigate(cat.id) === false) return;
         if (q) cat.onSearch?.(q);
       };
       nav.append(btn);
@@ -1650,21 +1643,6 @@ function buildSplitPane(config: SplitPane) {
   }
 
   const search = createSearchInput({ placeholder: searchPlaceholder, onChange: q => renderNav(q) });
-  if (drillDown) search.input.addEventListener('keydown', event => {
-    if (event.isComposing) return;
-    if (event.key === 'Escape' && search.input.value) {
-      event.preventDefault();
-      search.input.value = '';
-      search.input.dispatchEvent(new Event('input'));
-      return;
-    }
-    if (!navItems.length) return;
-    if (event.key === 'ArrowDown' || event.key === 'Enter') {
-      event.preventDefault();
-      if (event.key === 'Enter') navItems[0].btn.click();
-      else navItems[0].btn.focus();
-    }
-  });
   rail.append(search.root, nav);
 
   function revealSelection() {
@@ -1678,27 +1656,9 @@ function buildSplitPane(config: SplitPane) {
   }
   new ResizeObserver(revealSelection).observe(nav);
 
-  function select(id: string | null, { preserveScroll = false, resetSearch = false } = {}) {
-    if (activeId !== id) config.onLeave?.();
+  renderNav();
+  return (id: string | null, preserveScroll: boolean) => {
     activeId = id;
-    if (drillDown) {
-      rail.hidden = !!id;
-      main.hidden = !id;
-      if (!id) {
-        if (resetSearch) {
-          search.input.value = '';
-          search.input.dispatchEvent(new Event('input'));
-          nav.scrollTop = 0;
-        } else {
-          const top = nav.scrollTop;
-          renderNav(search.input.value);
-          nav.scrollTop = top;
-        }
-        renderPane(content, () => {}, false);
-        return;
-      }
-    }
-    const hit = categories.find(c => c.id === id) || categories[0];
     if (search.input.value && !preserveScroll && !navItems.some(item => item.cat.id === id)) {
       search.input.value = '';
       search.input.dispatchEvent(new Event('input'));
@@ -1707,7 +1667,32 @@ function buildSplitPane(config: SplitPane) {
       item.btn.setAttribute('aria-current', item.cat.id === activeId ? 'page' : 'false');
     }
     revealSelection();
-    renderPane(content, () => renderContent?.(content, hit.id), preserveScroll);
+  };
+}
+
+function buildSplitPane(config: SplitPane, mobile: boolean) {
+  const { categories, active, renderContent } = config;
+  let activeId = mobile ? null : active || categories[0]?.id;
+  const body = el('div', 'ui-modal-body');
+  const rail = el('div', mobile ? 'ui-settings-home' : 'ui-modal-rail');
+  const main = el('div', 'ui-modal-main');
+  const content = el('div', 'ui-settings-content');
+  const syncRail = mobile ? undefined : buildDesktopRail(rail, config);
+
+  function select(id: string | null, { preserveScroll = false } = {}) {
+    if (activeId !== id) config.onLeave?.();
+    activeId = id;
+    if (mobile) {
+      rail.hidden = !!id;
+      main.hidden = !id;
+      if (!id) {
+        renderPane(content, () => {}, false);
+        return;
+      }
+    }
+    syncRail?.(id, preserveScroll);
+    const hit = categories.find(c => c.id === id) || categories[0];
+    renderPane(content, () => renderContent(content, hit.id), preserveScroll);
   }
 
   // Park the original form rather than rebuilding it on a failed refresh.
@@ -1726,11 +1711,10 @@ function buildSplitPane(config: SplitPane) {
 
   main.append(content);
   body.append(rail, main);
-  if (!drillDown) renderNav();
   select(activeId);
 
   return {
-    root: body,
+    root: body, rail,
     select, showPlaceholder,
     refresh: () => select(activeId, { preserveScroll: true }),
     getActive: () => activeId,
@@ -1847,8 +1831,8 @@ export function openModal({ title, background, canClose, render }: {
 }
 
 export function createNavigationModal({ title, categories, active, searchPlaceholder = i18n.settings.searchSettings,
-  renderContent, onLeave, background, isDirty, confirmDiscard }: Navigation) {
-  const mobile = isMobile();
+  renderContent, onLeave, background, isDirty, confirmDiscard, loadNavigation }: Navigation) {
+  const mobile = !!loadNavigation;
   const modal = el('div', 'ui-modal');
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
@@ -1856,7 +1840,11 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
 
   modal.tabIndex = -1;
   const backBtn = createIconButton('arrowLeft', { label: i18n.ui.back, onClick: () => { void goBack(); } });
-  const { head, titleEl, close } = modalHeading(title, requestClose, backBtn);
+  const { head, titleEl } = modalHeading(title, requestClose, backBtn);
+  const header = el('header', 'ui-mobile-header');
+  let mobileNav: MobileNavigation | undefined;
+  let loading: HTMLElement | undefined;
+  let homeTrigger: HTMLElement | undefined;
   const sectionTitle = el('h3', 'ui-nav-title');
   if (!mobile) head.insertBefore(sectionTitle, head.lastElementChild);
   const overlay = createOverlay(modal, requestClose, {
@@ -1868,7 +1856,13 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     navigation++;
     clearSubpages();
     if (mobile) {
-      rootPane.select(null, { resetSearch: true });
+      loading = homeTrigger = undefined;
+      mobileNav?.dispose();
+      mobileNav = undefined;
+      header.replaceWith(head);
+      rootPane.rail.replaceChildren();
+      rootPane.rail.scrollTop = 0;
+      rootPane.select(null);
       syncHeader();
     } else rootPane.refresh();
     overlay.close();
@@ -1880,23 +1874,49 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     searchPlaceholder,
     renderContent, onLeave,
     onNavigate: select,
-  });
+  }, mobile);
+
+  // Keep the home mounted behind detail pages so search and scroll survive Back.
+  async function loadHome() {
+    if (!loadNavigation) return;
+    const home = rootPane.rail;
+    const spinner = loading = createSpinner(i18n.chat.loading);
+    home.replaceChildren(spinner);
+    try {
+      const mount = await loadNavigation();
+      if (loading !== spinner) return;
+      home.replaceChildren();
+      mobileNav = mount({
+        header, home, categories, back: goBack, close: requestClose,
+        async select(id, query) {
+          if (await select(id) && query) categories.find(cat => cat.id === id)?.onSearch?.(query);
+        },
+      });
+      head.replaceWith(header);
+      syncHeader();
+    } catch {
+      if (loading === spinner) home.replaceChildren(createButton(i18n.mobile.settingsFailed + i18n.ui.separator + i18n.chat.retry,
+        { onClick: loadHome }));
+    } finally { if (loading === spinner) loading = undefined; }
+  }
 
   const stack: (Pick<Page, 'title' | 'providerId' | 'beforeLeave' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; key?: string; setting?: string})[] = [];
 
   function syncHeader() {
     const top = stack[stack.length - 1];
     const hasSubpage = Boolean(top);
-    head.classList.toggle('has-back', mobile || hasSubpage);
-    backBtn.hidden = !hasSubpage && !(mobile && rootPane.getActive());
+    const canGoBack = hasSubpage || !!(mobile && rootPane.getActive());
     const category = categories.find(cat => cat.id === rootPane.getActive());
     sectionTitle.textContent = category?.label ?? '';
     const pageTitle = typeof top?.title === 'function' ? top.title() : top?.title;
     const currentTitle = pageTitle || (mobile && category?.label) || title;
+    modal.setAttribute('aria-label', currentTitle);
+    if (mobileNav) return mobileNav.update(currentTitle, canGoBack);
+    head.classList.toggle('has-back', mobile || hasSubpage);
+    backBtn.hidden = !canGoBack;
     titleEl.textContent = currentTitle;
     if (titleEl.previousElementSibling?.matches('.ui-provider-icon')) titleEl.previousElementSibling.remove();
     if (top?.providerId) titleEl.before(providerIcon(top.providerId));
-    modal.setAttribute('aria-label', currentTitle);
   }
 
   // A route name can be revisited. Only the originating visit may continue navigation.
@@ -2004,11 +2024,19 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   async function select(id: string | null) {
     if (!stack.length && id === rootPane.getActive()) return true;
     if (!await canLeave()) return false;
+    if (mobile && id && !rootPane.getActive()) {
+      const target = document.activeElement;
+      homeTrigger = target instanceof HTMLElement && rootPane.rail.contains(target) && target.matches('[role=button]')
+        ? target : undefined;
+    }
     navigation++;
     clearSubpages();
     rootPane.select(id);
     syncHeader();
-    if (mobile) modal.focus({ preventScroll: true });
+    if (mobile) {
+      const focus = !id && homeTrigger?.isConnected ? homeTrigger : modal;
+      focus.focus({ preventScroll: true });
+    }
     return true;
   }
 
@@ -2028,7 +2056,12 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   syncHeader();
 
   return {
-    open: () => overlay.open(), isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage, captureNavigation,
+    open() {
+      if (overlay.isOpen()) return;
+      overlay.open();
+      if (mobile) void loadHome();
+    },
+    isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage, captureNavigation,
     refresh: rootPane.refresh, getActive: rootPane.getActive, showPlaceholder: rootPane.showPlaceholder,
   };
 }

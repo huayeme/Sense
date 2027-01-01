@@ -1491,12 +1491,6 @@ html:root .ui-backdrop:has(> .ui-search-modal) {
 
 html[data-mobile] {
   & .ui-action-row { padding-block: calc(var(--gap-control) / 2); padding-inline-start: var(--sp-2); }
-  & .ui-nav-item {
-    --interaction-rest: var(--bg-panel);
-    flex: none; min-height: 3.25rem; height: auto;
-    padding: var(--sp-3) var(--sp-4); gap: var(--sp-3);
-  }
-  & .ui-nav-chevron { margin-left: auto; color: var(--fg-muted); }
   & :is(.ui-input, .ui-textarea) { font-size: 1rem; }
   & :is(.ui-input, .ui-textarea)::placeholder { font-size: var(--fs-body); }
   & .ui-model-limit { min-height: var(--h-md); }
@@ -1745,14 +1739,18 @@ html[data-mobile] .ui-settings .ui-modal-head {
   padding-inline: calc(var(--sp-6) - var(--h-md) / 2);
 }
 html[data-mobile] .ui-settings .ui-modal-body { display: flex; flex-direction: column; }
-html[data-mobile] .ui-settings :is(.ui-modal-rail, .ui-modal-main, .ui-modal-subpage) {
+html[data-mobile] .ui-settings :is(.ui-modal-main, .ui-modal-subpage) {
   flex: 1; background: transparent; border: none;
 }
-html[data-mobile] .ui-settings .ui-modal-rail { padding: var(--sp-4); gap: var(--sp-4); }
-html[data-mobile] .ui-settings .ui-settings-nav {
-  flex-direction: column; gap: var(--gap-option); overflow-x: hidden; overscroll-behavior: contain;
+.ui-mobile-header {
+  flex: none;
+  min-height: 56px;
+  display: grid;
+  align-items: center;
+  padding-inline: var(--sp-2);
 }
-html[data-mobile] .ui-settings :is(.ui-settings-content, .ui-modal-subpage-body) {
+.ui-settings-home { flex: 1; min-height: 0; overflow-y: auto; }
+html[data-mobile] .ui-settings :is(.ui-settings-home, .ui-settings-content, .ui-modal-subpage-body) {
   padding: var(--sp-4); padding-bottom: max(var(--sp-6), env(safe-area-inset-bottom)); overscroll-behavior: contain; background: transparent;
 }
 html[data-mobile] .ui-settings :is(.ui-settings-content, .ui-modal-subpage-body):has(> .ui-section) { background: transparent; }
@@ -1804,8 +1802,6 @@ html[data-mobile] {
 @container (width <= 23rem) {
   html[data-mobile] .ui-composer-bar { margin-inline: calc(-1 * var(--sp-1)); }
 }
-.ui-nav-profile { display: grid; min-width: 0; gap: var(--sp-1); }
-.ui-nav-profile .t-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Sidebar row variant. */
 .ui-session-row[data-sidebar] {
@@ -1848,7 +1844,6 @@ html:root[data-mobile] .ui-session-row[data-sidebar] {
 }
 
 .ui-avatar[data-size="sidebar"] { width: 34px; height: 34px; font-weight: 500; }
-.ui-avatar[data-size="navigation"] { width: 44px; height: 44px; font-size: 18px; }
 html:not([data-mobile]) .ui-avatar[data-size="profile"] { width: 76px; height: 76px; font-size: 28px; font-weight: 500; }
 .ui-profile-actions { display: flex; align-items: center; gap: var(--gap-inline); flex-wrap: wrap; justify-content: end; }
 .ui-profile-actions > .ui-btn { flex: none; }
@@ -1959,30 +1954,6 @@ html:root .ui-settings {
   }
 }
 
-html:root[data-mobile] .ui-settings {
-  & .ui-modal-rail { padding-top: 4px; gap: 16px; }
-  & .ui-nav-item[data-group-start] { margin-top: 20px; }
-  & .ui-settings-nav { gap: 0; }
-  & .ui-nav-item {
-    position: relative;
-    flex: none;
-    min-height: 56px;
-    padding: 12px 16px;
-    border-radius: 0;
-    font-size: 15px;
-    line-height: 24px;
-    &:first-child, &[data-group-start] { border-top-left-radius: 16px; border-top-right-radius: 16px; }
-    &:last-child, &:has(+ [data-group-start]) { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
-    & + .ui-nav-item:not([data-group-start])::before {
-      content: '';
-      position: absolute;
-      inset: 0 16px auto;
-      height: 1px;
-      background: var(--hairline);
-    }
-  }
-  & .ui-nav-chevron { color: var(--fg-muted); }
-}
 html[data-mobile] .ui-settings .ui-modal-head {
   min-height: 56px;
   padding-inline: var(--sp-2);

@@ -2,9 +2,10 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../index.ts';
-import type { Modal, openConfirmDialog, pickImage } from '../components/index.ts';
+import type { MobileNavigationOptions, Modal, openConfirmDialog, pickImage } from '../components/index.ts';
 import type { createWorkspaceView } from '../features/workspace.ts';
-import { Stack, Surface, ThemeProvider } from '../ui.ts';
+import { i18n } from '../i18n/index.ts';
+import { NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
 
 interface Advanced {
   budgets: { minimal: number; low: number; medium: number; high: number };
@@ -32,6 +33,46 @@ interface Screen extends SettingsOptions {
 const Context = createContext<Screen | null>(null);
 export function useScreen() { return useContext(Context)!; }
 
+function themed(view: ReactNode) {
+  return <ThemeProvider theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'} platform="mobile">
+    {view}
+  </ThemeProvider>;
+}
+
+function watchTheme(refresh: () => void) {
+  const observer = new MutationObserver(refresh);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+export function mountNavigation({ header, home, categories, select, back, close }: MobileNavigationOptions) {
+  const groups: SettingsEntry[][] = [];
+  for (const category of categories) {
+    if (!groups.length || category.startsGroup) groups.push([]);
+    groups[groups.length - 1].push(category);
+  }
+  const directory = createRoot(home);
+  const bar = createRoot(header);
+  const renderHome = () => directory.render(themed(
+    <Surface variant="base"><SettingsNavigation groups={groups} onSelect={select} /></Surface>,
+  ));
+  let title = i18n.chat.systemSettings, canGoBack = false;
+  const renderHeader = () => bar.render(themed(
+    <NavigationBar title={title} back={canGoBack ? { label: i18n.ui.back, onClick: back } : undefined}
+      close={{ label: i18n.ui.closeTitle(i18n.chat.systemSettings), onClick: close }} />,
+  ));
+  const stopWatching = watchTheme(() => { renderHome(); renderHeader(); });
+  flushSync(renderHome);
+  return {
+    update(next: string, showBack: boolean) {
+      title = next;
+      canGoBack = showBack;
+      flushSync(renderHeader);
+    },
+    dispose() { stopWatching(); directory.unmount(); bar.unmount(); },
+  };
+}
+
 // Keep each visited screen mounted while a child is visible. The site modal owns
 // navigation, scroll position, focus restoration and discard confirmation.
 export function mountScreens(host: HTMLElement, content: ReactNode, options: SettingsOptions) {
@@ -39,13 +80,11 @@ export function mountScreens(host: HTMLElement, content: ReactNode, options: Set
   function refresh() { screens.forEach(render => render()); }
   function mount(target: HTMLElement, view: ReactNode, screen: Screen) {
     const root = createRoot(target);
-    const render = () => root.render(
-      <ThemeProvider theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'} platform="mobile">
-        <Context value={{ ...screen }}>
-          <Surface variant="base"><Stack gap="section">{view}</Stack></Surface>
-        </Context>
-      </ThemeProvider>,
-    );
+    const render = () => root.render(themed(
+      <Context value={{ ...screen }}>
+        <Surface variant="base"><Stack gap="section">{view}</Stack></Surface>
+      </Context>,
+    ));
     screens.add(render);
     flushSync(render);
     return () => { screens.delete(render); root.unmount(); };
@@ -60,7 +99,6 @@ export function mountScreens(host: HTMLElement, content: ReactNode, options: Set
     });
   }
   const unmount = mount(host, content, { ...options, refresh, push, host, guard: { dirty: false }, back: () => options.modal.select(null) });
-  const observer = new MutationObserver(refresh);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  return { host, refresh, dispose() { observer.disconnect(); unmount(); } };
+  const stopWatching = watchTheme(refresh);
+  return { host, refresh, dispose() { stopWatching(); unmount(); } };
 }

@@ -193,16 +193,23 @@ test('shared controls and global search are independent of the page and viewport
     }, width < 860);
     assert.deepEqual(hints, [i18n.errors.noModel, i18n.custom.noModels, i18n.errors.noEnabledModel,
       i18n.errors.enabledModelsUnavailable]);
-    const rail = page.locator('.ui-settings-nav');
-    const items = rail.locator('.ui-nav-item');
+    const rail = page.locator('.ui-settings nav');
+    const items = mobile ? rail.locator('[role=button]') : rail.getByRole('button');
+    await items.first().waitFor();
     const labels = i18n.settings;
     const m = i18n.mobile;
     const expected = mobile ? [m.user, labels.appearance, m.general, labels.models, m.voice, labels.workspace,
       labels.privacy, i18n.security.title, labels.advanced, m.about] : [labels.general, labels.appearance, labels.models,
       labels.workspace, labels.privacy, i18n.security.title, labels.advanced];
     assert.deepEqual(await items.allTextContents(), expected);
-    assert.deepEqual(await rail.locator('[data-group-start]').allTextContents(), [mobile ? labels.models : labels.appearance, labels.privacy]);
-    await page.locator('.ui-modal-rail input').fill(mobile ? m.tools : labels.toolDetails);
+    if (mobile) {
+      assert.deepEqual(await items.evaluateAll(rows => [...new Set(rows.map(row => row.parentElement))]
+        .map(group => group.children.length)), [3, 3, 4]);
+      await rail.getByRole('searchbox').fill(m.tools);
+    } else {
+      assert.deepEqual(await rail.locator('[data-group-start]').allTextContents(), [labels.appearance, labels.privacy]);
+      await page.locator('.ui-modal-rail input').fill(labels.toolDetails);
+    }
     assert.deepEqual(await items.allTextContents(), [labels.appearance]);
     assert.equal(await rail.locator('[data-group-start]').count(), 0);
     await items.click();

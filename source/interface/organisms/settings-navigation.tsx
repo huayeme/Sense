@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { IconName } from '../atoms/icon.tsx';
 import { Stack } from '../atoms/layout.tsx';
+import { Surface } from '../atoms/surface.tsx';
+import { usePlatform } from '../atoms/theme.tsx';
 import { i18n } from '../i18n/index.ts';
 import { EmptyState } from '../molecules/empty-state.tsx';
 import { NavigationRow } from '../molecules/navigation-row.tsx';
@@ -16,10 +18,11 @@ export interface SettingsEntry {
 export interface SettingsNavigationProps {
   groups: readonly (readonly SettingsEntry[])[];
   current?: string;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, query: string) => void;
 }
 
 export function SettingsNavigation({ groups, current, onSelect }: SettingsNavigationProps) {
+  const mobile = usePlatform() === 'mobile';
   const [query, setQuery] = useState('');
   const first = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -34,19 +37,20 @@ export function SettingsNavigation({ groups, current, onSelect }: SettingsNaviga
       if (event.key !== 'ArrowDown' && event.key !== 'Enter') return;
       event.preventDefault();
       if (event.key === 'ArrowDown') first.current.focus();
-      else onSelect(visible[0][0].id);
+      else onSelect(visible[0][0].id, term);
     }}>
       <Stack gap="section">
         <SearchField ref={search} aria-label={i18n.settings.searchSettings} placeholder={i18n.settings.searchSettings}
           clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />
-        {visible.map((group, index) => (
-          <Stack key={group[0].id} gap="xs">
-            {group.map(item => (
-              <NavigationRow key={item.id} ref={index === 0 && item === group[0] ? first : undefined}
-                icon={item.icon} label={item.label} current={item.id === current} onClick={() => onSelect(item.id)} />
-            ))}
-          </Stack>
-        ))}
+        {visible.map((group, index) => {
+          const rows = group.map((item, row) => (
+            <NavigationRow key={item.id} ref={index === 0 && row === 0 ? first : undefined}
+              icon={item.icon} label={item.label} current={item.id === current} onClick={() => onSelect(item.id, term)} />
+          ));
+          return mobile
+            ? <Surface key={group[0].id} variant="group">{rows}</Surface>
+            : <Stack key={group[0].id} gap="xs">{rows}</Stack>;
+        })}
         {!visible.length && <EmptyState title={i18n.ui.noSettings} icon="search" />}
       </Stack>
     </nav>

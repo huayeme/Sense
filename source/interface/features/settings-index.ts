@@ -1,6 +1,9 @@
+import type { IconName } from '../icons/index.ts';
 import { i18n } from '../i18n/index.ts';
 
-export const categories = [
+type Category = { id: string; label: string; icon: IconName; startsGroup?: boolean };
+
+export const categories: Category[] = [
   { id: 'general', label: i18n.settings.general, icon: 'sliders' },
   { id: 'appearance', label: i18n.settings.appearance, icon: 'palette', startsGroup: true },
   { id: 'models', label: i18n.settings.models, icon: 'cpu' },
@@ -11,7 +14,7 @@ export const categories = [
 ];
 
 const mobile = i18n.mobile;
-export const mobileCategories = [
+export const mobileCategories: Category[] = [
   { id: 'user', label: mobile.user, icon: 'user' },
   { id: 'appearance', label: i18n.settings.appearance, icon: 'palette' },
   { id: 'general', label: mobile.general, icon: 'sliders' },

@@ -6,6 +6,8 @@ import { ProviderDirectory } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { setReadingMode } from '../preferences.ts';
 
+export { mountNavigation } from './screen.tsx';
+
 const { settings: s, mobile: m, workspace: w, security, advanced } = i18n;
 
 function CommitInput({ label, value, limit, required, min, commit, disabled }: {
