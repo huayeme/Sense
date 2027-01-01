@@ -56,7 +56,7 @@ export function Select<Value extends string>({
         </FieldBox>
       </div>
       <BaseSelect.Portal container={container}>
-        <BaseSelect.Positioner {...positioner} align="start" alignItemWithTrigger={false}>
+        <BaseSelect.Positioner {...positioner} align="center" alignItemWithTrigger={false}>
           <BaseSelect.Popup render={<Surface variant="list" />}>
             <BaseSelect.List render={<OptionList />}>
               {options.map(option => (

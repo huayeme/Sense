@@ -75,6 +75,15 @@
 [data-platform='mobile'] .inset {
   scrollbar-width: none;
 }
+.inset[data-overscroll] > *,
+.scroll[data-overscroll] > * {
+  transform: translateY(var(--overscroll, 0px));
+  will-change: transform;
+}
+.inset[data-overscroll='spring'] > *,
+.scroll[data-overscroll='spring'] > * {
+  transition: transform var(--sense-duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
+}
 .scroll, .inset { flex: var(--sense-flex-fluid); }
 .scroll[data-centered] { display: flex; }
 .scroll[data-centered] > * { flex: none; margin: auto; }

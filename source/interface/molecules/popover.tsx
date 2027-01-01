@@ -16,7 +16,7 @@ export type PopoverProps = {
 );
 
 export function Popover({
-  trigger, title, description, children, side = 'bottom', align = 'start', open, defaultOpen, onOpenChange,
+  trigger, title, description, children, side = 'bottom', align = 'center', open, defaultOpen, onOpenChange,
 }: PopoverProps) {
   const { container, positioner } = useAnchoredPopup();
   const disabled = trigger.props.disabled || trigger.props.loading;

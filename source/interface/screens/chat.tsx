@@ -54,7 +54,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   let model: {
     groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; hint?: string; onChange(choice: M): void;
   };
-  let thinking: { current: T; items: T[]; onChange(choice: T): void };
+  let thinking: { current?: T; items: T[]; onChange(choice: T): void };
   let state: {
     draft: string; placeholder: string; archived: boolean; loading: boolean; waiting: boolean;
     blocked: boolean; running: boolean; compacting: boolean;
@@ -112,10 +112,10 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
               if (next) model.onChange(next);
             },
           }}
-          thinking={{ value: thinking.current.value, options: thinking.items, onSelect(value) {
+          thinking={thinking.current ? { value: thinking.current.value, options: thinking.items, onSelect(value) {
             const next = thinking.items.find(item => item.value === value);
             if (next) thinking.onChange(next);
-          } }}
+          } } : undefined}
           onUnavailable={() => { if (model.hint) options.onUnavailable(model.hint); }}
           onSend={text => options.onSend(text, attachments.files)} onStop={state.running ? options.onStop : undefined} />
       </Stack></SiteTheme>,

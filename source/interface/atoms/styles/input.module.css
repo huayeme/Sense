@@ -24,6 +24,16 @@
   --field-height: var(--sense-height-md);
 }
 
+.control[data-embedded] {
+  --field-height: var(--sense-height-xs);
+  border-block-end: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  margin-block-end: var(--sense-space-xs);
+}
+
+[data-platform="mobile"] .control[data-embedded] {
+  --field-height: var(--sense-height-sm);
+}
+
 .start,
 .end {
   position: absolute;
@@ -238,6 +248,22 @@
 .stepper:focus-within {
   border-color: var(--sense-focus-field-border);
   box-shadow: var(--sense-focus-field-shadow);
+}
+
+.embedded {
+  composes: input;
+  border: none;
+  border-radius: var(--sense-radius-none);
+  background-color: var(--sense-surface-clear);
+  box-shadow: var(--sense-shadow-none);
+  font: var(--sense-type-secondary);
+}
+
+.embedded:hover,
+.embedded:focus {
+  border: none;
+  outline: none;
+  box-shadow: var(--sense-shadow-none);
 }
 
 .numeric {

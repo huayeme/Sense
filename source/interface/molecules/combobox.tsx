@@ -47,7 +47,7 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
           />
         </BaseCombobox.InputGroup>
         <BaseCombobox.Portal container={container}>
-          <BaseCombobox.Positioner {...positioner} align="start">
+          <BaseCombobox.Positioner {...positioner} align="center">
             <BaseCombobox.Popup render={<Surface variant="list" />}>
               <BaseCombobox.Empty render={<EmptyOption />}>{emptyText}</BaseCombobox.Empty>
               <BaseCombobox.List render={<OptionList />}>

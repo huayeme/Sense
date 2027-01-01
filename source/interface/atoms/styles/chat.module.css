@@ -199,7 +199,3 @@
   border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xxs));
   border-end-end-radius: var(--sense-radius-sm);
 }
-
-[data-platform="mobile"] .bubble {
-  border-end-end-radius: var(--sense-radius-xs);
-}

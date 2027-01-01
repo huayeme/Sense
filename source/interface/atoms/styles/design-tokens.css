@@ -281,6 +281,7 @@
   --sense-width-lg: 320px;
   --sense-width-xl: 600px;
   --sense-width-xxl: 940px;
+  --sense-popup-expand-max: 1.6;
   --sense-height-xxs: 24px;
   --sense-height-xs: 32px;
   --sense-height-sm: 36px;
@@ -318,7 +319,7 @@
   --sense-tracking-caption: 0.00625rem;
 
   --sense-radius-xs: 4px;
-  --sense-radius-sm: 8px;
+  --sense-radius-sm: 5px;
   --sense-radius-md: 12px;
   --sense-radius-lg: 16px;
   --sense-radius-xl: 28px;

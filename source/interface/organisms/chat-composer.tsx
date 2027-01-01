@@ -108,12 +108,12 @@ export function ChatComposer({
           {thinking && thinking.options.length > 1 && (
             <>
               <ComposerDivider />
-              <Menu side="top" trigger={<Button variant="ghost" size="sm" picker disabled={busy || model.loading}
+              <Menu side="top" kind="picker" trigger={<Button variant="ghost" size="sm" picker disabled={busy || model.loading}
                 aria-label={level ? ui.withMeta(chat.thinking, level.label) : chat.thinking}>
-                {level?.value === 'auto' ? i18n.settings.shortDefault : level?.label ?? chat.thinking}
+                {level?.label ?? chat.thinking}
               </Button>} items={thinking.options.map(option => ({
                 id: option.value, label: option.label, disabled: option.disabled,
-                icon: option.value === thinking.value ? 'check' : undefined, onSelect: () => thinking.onSelect(option.value),
+                selected: option.value === thinking.value, onSelect: () => thinking.onSelect(option.value),
               }))} />
             </>
           )}

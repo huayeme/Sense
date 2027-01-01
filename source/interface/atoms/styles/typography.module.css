@@ -69,6 +69,8 @@
   color: var(--sense-text-default);
   white-space: pre;
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 
 .blockquote {

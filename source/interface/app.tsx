@@ -354,7 +354,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
     disposeComposer = composer.dispose;
     focusInput = composer.focus;
-    const automatic = { value: 'auto' as const, label: i18n.settings.modelDefault };
     syncModel = () => {
       syncHome();
       const availability = composerModel(item.selection ?? item.model);
@@ -362,10 +361,9 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         actions.selectModel(item, choice.ref);
         syncModel();
       } });
-      const levels = availability.choice?.levels;
-      const items = [automatic, ...levels ?? []];
+      const items = availability.choice?.levels ?? [];
       const current = actions.resolveThinking(item);
-      composer.setThinking({ items, current: items.find(option => option.value === current) ?? automatic,
+      composer.setThinking({ items, current: items.find(option => option.value === current) ?? items[0],
         onChange({ value }) {
           actions.setThinking(item, value);
           syncModel();

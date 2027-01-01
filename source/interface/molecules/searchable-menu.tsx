@@ -31,6 +31,7 @@ export function SearchableMenu<Value extends string>({
     getLabel: item => item.label,
   }), [groups]);
 
+  const searchable = groups.reduce((count, group) => count + group.items.length, 0) > 5;
   return (
     <Combobox.Root<Value, false, SelectOption<Value>>
       items={items}
@@ -41,19 +42,19 @@ export function SearchableMenu<Value extends string>({
     >
       <Combobox.Trigger render={triggerElement(trigger)} />
       <Combobox.Portal container={container}>
-        <Combobox.Positioner {...positioner} side={side} align="start">
-          <Combobox.Popup render={<Surface variant="menu" />} aria-label={searchLabel} finalFocus>
-            <Combobox.InputGroup render={<FieldBox startIcon="search" />}>
-              <Combobox.Input render={<FieldControl />} aria-label={searchLabel} placeholder={searchLabel} />
-            </Combobox.InputGroup>
-            <Combobox.Empty render={<EmptyOption />}>{emptyText}</Combobox.Empty>
+        <Combobox.Positioner {...positioner} side={side} align="center">
+          <Combobox.Popup render={<Surface variant="picker" />} aria-label={searchLabel} finalFocus>
+            {searchable && <Combobox.InputGroup render={<FieldBox embedded startIcon="search" />}>
+              <Combobox.Input render={<FieldControl variant="embedded" />} aria-label={searchLabel} placeholder={searchLabel} />
+            </Combobox.InputGroup>}
+            {searchable && <Combobox.Empty render={<EmptyOption />}>{emptyText}</Combobox.Empty>}
             <Combobox.List render={<OptionList flush />}>
               {(group: SearchableMenuGroup<Value>) => (
                 <Combobox.Group key={group.id} items={group.items}>
                   {group.label && <Combobox.GroupLabel render={<OptionGroupLabel />}>{group.label}</Combobox.GroupLabel>}
                   <Combobox.Collection>
                     {(item: SelectOption<Value>) => (
-                      <Combobox.Item render={<OptionRow />} key={item.value} value={item.value} disabled={item.disabled}>
+                      <Combobox.Item render={<OptionRow compact />} key={item.value} value={item.value} disabled={item.disabled}>
                         <OptionLabel>{item.label}</OptionLabel>
                         <Combobox.ItemIndicator render={<OptionCheck />} />
                       </Combobox.Item>

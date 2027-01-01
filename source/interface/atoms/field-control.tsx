@@ -5,15 +5,16 @@ import styles from './styles/input.module.css';
 export type FieldBoxProps = ComponentProps<'div'> & {
   variant?: 'control' | 'stepper' | 'slots';
   size?: 'md';
+  embedded?: boolean;
   startIcon?: IconName;
   endSlot?: ReactElement;
 };
 
-export type FieldControlProps = ComponentProps<'input'> & { variant?: 'input' | 'numeric' | 'slot' };
+export type FieldControlProps = ComponentProps<'input'> & { variant?: 'input' | 'numeric' | 'slot' | 'embedded' };
 
-export function FieldBox({ variant = 'control', size, startIcon, endSlot, children, ...props }: FieldBoxProps) {
+export function FieldBox({ variant = 'control', size, embedded, startIcon, endSlot, children, ...props }: FieldBoxProps) {
   return (
-    <div {...props} className={styles[variant]} data-size={size} data-start={startIcon && ''} data-end={endSlot && ''}>
+    <div {...props} className={styles[variant]} data-size={size} data-embedded={embedded || undefined} data-start={startIcon && ''} data-end={endSlot && ''}>
       {startIcon && <span className={styles.start}><FieldIcon icon={startIcon} /></span>}
       {children}
       {endSlot && <span className={styles.end}>{endSlot}</span>}
@@ -30,7 +31,7 @@ export function FieldIcon({ icon }: { icon: IconName }) {
 }
 
 export function FieldButton({ variant, ...props }: ComponentProps<'button'> & { variant: 'step' | 'action' }) {
-  return <button {...props} type="button" className={styles[variant]} />;
+  return <button {...props} type="button" title={props.title ?? props['aria-label']} className={styles[variant]} />;
 }
 
 export function FieldAction({ icon, ...props }: ComponentProps<'button'> & { icon: IconName }) {

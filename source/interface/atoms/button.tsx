@@ -60,7 +60,7 @@ function buttonElement({
       onClick={onClick}
       disabled={disabled || loading}
       focusableWhenDisabled={loading || (tooltip && disabled)}
-      title={title}
+      title={title ?? (iconOnly ? label : undefined)}
       aria-haspopup={popup}
       aria-keyshortcuts={shortcuts}
       aria-pressed={pressed}

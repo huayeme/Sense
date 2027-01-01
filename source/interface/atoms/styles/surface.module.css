@@ -73,7 +73,13 @@
   padding: var(--sense-grid-margin);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   border-radius: var(--sense-radius-dialog);
+}
+
+[data-platform="mobile"] .dialog:not(.panel):not(.workspace) {
+  border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xs));
 }
 
 .panel {
@@ -127,8 +133,10 @@
 
 .list {
   composes: floating;
-  min-inline-size: min(var(--anchor-width), var(--available-width));
-  max-inline-size: var(--available-width);
+  inline-size: max-content;
+  min-inline-size: min(max(var(--anchor-width), var(--sense-width-xs)), var(--available-width));
+  max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-xs)), var(--available-width));
+  border-radius: var(--sense-radius-control);
 }
 
 .anchored {
@@ -144,10 +152,19 @@
   composes: anchored;
   display: flex;
   flex-direction: column;
-  gap: var(--sense-space-xs);
+  gap: var(--sense-zero);
   min-inline-size: min(var(--sense-width-xs), var(--available-width));
   overflow-y: auto;
-  padding: var(--sense-space-sm);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
+  border-radius: var(--sense-radius-control);
+  padding: var(--sense-space-sm-nudge);
+}
+
+.picker {
+  composes: menu;
+  min-inline-size: min(max(var(--anchor-width), var(--sense-width-xs)), var(--available-width));
+  max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-xs)), var(--available-width));
 }
 
 .popover {
@@ -156,6 +173,8 @@
   grid-template-columns: var(--sense-grid-single);
   gap: var(--sense-space-md);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   overflow-wrap: anywhere;
   padding: var(--sense-space-lg);
 }
@@ -234,6 +253,8 @@
   flex-direction: column;
   gap: var(--sense-space-lg);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-space-sm);
   margin: calc(var(--sense-space-none) - var(--sense-space-sm));
 }
@@ -245,6 +266,8 @@
   min-block-size: var(--sense-zero);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-space-sm) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
 }
 

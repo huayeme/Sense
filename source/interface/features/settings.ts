@@ -68,8 +68,7 @@ export function createSettings({
     view?.refresh();
   }
 
-  const THINKING_LEVEL_OPTIONS: {value: Thinking; label: string}[] = [
-    { value: 'auto', label: i18n.settings.modelDefault },
+  const THINKING_LEVEL_OPTIONS: {value: Exclude<Thinking, 'auto'>; label: string}[] = [
     { value: 'off', label: i18n.chat.close },
     { value: 'minimal', label: i18n.settings.minimal },
     { value: 'low', label: i18n.chat.low },
@@ -83,7 +82,7 @@ export function createSettings({
     label: p.name,
     items: availableModels(p).map(m => ({
       value: p.id + '/' + m.id,
-      levels: m.thinking ? THINKING_LEVEL_OPTIONS.filter(option => option.value !== 'auto' && m.levels.includes(option.value)) : [],
+      levels: m.thinking ? THINKING_LEVEL_OPTIONS.filter(option => m.levels.includes(option.value)) : [],
       label: m.name || m.id, ref: { provider: p.id, id: m.id },
     })),
   })).filter(group => group.items.length);

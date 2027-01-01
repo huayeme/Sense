@@ -32,12 +32,11 @@
   background: var(--sense-surface-code);
   box-decoration-break: clone;
 }
-[data-platform="mobile"] .sense-prose :not(pre) > code {
-  border-radius: var(--sense-radius-xs);
-}
 .sense-prose pre {
   font: var(--sense-type-code);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-space-md);
   background: var(--sense-surface-code);
   border-radius: var(--sense-radius-md);
@@ -107,6 +106,7 @@
   max-inline-size: var(--sense-size-full);
   overflow: auto hidden;
   scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 .sense-prose :not(.katex-display) > .katex { display: inline-block; vertical-align: middle; }
 .sense-prose .katex svg { stroke: none; fill: currentColor; }

@@ -86,11 +86,13 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
   }, ready);
 
-  function resolveThinking(item: Conversation) {
+  function resolveThinking(item: Conversation): Thinking {
     const level = item.thinking ?? (item.id ? 'auto' : preferences.defaultThinking);
     const ref = models.resolveModel(item.selection ?? item.model);
     const model = state.catalog.providers.find(p => p.id === ref?.provider)?.models.find(m => m.id === ref?.id);
-    return level !== 'auto' && model?.thinking && model.levels.includes(level) ? level : 'auto';
+    if (!model?.thinking || !model.levels.length) return 'auto';
+    if (level !== 'auto' && model.levels.includes(level)) return level;
+    return model.levels.includes('medium') ? 'medium' : model.levels[0];
   }
 
   function showError(error: unknown) {
