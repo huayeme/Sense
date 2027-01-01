@@ -1,3 +1,4 @@
+import { typeClass, typeElement } from '../atoms/typography.ts';
 import type { Turn, Part, Appearance } from '../index.ts';
 import { renderMarkdown } from './markdown.ts';
 import { i18n } from '../i18n/index.ts';
@@ -5,7 +6,7 @@ import { el, iconEl } from './index.ts';
 
 let sequence = 0;
 function markdown(part: Part, partial: boolean) {
-  const panel = el('div', 'markdown');
+  const panel = typeElement('div', 'body', 'markdown sense-prose');
   const index = ++sequence;
   return { panel, update() { panel.innerHTML = renderMarkdown(part.text, index, partial); } };
 }
@@ -19,7 +20,7 @@ function applyDetail(panel: HTMLDetailsElement, appearance: Appearance) {
 }
 
 function detail(part: Exclude<Part, {role: 'assistant'}>, appearance: Appearance) {
-  const panel = el('details', 'ui-details');
+  const panel = el('details', `ui-details ${typeClass('secondary')}`);
   const summary = el('summary');
   const arrow = el('span', 'ui-details-chev');
   arrow.append(iconEl('chevronRight'));
@@ -35,8 +36,8 @@ function detail(part: Exclude<Part, {role: 'assistant'}>, appearance: Appearance
   applyDetail(panel, appearance);
   const meta = el('span', 'ui-details-meta');
   summary.append(el('span', 'ui-details-badge', part.name), meta);
-  const output = el('pre');
-  body.append(i18n.chat.toolInput, el('pre', '', JSON.stringify(part.args, null, 2)), i18n.chat.toolOutput, output);
+  const output = el('pre', typeClass('code'));
+  body.append(i18n.chat.toolInput, el('pre', typeClass('code'), JSON.stringify(part.args, null, 2)), i18n.chat.toolOutput, output);
   return { panel, update() {
     panel.classList.toggle('running', part.status === 'running');
     panel.classList.toggle('error', part.status === 'failed');

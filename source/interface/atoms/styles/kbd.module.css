@@ -8,8 +8,6 @@
   border-radius: var(--sense-radius-sm);
   background-color: var(--sense-surface-muted);
   color: var(--sense-text-secondary);
-  font: var(--sense-type-secondary);
-  font-family: var(--sense-font-mono);
   text-align: center;
   white-space: nowrap;
   vertical-align: middle;

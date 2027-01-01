@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { textAttributes, type TextVariant } from './styles/typography.ts';
+import { typeAttributes, type TextVariant } from './typography.ts';
+import './typography.css';
 
 export type { TextVariant };
 
@@ -11,6 +12,6 @@ export interface TextProps {
 }
 
 export function Text({ as: Tag = 'span', variant = 'body', truncate, children }: TextProps) {
-  return <Tag {...textAttributes(variant)} data-truncate={truncate || undefined}
+  return <Tag {...typeAttributes(variant)} data-truncate={truncate || undefined}
     title={truncate && typeof children === 'string' ? children : undefined}>{children}</Tag>;
 }

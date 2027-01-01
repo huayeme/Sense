@@ -1,3 +1,4 @@
+import { typeClass } from '../atoms/typography.ts';
 import { iconMarkup as icon } from '../atoms/icon-shape.ts';
 import { i18n } from '../i18n/index.ts';
 import { createButton, createIconButton, el, copyFeedback } from './index.ts';
@@ -93,7 +94,7 @@ function markdownCode({ text, lang = '' }: {text: string; lang?: string}, partia
         ? 'XML'
         : language && hljs.getLanguage(language)?.name;
   return `<div class="code-frame"${diagram ? ' data-diagram' : ''}>
-    <div class="code-bar"><span class="clip">${esc(label && label !== 'Plain text' ? label : labels.plain)}</span>
+    <div class="code-bar ${typeClass('secondary')}"><span class="clip">${esc(label && label !== 'Plain text' ? label : labels.plain)}</span>
       <button type="button" class="ui-icon-btn" data-act="wrap" title="${labels.nowrap}" aria-label="${labels.nowrap}" aria-pressed="true">${icon('wrap')}</button>
       ${actionButton('copy-code', i18n.chat.copyCode, 'copy')}
     </div>
@@ -176,7 +177,7 @@ function measureCode(code: Element) {
     return;
   }
   if (!button)
-    frame.insertAdjacentHTML('beforeend', '<button type="button" class="fold-toggle ui-btn" data-act="fold"></button>');
+    frame.insertAdjacentHTML('beforeend', `<button type="button" class="fold-toggle ui-btn ${typeClass('label')}" data-act="fold"></button>`);
   if (frame.dataset.lines !== String(lines)) {
     frame.dataset.lines = String(lines);
     setFold(frame, !frame.hasAttribute('data-expanded'));
@@ -228,7 +229,8 @@ function diagramSource(text: string) {
         };
         const timeout = setTimeout(() => end(null), 10000);
         port1.onmessage = (e: MessageEvent<unknown>) => end(typeof e.data === 'string' ? e.data : null);
-        target.postMessage(text, '*', [port2]);
+        const { fontFamily, fontSize } = getComputedStyle(document.body);
+        target.postMessage({ text, fontFamily, fontSize }, '*', [port2]);
       })
   );
 }
@@ -284,7 +286,7 @@ async function drawDiagram(frame: Element) {
     image = await diagramImage(text);
   if (!frame.isConnected) return frame.removeAttribute('data-drawn');
   if (!image)
-    return bar.insertAdjacentHTML('afterend', `<span class="diagram-note">${labels.diagramFailed}</span>`);
+    return bar.insertAdjacentHTML('afterend', `<span class="diagram-note ${typeClass('secondary')}">${labels.diagramFailed}</span>`);
   frame.classList.add('diagram');
   pre.hidden = true;
   const area = document.createElement('div');
@@ -314,7 +316,7 @@ function imageMarkup({ text, href }: {text: string; href: string}) {
     return alt;
   }
   if (url.protocol !== 'https:' || url.username || url.password) return markdownLink(href, alt);
-  return `<button type="button" class="image-link ui-btn" data-act="load-image" data-src="${esc(url.href)}" data-alt="${alt}" title="${alt}">${icon('image')}<span class="ui-btn-label">${labels.loadImage}</span><small>${esc(url.host)}</small></button>`;
+  return `<button type="button" class="image-link ui-btn ${typeClass('label')}" data-act="load-image" data-src="${esc(url.href)}" data-alt="${alt}" title="${alt}">${icon('image')}<span class="ui-btn-label">${labels.loadImage}</span><small>${esc(url.host)}</small></button>`;
 }
 function loadImage(btn: HTMLButtonElement) {
   const img = new Image();
@@ -338,6 +340,7 @@ function initViewer(root: HTMLElement) {
   viewer.ariaLabel = labels.viewer;
   const toolbar = el('div', 'ui-media-tools ui-media-surface');
   const zoom = createButton('', { variant: 'plain' });
+  zoom.classList.add(typeClass('numeric'));
   zoom.setAttribute('aria-pressed', 'false');
   const close = createIconButton('close', { label: i18n.ui.closeImage });
   close.autofocus = true;

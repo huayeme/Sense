@@ -15,7 +15,5 @@
   padding: var(--sense-space-none) var(--sense-space-sm);
   border: none;
   background: var(--sense-surface-clear);
-  font-size: max(1rem, var(--sense-font-size-md));
-  line-height: var(--sense-height-xxs);
   resize: none;
 }

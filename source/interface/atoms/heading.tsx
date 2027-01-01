@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { headingAttributes, type HeadingVariant } from './styles/typography.ts';
+import { typeAttributes, type HeadingVariant } from './typography.ts';
+import './typography.css';
 
 export type { HeadingVariant };
 
@@ -13,5 +14,5 @@ export interface HeadingProps {
 export function Heading({ level, variant, id, children }: HeadingProps) {
   const Tag = `h${level}` as const;
   const role = variant ?? (level === 1 ? 'heading' : level === 2 ? 'title' : 'subtitle');
-  return <Tag {...headingAttributes(role)} id={id}>{children}</Tag>;
+  return <Tag {...typeAttributes(role)} id={id}>{children}</Tag>;
 }

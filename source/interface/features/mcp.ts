@@ -1,3 +1,4 @@
+import { typeClass } from '../atoms/typography.ts';
 import type { Actions, LoginEvent, McpChange, McpCommand, McpList } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
@@ -170,7 +171,7 @@ export function renderMcp(body: HTMLElement, actions: Actions, id?: string) {
       }
       if (connection?.tools.length) {
         const tools = createFormSection(text.tools(connection.tools.length));
-        for (const tool of connection.tools) tools.append(createSettingRow(tool.name, el('code', '', tool.exposure), { description: tool.description }));
+        for (const tool of connection.tools) tools.append(createSettingRow(tool.name, el('code', typeClass('code'), tool.exposure), { description: tool.description }));
         section.append(tools);
       }
       const controls = el('div', 'sense-server-actions');

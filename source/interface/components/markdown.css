@@ -20,27 +20,11 @@ html[data-theme="dark"] .markdown {
 .markdown :where(p, h1, h2, h3, h4, h5, h6, ol, ul, blockquote, .code-frame, hr, .table-wrap) + * {
   margin-top: var(--gap-control);
 }
-.markdown :is(h1, h2, h3, h4, h5, h6) {
-  font-size: var(--fs-section);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-heading);
-  text-wrap: pretty;
-}
-.markdown h1 {
-  font-size: var(--fs-title);
-}
-.markdown h2 {
-  font-size: var(--fs-heading);
-}
 .markdown * + :is(h1, h2, h3, h4, h5, h6) {
   margin-top: var(--gap-section);
 }
 .markdown :is(h1, h2, h3, h4, h5, h6) + * {
   margin-top: var(--gap-inline);
-}
-.markdown strong,
-.markdown th {
-  font-weight: var(--fw-semibold);
 }
 .markdown a {
   color: var(--accent-fg);
@@ -87,7 +71,6 @@ html[data-theme="dark"] .markdown {
 }
 .markdown code,
 .markdown pre {
-  font: var(--fs-body)/var(--lh-body) var(--font-mono);
   tab-size: 2;
 }
 .markdown :not(pre) > code {
@@ -108,14 +91,11 @@ html[data-theme="dark"] .markdown {
   padding: var(--sp-1) var(--sp-1) 0 var(--sp-4);
   gap: var(--gap-inline);
   color: var(--fg-secondary);
-  font-size: var(--fs-control);
-  font-weight: var(--fw-medium);
 }
 .markdown pre {
   padding: var(--sp-1) var(--sp-4) var(--sp-4);
   color: var(--fg);
   white-space: pre;
-  line-height: var(--lh-body);
 }
 .markdown .hljs-comment,
 .markdown .hljs-quote {
@@ -147,7 +127,6 @@ html[data-theme="dark"] .markdown {
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  font-variant-numeric: tabular-nums;
 }
 .markdown :is(th, td) {
   border-bottom: 1px solid var(--border);
@@ -180,12 +159,8 @@ html[data-theme="dark"] .markdown {
   border-radius: var(--r-md);
 }
 .markdown .katex {
-  font-size: 1.08em;
   white-space: nowrap;
   overflow-wrap: normal;
-}
-.markdown .katex .cjk_fallback {
-  font-family: var(--font-sans);
 }
 .markdown :not(.katex-display) > .katex {
   display: inline-block;
@@ -207,7 +182,6 @@ html[data-theme="dark"] .markdown {
 }
 .markdown sup a,
 .markdown .footnotes a[href^='#'] {
-  font-weight: var(--fw-medium);
   text-decoration: none;
   padding: 0 2px;
 }
@@ -216,11 +190,6 @@ html[data-theme="dark"] .markdown {
   padding-top: var(--gap-control);
   margin-top: var(--sp-4);
   color: var(--fg-secondary);
-  font-size: var(--fs-control);
-}
-.markdown .footnotes h2 {
-  font-size: var(--fs-control);
-  font-weight: var(--fw-medium);
 }
 .markdown .footnotes ol {
   padding-left: var(--sp-5);
@@ -258,12 +227,6 @@ html[data-theme="dark"] .markdown {
   overflow-y: clip;
   padding-bottom: 0;
 }
-.markdown :is(pre, code) {
-  font-variant-ligatures: none;
-  font-feature-settings:
-    'calt' 0,
-    'liga' 0;
-}
 .markdown .fold-toggle { width: 100%; }
 .markdown .code-frame:not(.folded) .fold-toggle svg {
   transform: rotate(180deg);
@@ -287,7 +250,6 @@ html[data-theme="dark"] .markdown {
 }
 .markdown .diagram-note {
   display: block;
-  font-size: var(--fs-control);
   padding: var(--sp-1) var(--sp-4);
   color: var(--danger-fg);
 }

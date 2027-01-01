@@ -1,3 +1,4 @@
+import { typeElement } from './atoms/typography.ts';
 import type { Authenticate } from './index.ts';
 import { i18n } from './i18n/index.ts';
 import { createAccessPasswordInput, createAccessSubmit, createException, createField, createStatus, el } from './components/index.ts';
@@ -7,7 +8,7 @@ const text = i18n.access;
 function panel(app: HTMLElement) {
   const page = el('section', 'sense-access');
   const panel = el('div', 'sense-access-panel');
-  panel.append(el('h1', 't-title', i18n.app.name));
+  panel.append(typeElement('h1', 'heading', '', i18n.app.name));
   page.append(panel);
   app.replaceChildren(page);
   return panel;

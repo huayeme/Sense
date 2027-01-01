@@ -186,7 +186,7 @@ for (const theme of ['light', 'dark']) test(`provider directory, login and forms
   await page.getByRole('button', { name: i18n.prompts.save, exact: true }).click();
   await removeProvider.waitFor();
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.ui-modal-head .t-heading').textContent(), 'Renamed');
+  assert.equal(await page.locator('.ui-modal-head .ui-topbar-title').textContent(), 'Renamed');
   await manage.click();
   await removeProvider.click();
   await page.locator('.ui-dialog .danger').click();

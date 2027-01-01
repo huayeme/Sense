@@ -1,3 +1,4 @@
+import { typeElement } from './atoms/typography.ts';
 import type { DraftFile, MessageDraft, ViewState, View, Conversation, Actions, Turn, Layout, Thinking } from './index.ts';
 import { deskDrawing } from './icons/desk.ts';
 import { errorText } from './errors.ts';
@@ -64,7 +65,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     });
   }
 
-  const workspaceName = el('span', 'sense-side-name t-heading');
+  const workspaceName = typeElement('span', 'subtitle', 'sense-side-name ui-topbar-title');
   const workspaces = createWorkspaceView(state.workspace, actions, () => state.active.id);
   function syncWorkspaceName() {
     workspaceName.title = workspaceName.textContent = workspaces.current.name;
@@ -99,7 +100,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const favorites = visible.filter(item => item.starred);
     const recent = visible.filter(item => !item.starred);
     function group(label: string, items: Conversation[]) {
-      sideList.append(el('div', 'sense-side-group t-group', label));
+      sideList.append(typeElement('div', 'secondary', 'sense-side-group', label));
       items.forEach(appendSession);
     }
     if (favorites.length) group(i18n.chat.favorite, favorites);
@@ -327,7 +328,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
 
   const sideFoot = el('div', 'sense-side-foot');
   const sideAvatar = createAvatar(profileState, 'sidebar');
-  const sideUser = el('span', 'sense-side-user');
+  const sideUser = typeElement('span', 'label', 'sense-side-user');
   function syncProfile() {
     if (mobileSidebar) return renderMobileSidebar();
     sideUser.title = sideUser.textContent = profileState.displayName;
@@ -363,7 +364,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     icon: 'sidebar', title: i18n.chat.expandSidebar, 'aria-label': i18n.chat.expandSidebar,
   }).button : createIconButton('sidebar', { label: i18n.chat.expandSidebar });
   expandSideBtn.hidden = true;
-  const chatTitle = el('span', 't-heading', i18n.chat.newTitle);
+  const chatTitle = typeElement('span', 'subtitle', 'ui-topbar-title', i18n.chat.newTitle);
 
   const globalSearchBtn = mobile ? el('div', 'ui-topbar-trigger') : createIconButton('search', {
     label: i18n.chat.shortcut,
@@ -460,7 +461,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       return button;
     }
     const content = renderAnswer(turn, appearance);
-    const user = el('div', 'sense-msg-user t-body');
+    const user = typeElement('div', 'body', 'sense-msg-user');
     const promptText = turn.question ?? '';
     const promptActions = el('div', 'sense-msg-actions ui-message-actions');
     const quotePrompt = createIconButton('quote', {
@@ -569,7 +570,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     if (!draft) return;
     const label = draft.uncertain ? i18n.chat.sendUnknown : i18n.chat.unsent;
     const preview = [draft.text, ...draft.files.map(file => file.name)].filter(Boolean).join(' · ') || draft.quote;
-    const copy = el('span', 't-caption', i18n.chat.draftPreview(label, preview ?? ''));
+    const copy = typeElement('span', 'secondary', '', i18n.chat.draftPreview(label, preview ?? ''));
     const button = createButton(i18n.chat.switchDraft, { variant: 'plain', onClick() {
       const current = currentDraft(item);
       drafts.shift();
@@ -668,7 +669,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       setSessionTitle(chatTitle, i18n.chat.newTitle);
       chatBody.className = 'sense-chat-body empty-mode';
       timeline.render(null);
-      const greeting = el('h2', 'sense-greeting t-title', i18n.chat.greeting);
+      const greeting = typeElement('h2', mobile ? 'title' : 'display', 'sense-greeting', i18n.chat.greeting);
       greeting.append(Object.assign(el('img', 'sense-desk'), { src: deskDrawing, alt: '', width: 342, height: 146 }));
       greeting.hidden = !appearance.greeting;
       chatBody.replaceChildren(greeting, buildComposer());

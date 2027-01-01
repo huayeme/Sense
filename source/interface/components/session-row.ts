@@ -1,3 +1,4 @@
+import { typeClass, typeElement } from '../atoms/typography.ts';
 import { i18n } from '../i18n/index.ts';
 import { closeMenu, createIconButton, createInput, createSpinner, el, iconEl, showToast } from './index.ts';
 
@@ -8,7 +9,7 @@ export function setSessionTitle(node: HTMLElement, text = '') {
     node.textContent = text;
     return;
   }
-  const line = el('span', 'ui-session-branch');
+  const line = el('span', `ui-session-branch ${typeClass('numeric')}`);
   line.append(el('span', '', base), text.slice(base.length));
   node.replaceChildren(line);
 }
@@ -27,9 +28,9 @@ export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, o
   root.toggleAttribute('data-sidebar', mode === 'sidebar');
   if (root instanceof HTMLButtonElement) root.type = 'button';
   const main = el('span', 'ui-session-main');
-  const title = el(mode === 'sidebar' ? 'button' : 'span', 'ui-session-title t-body');
+  const title = typeElement(mode === 'sidebar' ? 'button' : 'span', 'body', 'ui-session-title');
   if (title instanceof HTMLButtonElement) title.type = 'button';
-  const time = el('span', 't-meta');
+  const time = typeElement('span', 'caption', 'ui-session-time');
   main.append(title, time);
   root.append(main);
   root.onclick = onOpen ?? null;
@@ -104,6 +105,7 @@ export function createSessionRow({ mode, mobile, onOpen, onOpenIntent, onMenu, o
   }) {
     if (mode !== 'select') {
       root.classList.toggle('active', active);
+      if (mode === 'sidebar') title.classList.toggle(typeClass('selected'), active);
       const opener = mode === 'sidebar' ? title : root;
       opener.setAttribute('aria-current', String(active));
       if (mode === 'open') root.ariaLabel = name ?? null;

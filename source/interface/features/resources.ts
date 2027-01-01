@@ -1,3 +1,4 @@
+import { typeElement } from '../atoms/typography.ts';
 import type { Actions, Extension, ExtensionList, Skill, SkillList } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
@@ -11,7 +12,7 @@ type Kind = 'skills' | 'extensions';
 function skillDetails(skill: Skill, actions: Actions, id?: string) {
   const command = `/skill:${skill.name}`;
   const block = el('div', 'sense-col');
-  const content = el('div', 'ui-readonly-text');
+  const content = typeElement('div', 'body', 'ui-readonly-text');
   content.ariaLabel = text.content;
   content.hidden = true;
   const error = createStatus('', true);
@@ -100,7 +101,7 @@ export function renderResources(body: HTMLElement, actions: Actions, id?: string
       const section = createFormSection(name, { actions: toggle ?? undefined, subtitle: path });
       const state = id ? (item ? i18n.workspace.loaded : i18n.workspace.unloaded) : '';
       if (state || skill?.manualOnly) section.append(createStatus([state, skill?.manualOnly && text.manual].filter(Boolean).join(' · ')));
-      if (skill) section.append(el('p', 't-body', skill.description), skillDetails(skill, actions, id));
+      if (skill) section.append(typeElement('p', 'body', '', skill.description), skillDetails(skill, actions, id));
       if (item && 'commands' in item) {
         if (item.commands.length) section.append(createStatus(`${i18n.extensions.commands} /${item.commands.join(' /')}`));
         if (item.tools.length) section.append(createStatus(`${i18n.extensions.tools} ${item.tools.join(' ')}`));

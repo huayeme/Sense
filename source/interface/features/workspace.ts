@@ -1,3 +1,4 @@
+import { typeElement } from '../atoms/typography.ts';
 import type { Actions, ViewState } from '../index.ts';
 import type { Modal } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -5,7 +6,7 @@ import { unavailable } from '../unavailable.ts';
 import {
   createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
   createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
-  el, openConfirmDialog,
+  openConfirmDialog,
 } from '../components/index.ts';
 import { renderMcp } from './mcp.ts';
 import { renderResources } from './resources.ts';
@@ -143,7 +144,7 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
     target('workspace', info).append(
       target('name', createSettingRow(i18n.workspace.name, field.root, { compact: true })),
       target('directory', createSettingRow(i18n.workspace.directory, path)),
-      target('chats', createSettingRow(i18n.workspace.chats, el('span', 't-body', ws.sessions.length))),
+      target('chats', createSettingRow(i18n.workspace.chats, typeElement('span', 'body', '', ws.sessions.length))),
     );
 
     const project = createFormSection(i18n.workspace.project);

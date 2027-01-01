@@ -8,9 +8,6 @@
   border-radius: var(--sense-radius-pill);
   background: var(--sense-surface-muted);
   color: var(--sense-text-default);
-  font: var(--sense-type-secondary);
-  font-weight: var(--sense-weight-medium);
-  font-variant-numeric: var(--sense-numerals-data);
   text-align: center;
   overflow-wrap: anywhere;
 }

@@ -1,3 +1,4 @@
+import { typeElement } from '../atoms/typography.ts';
 import { protocols } from './protocols.ts';
 import type { Actions, AuthMethod, Model, ModelDraft, Provider, ProviderChange, ViewState } from '../index.ts';
 import type { Modal, PageContext } from '../components/index.ts';
@@ -194,7 +195,7 @@ export function providerSettings(
             active = openLogin(actions, modal, p, 'oauth', '', finish, undefined, event.currentTarget as HTMLButtonElement);
           }
           if (catalog.readOnly) {
-            form.append(el('p', 't-caption', custom.readOnly));
+            form.append(typeElement('p', 'secondary', '', custom.readOnly));
           } else if (p.custom) {
             const protocol = protocols.find(option => option.value === p.protocol)?.label ?? p.protocol;
             const local = createButton(text.connectLocally, { onClick() {
@@ -203,7 +204,7 @@ export function providerSettings(
                 await finish();
               });
             } });
-            form.append(el('p', 't-caption', [protocol, p.baseUrl].filter(Boolean).join(i18n.ui.separator)),
+            form.append(typeElement('p', 'secondary', '', [protocol, p.baseUrl].filter(Boolean).join(i18n.ui.separator)),
               createButton(login.reconnect, { variant: 'primary', onClick: () => openCustom(p, () => {
                 if (lookup(p.id)?.connected) void finish();
               }) }), local);
@@ -225,7 +226,7 @@ export function providerSettings(
             secret.input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) submit.click(); };
             form.append(field.root, submit);
           } else {
-            form.append(el('p', 't-caption', text.noConnectionMethod));
+            form.append(typeElement('p', 'secondary', '', text.noConnectionMethod));
           }
         },
       });
@@ -252,7 +253,7 @@ export function providerSettings(
         }) : undefined;
         if (edit) edit.dataset.focusKey = 'edit-provider';
         const section = createFormSection(p.name, { actions: edit, subtitle: status(p) });
-        if (p.baseUrl) section.append(el('p', 't-caption', p.baseUrl));
+        if (p.baseUrl) section.append(typeElement('p', 'secondary', '', p.baseUrl));
         const connectedMethod = p.connection ?? p.authMode;
         const removal = text.removal(p.name, connectedMethod, keyLabel(p));
         const requiresDisconnect = (method: AuthMethod) => p.removable && connectedMethod !== method && connectedMethod !== 'local';
@@ -312,8 +313,8 @@ export function providerSettings(
           secret.input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) submit.click(); };
           section.append(createSettingRow(keyLabel(p), control.root, { fullWidth: true }), createActionBar({ right: submit, wrap: true }));
         }
-        if (!p.supports.length && !p.custom) section.append(el('p', 't-caption', text.noConnectionMethod));
-        if (p.supports.some(requiresDisconnect)) section.append(el('p', 't-caption', text.switchMethod(removal.action)));
+        if (!p.supports.length && !p.custom) section.append(typeElement('p', 'secondary', '', text.noConnectionMethod));
+        if (p.supports.some(requiresDisconnect)) section.append(typeElement('p', 'secondary', '', text.switchMethod(removal.action)));
         container.append(section);
         if (p.custom) {
           const remove = createButton(custom.deleteProvider, { variant: 'destructive', disabled: catalog.readOnly,
@@ -393,7 +394,7 @@ export function providerSettings(
         const protocolOptions = p?.protocol && !protocols.some(option => option.value === p.protocol)
           ? [...protocols, { value: p.protocol, label: p.protocol }] : protocols;
         let protocol = p?.protocol ?? protocols[0].value;
-        const scope = el('p', 't-caption', text.credentialsScope);
+        const scope = typeElement('p', 'secondary', '', text.credentialsScope);
         function syncScope() {
           const address = url.input.value.trim();
           const normalized = URL.canParse(address) ? new URL(address).href : address;
@@ -435,7 +436,7 @@ export function providerSettings(
         setHeadersEnabled(replace.input.checked);
         const headerSection = createFormSection(text.headers, { actions: addHeader });
         if (p) headerSection.append(createSettingRow(text.replaceHeaders, replace.root));
-        if (p?.headerNames?.length) headerSection.append(el('p', 't-caption', text.keptHeaders(p.headerNames.join(i18n.ui.separator))));
+        if (p?.headerNames?.length) headerSection.append(typeElement('p', 'secondary', '', text.keptHeaders(p.headerNames.join(i18n.ui.separator))));
         headerSection.append(headers);
         container.append(section, headerSection);
         const batch = !p && batchFields(container);

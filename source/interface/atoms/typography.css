@@ -1,0 +1,66 @@
+:where(body.sense-type-body) {
+  color: var(--sense-text-default);
+  -webkit-font-smoothing: antialiased;
+}
+:where(button, input, select, textarea) { font: inherit; }
+
+/* Shared semantic roles for Text, Heading, native controls and rendered prose. */
+.sense-type-body { font: var(--sense-type-body); }
+.sense-type-label { font: var(--sense-type-label); }
+.sense-type-secondary { font: var(--sense-type-secondary); }
+.sense-type-caption,
+.sense-prose small {
+  font: var(--sense-type-caption);
+  letter-spacing: var(--sense-tracking-caption);
+}
+.sense-type-display { font: var(--sense-type-display); }
+.sense-type-heading, .sense-prose h1 { font: var(--sense-type-heading); }
+.sense-type-title, .sense-prose h2 { font: var(--sense-type-title); }
+.sense-type-subtitle, .sense-prose :is(h3, h4, h5, h6) { font: var(--sense-type-subtitle); }
+.sense-type-code, .sense-prose :is(pre, code) { font: var(--sense-type-code); }
+.sense-type-keyboard {
+  font: var(--sense-type-secondary);
+  font-family: var(--sense-font-mono);
+}
+.sense-type-badge {
+  font: var(--sense-type-secondary);
+  font-weight: var(--sense-weight-medium);
+}
+textarea.sense-type-message {
+  font: var(--sense-type-body);
+  font-size: max(1rem, var(--sense-font-size-md));
+  line-height: var(--sense-height-xxs);
+}
+
+:where(.sense-text, .sense-heading) {
+  margin: var(--sense-space-none);
+  overflow-wrap: anywhere;
+}
+:where(.sense-text.sense-type-body) { color: var(--sense-text-default); }
+:where(.sense-text.sense-type-label) { color: var(--sense-text-strong); }
+:where(.sense-text.sense-type-secondary) { color: var(--sense-text-secondary); }
+:where(.sense-text.sense-type-caption) { color: var(--sense-text-muted); }
+:where(.sense-heading), .sense-prose :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--sense-text-heading);
+  text-wrap: balance;
+}
+.sense-text[data-truncate] {
+  display: block;
+  min-inline-size: var(--sense-zero);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sense-type-numeric, .sense-prose table, .sense-type-badge { font-variant-numeric: var(--sense-numerals-data); }
+.sense-type-selected { font-weight: var(--sense-weight-semibold); }
+.sense-prose :is(pre, code) { font-variant-ligatures: none; }
+.sense-prose :is(strong, th) { font-weight: var(--sense-weight-bold); }
+.sense-prose :is(sup, sub) {
+  font-size: var(--sense-size-three-quarters);
+  line-height: var(--sense-zero);
+}
+.sense-prose :is(sup, .footnotes) a { font-weight: var(--sense-weight-medium); }
+.sense-prose .footnotes { font: var(--sense-type-secondary); }
+.sense-prose .footnotes h2 { font: var(--sense-type-label); }
+.sense-prose .katex .cjk_fallback { font-family: var(--sense-font-sans); }

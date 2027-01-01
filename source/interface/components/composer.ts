@@ -1,3 +1,4 @@
+import { typeClass } from '../atoms/typography.ts';
 import { isSendKey } from '../message-key.ts';
 import type { DraftFile } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -22,7 +23,7 @@ function modelChoice(kind: 'model' | 'thinking') {
   const button = el('button', kind === 'model' ? 'ui-model-btn' : 'ui-thinking-btn');
   button.type = 'button';
   button.setAttribute('aria-expanded', 'false');
-  const label = el('span', 'ui-message-choice-label');
+  const label = el('span', `ui-message-choice-label ${typeClass('label')}`);
   const badge = kind === 'thinking' ? iconEl('lightbulb') : el('span');
   button.append(badge, label, iconEl('chevronDown'));
   return { button, label, badge };
@@ -46,7 +47,7 @@ export function createComposer<M extends Choice, T extends Choice>({
 }: ComposerOptions) {
   const root = el('div', 'ui-message-field ui-composer');
   root.toggleAttribute('data-empty', empty);
-  const input = el('textarea', 'ui-message-input');
+  const input = el('textarea', `ui-message-input ${typeClass('message')}`);
   input.rows = 1;
   input.ariaLabel = i18n.chat.message;
 

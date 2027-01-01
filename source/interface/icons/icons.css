@@ -1,2 +1,2 @@
-.ui-icon { display: inline-grid; place-items: center; flex: none; line-height: 0; }
+.ui-icon { display: inline-grid; place-items: center; flex: none; }
 .ui-row-label > .ui-provider-icon { margin-right: var(--gap-inline); vertical-align: middle; }

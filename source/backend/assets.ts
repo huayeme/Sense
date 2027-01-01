@@ -17,6 +17,7 @@ const publicFiles = new Set([
   '/frontend/main.js', '/frontend/access.js', '/frontend/session.js',
   '/interface/index.js', '/interface/access.js', '/interface/preferences.js',
   '/interface/atoms/icon-shape.js', '/interface/atoms/icons.css',
+  '/interface/atoms/typography.js', '/interface/atoms/typography.css',
   '/interface/components/index.js', '/interface/icons/index.js', '/interface/icons/desk.js',
   '/interface/i18n/index.js', '/interface/i18n/zh-CN.js',
 ]);

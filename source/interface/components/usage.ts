@@ -1,3 +1,4 @@
+import { typeClass, typeElement } from '../atoms/typography.ts';
 import type { SessionUsage } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { createButton, el } from './index.ts';
@@ -31,7 +32,7 @@ export function createUsage(mount?: typeof import('../mobile/settings.js').mount
   panel.popover = 'auto';
   trigger.button.popoverTargetElement = panel;
   const facts = el('dl');
-  panel.append(el('h3', 't-heading', labels.title), facts, el('p', 't-caption', labels.note));
+  panel.append(typeElement('h3', 'subtitle', '', labels.title), facts, typeElement('p', 'caption', '', labels.note));
 
   function update(usage?: SessionUsage) {
     root.hidden = !usage;
@@ -54,7 +55,7 @@ export function createUsage(mount?: typeof import('../mobile/settings.js').mount
       [labels.total, number.format(tokens.total)],
       [labels.cost, dollars.format(cost)],
     ];
-    facts.replaceChildren(...rows.flatMap(([label, value]) => [el('dt', 't-caption', label), el('dd', '', value)]));
+    facts.replaceChildren(...rows.flatMap(([label, value]) => [typeElement('dt', 'secondary', '', label), el('dd', typeClass('numeric'), value)]));
   }
   return { root, update };
 }

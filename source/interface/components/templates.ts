@@ -1,3 +1,4 @@
+import { typeElement } from '../atoms/typography.ts';
 import type { Actions, PromptTemplate } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
@@ -43,7 +44,7 @@ export function createTemplates({ templates, createTemplate }: TemplateActions, 
         const content = createField(markdown, { label: text.body, showLabel: true });
         const form = el('form', 'sense-col');
         const save = createButton(existing ? text.saveReload : i18n.prompts.save, { variant: 'primary', type: 'submit' });
-        form.append(nameField.root, content.root, el('p', 't-caption', text.hint), createActionBar({ right: [cancel, save], wrap: true }));
+        form.append(nameField.root, content.root, typeElement('p', 'secondary', '', text.hint), createActionBar({ right: [cancel, save], wrap: true }));
         body.append(form);
         name.focus();
         form.onsubmit = async event => {
@@ -82,7 +83,7 @@ export function createTemplates({ templates, createTemplate }: TemplateActions, 
       const choice = createButton(`/${name}`, { variant: 'ghost', onClick: () => select(`/${name} `) });
       choice.title = description;
       choice.onmousedown = event => event.preventDefault();
-      choice.append(el('span', 't-caption', [argumentHint, description].filter(Boolean).join(' · ')));
+      choice.append(typeElement('span', 'secondary', 'ui-template-detail', [argumentHint, description].filter(Boolean).join(' · ')));
       root.append(choice);
     }
   }

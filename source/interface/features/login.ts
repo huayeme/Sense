@@ -1,3 +1,4 @@
+import { typeElement } from '../atoms/typography.ts';
 import type { Actions, Provider, AuthMethod, LoginEvent } from '../index.ts';
 import type { Modal, PageContext } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -50,7 +51,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
 
   function showError(message: string) {
     clearError();
-    errorNote = el('p', 'ui-field-error ui-login-error', message);
+    errorNote = typeElement('p', 'secondary', 'ui-field-error ui-login-error', message);
     errorNote.setAttribute('role', 'alert');
     if (stage && done.parentElement) done.before(errorNote);
     else section.append(errorNote);
@@ -101,7 +102,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       section.append(node);
       attempt.addEventListener('abort', () => node.remove(), { once: true });
     }
-    if (copy.note) appendNotice(el('p', 't-caption', copy.note));
+    if (copy.note) appendNotice(typeElement('p', 'secondary', '', copy.note));
     if (event.url && URL.canParse(event.url) && new URL(event.url).protocol === 'https:') {
       const open = createButton(copy.link ?? text.open, {
         icon: 'externalLink', onClick: () => window.open(event.url, '_blank', 'noopener,noreferrer'),
@@ -177,7 +178,7 @@ export function openLogin({ login, answer }: Actions, modal: Modal, provider: Pr
       for (const choice of step.choices) {
         const { icon, label, description } = loginChoice(provider.id, choice);
         prompt.append(createLoginChoice(icon, label, () => { void submit(choice.id); }));
-        if (description) prompt.append(el('p', 't-caption', description));
+        if (description) prompt.append(typeElement('p', 'secondary', '', description));
       }
       return;
     }

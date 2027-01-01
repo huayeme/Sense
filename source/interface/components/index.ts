@@ -1,3 +1,4 @@
+import { typeClass, typeElement } from '../atoms/typography.ts';
 import type { SettingsEntry } from '../organisms/settings-navigation.tsx';
 import type { Turn } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -173,7 +174,7 @@ function skSegmented() {
 function skRow(control: HTMLElement, kind: '' | 'compact' = '') {
   const row = el('div', 'ui-row' + (kind === 'compact' ? ' ui-row-compact' : ''));
   const textWrap = el('div', 'ui-row-text');
-  const labelWrap = el('span', 'ui-row-label');
+  const labelWrap = typeElement('span', 'label', 'ui-row-label');
   labelWrap.append(skBar());
   textWrap.append(labelWrap);
   const right = el('div', 'ui-row-control');
@@ -184,7 +185,7 @@ function skRow(control: HTMLElement, kind: '' | 'compact' = '') {
 
 function skSection(action?: HTMLElement) {
   const section = el('div', 'ui-section');
-  const heading = el('h4', 'ui-section-title t-section');
+  const heading = typeElement('h4', 'subtitle', 'ui-section-title');
   heading.append(skBar());
   if (action) {
     const head = el('div', 'ui-section-head');
@@ -267,7 +268,7 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
     const create = el('div', 'sense-side-new');
     create.append(skBar());
     const list = el('div', 'sense-side-list');
-    const group = el('div', 'sense-side-group t-group');
+    const group = typeElement('div', 'secondary', 'sense-side-group');
     group.append(skBar());
     const row = el('div', 'ui-session-row');
     row.setAttribute('data-sidebar', '');
@@ -276,7 +277,7 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
     const main = el('span', 'ui-session-main');
     const title = el('span', 'ui-session-title');
     title.append(skBar());
-    const time = el('span', 't-meta');
+    const time = typeElement('span', 'caption', 'ui-session-time');
     time.append(skBar());
     main.append(title, time);
     const actions = el('span', 'ui-session-actions');
@@ -341,10 +342,10 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
 export function createException(kind: keyof typeof drawings, recover: () => void, back?: () => void, heading?: string) {
   const [title, detail] = i18n.recovery[kind];
   const root = el('section', 'ui-exception');
-  const message = el('h2', 't-title', heading ?? title);
+  const message = typeElement('h2', 'title', '', heading ?? title);
   message.setAttribute('role', 'alert');
   root.append(Object.assign(el('img'), { src: drawings[kind], alt: '' }), message);
-  if (!heading) root.append(el('p', 't-body', detail));
+  if (!heading) root.append(typeElement('p', 'secondary', '', detail));
   const buttons = el('div');
   if (back) buttons.append(createButton(i18n.recovery.back, { onClick: back }));
   const action = kind === 'missing' ? i18n.recovery.back : kind === 'expired' ? i18n.recovery.login : i18n.chat.retry;
@@ -354,14 +355,14 @@ export function createException(kind: keyof typeof drawings, recover: () => void
 }
 
 export function createStatus(message: string, error = false) {
-  const status = el('p', error ? 'ui-field-error' : 't-caption', message);
+  const status = typeElement('p', 'secondary', error ? 'ui-field-error' : '', message);
   status.setAttribute('role', error ? 'alert' : 'status');
   return status;
 }
 
 interface Avatar { displayName: string; avatar?: string | null }
 export function createAvatar(profile: Avatar, size: 'sidebar' | 'profile' = 'profile') {
-  const root = el('span', 'ui-avatar');
+  const root = el('span', `ui-avatar ${typeClass(size === 'profile' ? 'title' : 'label')}`);
   root.dataset.size = size;
   root.ariaHidden = 'true';
   function update({ displayName, avatar }: Avatar) {
@@ -418,7 +419,7 @@ export function createAccessSubmit(label: string) {
 
 function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 'variant'>) {
   const { icon = '', disabled = false, loading = false, type = 'button', onClick, popup } = config;
-  const btn = el('button', classes);
+  const btn = el('button', `${classes} ${typeClass('label')}`);
   const caption = el('span', 'ui-btn-label', label);
   btn.type = type;
   setPopup(btn, popup);
@@ -516,7 +517,7 @@ export async function copyFeedback(button: HTMLButtonElement, text: string, fall
     field.readOnly = true;
     field.value = text;
     field.ariaLabel = dialog.ariaLabel = i18n.markdown.manualCopy;
-    dialog.append(el('h3', 't-heading', i18n.markdown.manualCopy), field,
+    dialog.append(typeElement('h3', 'subtitle', '', i18n.markdown.manualCopy), field,
       createButton(i18n.ui.close, { onClick: () => dialog.close() }));
     dialog.onclose = () => dialog.remove();
     document.body.append(dialog);
@@ -538,7 +539,7 @@ export async function copyFeedback(button: HTMLButtonElement, text: string, fall
 }
 
 export function createInput(options: { commitOnEnter?: boolean; escapeValue?: () => string } = {}) {
-  const input = el('input', 'ui-input');
+  const input = el('input', `ui-input ${typeClass('body')}`);
   const { commitOnEnter, escapeValue } = options;
   if (commitOnEnter || escapeValue) input.onkeydown = event => {
     if (event.isComposing) return;
@@ -554,7 +555,7 @@ export function createInput(options: { commitOnEnter?: boolean; escapeValue?: ()
 }
 
 export function createTextarea() {
-  return el('textarea', 'ui-textarea');
+  return el('textarea', `ui-textarea ${typeClass('body')}`);
 }
 
 function createCheckbox({ label, onChange }: Required<Pick<SwitchOptions, 'label' | 'onChange'>>) {
@@ -587,7 +588,7 @@ export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
   if (label) group.ariaLabel = label;
   let current = value;
   const buttons = options.map(opt => {
-    const btn = document.createElement('button');
+    const btn = el('button', typeClass('label'));
     btn.type = 'button';
     btn.disabled = opt.disabled ?? false;
     btn.setAttribute('role', 'radio');
@@ -632,7 +633,7 @@ export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
 let fieldSequence = 0;
 export function createField(control: HTMLElement, { label, showLabel = false }: {label?: string; showLabel?: boolean} = {}) {
   const wrap = el('div', 'ui-field');
-  const errEl = el('div', 'ui-field-error');
+  const errEl = typeElement('div', 'secondary', 'ui-field-error');
   errEl.setAttribute('role', 'alert');
   const inputTarget = control.matches?.('input, textarea') ? control : control.querySelector<HTMLElement>('input, textarea');
 
@@ -641,7 +642,7 @@ export function createField(control: HTMLElement, { label, showLabel = false }: 
     inputTarget.setAttribute('aria-describedby', errEl.id);
     if (label && showLabel) {
       inputTarget.id ||= 'field-' + fieldSequence;
-      const caption = el('label', 't-body ui-field-label', label);
+      const caption = typeElement('label', 'label', 'ui-field-label', label);
       caption.htmlFor = inputTarget.id;
       wrap.append(caption);
     } else if (label) inputTarget.ariaLabel = label;
@@ -672,7 +673,7 @@ export function createField(control: HTMLElement, { label, showLabel = false }: 
 }
 
 function createReadOnlyText({ label = '', text = '' } = {}) {
-  const root = el('div', 'ui-readonly-text t-body', text);
+  const root = typeElement('div', 'body', 'ui-readonly-text', text);
   if (label) {
     root.setAttribute('role', 'region');
     root.ariaLabel = label;
@@ -851,12 +852,12 @@ export function createAttachmentBar<F extends Attachment = File>(config?: {files
       entries.set(item, file);
       const info = el('div', 'ui-attachment-info');
       info.title = file.name;
-      const name = el('span', 'ui-attachment-name t-body');
+      const name = typeElement('span', 'body', 'ui-attachment-name');
       const dot = file.name.lastIndexOf('.');
       const split = dot > 0 ? dot : file.name.length;
       name.append(el('span', '', file.name.slice(0, split)));
       if (dot > 0) name.append(el('span', '', file.name.slice(split)));
-      info.append(name, el('span', 't-caption', attachmentSize(file.size)));
+      info.append(name, typeElement('span', 'caption', '', attachmentSize(file.size)));
       const icon = iconEl('fileText', 'ui-attachment-icon');
       item.append(icon, info);
       if (file.type?.startsWith('image/')) {
@@ -1003,7 +1004,7 @@ export function createGroup(...children: HTMLElement[]) {
 
 export function createQuoteBar(text: string, onClear?: () => void) {
   const root = el('div', 'ui-alert-bar');
-  const copy = el('span', 'ui-alert-bar-text t-caption');
+  const copy = typeElement('span', 'secondary', 'ui-alert-bar-text');
   root.append(iconEl('quote'), copy);
   if (onClear) {
     root.classList.add('ui-quote-draft');
@@ -1025,7 +1026,7 @@ export function createQuoteBar(text: string, onClear?: () => void) {
 
 export function createFieldGroup(title: string, rows: HTMLElement[]) {
   const group = el('div', 'ui-field-group');
-  group.append(el('h5', 't-section', title), ...rows);
+  group.append(typeElement('h5', 'subtitle', '', title), ...rows);
   return group;
 }
 
@@ -1054,7 +1055,7 @@ export function pickImage(onSelect: (file: File) => void) {
 export function createLoginStage(id: string, name: string) {
   const root = el('div', 'ui-login-stage');
   const brand = el('div', 'ui-login-brand');
-  brand.append(providerIcon(id, '', 'xl'), el('h3', 't-title', name));
+  brand.append(providerIcon(id, '', 'xl'), typeElement('h3', 'title', '', name));
   const form = el('div', 'ui-login-form');
   root.append(brand, form);
   return { root, form };
@@ -1082,23 +1083,23 @@ export function createModelCard(config: {
   name: string; id: string; controls: HTMLElement[];
   capabilities: { icon: string; label: string }[]; limits: ModelFact[]; prices: ModelFact[];
 }) {
-  const card = el('article', 'ui-model-card');
+  const card = el('article', `ui-model-card ${typeClass('numeric')}`);
   card.ariaLabel = config.name;
   const head = el('div', 'ui-model-head');
   const name = el('div', 'ui-model-name');
-  name.append(el('h4', 't-heading', config.name));
+  name.append(typeElement('h4', 'body', '', config.name));
   function setStates(states: string[]) {
     name.querySelectorAll('.ui-model-state').forEach(node => node.remove());
-    for (const state of states) name.append(el('span', 'ui-model-state t-caption', state));
+    for (const state of states) name.append(typeElement('span', 'caption', 'ui-model-state', state));
   }
   const controls = el('div', 'ui-model-controls');
   controls.append(...config.controls);
   const identity = el('div', 'ui-model-identity');
   identity.append(name);
-  if (config.id !== config.name) identity.append(el('code', 'ui-model-id', config.id));
+  if (config.id !== config.name) identity.append(typeElement('code', 'caption', 'ui-model-id', config.id));
   head.append(identity, controls);
   card.append(head);
-  const capabilities = el('div', 'ui-model-capabilities');
+  const capabilities = typeElement('div', 'secondary', 'ui-model-capabilities');
   for (const { icon, label } of config.capabilities) {
     const item = el('span');
     item.append(iconEl(icon), label);
@@ -1109,8 +1110,8 @@ export function createModelCard(config: {
     grid.ariaLabel = label;
     for (const { label, value, exact, unit } of items) {
       const pair = el('div');
-      const number = el('dd', '', value);
-      if (unit) number.append(el('span', 'ui-model-unit', unit));
+      const number = typeElement('dd', 'label', '', value);
+      if (unit) number.append(typeElement('span', 'caption', 'ui-model-unit', unit));
       if (exact !== undefined && String(exact) !== value) {
         const limit = el('button', 'ui-model-limit', value);
         limit.type = 'button';
@@ -1124,7 +1125,7 @@ export function createModelCard(config: {
         };
         number.replaceChildren(limit);
       }
-      pair.append(el('dt', '', label), number);
+      pair.append(typeElement('dt', 'secondary', '', label), number);
       grid.append(pair);
     }
     return grid;
@@ -1135,7 +1136,7 @@ export function createModelCard(config: {
 
 export function createDirectoryGroup(title: string | HTMLElement, items: HTMLElement[]) {
   const group = el('section', 'ui-directory-group');
-  const heading = el('h4', 't-section');
+  const heading = typeElement('h4', 'secondary', 'ui-directory-title');
   heading.append(title);
   group.append(heading, createGroup(...items));
   return group;
@@ -1356,9 +1357,9 @@ export function openPopoverMenu<T extends MenuItem>(config: {
         `${group.label || ''} ${item.label} ${item.meta || ''}`.toLowerCase().includes(q));
       if (!items.length) continue;
       if (group.dividerBefore && optionBtns.length) listEl.append(createDivider());
-      if (group.label) listEl.append(el('div', 'ui-menu-group t-menu-group', group.label));
+      if (group.label) listEl.append(typeElement('div', 'secondary', 'ui-menu-group', group.label));
       for (const item of items) {
-        const btn = el('button', 'ui-menu-item ui-option');
+        const btn = el('button', `ui-menu-item ui-option ${typeClass('body')}`);
         if (item.variant) btn.classList.add(item.variant);
         btn.type = 'button';
         btn.id = `${listEl.id}-${optionBtns.length}`;
@@ -1370,7 +1371,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
         else if (item.icon) btn.append(iconEl(item.icon, 'ui-menu-icon'));
         const label = el('span', 'ui-menu-label', item.label);
         btn.append(label);
-        if (item.meta) btn.append(el('span', 'ui-menu-meta t-caption', item.meta));
+        if (item.meta) btn.append(typeElement('span', 'caption', `ui-menu-meta ${typeClass('numeric')}`, item.meta));
         btn.title = item.meta ? i18n.ui.withMeta(item.label, item.meta) : item.label;
         const idx = optionBtns.length;
         btn.onmouseenter = () => setActive(idx, false);
@@ -1387,7 +1388,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
         listEl.append(btn);
       }
     }
-    if (!optionBtns.length) listEl.append(el('div', 'ui-menu-group t-caption', i18n.ui.noMatches));
+    if (!optionBtns.length) listEl.append(typeElement('div', 'secondary', 'ui-menu-group', i18n.ui.noMatches));
   }
 
   if (searchable) {
@@ -1453,7 +1454,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
 export function createSelect<V extends string>(config: ChoiceOptions<V> & {disabled?: boolean; fallbackLabel?: string}) {
   const { options, value, label = '', onChange, disabled = false } = config;
   let current = value;
-  const trigger = el('button', 'ui-select-trigger');
+  const trigger = el('button', `ui-select-trigger ${typeClass('body')}`);
   trigger.type = 'button';
   trigger.disabled = disabled;
   trigger.setAttribute('aria-haspopup', 'listbox');
@@ -1488,7 +1489,7 @@ export function createSelect<V extends string>(config: ChoiceOptions<V> & {disab
 export function createFormSection(title: string, config?: {subtitle?: string; actions?: Buttons}) {
   const { subtitle = '', actions = null } = config ?? {};
   const sec = el('div', 'ui-section');
-  const heading = el('h4', 'ui-section-title t-section', title);
+  const heading = typeElement('h4', 'subtitle', 'ui-section-title', title);
   if (actions) {
     const head = el('div', 'ui-section-head');
     head.append(heading);
@@ -1500,7 +1501,7 @@ export function createFormSection(title: string, config?: {subtitle?: string; ac
   } else {
     sec.append(heading);
   }
-  if (subtitle) sec.append(el('p', 'ui-section-sub t-caption', subtitle));
+  if (subtitle) sec.append(typeElement('p', 'secondary', 'ui-section-sub', subtitle));
   return sec;
 }
 
@@ -1524,7 +1525,7 @@ export function createSettingRow(label: string, control: HTMLElement | HTMLEleme
     row.onclick = onClick;
   }
   const textWrap = el('div', 'ui-row-text');
-  const labelNode = el('span', 'ui-row-label', label);
+  const labelNode = typeElement('span', 'label', 'ui-row-label', label);
   if (providerId) labelNode.prepend(providerIcon(providerId, '', 'lg'));
   const badgeGroup = badges.length ? el('div', 'ui-row-label-wrap') : null;
   if (badgeGroup && !badgesBelow) {
@@ -1533,9 +1534,9 @@ export function createSettingRow(label: string, control: HTMLElement | HTMLEleme
   } else {
     textWrap.append(labelNode);
   }
-  if (description) textWrap.append(el('span', 'ui-row-desc t-caption', description));
+  if (description) textWrap.append(typeElement('span', 'secondary', 'ui-row-desc', description));
   if (badgeGroup && badgesBelow) textWrap.append(badgeGroup);
-  for (const badge of badges) badgeGroup!.append(el('span', 'ui-badge', badge));
+  for (const badge of badges) badgeGroup!.append(el('span', `ui-badge ${typeClass('badge')}`, badge));
   row.append(textWrap);
   const right = el('div', 'ui-row-control');
   if (Array.isArray(control)) right.append(...control);
@@ -1605,8 +1606,8 @@ export function createSwitchRow(label: string, switchOpts: SwitchOptions & {desc
   const row = el('label', 'ui-row ui-row-switch');
   const sw = createSwitch({ ...switchOpts, label: switchOpts.label || label, inLabel: true });
   const textWrap = el('div', 'ui-row-text');
-  textWrap.append(el('span', 'ui-row-label', label));
-  if (switchOpts.description) textWrap.append(el('span', 'ui-row-desc t-caption', switchOpts.description));
+  textWrap.append(typeElement('span', 'label', 'ui-row-label', label));
+  if (switchOpts.description) textWrap.append(typeElement('span', 'secondary', 'ui-row-desc', switchOpts.description));
   const right = el('div', 'ui-row-control');
   right.append(sw.root);
   row.append(textWrap, right);
@@ -1625,7 +1626,7 @@ function buildDesktopRail(rail: HTMLElement, { categories, searchPlaceholder, on
     for (const cat of categories) {
       const hit = !q || cat.label.toLowerCase().includes(q) || cat.keywords?.some(word => word.toLowerCase().includes(q));
       if (!hit) continue;
-      const btn = el('button', 'ui-nav-item ui-option');
+      const btn = el('button', `ui-nav-item ui-option ${typeClass('body')}`);
       if (cat.startsGroup && !q) btn.dataset.groupStart = '';
       btn.type = 'button';
       btn.append(iconEl(cat.icon), el('span', '', cat.label));
@@ -1639,7 +1640,7 @@ function buildDesktopRail(rail: HTMLElement, { categories, searchPlaceholder, on
       visibleCount++;
     }
     if (!visibleCount) {
-      nav.append(el('div', 'ui-menu-group t-caption', i18n.ui.noSettings));
+      nav.append(typeElement('div', 'secondary', 'ui-menu-group', i18n.ui.noSettings));
     }
   }
 
@@ -1800,7 +1801,7 @@ function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
 }
 
 function modalHeading(title: string, requestClose: () => void, back?: HTMLButtonElement) {
-  const titleEl = el('h3', 't-heading', title);
+  const titleEl = typeElement('h3', 'subtitle', 'ui-topbar-title', title);
   const close = createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: requestClose });
   const head = createTopbar(back ? [back, titleEl] : [titleEl], [close]);
   head.classList.add('ui-modal-head');
@@ -1846,7 +1847,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   let mobileNav: MobileNavigation | undefined;
   let loading: HTMLElement | undefined;
   let homeTrigger: HTMLElement | undefined;
-  const sectionTitle = el('h3', 'ui-nav-title');
+  const sectionTitle = typeElement('h3', 'title', 'ui-nav-title');
   if (!mobile) head.insertBefore(sectionTitle, head.lastElementChild);
   const overlay = createOverlay(modal, requestClose, {
     background, settings: true,
@@ -2072,10 +2073,10 @@ export function openConfirmDialog({ title, description, content, action, tone, o
   dialog.setAttribute('role', 'alertdialog');
   dialog.setAttribute('aria-modal', 'true');
   dialog.ariaLabel = title;
-  dialog.append(el('h3', 't-heading', title));
+  dialog.append(typeElement('h3', 'subtitle', '', title));
   if (description) {
     dialog.ariaDescription = description;
-    dialog.append(el('p', 'ui-dialog-desc t-caption', description));
+    dialog.append(typeElement('p', 'secondary', 'ui-dialog-desc', description));
   }
   const status = createStatus('', true);
   let busy = false;
@@ -2112,8 +2113,8 @@ export function createEmptyState(config?: {title?: string; subtitle?: string; ic
   const { icon, title = '', subtitle = '' } = config ?? {};
   const wrap = el('div', 'ui-empty');
   if (icon) wrap.append(iconEl(icon, 'ui-empty-icon'));
-  if (title) wrap.append(el('div', 't-heading', title));
-  if (subtitle) wrap.append(el('div', 't-caption', subtitle));
+  if (title) wrap.append(typeElement('div', 'subtitle', '', title));
+  if (subtitle) wrap.append(typeElement('div', 'secondary', '', subtitle));
   return wrap;
 }
 
@@ -2123,10 +2124,10 @@ export function createSearchItem(config: SearchItem & { current?: boolean; onCli
   btn.type = 'button';
   if (icon) btn.append(iconEl(icon, 'ui-search-item-icon'));
   const copy = el('span', 'ui-search-item-copy');
-  copy.append(el('span', 'ui-search-item-title t-body', title));
-  if (detail) copy.append(el('span', 'ui-search-item-detail t-caption', detail));
+  copy.append(typeElement('span', 'body', 'ui-search-item-title', title));
+  if (detail) copy.append(typeElement('span', 'caption', 'ui-search-item-detail', detail));
   btn.append(copy);
-  if (meta) btn.append(el('span', 'ui-search-item-meta t-meta', meta));
+  if (meta) btn.append(typeElement('span', 'caption', 'ui-search-item-meta', meta));
   if (current) {
     btn.disabled = true;
     btn.setAttribute('aria-current', 'true');
@@ -2167,10 +2168,11 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
   modal.setAttribute('aria-label', title);
 
   const fieldWrap = el('div', 'ui-search-modal-field');
-  const footer = el('div', 'ui-search-footer t-caption');
+  const footer = typeElement('div', 'caption', 'ui-search-footer');
   const count = el('span');
   const hints = el('span', 'ui-search-hints');
-  hints.append(el('kbd', '', i18n.ui.up), el('kbd', '', i18n.ui.down), i18n.history.select, el('kbd', '', i18n.ui.enter), i18n.ui.open);
+  const key = (name: string) => el('kbd', typeClass('keyboard'), name);
+  hints.append(key(i18n.ui.up), key(i18n.ui.down), i18n.history.select, key(i18n.ui.enter), i18n.ui.open);
   footer.append(count, hints);
   footer.hidden = true;
   const resultsWrap = el('div', 'ui-search-results');
@@ -2251,7 +2253,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
       const sec = el('div', 'ui-search-group');
       sec.setAttribute('role', 'group');
       sec.setAttribute('aria-label', group.label);
-      sec.append(el('div', 'ui-search-group-title t-group', group.label));
+      sec.append(typeElement('div', 'secondary', 'ui-search-group-title', group.label));
       if (group.items.length && firstResult < 0) firstResult = options.length;
       total += group.items.length;
       for (const item of group.items) {
@@ -2364,7 +2366,7 @@ export function showToast(message: string, tone: 'success' | 'error' | 'info' = 
   toastHost.replaceChildren();
 
   const icon = tone === 'success' ? 'check' : tone === 'error' ? 'alert' : 'info';
-  const toast = el('div', 'ui-toast');
+  const toast = el('div', `ui-toast ${typeClass('body')}`);
   toast.dataset.tone = tone;
   toast.append(iconEl(icon), el('span', '', message));
 
