@@ -7,12 +7,13 @@ export interface CopyButtonProps {
   copiedLabel: string;
   failedLabel: string;
   showLabel?: boolean;
+  size?: 'xs' | 'sm' | 'md';
   disabled?: boolean;
   onError?: () => void;
 }
 
 export function CopyButton({
-  text, copyLabel, copiedLabel, failedLabel, showLabel, disabled, onError,
+  text, copyLabel, copiedLabel, failedLabel, showLabel, size, disabled, onError,
 }: CopyButtonProps) {
   const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
   const activeCopy = useRef<symbol | null>(null);
@@ -44,7 +45,7 @@ export function CopyButton({
 
   const icon = state === 'copied' ? 'check' : state === 'failed' ? 'alertCircle' : 'copy';
   const label = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : copyLabel;
-  const props = { disabled: disabled || !text, loading: state === 'copying', onClick: copy };
+  const props = { size, disabled: disabled || !text, loading: state === 'copying', onClick: copy };
   return showLabel
     ? <Button {...props} icon={icon}>{label}</Button>
     : <Button {...props} variant="ghost" icon={icon} aria-label={label} />;

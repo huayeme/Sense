@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useReducer, useState, Fragment } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { DraftFile, Turn, Direction, Appearance, Conversation } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { AttachmentBar, Button, Collapsible, CopyButton, InlineEditor, MessageBubble, OutgoingMessage, Pre,
-  QuoteBar, RetryState, Row, SkeletonGroup, Spinner, Stack, Text } from '../ui.ts';
+import { AttachmentBar, Button, Collapsible, CopyButton, InlineEditor, MessageActions, MessageBubble, MessageGroup, OutgoingMessage, Pre,
+  QuoteBar, RetryState, Row, SkeletonGroup, Spinner, Stack, Text, TurnGroup } from '../ui.ts';
 import { Markdown } from './markdown.tsx';
 import { mountView } from './screen.tsx';
 
@@ -40,7 +40,7 @@ export interface MessageRow {
 function Fork({ action, row, disabled }: { action: Action; row: MessageRow; disabled: boolean }) {
   const [busy, wait] = useState(false);
   const regenerate = action === 'regenerate';
-  return <Button variant="ghost" icon={regenerate ? 'refresh' : 'fork'} disabled={disabled} loading={busy}
+  return <Button variant="ghost" size="xs" icon={regenerate ? 'refresh' : 'fork'} disabled={disabled} loading={busy}
     aria-label={regenerate ? chat.regenerate : action === 'question' ? chat.branchQuestion : chat.branchReply}
     onClick={async event => {
       wait(true);
@@ -51,16 +51,16 @@ function Actions({ row, reply, running, archived, quote }: {
   row: MessageRow; reply?: boolean; running: boolean; archived: boolean; quote(text: string): void;
 }) {
   const text = reply ? row.turn.answer : row.turn.question;
-  return <Row gap="xs" wrap>
-    {text && <CopyButton text={text} copyLabel={reply ? chat.copyReply : chat.copyQuestion}
+  return <MessageActions>
+    {text && <CopyButton size="xs" text={text} copyLabel={reply ? chat.copyReply : chat.copyQuestion}
       copiedLabel={i18n.markdown.copied} failedLabel={i18n.errors.copyFailed} />}
     {!archived && <>
-      {text && <Button variant="ghost" icon="quote" aria-label={reply ? chat.quoteReply : chat.quoteQuestion} onClick={() => quote(text)} />}
-      {!reply && text && <Button variant="ghost" icon="edit" aria-label={chat.editQuestion} disabled={running} onClick={e => row.edit(e.currentTarget)} />}
+      {text && <Button variant="ghost" size="xs" icon="quote" aria-label={reply ? chat.quoteReply : chat.quoteQuestion} onClick={() => quote(text)} />}
+      {!reply && text && <Button variant="ghost" size="xs" icon="edit" aria-label={chat.editQuestion} disabled={running} onClick={e => row.edit(e.currentTarget)} />}
       {reply && <Fork row={row} action="regenerate" disabled={running} />}
       <Fork row={row} action={reply ? 'reply' : 'question'} disabled={running} />
     </>}
-  </Row>;
+  </MessageActions>;
 }
 
 function Answer({ turn, appearance, streams }: { turn: Turn; appearance: Appearance; streams: Map<Turn, () => void> }) {
@@ -77,11 +77,14 @@ function Answer({ turn, appearance, streams }: { turn: Turn; appearance: Appeara
       const mode = think ? appearance.reading?.thinking ?? (appearance.thinking ? 'expanded' : 'off')
         : appearance.reading?.tools ?? appearance.tools;
       if (mode === 'off') return null;
-      return <Collapsible key={`${index}:${mode}`} defaultOpen={mode === 'expanded'}
-        label={think ? i18n.settings.thinking : ui.withMeta(part.name, chat.toolStatus[part.status])}>
-        {think ? <Text as="p" variant="secondary" preserve>{part.text}</Text> : <Stack>
-          <Text variant="secondary">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre>
-          <Text variant="secondary">{chat.toolOutput}</Text><Pre>{part.text}</Pre>
+      return <Collapsible key={`${index}:${mode}`} variant="activity" defaultOpen={mode === 'expanded'}
+        label={think ? i18n.settings.showThinking : ui.withMeta(part.name, chat.toolStatus[part.status])}
+        badge={think ? undefined : part.name}
+        meta={think ? undefined : chat.toolStatus[part.status]}
+        status={think ? undefined : part.status}>
+        {think ? <Text as="p" variant="secondary" preserve>{part.text}</Text> : <Stack gap="sm">
+          <Stack gap="xs"><Text variant="caption">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre></Stack>
+          {part.text && <Stack gap="xs"><Text variant="caption">{chat.toolOutput}</Text><Pre>{part.text}</Pre></Stack>}
         </Stack>}
       </Collapsible>;
     })}
@@ -118,28 +121,31 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
     return <Row justify="center"><Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
       {i18n.history[direction]}</Button></Row>;
   }
-  const view = mountView(host, () => !item ? null : <Stack measure="content" gap="lg">
+  const view = mountView(host, () => !item ? null : <Stack measure="content" gap="xl">
     {item.before && page('before')}
     {!item.turns && (item.loading ? <SkeletonGroup label={chat.loading} rows={['control', 'text', 'text', 'control', 'text']} />
       : <RetryState message={chat.loadFailed} retryLabel={chat.retry} onRetry={retry} />)}
-    {item.turns?.map(turn => {
+    {item.turns?.map((turn, index, list) => {
       if (!ids.has(turn)) ids.set(turn, ++serial);
       const props = { row: rowFor(turn), running, archived: !!item!.archived, quote };
-      return <Fragment key={ids.get(turn)}>
+      const latest = index === list.length - 1;
+      return <TurnGroup key={ids.get(turn)}>
         {(turn.question || !!turn.attachments?.length) && <div data-message="user" data-anchor={turn.id && turn.id + ':user'}>
-          <OutgoingMessage hidden={editor?.turn === turn}><Stack align="end" gap="xs">
+          <OutgoingMessage hidden={editor?.turn === turn}><MessageGroup align="end">
             {turn.quote && <QuoteBar label={chat.quote} text={turn.quote} />}
             {!!turn.attachments?.length && <Files files={turn.attachments} />}
             {turn.question && <MessageBubble data-searchable="">{turn.question}</MessageBubble>}
             <Actions {...props} />
-          </Stack></OutgoingMessage>
+          </MessageGroup></OutgoingMessage>
           {editor?.turn === turn && <Editor {...editor} />}
         </div>}
         <div data-message="reply" data-anchor={turn.id && turn.id + ':reply'}>
-          <Answer turn={turn} appearance={appearance} streams={streams} />
-          {!turn.pending && !!turn.answer && <Actions {...props} reply />}
+          <MessageGroup persistent={latest}>
+            <Answer turn={turn} appearance={appearance} streams={streams} />
+            {!turn.pending && !!turn.answer && <Actions {...props} reply />}
+          </MessageGroup>
         </div>
-      </Fragment>;
+      </TurnGroup>;
     })}
     {item.after && !item.sending && page('after')}
   </Stack>);

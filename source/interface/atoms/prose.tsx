@@ -18,6 +18,15 @@ export function Prose({ children }: { children: ReactNode }) {
   }}>{children}</div>;
 }
 
+export function CodeCard({ header, children }: { header: ReactNode; children: ReactNode }) {
+  return (
+    <div className="sense-code-card">
+      <div className="sense-code-head">{header}</div>
+      {children}
+    </div>
+  );
+}
+
 export function CodeBlock({ markup, wrap, folded, onMeasure }: {
   markup: string; wrap: boolean; folded: boolean; onMeasure(lines: number): void;
 }) {

@@ -5,6 +5,19 @@
   overflow-wrap: anywhere;
 }
 
+.card {
+  composes: root;
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  border-radius: var(--sense-radius-panel);
+  background: var(--sense-surface-default);
+  overflow: hidden;
+  transition: border-color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+.card[data-status="failed"] {
+  border-color: var(--sense-border-color-danger-soft);
+}
+
 .trigger {
   display: flex;
   align-items: center;
@@ -23,10 +36,24 @@
   text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
+  transition: background-color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+.cardTrigger {
+  composes: trigger;
+  justify-content: flex-start;
+  gap: var(--sense-space-sm);
+  min-block-size: var(--sense-height-sm);
+  padding: var(--sense-space-sm-nudge) var(--sense-space-md);
+  border-radius: var(--sense-radius-none);
+  color: var(--sense-text-secondary);
+  font: var(--sense-type-secondary);
+  font-weight: var(--sense-weight-medium);
 }
 
 @media (hover: hover) {
   .trigger:not([data-disabled]):hover { background: var(--sense-surface-hover); }
+  .cardTrigger:not([data-disabled]):hover { background: var(--sense-surface-code); }
 }
 
 .trigger:not([data-disabled]):active { background: var(--sense-surface-pressed); }
@@ -44,10 +71,46 @@
 .arrow {
   display: inline-flex;
   flex: none;
+  color: var(--sense-icon-muted);
   transition: transform var(--sense-duration-normal) var(--sense-ease-standard);
 }
 
 .trigger[aria-expanded="true"] .arrow { transform: rotate(var(--sense-angle-half)); }
+.cardTrigger[aria-expanded="true"] .arrow { transform: rotate(var(--sense-angle-quarter)); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: var(--sense-space-xxs) var(--sense-space-sm);
+  border-radius: var(--sense-radius-sm);
+  background: var(--sense-surface-muted);
+  color: var(--sense-text-secondary);
+  font: var(--sense-type-code);
+  font-size: var(--sense-font-size-xs);
+  line-height: var(--sense-line-height-xs);
+}
+
+.card[data-status="failed"] .badge {
+  background: var(--sense-danger-soft);
+  color: var(--sense-danger);
+}
+
+.meta {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sense-space-xs);
+  flex: none;
+  font: var(--sense-type-caption);
+  color: var(--sense-text-muted);
+}
+
+.card[data-status="running"] .meta { color: var(--sense-accent); }
+.card[data-status="failed"] .meta { color: var(--sense-danger); }
 
 .panel {
   height: var(--collapsible-panel-height);
@@ -58,6 +121,25 @@
 .panel:is([data-starting-style], [data-ending-style]) { height: var(--sense-space-none); }
 
 .content { padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-lg); }
+
+.cardContent {
+  padding: var(--sense-space-md);
+  border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  background: var(--sense-surface-code);
+  max-block-size: min(14rem, 40dvh);
+  overflow: auto;
+  font: var(--sense-type-secondary);
+  line-height: var(--sense-line-height-md);
+  color: var(--sense-text-secondary);
+}
+
+.cardContent pre {
+  padding: var(--sense-space-xs) var(--sense-space-none);
+  background: var(--sense-surface-clear);
+  font: var(--sense-type-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .item + .item {
   border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);

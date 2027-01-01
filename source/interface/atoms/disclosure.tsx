@@ -1,9 +1,12 @@
 import type { ComponentProps } from 'react';
 import { Icon } from './icon.tsx';
+import { Spinner } from './spinner.tsx';
 import styles from './styles/collapsible.module.css';
 
-export function DisclosureList(props: ComponentProps<'div'>) {
-  return <div {...props} className={styles.root} />;
+export type ActivityStatus = 'running' | 'done' | 'failed' | 'stopped';
+
+export function DisclosureList({ card, status, ...props }: ComponentProps<'div'> & { card?: boolean; status?: ActivityStatus }) {
+  return <div {...props} data-status={status} className={card ? styles.card : styles.root} />;
 }
 
 export function DisclosureItem(props: ComponentProps<'div'>) {
@@ -14,7 +17,23 @@ export function DisclosureHeading(props: ComponentProps<'h3'>) {
   return <h3 {...props} className={styles.header} />;
 }
 
-export function DisclosureButton({ children, ...props }: ComponentProps<'button'>) {
+export function DisclosureButton({
+  card, badge, meta, status, children, ...props
+}: ComponentProps<'button'> & { card?: boolean; badge?: string; meta?: string; status?: ActivityStatus }) {
+  if (card) {
+    return (
+      <button type="button" {...props} className={styles.cardTrigger}>
+        <span className={styles.arrow}><Icon name="chevronRight" size="xs" tone="inherit" /></span>
+        {badge ? <span className={styles.badge}>{badge}</span> : <span>{children}</span>}
+        {meta && (
+          <span className={styles.meta}>
+            {status === 'running' && <Spinner size="sm" decorative />}
+            <span>{meta}</span>
+          </span>
+        )}
+      </button>
+    );
+  }
   return (
     <button type="button" {...props} className={styles.trigger}>
       <span>{children}</span>
@@ -23,10 +42,10 @@ export function DisclosureButton({ children, ...props }: ComponentProps<'button'
   );
 }
 
-export function DisclosurePanel({ grouped, children, ...props }: ComponentProps<'div'> & { grouped?: boolean }) {
+export function DisclosurePanel({ grouped, card, children, ...props }: ComponentProps<'div'> & { grouped?: boolean; card?: boolean }) {
   return (
     <div {...props} className={grouped ? styles.grouped : styles.panel}>
-      <div className={styles.content}>{children}</div>
+      <div className={card ? styles.cardContent : styles.content}>{children}</div>
     </div>
   );
 }

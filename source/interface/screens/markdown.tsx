@@ -1,5 +1,5 @@
 import { createElement, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Checkbox, CodeBlock, CopyButton, ImagePreview, Link, Picture, Prose, Region, Row, Stack, Status, Text } from '../ui.ts';
+import { Button, Checkbox, CodeBlock, CodeCard, CopyButton, ImagePreview, Link, Picture, Prose, Region, Row, Stack, Status, Text } from '../ui.ts';
 import { i18n } from '../i18n/index.ts';
 import { renderMarkdown, tableText } from '../markdown/parse.ts';
 import { diagramImage } from '../markdown/diagram.ts';
@@ -60,19 +60,18 @@ function Listing({ text, language, markup, diagram }: { text: string; language: 
     return () => { active = false; };
   }, [diagram, text]);
   return <Stack gap="xs">
-    <Row justify="between"><Text variant="secondary" truncate>{language}</Text><Row gap="xs">
-      {!visible && <Button variant="ghost" icon="wrap" aria-label={wrap ? labels.nowrap : labels.wrap} onClick={() => toggle(!wrap)} />}
-      {drawing && <Button variant="ghost" icon={visible ? 'code' : 'image'} aria-label={visible ? labels.source : labels.showDiagram} onClick={() => show(!source)} />}
-      <CopyButton text={text} copyLabel={i18n.chat.copyCode} {...copy} />
-    </Row></Row>
-    {drawing === null && <Status tone="error">{labels.diagramFailed}</Status>}
-    {drawing && visible ? <Diagram drawing={drawing} text={text} /> : <>
-      <CodeBlock markup={markup} wrap={wrap} folded={lines > 14 && !expanded} onMeasure={measure} />
-      {lines > 14 && <Button icon={expanded ? 'chevronUp' : 'chevronDown'} variant="ghost" onClick={event => {
-        if (expanded) event.currentTarget.parentElement?.scrollIntoView({ block: 'start' });
-        expand(!expanded);
-      }}>{expanded ? labels.collapse : labels.expand(lines)}</Button>}
-    </>}
+    <CodeCard header={<><Text variant="caption" truncate>{language}</Text><Row gap="xs">
+      {!visible && <Button variant="ghost" size="xs" icon="wrap" aria-label={wrap ? labels.nowrap : labels.wrap} onClick={() => toggle(!wrap)} />}
+      {drawing && <Button variant="ghost" size="xs" icon={visible ? 'code' : 'image'} aria-label={visible ? labels.source : labels.showDiagram} onClick={() => show(!source)} />}
+      <CopyButton size="xs" text={text} copyLabel={i18n.chat.copyCode} {...copy} />
+    </Row></>}>
+      {drawing === null && <Status tone="error">{labels.diagramFailed}</Status>}
+      {drawing && visible ? <Diagram drawing={drawing} text={text} /> : <CodeBlock markup={markup} wrap={wrap} folded={lines > 14 && !expanded} onMeasure={measure} />}
+    </CodeCard>
+    {!visible && lines > 14 && <Button icon={expanded ? 'chevronUp' : 'chevronDown'} variant="ghost" onClick={event => {
+      if (expanded) event.currentTarget.parentElement?.scrollIntoView({ block: 'start' });
+      expand(!expanded);
+    }}>{expanded ? labels.collapse : labels.expand(lines)}</Button>}
   </Stack>;
 }
 
@@ -87,7 +86,7 @@ function nodes(parent: ParentNode, partial: boolean): ReactNode {
       markup={node.firstElementChild.innerHTML} diagram={!partial && node.hasAttribute('data-diagram')} />;
     const tag = node.localName;
     if (node instanceof HTMLTableElement) return <Stack key={key} gap="xs">
-      <Row justify="end"><CopyButton text={tableText(node)} copyLabel={labels.copyTable} {...copy} /></Row>
+      <Row justify="end"><CopyButton size="xs" text={tableText(node)} copyLabel={labels.copyTable} {...copy} /></Row>
       <Region kind="scroll"><table>{nodes(node, partial)}</table></Region>
     </Stack>;
     if (tag === 'input') return <Checkbox key={key} inline disabled checked={node.hasAttribute('checked')}

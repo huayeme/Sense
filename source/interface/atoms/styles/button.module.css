@@ -150,6 +150,33 @@
   }
 }
 
+.button[data-size="xs"] {
+  min-block-size: calc(var(--sense-height-xxs) + var(--sense-space-xs));
+  min-inline-size: calc(var(--sense-height-xxs) + var(--sense-space-xs));
+  border-radius: var(--sense-radius-md);
+}
+
+.button[data-size="xs"] .content > svg {
+  inline-size: var(--sense-icon-size-sm);
+  block-size: var(--sense-icon-size-sm);
+}
+
+.button[data-variant="ghost"][data-size="xs"] {
+  --button-ink: var(--sense-icon-muted);
+  --button-hover: var(--sense-surface-action-hover);
+  --button-pressed: var(--sense-surface-action-pressed);
+}
+
+@media (hover: hover) {
+  .button[data-variant="ghost"][data-size="xs"]:where(:not(:disabled, [data-disabled])):hover {
+    color: var(--sense-icon-default);
+  }
+}
+
+.button[data-variant="ghost"][data-size="xs"]:where(:not(:disabled, [data-disabled])):active {
+  color: var(--sense-icon-default);
+}
+
 .button[data-size="sm"] {
   min-block-size: var(--sense-height-xs);
   min-inline-size: var(--sense-height-xs);

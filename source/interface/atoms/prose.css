@@ -23,16 +23,39 @@
 .sense-prose [data-highlighted] { animation: locate-note var(--sense-duration-long) var(--sense-ease-exit); }
 @keyframes locate-note { from { background-color: var(--sense-surface-selected); } }
 .sense-prose :not(pre) > code {
+  font: var(--sense-type-code);
   white-space: break-spaces;
-  padding-inline: var(--sense-space-xs);
-  border-radius: var(--sense-radius-xs);
-  background: var(--sense-surface-muted);
+  padding: 1px var(--sense-space-xs);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  border-radius: var(--sense-radius-sm);
+  background: var(--sense-surface-code);
+  box-decoration-break: clone;
 }
 .sense-prose pre {
+  font: var(--sense-type-code);
   overflow: auto;
   padding: var(--sense-space-md);
-  background: var(--sense-surface-muted);
+  background: var(--sense-surface-code);
   border-radius: var(--sense-radius-md);
+}
+.sense-code-card {
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  border-radius: var(--sense-radius-panel);
+  background: var(--sense-surface-code);
+  overflow: hidden;
+}
+.sense-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sense-space-sm);
+  padding: var(--sense-space-xs) var(--sense-space-sm) var(--sense-space-xs) var(--sense-space-md);
+  border-block-end: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  background: var(--sense-surface-default);
+}
+.sense-code-card pre {
+  border-radius: var(--sense-radius-none);
+  background: var(--sense-surface-clear);
 }
 .sense-prose pre > code { display: block; }
 .sense-prose pre[data-wrap=true] { white-space: pre-wrap; }

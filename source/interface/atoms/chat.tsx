@@ -43,6 +43,18 @@ export function ComposerToolbar(props: BoxProps) {
   return <div {...props} className={styles.composerTools} />;
 }
 
+export function TurnGroup(props: BoxProps) {
+  return <div {...props} className={styles.turn} />;
+}
+
+export function MessageGroup({ align, persistent, ...props }: BoxProps & { align?: 'start' | 'end'; persistent?: boolean }) {
+  return <div {...props} data-align={align} data-persistent={persistent || undefined} className={styles.messageBlock} />;
+}
+
+export function MessageActions(props: BoxProps) {
+  return <div {...props} className={styles.messageActions} />;
+}
+
 export function OutgoingMessage(props: BoxProps) {
   return <div {...props} className={styles.outgoing} />;
 }
