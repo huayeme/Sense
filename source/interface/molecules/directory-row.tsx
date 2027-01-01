@@ -38,7 +38,7 @@ export function DirectoryRow({
         <Text>{title}</Text>
         {detail && <Text variant="secondary">{detail}</Text>}
       </Stack>
-      {meta && <Text variant="caption">{meta}</Text>}
+      {meta && <Text variant="caption" nowrap>{meta}</Text>}
       {trailing}
     </BaseButton>
   );

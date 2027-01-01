@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../atoms/button.tsx';
+import { ConversationGroupHeading, ConversationMoreSlot, ConversationRowFrame } from '../atoms/chat.tsx';
 import { Icon } from '../atoms/icon.tsx';
 import { Input } from '../atoms/input.tsx';
-import { Row, Stack } from '../atoms/layout.tsx';
+import { Stack } from '../atoms/layout.tsx';
 import { Spinner } from '../atoms/spinner.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
@@ -85,7 +86,7 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
   if (item.actions) actions.push(...item.actions);
   const title = item.title || chat.newTitle;
   return (
-    <Row gap="xs">
+    <ConversationRowFrame>
       <Stack grow>
         <DirectoryRow ref={opener} current={current === item.id} onClick={() => onSelect(item.id)}
           leading={<Icon name={item.starred ? 'star' : 'chat'} tone="muted" />}
@@ -93,10 +94,12 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
           trailing={item.unread ? <span role="img" aria-label={chat.unread}><Icon name="bell" size="sm" /></span> : null} />
       </Stack>
       {item.busyLabel ? <Spinner aria-label={item.busyLabel} /> : actions.length > 0 && (
-        <Menu items={actions} trigger={<Button variant="ghost" icon="moreHorizontal"
-          aria-label={ui.withMeta(item.unread ? chat.unreadMore : chat.more, title)} />} />
+        <ConversationMoreSlot>
+          <Menu items={actions} trigger={<Button variant="ghost" icon="moreHorizontal"
+            aria-label={ui.withMeta(item.unread ? chat.unreadMore : chat.more, title)} />} />
+        </ConversationMoreSlot>
       )}
-    </Row>
+    </ConversationRowFrame>
   );
 }
 
@@ -109,7 +112,7 @@ export function ConversationList({ items, current, onSelect }: ConversationListP
         const label = starred ? chat.favorite : chat.recent;
         return (
           <Stack key={label} gap="xs" role="group" aria-label={label}>
-            <Text variant="secondary">{label}</Text>
+            <ConversationGroupHeading><Text variant="caption">{label}</Text></ConversationGroupHeading>
             {group.map(item => <ConversationRow key={item.id} item={item} current={current} onSelect={onSelect} />)}
           </Stack>
         );

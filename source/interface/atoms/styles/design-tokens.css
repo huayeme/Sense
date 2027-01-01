@@ -26,8 +26,8 @@
   --sense-palette-grey-96: #f5f5f5;
   --sense-palette-grey-98: #fafafa;
 
-  --sense-font-sans: system-ui, sans-serif;
-  --sense-font-mono: ui-monospace, monospace;
+  --sense-font-sans: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --sense-font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --sense-font-serif: ui-serif, serif;
   --sense-weight-regular: 400;
   --sense-weight-medium: 500;
@@ -220,10 +220,10 @@
 }
 
 [data-sense-theme] {
-  --sense-font-size-xs: 0.625rem;
-  --sense-line-height-xs: 0.875rem;
-  --sense-font-size-sm: 0.75rem;
-  --sense-line-height-sm: 1rem;
+  --sense-font-size-xs: 0.75rem;
+  --sense-line-height-xs: 1rem;
+  --sense-font-size-sm: 0.8125rem;
+  --sense-line-height-sm: 1.125rem;
   --sense-font-size-md: 0.875rem;
   --sense-line-height-md: 1.25rem;
   --sense-font-size-lg: 1rem;
@@ -304,8 +304,8 @@
   --sense-font-size-label: var(--sense-font-size-sm);
   --sense-line-height-label: var(--sense-line-height-sm);
   --sense-weight-label: var(--sense-weight-medium);
-  --sense-weight-subtitle: var(--sense-weight-regular);
-  --sense-weight-title: var(--sense-weight-regular);
+  --sense-weight-subtitle: var(--sense-weight-semibold);
+  --sense-weight-title: var(--sense-weight-semibold);
   --sense-tracking-caption: 0.00625rem;
 
   --sense-radius-xs: 4px;
@@ -375,6 +375,7 @@
     radial-gradient(ellipse 70% 60% at 85% 15%, rgb(25 181 254 / 6%), transparent 65%),
     linear-gradient(180deg, #f7f9fc 0%, #f4f5f8 100%);
   --sense-surface-default: var(--sense-palette-white);
+  --sense-surface-sidebar: #f7f8fa;
   --sense-surface-input: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
   --sense-surface-muted: var(--sense-palette-grey-96);
@@ -387,9 +388,9 @@
   --sense-surface-inverse: var(--sense-palette-grey-16);
   --sense-surface-overlay: rgb(0 0 0 / 40%);
 
-  --sense-text-default: var(--sense-palette-grey-14);
-  --sense-text-secondary: var(--sense-palette-grey-26);
-  --sense-text-muted: var(--sense-palette-grey-38);
+  --sense-text-default: #1f2328;
+  --sense-text-secondary: #596069;
+  --sense-text-muted: #6e7681;
   --sense-text-disabled: var(--sense-palette-grey-74);
   --sense-text-inverse: var(--sense-palette-white);
 
@@ -411,6 +412,7 @@
   --sense-shadow-key: rgb(0 0 0 / 14%);
   --sense-shadow-input: 0 1px 2px rgb(0 0 0 / 4%);
   --sense-shadow-input-hover: 0 1px 2px rgb(0 0 0 / 6%);
+  --sense-shadow-composer: 0 2px 12px rgb(0 0 0 / 4%), 0 1px 2px rgb(0 0 0 / 4%);
 }
 
 [data-sense-theme="dark"] {
@@ -427,6 +429,7 @@
     radial-gradient(ellipse 70% 60% at 85% 15%, rgb(25 181 254 / 7%), transparent 64%),
     linear-gradient(180deg, #14171c 0%, #111317 100%);
   --sense-surface-default: var(--sense-palette-grey-16);
+  --sense-surface-sidebar: #141619;
   --sense-surface-input: #1a1a1a;
   --sense-surface-raised: var(--sense-palette-grey-20);
   --sense-surface-muted: var(--sense-palette-grey-8);
@@ -440,8 +443,8 @@
   --sense-surface-overlay: rgb(0 0 0 / 50%);
 
   --sense-text-default: var(--sense-palette-white);
-  --sense-text-secondary: var(--sense-palette-grey-84);
-  --sense-text-muted: var(--sense-palette-grey-68);
+  --sense-text-secondary: #b4bcc6;
+  --sense-text-muted: #8b949e;
   --sense-text-disabled: var(--sense-palette-grey-36);
   --sense-text-inverse: var(--sense-palette-grey-14);
 
@@ -463,6 +466,7 @@
   --sense-shadow-key: rgb(0 0 0 / 28%);
   --sense-shadow-input: 0 1px 2px rgb(0 0 0 / 28%);
   --sense-shadow-input-hover: 0 1px 2px rgb(0 0 0 / 34%);
+  --sense-shadow-composer: 0 4px 16px rgb(0 0 0 / 28%);
 }
 
 @media (any-pointer: coarse) {
@@ -486,6 +490,7 @@
     --sense-surface-canvas: Canvas;
     --sense-surface-ambient: Canvas;
     --sense-surface-default: Canvas;
+    --sense-surface-sidebar: Canvas;
     --sense-surface-input: Canvas;
     --sense-surface-raised: Canvas;
     --sense-surface-muted: Canvas;
@@ -514,6 +519,7 @@
     --sense-focus-danger-shadow: none;
     --sense-shadow-input: none;
     --sense-shadow-input-hover: none;
+    --sense-shadow-composer: none;
     --sense-border-color-default: ButtonText;
     --sense-border-color-input: ButtonText;
     --sense-border-color-input-hover: ButtonText;

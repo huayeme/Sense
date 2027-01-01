@@ -49,12 +49,16 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   }
 
   let historyView: ReturnType<typeof openHistory> | null;
-  function sessionMeta(item: Conversation) {
+  function sessionStatus(item: Conversation) {
     if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.uncertain) ? i18n.chat.sendUnknown : i18n.chat.unsent;
     if (item.compaction) return i18n.chat.compacting;
     if (item.generation === 'running') return i18n.chat.generating;
     if (item.generation === 'stopped') return i18n.chat.stopped;
-    return item.time ?? '';
+    return undefined;
+  }
+
+  function sessionMeta(item: Conversation) {
+    return sessionStatus(item) ?? item.time ?? '';
   }
 
   function showHistory() {
@@ -162,7 +166,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         rows.set(id, item);
         const running = item.generation === 'running';
         return {
-          id, title: item.title ?? '', meta: running && !item.compaction ? chat.justNow : sessionMeta(item),
+          id, title: item.title ?? '', meta: sessionStatus(item),
           unread: item.unread, starred: item.starred,
           busyLabel: promptRequest?.item === item ? chat.loading : item.compaction ? chat.compacting : running ? chat.running : undefined,
           onRename: item.id ? async text => { await renameSession(item, text); } : undefined,

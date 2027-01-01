@@ -1,13 +1,74 @@
 .sidebar {
   composes: canvas from './surface.module.css';
+  --control-fill: var(--sense-surface-default);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: var(--sense-grid-single);
   grid-template-rows: auto auto var(--sense-track-fluid) auto;
-  gap: var(--sense-space-md);
+  background: var(--sense-surface-sidebar);
   block-size: var(--sense-size-full);
   min-block-size: var(--sense-zero);
-  padding: var(--sense-space-md);
+}
+
+.sideHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--sense-space-sm);
+  box-sizing: border-box;
+  min-block-size: var(--sense-height-xl);
+  padding-inline: var(--sense-space-lg) var(--sense-space-sm);
+}
+
+.sideAction {
+  display: grid;
+  padding: var(--sense-space-none) var(--sense-space-md) var(--sense-space-md);
+}
+
+.sideAction > button {
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  box-shadow: var(--sense-shadow-input);
+}
+
+.sideList {
+  min-block-size: var(--sense-zero);
+  padding-inline: var(--sense-space-sm);
+}
+
+.sideFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--sense-space-xs);
+  padding: var(--sense-space-sm) var(--sense-space-sm) var(--sense-space-sm) var(--sense-space-md);
+  border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+}
+
+.convHeading {
+  padding-inline: var(--sense-space-md);
+  padding-block-end: var(--sense-space-xxs);
+}
+
+.convRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sense-space-xs);
+  min-inline-size: var(--sense-zero);
+}
+
+.convMore {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+@media (hover: hover) {
+  .convMore {
+    display: none;
+  }
+
+  .convRow:is(:hover, :focus-within) .convMore,
+  .convMore:has([data-popup-open]) {
+    display: flex;
+  }
 }
 
 .composer {
@@ -17,10 +78,10 @@
   min-inline-size: var(--sense-zero);
   border: var(--sense-border-width-thin) solid var(--sense-border-color-input);
   outline: none;
-  border-radius: var(--sense-radius-panel);
-  box-shadow: var(--sense-shadow-input);
-  padding: var(--sense-space-lg) var(--sense-space-sm) var(--sense-space-md);
-  gap: var(--sense-space-md);
+  border-radius: var(--sense-radius-dialog);
+  box-shadow: var(--sense-shadow-composer);
+  padding: var(--sense-space-md) var(--sense-space-lg) var(--sense-space-sm-nudge);
+  gap: var(--sense-space-sm);
   transition:
     border-color var(--sense-duration-fast) var(--sense-ease-standard),
     box-shadow var(--sense-duration-fast) var(--sense-ease-standard);
@@ -30,9 +91,17 @@
   border-color: var(--sense-focus-field-border);
   box-shadow: var(--sense-focus-field-shadow);
 }
+
+.composerTools {
+  display: flex;
+  align-items: center;
+  gap: var(--sense-space-xs);
+  margin-inline-start: calc(var(--sense-space-none) - var(--sense-space-sm));
+}
+
 [data-platform="mobile"] .composer {
-  padding-block: var(--sense-space-md) calc(var(--sense-space-md) + var(--sense-space-sm-nudge));
-  gap: var(--sense-space-sm-nudge);
+  padding-block: var(--sense-space-md) var(--sense-space-sm-nudge);
+  gap: var(--sense-space-sm);
 }
 
 .outgoing { max-inline-size: 85%; margin-inline-start: auto; }

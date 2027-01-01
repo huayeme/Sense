@@ -38,6 +38,6 @@ export const i18n = {
     invalidData: 'Invalid system settings in database',
   },
   chat: {
-    user: 'User',
+    user: '用户',
   },
 };

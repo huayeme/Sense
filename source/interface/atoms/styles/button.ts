@@ -1,6 +1,6 @@
 import styles from './button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'dangerGhost' | 'destructive' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'ghostDanger' | 'dangerGhost' | 'destructive' | 'danger';
 
 export function buttonAttributes(variant: ButtonVariant, iconOnly: boolean, loading: boolean) {
   return {

@@ -1,7 +1,7 @@
 import { useRef, type ReactNode, type Ref } from 'react';
 import { Button } from '../atoms/button.tsx';
-import { ComposerFrame } from '../atoms/chat.tsx';
-import { Row, Stack } from '../atoms/layout.tsx';
+import { ComposerFrame, ComposerToolbar } from '../atoms/chat.tsx';
+import { Stack } from '../atoms/layout.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
 import { Status } from '../atoms/status.tsx';
 import { Textarea } from '../atoms/textarea.tsx';
@@ -88,7 +88,7 @@ export function ChatComposer({
           if (hasContent && !selected) onUnavailable?.();
           else send();
         }} />
-      <Row gap="xs">
+      <ComposerToolbar>
         {attachments && <FilePicker label={ui.addAttachment} multiple onFiles={attachments.onFiles}>
           {open => <Menu side="top" trigger={<Button ref={add} variant="ghost" icon="plus" aria-label={ui.addAttachment} />}
             items={[
@@ -116,9 +116,9 @@ export function ChatComposer({
             icon: option.value === thinking.value ? 'check' : undefined, onSelect: () => thinking.onSelect(option.value),
           }))} />
         )}
-        {busy ? <Button variant="dangerGhost" icon="stop" aria-label={stopLabel} disabled={!onStop} onClick={onStop} />
-          : <Button variant="ghost" icon="send" aria-label={chat.send} disabled={!canSend} onClick={send} />}
-      </Row>
+        {busy ? <Button variant="dangerGhost" round icon="stop" aria-label={stopLabel} disabled={!onStop} onClick={onStop} />
+          : <Button variant="primary" round icon="arrowUp" aria-label={chat.send} disabled={!canSend} onClick={send} />}
+      </ComposerToolbar>
     </ComposerFrame>
   );
 }

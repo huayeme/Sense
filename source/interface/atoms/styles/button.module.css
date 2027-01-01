@@ -22,7 +22,9 @@
   font: var(--sense-type-label);
   text-align: center;
   cursor: pointer;
-  transition: background-color var(--sense-duration-fast) var(--sense-ease-standard);
+  transition:
+    background-color var(--sense-duration-fast) var(--sense-ease-standard),
+    color var(--sense-duration-fast) var(--sense-ease-standard);
 }
 
 .content {
@@ -55,6 +57,23 @@
 
 .button[data-variant="ghost"] {
   --button-fill: var(--sense-surface-clear);
+}
+
+.button[data-variant="ghostDanger"] {
+  --button-fill: var(--sense-surface-clear);
+  --button-hover: var(--sense-danger-soft);
+  --button-pressed: var(--sense-danger-soft-pressed);
+  --button-ink: var(--sense-icon-muted);
+}
+
+@media (hover: hover) {
+  .button[data-variant="ghostDanger"]:where(:not(:disabled, [data-disabled])):hover {
+    color: var(--sense-danger);
+  }
+}
+
+.button[data-variant="ghostDanger"]:where(:not(:disabled, [data-disabled])):active {
+  color: var(--sense-danger);
 }
 
 .button[data-variant="destructive"] {
@@ -122,7 +141,10 @@
 .button[data-large] {
   inline-size: var(--sense-size-full);
   min-block-size: var(--sense-height-lg);
-  font: var(--sense-type-body);
+}
+
+.button[data-round] {
+  border-radius: var(--sense-radius-circle);
 }
 
 .button[data-picker] {

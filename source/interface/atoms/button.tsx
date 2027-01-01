@@ -12,6 +12,7 @@ export type ButtonProps = {
   form?: string;
   large?: boolean;
   size?: 'md';
+  round?: boolean;
   picker?: boolean;
   disabled?: boolean;
   loading?: boolean;
@@ -39,7 +40,7 @@ export function triggerElement(trigger: ButtonTrigger, mode: 'button' | 'tooltip
 }
 
 function buttonElement({
-  children, icon, large, size, picker, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, variant = 'secondary', type = 'button', form, disabled = false,
+  children, icon, large, size, round, picker, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, variant = 'secondary', type = 'button', form, disabled = false,
   loading = false, onClick, ref, 'aria-label': label, 'aria-describedby': description,
 }: ButtonProps, tooltip = false) {
   const iconOnly = !children?.trim();
@@ -51,6 +52,7 @@ function buttonElement({
       data-picker={picker || undefined}
       data-large={large || undefined}
       data-size={size}
+      data-round={round || undefined}
       ref={ref}
       type={type}
       form={form}

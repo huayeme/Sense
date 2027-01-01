@@ -55,7 +55,15 @@
 }
 .column { flex: var(--sense-flex-fluid); container-type: inline-size; }
 .fill { gap: var(--sense-space-md); }
-.bar { flex: none; padding: var(--sense-space-sm) var(--sense-grid-margin); }
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: var(--sense-height-xl);
+  padding: var(--sense-space-none) var(--sense-space-lg);
+}
+.bar > * { flex: var(--sense-flex-fluid); }
 .scroll, .inset, .dock, .bounded {
   min-inline-size: var(--sense-zero);
   min-block-size: var(--sense-zero);

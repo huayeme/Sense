@@ -14,6 +14,8 @@ export function contentPolicy(markdown = false) {
 const types: Record<string, string> = { svg: 'image/svg+xml', html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };
 const publicFiles = new Set([
   '/sense.svg',
+  '/interface/fonts/inter-latin-wght-normal.woff2',
+  '/interface/fonts/jetbrains-mono-latin-wght-normal.woff2',
   '/frontend/main.js', '/frontend/access.js', '/frontend/session.js',
   '/interface/index.js', '/interface/access.js', '/interface/preferences.js',
   '/interface/access.css',

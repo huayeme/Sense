@@ -1,3 +1,18 @@
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/interface/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('/interface/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
 :where(body[data-sense-root]) {
   font: var(--sense-type-body);
   color: var(--sense-text-default);
@@ -32,7 +47,6 @@
 }
 textarea.sense-type-message {
   font: var(--sense-type-body);
-  font-size: max(1rem, var(--sense-font-size-md));
   line-height: var(--sense-height-xxs);
 }
 
@@ -55,6 +69,10 @@ textarea.sense-type-message {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sense-text[data-nowrap] {
+  white-space: nowrap;
+  flex: none;
 }
 
 .sense-type-numeric, .sense-prose table, .sense-type-badge { font-variant-numeric: var(--sense-numerals-data); }
