@@ -18,6 +18,11 @@
   border-color: var(--sense-border-color-danger-soft);
 }
 
+.card + :not(.card),
+:not(.card) + .card {
+  margin-block-start: var(--sense-space-sm);
+}
+
 .trigger {
   display: flex;
   align-items: center;
@@ -128,6 +133,9 @@
   background: var(--sense-surface-code);
   max-block-size: min(14rem, 40dvh);
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-default) var(--sense-surface-clear);
   font: var(--sense-type-secondary);
   line-height: var(--sense-line-height-md);
   color: var(--sense-text-secondary);
