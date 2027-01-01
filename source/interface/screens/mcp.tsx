@@ -132,8 +132,10 @@ export function Mcp({ actions, id, confirm }: { actions: Actions; id?: string; c
           return <Surface variant="group" key={name}><FormSection title={name}
             description={[server?.transport, state, server?.description].filter(Boolean).join(' · ')}
             actions={server && <Switch aria-label={name} checked={server.enabled} onCheckedChange={value => save({ name, action: 'enabled', value })} />}>
-            {server && <Select label={text.exposure} options={modes} value={server.exposure}
-              onValueChange={value => { if (value) save({ name, action: 'exposure', value }); }} />}
+            {server && <SettingRow compact label={text.exposure}>
+              <Select aria-label={text.exposure} options={modes} value={server.exposure}
+                onValueChange={value => { if (value) save({ name, action: 'exposure', value }); }} />
+            </SettingRow>}
             {!!connection?.tools.length && <FormSection title={text.tools(connection.tools.length)}>
               {connection.tools.map(tool => <SettingRow key={tool.name} label={tool.name} description={tool.description} compact>
                 <Code>{tool.exposure}</Code>

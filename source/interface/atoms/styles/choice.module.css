@@ -133,9 +133,23 @@
   overflow-wrap: anywhere;
 }
 
+.segmentedField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sense-space-sm) var(--sense-space-lg);
+  min-inline-size: var(--sense-zero);
+  overflow-wrap: anywhere;
+}
+
+.segmentedField > .title {
+  min-inline-size: var(--sense-zero);
+}
+
 .title {
   color: var(--sense-text-default);
-  font: var(--sense-type-label);
+  font: var(--sense-type-body);
 }
 
 .radio {
@@ -179,10 +193,13 @@
 }
 
 .segments {
-  display: flex;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--sense-track-fluid);
+  flex: none;
   box-sizing: border-box;
-  justify-self: stretch;
-  min-inline-size: var(--sense-zero);
+  min-inline-size: var(--sense-width-xs);
+  max-inline-size: var(--sense-size-full);
   min-block-size: var(--sense-height-sm);
   padding: var(--sense-space-xxs);
   gap: var(--sense-space-xxs);
@@ -193,21 +210,48 @@
   background: var(--sense-surface-muted);
 }
 
+.segments:where(:has(> :nth-child(3))) {
+  display: inline-flex;
+  min-inline-size: var(--sense-width-sm);
+}
+
 .segment {
   display: inline-flex;
-  flex: var(--sense-flex-fluid) var(--sense-flex-fixed) var(--sense-space-none);
+  flex: var(--sense-flex-fluid) var(--sense-flex-fixed) auto;
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
   gap: var(--sense-space-xs);
   min-inline-size: var(--sense-target-min);
-  padding: var(--sense-space-xxs) var(--sense-space-sm);
+  padding: var(--sense-space-xxs) var(--sense-space-md);
   border-radius: var(--sense-radius-md);
   color: var(--sense-text-secondary);
   font: var(--sense-type-label);
+  font-weight: var(--sense-weight-regular);
   text-align: center;
+  white-space: nowrap;
   user-select: none;
   cursor: pointer;
+}
+
+[data-platform="mobile"] .segmentedField {
+  display: grid;
+  grid-template-columns: var(--sense-grid-single);
+  justify-items: start;
+  gap: var(--sense-space-sm);
+}
+
+[data-platform="mobile"] .segments {
+  display: flex;
+  justify-self: stretch;
+  inline-size: var(--sense-size-full);
+  min-inline-size: var(--sense-zero);
+}
+
+[data-platform="mobile"] .segment {
+  flex: var(--sense-flex-fluid) var(--sense-flex-fixed) var(--sense-space-none);
+  padding: var(--sense-space-xxs) var(--sense-space-sm);
+  white-space: normal;
 }
 
 @media (hover: hover) {
@@ -219,6 +263,7 @@
 .segment[data-checked] {
   background: var(--sense-surface-raised);
   color: var(--sense-text-default);
+  font-weight: var(--sense-weight-medium);
   box-shadow: var(--sense-shadow-sm);
 }
 

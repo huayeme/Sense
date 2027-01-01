@@ -31,7 +31,7 @@ export function RadioGroupFrame<Value extends string>({ field, segmented, childr
   const labelId = useId();
   if (!(label ?? accessibleName)?.trim()) throw new TypeError('RadioGroup requires a label or aria-label');
   return (
-    <ChoiceSet>
+    <ChoiceSet variant={segmented ? 'segmentedField' : 'group'}>
       {label && <ChoiceTitle id={labelId}>{label}</ChoiceTitle>}
       <BaseRadioGroup<Value | null>
         render={<ChoiceSet variant={segmented ? 'segments' : 'group'} />}

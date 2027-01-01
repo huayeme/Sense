@@ -78,7 +78,7 @@
   --sense-border-width-thin: 1px;
   --sense-border-width-strong: 2px;
   --sense-stroke-thin: 1;
-  --sense-stroke-icon: 1.55;
+  --sense-stroke-icon: 1.68;
   --sense-stroke-normal: 2;
   --sense-target-gap: var(--sense-space-sm);
   --sense-focus-offset: 2px;
@@ -242,7 +242,7 @@
   --sense-line-height-display: 2.5rem;
   --sense-font-size-label: var(--sense-font-size-md);
   --sense-line-height-label: var(--sense-line-height-md);
-  --sense-weight-label: var(--sense-weight-semibold);
+  --sense-weight-label: var(--sense-weight-medium);
   --sense-weight-subtitle: var(--sense-weight-medium);
   --sense-weight-title: var(--sense-weight-semibold);
   --sense-tracking-caption: var(--sense-tracking-normal);
@@ -275,10 +275,12 @@
   --sense-target-min: 44px;
 
   --sense-width-xs: 138px;
+  --sense-width-sidebar: 212px;
   --sense-width-sm: 240px;
   --sense-width-compact: 280px;
   --sense-width-md: 300px;
   --sense-width-lg: 320px;
+  --sense-width-form: 420px;
   --sense-width-xl: 600px;
   --sense-width-xxl: 940px;
   --sense-popup-expand-max: 1.6;
@@ -289,6 +291,7 @@
   --sense-height-lg: 44px;
   --sense-height-xl: 48px;
   --sense-height-xxl: 64px;
+  --sense-height-workspace: 664px;
   --sense-grid-columns: 12;
   --sense-grid-gutter: var(--sense-space-xxl);
   --sense-grid-margin: var(--sense-space-xxl);
@@ -379,39 +382,39 @@
   --sense-danger: #af2536;
   --sense-danger-fill: #c2323e;
   --sense-danger-soft: #ffeded;
-  --sense-surface-canvas: var(--sense-palette-grey-98);
+  --sense-surface-canvas: #f5f4f0;
   --sense-surface-ambient:
     radial-gradient(ellipse 90% 80% at 12% 8%, rgb(25 181 254 / 13%), transparent 64%),
     radial-gradient(ellipse 80% 75% at 88% 92%, rgb(195 39 43 / 6.5%), transparent 62%),
     radial-gradient(ellipse 70% 60% at 85% 15%, rgb(25 181 254 / 6%), transparent 65%),
-    linear-gradient(180deg, #f7f9fc 0%, #f4f5f8 100%);
+    linear-gradient(180deg, #faf9f6 0%, #f5f4f0 100%);
   --sense-surface-default: var(--sense-palette-white);
-  --sense-surface-sidebar: #f7f8fa;
-  --sense-surface-code: #f7f8fa;
+  --sense-surface-sidebar: #fbfaf8;
+  --sense-surface-code: #f8f7f4;
   --sense-surface-input: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
-  --sense-surface-muted: var(--sense-palette-grey-96);
-  --sense-surface-hover: var(--sense-palette-grey-92);
-  --sense-surface-pressed: var(--sense-palette-grey-84);
-  --sense-surface-action-hover: rgb(0 0 0 / 6.5%);
-  --sense-surface-action-pressed: rgb(0 0 0 / 11%);
-  --sense-surface-selected: #e5e8ec;
-  --sense-surface-disabled: var(--sense-palette-grey-94);
+  --sense-surface-muted: #f2f1ec;
+  --sense-surface-hover: #f1f0eb;
+  --sense-surface-pressed: #e5e4de;
+  --sense-surface-action-hover: rgb(24 22 18 / 6.5%);
+  --sense-surface-action-pressed: rgb(24 22 18 / 11%);
+  --sense-surface-selected: #ecebe6;
+  --sense-surface-disabled: #f0efe9;
   --sense-surface-inverse: var(--sense-palette-grey-16);
   --sense-surface-overlay: rgb(0 0 0 / 40%);
 
-  --sense-text-default: #1f2328;
-  --sense-text-secondary: #596069;
-  --sense-text-muted: #656d76;
+  --sense-text-default: #171614;
+  --sense-text-secondary: #63615b;
+  --sense-text-muted: #76746e;
   --sense-text-disabled: var(--sense-palette-grey-74);
   --sense-text-inverse: var(--sense-palette-white);
 
-  --sense-border-color-hairline: rgb(0 0 0 / 7%);
+  --sense-border-color-hairline: rgb(24 22 18 / 7%);
   --sense-border-color-danger-soft: rgb(175 37 54 / 28%);
-  --sense-border-color-subtle: var(--sense-palette-grey-88);
-  --sense-border-color-default: var(--sense-palette-grey-82);
-  --sense-border-color-input: var(--sense-palette-grey-84);
-  --sense-border-color-input-hover: var(--sense-palette-grey-70);
+  --sense-border-color-subtle: #ecebe7;
+  --sense-border-color-default: #dfded8;
+  --sense-border-color-input: #dfded8;
+  --sense-border-color-input-hover: #c5c4bc;
   --sense-border-color-strong: var(--sense-palette-grey-38);
   --sense-border-color-hover: var(--sense-palette-grey-34);
   --sense-border-color-pressed: var(--sense-palette-grey-30);

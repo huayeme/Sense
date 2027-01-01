@@ -65,6 +65,12 @@
   min-block-size: var(--sense-height-xl);
   padding: var(--sense-space-none) var(--sense-space-lg);
 }
+.bar[data-divided] {
+  min-block-size: var(--sense-height-lg);
+  background: var(--sense-surface-default);
+  border-block-end: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  padding-inline: var(--sense-space-lg) var(--sense-space-md);
+}
 .bar > * { flex: var(--sense-flex-fluid); }
 .scroll, .inset, .dock, .bounded {
   min-inline-size: var(--sense-zero);
@@ -98,6 +104,13 @@
 .bounded { max-block-size: min(30dvh, var(--sense-width-sm)); padding-block-end: var(--sense-space-sm); }
 [data-platform='desktop'] .column[data-narrow] {
   flex: none;
-  inline-size: var(--sense-width-sm);
+  inline-size: var(--sense-width-sidebar);
+  background: var(--sense-surface-sidebar);
   border-inline-end: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+}
+[data-platform='desktop'] .column[data-narrow] > .inset {
+  padding: var(--sense-space-md);
+}
+[data-platform='desktop'] .column:not([data-narrow]) > .bar[data-divided] ~ .inset {
+  padding: var(--sense-space-lg) var(--sense-space-xxl);
 }

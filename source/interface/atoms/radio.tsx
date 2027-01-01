@@ -31,7 +31,7 @@ export function Segment({ value, label, disabled, icon }: SegmentProps) {
   );
 }
 
-export type ChoiceSetProps = ComponentProps<'div'> & { variant?: 'group' | 'segments' | 'toggles' };
+export type ChoiceSetProps = ComponentProps<'div'> & { variant?: 'group' | 'segmentedField' | 'segments' | 'toggles' };
 
 export function ChoiceSet({ variant = 'group', ...props }: ChoiceSetProps) {
   return <div {...props} className={styles[variant]} />;

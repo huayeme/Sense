@@ -105,10 +105,15 @@
   font-variant-numeric: var(--sense-numerals-data);
 }
 
+.field[data-size="text"] .fieldValue { max-inline-size: var(--sense-width-sm); text-align: start; }
 .field[data-size="number"] .fieldValue { max-inline-size: var(--sense-width-xs); }
 .field[data-size="choice"] .fieldValue { max-inline-size: none; }
 .stack[data-measure="content"] {
   inline-size: min(var(--sense-size-full), var(--sense-measure-content));
+  margin-inline: auto;
+}
+.stack[data-measure="form"] {
+  inline-size: min(var(--sense-size-full), var(--sense-width-form));
   margin-inline: auto;
 }
 

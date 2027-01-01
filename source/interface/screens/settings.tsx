@@ -26,7 +26,7 @@ function CommitInput({ label, value, limit, required, min, commit, disabled }: {
     if (result !== value) void commit(result);
   }
   return <SettingRow label={label} field={numeric ? 'number' : 'text'}>
-    <Input aria-label={label} value={text} maxLength={limit} error={error} disabled={disabled} align="end"
+    <Input aria-label={label} value={text} maxLength={limit} error={error} disabled={disabled} align={numeric ? 'end' : 'start'}
       inputMode={numeric ? 'numeric' : 'text'} onValueChange={next => { setText(next); setError(''); }}
       onBlur={save} onKeyDown={event => {
         if (event.nativeEvent.isComposing) return;
@@ -109,7 +109,7 @@ function Workspace() {
       <div data-setting-key="name"><CommitInput label={w.name} limit={80} value={draft.name ?? ws.name}
         required={w.nameRequired} commit={name => update({ name })} /></div>
       <div data-setting-key="directory"><Stack gap="xs">
-        <Row justify="between"><Text variant="label">{w.directory}</Text>
+        <Row justify="between"><Text>{w.directory}</Text>
           <CopyButton text={ws.dir} copyLabel={w.copyDirectory} copiedLabel={i18n.markdown.copied} failedLabel={i18n.errors.copyFailed} />
         </Row><Text variant="secondary">{ws.dir}</Text>
       </Stack></div>

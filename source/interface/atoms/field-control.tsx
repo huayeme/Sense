@@ -27,7 +27,7 @@ export function FieldControl({ variant = 'input', className, ...props }: FieldCo
 }
 
 export function FieldIcon({ icon }: { icon: IconName }) {
-  return <Icon name={icon} tone="inherit" />;
+  return <Icon name={icon} size="sm" tone="inherit" />;
 }
 
 export function FieldButton({ variant, ...props }: ComponentProps<'button'> & { variant: 'step' | 'action' }) {

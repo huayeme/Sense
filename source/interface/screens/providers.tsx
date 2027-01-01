@@ -60,7 +60,7 @@ function ProviderPage({ id }: { id: string }) {
   function login(method: AuthMethod) {
     push(method === 'oauth' ? p.oauthAccount : key, <Login id={id} method={method} />);
   }
-  return <>
+  return <Stack measure="form" gap="section">
     <Identity provider={provider} />
     {catalog.refreshFailed && <Button onClick={loadCatalog}>{i18n.recovery.models}</Button>}
     {current && <Stack gap="md">
@@ -74,7 +74,7 @@ function ProviderPage({ id }: { id: string }) {
         </> : <Row justify="center"><Text>{current === 'local' ? p.localConnection : p.keyConnected}</Text></Row>}
       </Surface>
       <Grid>
-        <Button disabled={catalog.readOnly || !provider.supports.includes(oauth ? 'oauth' : 'apikey')}
+        <Button variant="surface" disabled={catalog.readOnly || !provider.supports.includes(oauth ? 'oauth' : 'apikey')}
           onClick={() => login(oauth ? 'oauth' : 'apikey')}>{oauth ? p.reauthorize : p.changeKey}</Button>
         <Button variant="destructive" disabled={catalog.readOnly || !provider.removable} onClick={() => confirm({
           ...revoke, action: remove, tone: 'danger', failure: p.removeFailed,
@@ -90,7 +90,7 @@ function ProviderPage({ id }: { id: string }) {
     {catalog.readOnly && <Status>{c.readOnly}</Status>}
     {!current && !remaining.length && <Status>{p.noConnectionMethod}</Status>}
     <Surface variant="group"><NavigationRow grouped icon="cpu" label={c.list} onClick={() => push(c.list, <ProviderModels id={id} />)} /></Surface>
-  </>;
+  </Stack>;
 }
 
 type Prompt = Extract<LoginEvent, { type: 'prompt' }>;
@@ -171,7 +171,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
       if (!value.trim()) return;
       key.current = value.trim(); setValue(''); setError(''); restart(attempt + 1);
     }
-    return <>
+    return <Stack measure="form" gap="section">
       <Identity provider={provider} />
       <form onSubmit={event => { event.preventDefault(); connect(); }}>
         <Stack gap="lg">
@@ -181,11 +181,11 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
           <Button type="submit" size="md" variant="primary" disabled={!value.trim()}>{p.connect}</Button>
         </Stack>
       </form>
-    </>;
+    </Stack>;
   }
   const field = step && !step.choices ? loginField(step) : undefined;
   const label = !oauth && step?.secret ? methodLabel(provider, method) : field?.label;
-  return <>
+  return <Stack measure="form" gap="section">
     <Identity provider={provider} />
     {step?.choices ? <Surface variant="group">{step.choices.map(choice => {
         const display = loginChoice(id, choice);
@@ -210,12 +210,12 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
           {notices.map((notice, index) => {
             const url = notice.url;
             if (!url || !URL.canParse(url) || new URL(url).protocol !== 'https:') return null;
-            return <Button key={index} size="md" icon="externalLink" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
+            return <Button key={index} variant="surface" size="md" icon="externalLink" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
               {loginNotice(notice).link ?? l.open}</Button>;
           })}
           {error ? <>
             <Status tone="error">{error}</Status>
-            <Button size="md" onClick={() => {
+            <Button variant="surface" size="md" onClick={() => {
               if (step && !step.secret && !oauth) remembered.current.set(step.label, value);
               restart(attempt + 1);
             }}>{oauth ? i18n.recovery.authorize : l.reconnect}</Button>
@@ -224,5 +224,5 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
             : <Row justify="center"><Spinner aria-label={l.waiting} /></Row>}
         </Stack>
       </>}
-  </>;
+  </Stack>;
 }

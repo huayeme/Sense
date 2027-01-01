@@ -41,7 +41,7 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
     const label = top?.title || current?.label || title;
     return <ModalLayer variant="workspace" popupRef={popup} title={label} onClose={requestClose}
       onEscape={() => { if (!top?.onEscape?.()) void goBack(); }}>
-      <SettingsPanel title={label} navigationRef={rail} contentRef={content} pages={stack}
+      <SettingsPanel rootTitle={title} title={label} navigationRef={rail} contentRef={content} pages={stack}
         back={{ label: i18n.ui.back, onClick: goBack }}
         close={{ label: i18n.ui.closeTitle(title), onClick: requestClose }}
         navigation={{ groups, current: active ?? undefined, async onSelect(id, query) {

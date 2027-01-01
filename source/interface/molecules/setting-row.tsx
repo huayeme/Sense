@@ -12,7 +12,7 @@ export interface SettingRowProps {
 }
 
 export function SettingRow({ label, htmlFor, description, compact, field, children }: SettingRowProps) {
-  const title = <Text variant="label">{label}</Text>;
+  const title = <Text>{label}</Text>;
   const details = (
     <Stack gap="xs">
       {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : title}

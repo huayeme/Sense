@@ -291,32 +291,59 @@
 .base { --control-fill: var(--sense-surface-default); }
 .group {
   --control-fill: var(--sense-surface-muted);
-  background: var(--sense-surface-default);
+  background: var(--sense-surface-clear);
   color: var(--sense-text-default);
-  border-radius: var(--sense-radius-panel);
+  border: none;
+  border-radius: var(--sense-radius-none);
+  box-shadow: var(--sense-shadow-none);
   min-inline-size: var(--sense-zero);
   overflow-wrap: anywhere;
   font-variant-numeric: var(--sense-numerals-data);
 }
-:where(.group) > * { position: relative; padding: var(--sense-space-lg); }
+:where(.group) > * { position: relative; padding: var(--sense-space-md) var(--sense-zero); }
+:where(.group) > :first-child { padding-block-start: var(--sense-space-xs); }
+:where(.group) > :last-child { padding-block-end: var(--sense-space-xs); }
 .group > * + *::before {
   content: "";
   position: absolute;
-  inset: var(--sense-zero) var(--sense-space-lg) auto;
+  inset: var(--sense-zero) var(--sense-zero) auto;
   block-size: var(--sense-border-width-thin);
   background: var(--sense-border-color-subtle);
+}
+.group > [data-grouped] + [data-grouped]::before {
+  inset: var(--sense-zero) var(--sense-space-sm) auto;
+}
+.group + .group {
+  padding-block-start: var(--sense-space-md);
+  border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+}
+
+[data-platform="mobile"] .group {
+  background: var(--sense-surface-default);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
+  border-radius: var(--sense-radius-panel);
+  box-shadow: var(--sense-shadow-input);
+}
+[data-platform="mobile"] :where(.group) > * { padding: var(--sense-space-lg); }
+[data-platform="mobile"] .group > * + *::before {
+  inset: var(--sense-zero) var(--sense-space-lg) auto;
+}
+[data-platform="mobile"] .group + .group {
+  padding-block-start: var(--sense-zero);
+  border-block-start: none;
 }
 
 .workspace {
   composes: dialog;
-  background: var(--sense-surface-canvas);
+  background: var(--sense-surface-default);
   inline-size: min(var(--sense-width-xxl), calc(var(--sense-viewport-width) - var(--sense-inset-left) - var(--sense-inset-right)));
-  block-size: min(80dvh, var(--sense-width-xxl));
+  block-size: min(80dvh, var(--sense-height-workspace));
   overflow: hidden;
   padding: var(--sense-zero);
   gap: var(--sense-zero);
 }
 [data-platform='mobile'] .workspace {
+  background: var(--sense-surface-canvas);
   inset: var(--visible-top, 0px) 0 auto;
   inline-size: var(--sense-size-full);
   block-size: var(--visible-height, var(--sense-viewport-height));

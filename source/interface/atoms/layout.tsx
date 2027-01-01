@@ -10,7 +10,7 @@ interface LayoutProps extends AriaAttributes {
 
 export interface StackProps extends LayoutProps {
   grow?: boolean;
-  measure?: 'reading' | 'content';
+  measure?: 'reading' | 'content' | 'form';
 }
 
 export interface RowProps extends LayoutProps {

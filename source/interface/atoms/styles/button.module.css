@@ -57,7 +57,7 @@
 
 .button[data-variant="surface"] {
   --button-fill: var(--sense-surface-default);
-  border: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-default);
   box-shadow: var(--sense-shadow-input);
   transition:
     background-color var(--sense-duration-fast) var(--sense-ease-standard),
