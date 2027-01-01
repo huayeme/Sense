@@ -45,7 +45,7 @@ export function Input(props: InputProps) {
           autoComplete={autoComplete}
           inputMode={inputMode}
           data-align={props.align}
-          required={required}
+          aria-required={required || undefined}
           readOnly={readOnly}
           maxLength={maxLength}
           onFocus={onFocus}

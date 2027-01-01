@@ -175,10 +175,10 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
       <Identity provider={provider} />
       <form onSubmit={event => { event.preventDefault(); connect(); }}>
         <Stack gap="lg">
-          <PasswordField aria-label={label} placeholder={label} toggleLabel={i18n.ui.showPassword} autoComplete="off"
+          <PasswordField size="md" aria-label={label} placeholder={label} toggleLabel={i18n.ui.showPassword} autoComplete="off"
             value={value} onValueChange={setValue} />
           {error && <Status tone="error">{error}</Status>}
-          <Button type="submit" large variant="primary" disabled={!value.trim()}>{p.connect}</Button>
+          <Button type="submit" size="md" variant="primary" disabled={!value.trim()}>{p.connect}</Button>
         </Stack>
       </form>
     </>;
@@ -203,23 +203,23 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
           </Stack>;
         })}
         {field && label && (field.confirmOnly ? <Status>{label}</Status> : step?.secret && !oauth ?
-          <PasswordField disabled={!!error} aria-label={label} placeholder={label} toggleLabel={i18n.ui.showPassword} autoComplete="off" value={value} onValueChange={setValue} /> :
-          <Input disabled={!!error && (oauth || step?.secret)} aria-label={label} placeholder={field.hint || label} autoComplete="off" value={value} onValueChange={setValue}
+          <PasswordField size="md" disabled={!!error} aria-label={label} placeholder={label} toggleLabel={i18n.ui.showPassword} autoComplete="off" value={value} onValueChange={setValue} /> :
+          <Input size="md" disabled={!!error && (oauth || step?.secret)} aria-label={label} placeholder={field.hint || label} autoComplete="off" value={value} onValueChange={setValue}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && value.trim()) void submit(value); }} />)}
         <Stack gap="md">
           {notices.map((notice, index) => {
             const url = notice.url;
             if (!url || !URL.canParse(url) || new URL(url).protocol !== 'https:') return null;
-            return <Button key={index} large icon="externalLink" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
+            return <Button key={index} size="md" icon="externalLink" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
               {loginNotice(notice).link ?? l.open}</Button>;
           })}
           {error ? <>
             <Status tone="error">{error}</Status>
-            <Button large onClick={() => {
+            <Button size="md" onClick={() => {
               if (step && !step.secret && !oauth) remembered.current.set(step.label, value);
               restart(attempt + 1);
             }}>{oauth ? i18n.recovery.authorize : l.reconnect}</Button>
-          </> : step ? <Button large variant="primary" disabled={!field?.confirmOnly && !!step.secret && !value.trim()}
+          </> : step ? <Button size="md" variant="primary" disabled={!field?.confirmOnly && !!step.secret && !value.trim()}
             onClick={() => submit(value)}>{oauth ? l.done : step.secret ? p.connect : l.continue}</Button>
             : <Row justify="center"><Spinner aria-label={l.waiting} /></Row>}
         </Stack>

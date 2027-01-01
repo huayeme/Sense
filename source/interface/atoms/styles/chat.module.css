@@ -15,9 +15,20 @@
   display: flex;
   flex-direction: column;
   min-inline-size: var(--sense-zero);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-input);
+  outline: none;
   border-radius: var(--sense-radius-panel);
+  box-shadow: var(--sense-shadow-input);
   padding: var(--sense-space-lg) var(--sense-space-sm) var(--sense-space-md);
   gap: var(--sense-space-md);
+  transition:
+    border-color var(--sense-duration-fast) var(--sense-ease-standard),
+    box-shadow var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+.composer:focus-within {
+  border-color: var(--sense-focus-field-border);
+  box-shadow: var(--sense-focus-field-shadow);
 }
 [data-platform="mobile"] .composer {
   padding-block: var(--sense-space-md) calc(var(--sense-space-md) + var(--sense-space-sm-nudge));

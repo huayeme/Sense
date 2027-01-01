@@ -24,7 +24,7 @@ export function FileInput(props: FileInputProps) {
         aria-label={props['aria-label']}
         accept={accept}
         multiple={multiple}
-        required={required}
+        aria-required={required || undefined}
         onChange={event => onValueChange?.(Array.from(event.currentTarget.files ?? []))}
       />
     </FormField>

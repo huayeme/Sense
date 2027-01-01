@@ -34,17 +34,19 @@ export function FormField({ field, children }: { field: FieldProps; children: Re
       {label && <Field.Label {...inputParts.label}>{label}</Field.Label>}
       {children}
       {description && <Field.Description {...inputParts.description}>{description}</Field.Description>}
-      <Field.Error
-        {...inputParts.error}
-        role="alert"
-        match={message ? true : undefined}
-        render={({ children: feedback, ...props }) => (
-          <div {...props}>
-            <Icon name="alertCircle" size="sm" tone="inherit" />
-            <div>{message || feedback}</div>
-          </div>
-        )}
-      />
+      {message && (
+        <Field.Error
+          {...inputParts.error}
+          role="alert"
+          match
+          render={props => (
+            <div {...props}>
+              <Icon name="alertCircle" size="sm" tone="inherit" />
+              <div>{message}</div>
+            </div>
+          )}
+        />
+      )}
     </Field.Root>
   );
 }

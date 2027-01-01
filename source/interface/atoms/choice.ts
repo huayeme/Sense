@@ -23,7 +23,7 @@ export function choiceProps({
 }: ChoiceProps) {
   if (!(label ?? accessibleName)?.trim()) throw new TypeError('A label or aria-label is required');
   return {
-    id, name, value, 'aria-label': accessibleName, required, disabled, readOnly,
+    id, name, value, 'aria-label': accessibleName, 'aria-required': required || undefined, disabled, readOnly,
     checked, defaultChecked, onCheckedChange, ref,
   };
 }

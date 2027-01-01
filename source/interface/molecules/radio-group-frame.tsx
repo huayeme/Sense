@@ -42,7 +42,7 @@ export function RadioGroupFrame<Value extends string>({ field, segmented, childr
         defaultValue={defaultValue}
         onValueChange={next => { if (next !== null) onValueChange?.(next); }}
         disabled={disabled}
-        required={required}
+        aria-required={required || undefined}
         readOnly={readOnly}
       >
         {children}

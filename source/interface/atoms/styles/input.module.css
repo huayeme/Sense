@@ -218,16 +218,43 @@
 .stepper {
   display: grid;
   grid-template-columns: var(--sense-height-sm) var(--sense-track-fluid) var(--sense-height-sm);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-input);
   border-radius: var(--sense-radius-control);
-  background: var(--sense-surface-muted);
+  background: var(--sense-surface-input);
+  box-shadow: var(--sense-shadow-input);
   color: var(--sense-text-default);
+  transition:
+    border-color var(--sense-duration-fast) var(--sense-ease-standard),
+    box-shadow var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+@media (hover: hover) {
+  .stepper:hover:not(:focus-within) {
+    border-color: var(--sense-border-color-input-hover);
+    box-shadow: var(--sense-shadow-input-hover);
+  }
+}
+
+.stepper:focus-within {
+  border-color: var(--sense-focus-field-border);
+  box-shadow: var(--sense-focus-field-shadow);
 }
 
 .numeric {
   composes: input;
+  border-color: var(--sense-surface-clear);
+  background-color: var(--sense-surface-clear);
+  box-shadow: var(--sense-shadow-none);
   text-align: center;
   font-variant-numeric: var(--sense-numerals-data);
   padding-inline: var(--sense-space-xs);
+}
+
+.numeric:hover,
+.numeric:focus {
+  border-color: var(--sense-surface-clear);
+  outline: none;
+  box-shadow: var(--sense-shadow-none);
 }
 
 .step {
@@ -236,7 +263,7 @@
   min-block-size: var(--sense-height-sm);
   border: none;
   padding: var(--sense-space-none);
-  border-radius: var(--sense-radius-control);
+  border-radius: var(--sense-radius-md);
   background-color: var(--sense-surface-clear);
   color: inherit;
   cursor: pointer;
@@ -250,8 +277,7 @@
 .step:enabled:active { background-color: var(--sense-surface-pressed); }
 .step:disabled { color: var(--sense-text-disabled); cursor: not-allowed; }
 
-.step:focus-visible,
-.numeric:focus {
+.step:focus-visible {
   position: relative;
   outline: var(--sense-focus-ring);
   outline-offset: calc(-1 * var(--sense-focus-width));
@@ -262,6 +288,8 @@
   display: flex;
   gap: var(--sense-space-xs);
   min-inline-size: var(--sense-zero);
+  padding: var(--sense-space-xs);
+  margin: calc(var(--sense-space-none) - var(--sense-space-xs));
   overflow-x: auto;
 }
 
@@ -273,9 +301,4 @@
   font: var(--sense-type-body);
   font-variant-numeric: var(--sense-numerals-data);
   text-align: center;
-}
-
-.slot:focus {
-  outline-offset: calc(var(--sense-space-none) - var(--sense-focus-width));
-  box-shadow: var(--sense-shadow-none);
 }

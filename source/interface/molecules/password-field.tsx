@@ -35,7 +35,7 @@ export function PasswordField(props: PasswordFieldProps) {
             autoComplete={autoComplete}
             maxLength={maxLength}
             readOnly={props.readOnly}
-            required={props.required}
+            aria-required={props.required || undefined}
           />
         </BasePassword.Group>
       </BasePassword.Root>

@@ -21,8 +21,8 @@ export function FieldBox({ variant = 'control', size, startIcon, endSlot, childr
   );
 }
 
-export function FieldControl({ variant = 'input', className, title = '', ...props }: FieldControlProps) {
-  return <input {...props} title={title} className={className ? `${styles[variant]} ${className}` : styles[variant]} />;
+export function FieldControl({ variant = 'input', className, ...props }: FieldControlProps) {
+  return <input {...props} className={className ? `${styles[variant]} ${className}` : styles[variant]} />;
 }
 
 export function FieldIcon({ icon }: { icon: IconName }) {

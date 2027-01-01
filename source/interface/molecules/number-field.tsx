@@ -37,7 +37,6 @@ export function NumberField(props: NumberFieldProps) {
         defaultValue={defaultValue}
         onValueChange={onValueChange}
         onValueCommitted={onValueCommitted}
-        required={props.required}
         readOnly={props.readOnly}
       >
         <BaseNumberField.Group render={<FieldBox variant="stepper" />}>
@@ -48,6 +47,7 @@ export function NumberField(props: NumberFieldProps) {
             render={<FieldControl variant="numeric" />}
             ref={props.ref}
             aria-label={props['aria-label']}
+            aria-required={props.required || undefined}
             placeholder={props.placeholder}
           />
           <BaseNumberField.Increment render={<FieldButton variant="step" />} aria-label={props.incrementLabel}>

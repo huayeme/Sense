@@ -18,3 +18,9 @@
   box-shadow: var(--sense-shadow-none);
   resize: none;
 }
+
+.control[data-variant="message"]:focus {
+  border: none;
+  outline: none;
+  box-shadow: var(--sense-shadow-none);
+}

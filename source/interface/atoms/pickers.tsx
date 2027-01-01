@@ -33,7 +33,7 @@ function Picker(props: DatePickerProps & { type: 'date' | 'time' | 'color' }) {
         min={min}
         max={max}
         step={step}
-        required={required}
+        aria-required={required || undefined}
         readOnly={readOnly}
       />
     </FormField>

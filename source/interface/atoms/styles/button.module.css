@@ -59,6 +59,8 @@
 
 .button[data-variant="destructive"] {
   --button-fill: var(--sense-danger-soft);
+  --button-hover: var(--sense-danger-soft-hover);
+  --button-pressed: var(--sense-danger-soft-pressed);
   --button-ink: var(--sense-danger);
 }
 

@@ -29,7 +29,7 @@ export function OtpField(props: OtpFieldProps) {
         length={length}
         mask={mask}
         validationType={validationType}
-        required={props.required}
+        aria-required={props.required || undefined}
         readOnly={props.readOnly}
         value={value}
         defaultValue={defaultValue}

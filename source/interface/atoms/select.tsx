@@ -45,13 +45,12 @@ export function Select<Value extends string>({
       defaultValue={defaultValue}
       onValueChange={onValueChange}
       disabled={disabled || options.length === 0}
-      required={required}
       readOnly={readOnly}
     >
       <div {...selectParts.field}>
         {label && <BaseSelect.Label {...selectParts.label}>{label}</BaseSelect.Label>}
         <FieldBox endSlot={<FieldIcon icon="chevronDown" />}>
-          <BaseSelect.Trigger {...selectParts.trigger} ref={ref} aria-label={accessibleName}>
+          <BaseSelect.Trigger {...selectParts.trigger} ref={ref} aria-label={accessibleName} aria-required={required || undefined}>
             <BaseSelect.Value {...selectParts.value} placeholder={placeholder} />
           </BaseSelect.Trigger>
         </FieldBox>

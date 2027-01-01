@@ -34,7 +34,6 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
         value={value}
         defaultValue={defaultValue}
         onValueChange={onValueChange}
-        required={required}
         readOnly={readOnly}
         autoHighlight
       >
@@ -43,6 +42,7 @@ export function Combobox<Value extends string>(props: ComboboxProps<Value>) {
             render={<FieldControl />}
             ref={ref}
             aria-label={props['aria-label']}
+            aria-required={required || undefined}
             placeholder={placeholder}
           />
         </BaseCombobox.InputGroup>

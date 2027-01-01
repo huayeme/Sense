@@ -215,6 +215,8 @@
   --sense-accent-selected: var(--sense-accent-pressed);
   --sense-danger-fill-hover: color-mix(in srgb, var(--sense-danger-fill), var(--sense-palette-black) calc(var(--sense-opacity-hover) * 100%));
   --sense-danger-fill-pressed: color-mix(in srgb, var(--sense-danger-fill), var(--sense-palette-black) calc(var(--sense-opacity-pressed) * 100%));
+  --sense-danger-soft-hover: color-mix(in srgb, var(--sense-danger-soft), var(--sense-danger) 10%);
+  --sense-danger-soft-pressed: color-mix(in srgb, var(--sense-danger-soft), var(--sense-danger) 18%);
 }
 
 [data-sense-theme] {
@@ -371,11 +373,11 @@
   --sense-surface-input: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
   --sense-surface-muted: var(--sense-palette-grey-96);
-  --sense-surface-hover: var(--sense-palette-grey-96);
-  --sense-surface-pressed: var(--sense-palette-grey-88);
+  --sense-surface-hover: var(--sense-palette-grey-92);
+  --sense-surface-pressed: var(--sense-palette-grey-84);
   --sense-surface-action-hover: rgb(0 0 0 / 6.5%);
   --sense-surface-action-pressed: rgb(0 0 0 / 11%);
-  --sense-surface-selected: var(--sense-palette-grey-92);
+  --sense-surface-selected: var(--sense-palette-grey-88);
   --sense-surface-disabled: var(--sense-palette-grey-94);
   --sense-surface-inverse: var(--sense-palette-grey-16);
   --sense-surface-overlay: rgb(0 0 0 / 40%);
@@ -407,6 +409,8 @@
 }
 
 [data-sense-theme="dark"] {
+  --sense-accent: #19b5fe;
+  --sense-on-accent: var(--sense-palette-grey-14);
   --sense-danger: #ffabb4;
   --sense-danger-fill: #ff9da4;
   --sense-on-danger: #421218;
@@ -526,6 +530,8 @@
     --sense-warning-border: CanvasText;
     --sense-danger: CanvasText;
     --sense-danger-soft: Canvas;
+    --sense-danger-soft-hover: ButtonFace;
+    --sense-danger-soft-pressed: ButtonFace;
     --sense-danger-border: CanvasText;
     --sense-danger-fill: ButtonFace;
     --sense-danger-fill-hover: ButtonFace;
