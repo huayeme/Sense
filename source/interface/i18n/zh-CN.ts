@@ -182,6 +182,7 @@ export default {
     searchModels: '搜索模型',
     auto: '自动',
     thinking: '思考等级',
+    thinkingBadge: 'thinking',
     toolStatus: { running: '执行中', done: '已完成', failed: '执行失败', stopped: '已中断' },
     toolInput: '参数',
     toolOutput: '结果',

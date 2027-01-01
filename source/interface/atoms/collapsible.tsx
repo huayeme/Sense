@@ -26,7 +26,8 @@ export function Collapsible({ label, variant = 'default', badge, meta, status, c
       defaultOpen={defaultOpen}
       onOpenChange={onOpenChange}
     >
-      <BaseCollapsible.Trigger render={<DisclosureButton card={card} badge={badge} meta={meta} status={status} />}>{label}</BaseCollapsible.Trigger>
+      <BaseCollapsible.Trigger aria-label={card ? label : undefined}
+        render={<DisclosureButton card={card} badge={badge} meta={meta} status={status} />}>{label}</BaseCollapsible.Trigger>
       <BaseCollapsible.Panel render={<DisclosurePanel card={card} />} keepMounted>{children}</BaseCollapsible.Panel>
     </BaseCollapsible.Root>
   );

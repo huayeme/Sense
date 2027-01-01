@@ -114,6 +114,7 @@
   color: var(--sense-text-muted);
 }
 
+.card[data-status="done"] .meta { color: color-mix(in srgb, var(--sense-success) 70%, var(--sense-icon-muted)); }
 .card[data-status="running"] .meta { color: var(--sense-accent); }
 .card[data-status="failed"] .meta { color: var(--sense-danger); }
 

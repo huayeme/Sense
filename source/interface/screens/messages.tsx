@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { DraftFile, Turn, Direction, Appearance, Conversation } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { AttachmentBar, Button, Collapsible, CopyButton, InlineEditor, MessageActions, MessageBubble, MessageGroup, OutgoingMessage, Pre,
-  QuoteBar, RetryState, Row, SkeletonGroup, Spinner, Stack, Text, TurnGroup } from '../ui.ts';
+  GenerationIndicator, QuoteBar, RetryState, Row, SkeletonGroup, Stack, Text, TurnGroup } from '../ui.ts';
 import { Markdown } from './markdown.tsx';
 import { mountView } from './screen.tsx';
 
@@ -63,32 +63,40 @@ function Actions({ row, reply, running, archived, quote }: {
   </MessageActions>;
 }
 
-function Answer({ turn, appearance, streams }: { turn: Turn; appearance: Appearance; streams: Map<Turn, () => void> }) {
+function Answer({ turn, active, appearance, streams }: {
+  turn: Turn; active: boolean; appearance: Appearance; streams: Map<Turn, () => void>;
+}) {
   const [, update] = useReducer(n => n + 1, 0);
   useLayoutEffect(() => {
     if (!turn.pending) return;
     streams.set(turn, update);
     return () => { streams.delete(turn); };
   }, [turn, turn.pending, streams]);
+  const thinking = appearance.reading?.thinking ?? (appearance.thinking ? 'expanded' : 'off');
+  const tools = appearance.reading?.tools ?? appearance.tools;
+  const last = turn.parts.at(-1);
+  const executing = active && tools !== 'off' && turn.parts.some(part => part.role === 'tool' && part.status === 'running');
+  const reasoning = active && !executing && thinking !== 'off' && last?.role === 'thinking';
+  const writing = turn.pending && last?.role === 'assistant' && last.text.length > 0;
   return <Stack gap="sm">
     {turn.parts.map((part, index) => {
       if (part.role === 'assistant') return <Markdown key={index} text={part.text} partial={!!turn.pending} />;
       const think = part.role === 'thinking';
-      const mode = think ? appearance.reading?.thinking ?? (appearance.thinking ? 'expanded' : 'off')
-        : appearance.reading?.tools ?? appearance.tools;
+      const mode = think ? thinking : tools;
       if (mode === 'off') return null;
+      const currentThought = reasoning && part === last;
+      const name = think ? i18n.settings.showThinking : part.name;
+      const meta = think ? (currentThought ? chat.generating : undefined) : chat.toolStatus[part.status];
       return <Collapsible key={`${index}:${mode}`} variant="activity" defaultOpen={mode === 'expanded'}
-        label={think ? i18n.settings.showThinking : ui.withMeta(part.name, chat.toolStatus[part.status])}
-        badge={think ? undefined : part.name}
-        meta={think ? undefined : chat.toolStatus[part.status]}
-        status={think ? undefined : part.status}>
+        label={meta ? ui.withMeta(name, meta) : name} badge={think ? chat.thinkingBadge : part.name}
+        meta={meta} status={think ? (currentThought ? 'running' : undefined) : part.status}>
         {think ? <Text as="p" variant="secondary" preserve>{part.text}</Text> : <Stack gap="sm">
           <Stack gap="xs"><Text variant="caption">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre></Stack>
           {part.text && <Stack gap="xs"><Text variant="caption">{chat.toolOutput}</Text><Pre>{part.text}</Pre></Stack>}
         </Stack>}
       </Collapsible>;
     })}
-    {turn.pending && <Spinner aria-label={chat.generating} />}
+    {active && !executing && !reasoning && !writing && <GenerationIndicator label={chat.generating} />}
   </Stack>;
 }
 
@@ -138,6 +146,7 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
       const userKey = `${tid}:user`, replyKey = `${tid}:reply`;
       const props = { row: rowFor(turn), running, archived: !!item!.archived, quote };
       const latest = index === list.length - 1;
+      const active = !!turn.pending || (latest && !item!.after && item!.generation === 'running' && !item!.compaction);
       return <TurnGroup key={tid}>
         {(turn.question || !!turn.attachments?.length) && <div data-message="user" data-anchor={turn.id && turn.id + ':user'}>
           <OutgoingMessage hidden={editor?.turn === turn}><MessageGroup align="end" revealed={revealed === userKey}
@@ -152,8 +161,8 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
         <div data-message="reply" data-anchor={turn.id && turn.id + ':reply'}>
           <MessageGroup persistent={latest} revealed={revealed === replyKey}
             onClick={!latest ? event => toggleReveal(replyKey, event) : undefined}>
-            <Answer turn={turn} appearance={appearance} streams={streams} />
-            {!turn.pending && !!turn.answer && <Actions {...props} reply />}
+            <Answer turn={turn} active={active} appearance={appearance} streams={streams} />
+            {!active && !!turn.answer && <Actions {...props} reply />}
           </MessageGroup>
         </div>
       </TurnGroup>;

@@ -94,7 +94,11 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
           title={<Text truncate>{title}</Text>} meta={item.meta}
           trailing={item.unread ? <span role="img" aria-label={chat.unread}><Icon name="bell" size="sm" /></span> : null} />
       </Stack>
-      {item.busyLabel ? <Spinner aria-label={item.busyLabel} /> : actions.length > 0 && (
+      {item.busyLabel ? (
+        <ConversationMoreSlot role="status" aria-label={item.busyLabel}>
+          <Spinner size="sm" decorative />
+        </ConversationMoreSlot>
+      ) : actions.length > 0 && (
         <ConversationMoreSlot>
           <Menu items={actions} trigger={<Button ref={item.moreRef} variant="ghost" size="sm" icon="moreHorizontal"
             aria-label={ui.withMeta(item.unread ? chat.unreadMore : chat.more, title)} />} />

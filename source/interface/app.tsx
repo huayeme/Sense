@@ -169,7 +169,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         rows.set(id, item);
         const running = item.generation === 'running';
         return {
-          id, title: item.title ?? '', meta: sessionStatus(item),
+          id, title: item.title ?? '', meta: running && !item.compaction ? undefined : sessionStatus(item),
           unread: item.unread, starred: item.starred,
           moreRef(button) {
             if (button) moreButtons.set(item, button);

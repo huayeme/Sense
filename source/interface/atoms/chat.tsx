@@ -51,6 +51,12 @@ export function ComposerDivider() {
   return <span aria-hidden="true" className={styles.composerDivider} />;
 }
 
+export function GenerationIndicator({ label }: { label: string }) {
+  return <div className={styles.generating} role="status" aria-label={label}>
+    <span /><span /><span />
+  </div>;
+}
+
 export function TurnGroup(props: BoxProps) {
   return <div {...props} className={styles.turn} />;
 }

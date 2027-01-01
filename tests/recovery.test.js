@@ -47,14 +47,17 @@ async function settings(page, title) {
   await button(sidebar(page), i18n.chat.systemSettings).click();
   if (title) await category(page, title);
 }
-async function lightSite(t) {
+async function lightSite(t, onSend) {
   const { chromium } = createRequire(import.meta.url)('playwright-core');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   t.after(() => browser.close());
   const vendor = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor/', import.meta.url);
   const { serve } = createAssets({ marked: new URL('marked.min.js', vendor), cjk: new URL('marked-cjk-friendly.min.js', vendor),
     highlight: new URL('highlight.min.js', vendor) });
-  const server = createServer((req, res) => serve(req.url, res, req.headers['sec-fetch-dest'] === 'document'));
+  const server = createServer((req, res) => {
+    if (onSend && req.url === '/api/send' && req.method === 'POST') return onSend(res);
+    serve(req.url, res, req.headers['sec-fetch-dest'] === 'document');
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -812,6 +815,69 @@ test('lost receipt: reconcile only the matching saved draft, without flashing th
   assert.equal(await draft.inputValue(), text);
   await swap.click();
   assert.equal(await draft.inputValue(), 'next draft');
+});
+
+test('streaming shows one visible progress cue and keeps activity labels accessible', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { chat, settings, ui } = i18n;
+  let push;
+  const { browser, base } = await lightSite(t, res => {
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+    push = event => {
+      res.write(JSON.stringify(event) + '\n');
+      if (event.type === 'end') res.end();
+    };
+    push({ type: 'chat', id: 'new' });
+  });
+  const model = { provider: 'sample', id: 'chat' };
+  const models = { readOnly: false, defaultModel: model, providers: [{ id: model.provider, name: 'Sample',
+    connected: true, supports: ['apikey'], models: [{ id: model.id, name: 'Chat', enabled: true, thinking: true, defaultThinking: 'high', levels: ['low', 'high'] }] }] };
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(8000);
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname.slice(5);
+    if (path === 'send') return route.continue();
+    return route.fulfill({ json: path === 'models' ? models : path === 'chats' ? { ...chats, chats: [] } : data[path] ?? {} });
+  });
+  await page.goto(base);
+  const reply = page.locator('[data-message=reply]');
+  const progress = root => root.getByRole('status', { name: chat.generating, exact: true });
+  const dots = progress(reply), side = progress(sidebar(page));
+  await message(page).fill('test activity');
+  await Promise.all([page.waitForResponse('**/api/send'), button(composer(page), chat.send).click()]);
+  await dots.waitFor();
+  await side.waitFor();
+  assert.equal(await sidebar(page).getByText(chat.generating, { exact: true }).count(), 0);
+  assert.equal(await side.evaluate(el => getComputedStyle(el).opacity), '1');
+  assert.equal(await dots.evaluate(el => el.getAnimations({ subtree: true }).length), 3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await dots.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+  const pickers = composer(page).locator('[data-picker]');
+  assert.deepEqual(await pickers.evaluateAll(els => els.map(el => [el.disabled, getComputedStyle(el).backgroundColor])),
+    [[true, 'rgba(0, 0, 0, 0)'], [true, 'rgba(0, 0, 0, 0)']]);
+  push({ type: 'thinking', text: 'reasoning detail' });
+  await button(reply, ui.withMeta(settings.showThinking, chat.generating)).waitFor();
+  assert.equal(await dots.count(), 0);
+  await reply.getByText(chat.thinkingBadge, { exact: true }).waitFor();
+  push({ type: 'tool', id: 'one', name: 'read', status: 'running', args: {}, text: '' });
+  await button(reply, ui.withMeta('read', chat.toolStatus.running)).waitFor();
+  assert.equal(await dots.count(), 0);
+  await button(reply, settings.showThinking).click();
+  await reply.getByText('reasoning detail').waitFor({ state: 'hidden' });
+  push({ type: 'result', id: 'one', status: 'done', text: 'result' });
+  await dots.waitFor();
+  const result = button(reply, ui.withMeta('read', chat.toolStatus.done));
+  assert.equal(await result.innerText(), 'read');
+  await result.getByTitle(chat.toolStatus.done).waitFor();
+  push({ type: 'delta', text: 'streamed answer' });
+  await dots.waitFor({ state: 'detached' });
+  await reply.getByText('streamed answer').waitFor();
+  push({ type: 'end', status: 'done', model, paging: { ids: ['q'] }, messages: [
+    { role: 'user', text: 'test activity' }, { role: 'assistant', text: 'streamed answer' },
+  ] });
+  await side.waitFor({ state: 'detached' });
+  await button(reply, chat.copyReply).waitFor();
 });
 
 test('native chat controls retain Pi usage, templates and workspace resources', { skip: !process.env.CHROMIUM_PATH }, async t => {

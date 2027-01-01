@@ -4,7 +4,8 @@ import { syncOverflowTitle } from './overflow-title.ts';
 import { Spinner } from './spinner.tsx';
 import styles from './styles/collapsible.module.css';
 
-export type ActivityStatus = 'running' | 'done' | 'failed' | 'stopped';
+const activityIcons = { done: 'checkCircle', failed: 'alertCircle', stopped: 'stop' } as const;
+export type ActivityStatus = 'running' | keyof typeof activityIcons;
 
 export function DisclosureList({ card, status, ...props }: ComponentProps<'div'> & { card?: boolean; status?: ActivityStatus }) {
   return <div {...props} data-status={status} className={card ? styles.card : styles.root} />;
@@ -26,12 +27,10 @@ export function DisclosureButton({
       <button type="button" {...props} className={styles.cardTrigger}>
         <span className={styles.arrow}><Icon name="chevronRight" size="xs" tone="inherit" /></span>
         {badge ? <span className={styles.badge} onMouseEnter={event => syncOverflowTitle(event.currentTarget)}>{badge}</span> : <span>{children}</span>}
-        {meta && (
-          <span className={styles.meta}>
-            {status === 'running' && <Spinner size="sm" decorative />}
-            <span>{meta}</span>
-          </span>
-        )}
+        {meta && <span className={styles.meta} title={meta}>
+          {!status ? meta : status === 'running' ? <Spinner size="sm" decorative /> :
+            <Icon name={activityIcons[status]} size="sm" tone="inherit" />}
+        </span>}
       </button>
     );
   }
