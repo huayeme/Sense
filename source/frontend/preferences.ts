@@ -1,9 +1,11 @@
 import type { Preferences } from '../interface/index.ts';
-import { watchTheme, preloadAvatar } from '../interface/index.ts';
+import { titles, watchTheme, preloadAvatar } from '../interface/index.ts';
 import { request, requestJson } from './session.ts';
 
 export async function loadPreferences(): Promise<Preferences> {
   const { profile, appearance, avatar, defaultThinking = 'auto' } = await requestJson('settings', undefined, AbortSignal.timeout(15000));
+  // Localize the original default for every view without rewriting persisted names on startup.
+  if (profile.displayName === 'User') profile.displayName = titles.user;
   const saved = structuredClone({ profile, appearance });
   const writes = new Map<string, Promise<boolean>>();
   watchTheme(appearance);

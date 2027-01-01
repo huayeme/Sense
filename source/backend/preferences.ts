@@ -7,7 +7,7 @@ import { i18n } from './i18n.ts';
 import { body, json } from './http.ts';
 
 const defaults = {
-  profile: { displayName: i18n.chat.user },
+  profile: { displayName: 'User' },
   appearance: { theme: 'system', greeting: true, thinking: true, tools: 'collapsed' },
 };
 const settingsLimit = 8192;
@@ -121,13 +121,7 @@ async function openSettings(database: DatabaseSync, dataDir: string) {
       if (values(initial).some((value, index) => stored[index] !== value)) throw new Error(i18n.settings.invalidData);
       await rm(path);
     }
-  } else {
-    const existing = read();
-    if (!merge(defaults, existing, false)) throw new Error(i18n.settings.invalidData);
-    if (existing.profile.displayName === 'User') {
-      update.run(...values({ ...existing, profile: { displayName: i18n.chat.user } }));
-    }
-  }
+  } else if (!merge(defaults, read(), false)) throw new Error(i18n.settings.invalidData);
   return {
     read,
     patch(data: unknown) {

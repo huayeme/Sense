@@ -32,6 +32,16 @@ async function showSidebar(page) {
   await sidebar(page).or(expand).first().waitFor();
   if (!await sidebar(page).isVisible()) await expand.click();
 }
+async function conversationMenu(page, title) {
+  await showSidebar(page);
+  const row = sidebar(page).getByText(title, { exact: true });
+  if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) await row.hover();
+  await button(sidebar(page), i18n.ui.withMeta(i18n.chat.more, title)).click();
+}
+async function sessionSettings(page) {
+  await conversationMenu(page, 'Plan');
+  await page.getByRole('menuitem', { name: i18n.chat.settings }).click();
+}
 async function settings(page, title) {
   await showSidebar(page);
   await button(sidebar(page), i18n.chat.systemSettings).click();
@@ -178,19 +188,15 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   await sidebar(page).getByRole('alert').waitFor();
   handlers.delete('chats');
   await button(sidebar(page), i18n.chat.retry).click();
-  const sessionSettings = async () => {
-    await button(sidebar(page), i18n.ui.withMeta(i18n.chat.more, 'Plan')).click();
-    await page.getByRole('menuitem', { name: i18n.chat.settings }).click();
-  };
   const session = hold('prompt');
-  await sessionSettings();
+  await sessionSettings(page);
   await loading(sidebar(page)).waitFor();
   session.release(failed);
   const notice = page.getByRole('region', { name: i18n.app.name }).getByText(i18n.prompts.loadFailed, { exact: true }).first();
   await notice.waitFor();
   await notice.waitFor({ state: 'detached', timeout: 10000 });
   handlers.delete('prompt');
-  await sessionSettings();
+  await sessionSettings(page);
   await modal.getByRole('textbox', { name: i18n.prompts.session }).waitFor();
 
   const models = hold('models');
@@ -412,11 +418,14 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     await directorySearch.fill('Sample');
     for (const size of mobile ? [320, 349, 350, 390] : [861, 1280]) {
       await page.setViewportSize({ width: size, height: 844 });
-      const box = await directorySearch.boundingBox();
+      const rowTitle = results.getByText('Sample', { exact: true });
+      await rowTitle.waitFor();
+      // Measure both elements in one frame while the viewport is changing.
+      const [box, row] = await directorySearch.or(rowTitle).evaluateAll(nodes =>
+        nodes.map(node => node.getBoundingClientRect().toJSON()));
       assert.ok(box && box.x >= 0 && box.x + box.width <= size);
       assert.ok(await results.evaluate(el => el.scrollWidth <= el.clientWidth));
       assert.equal(await directorySearch.inputValue(), 'Sample');
-      const row = await results.getByText('Sample', { exact: true }).boundingBox();
       assert.ok(row && box.x <= row.x && box.x + box.width >= row.x + row.width);
     }
     await page.setViewportSize({ width, height: 844 });
@@ -437,14 +446,22 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     assert.ok(await setting.isVisible());
     assert.equal(await results.getByText(i18n.history.noResults).count(), 0);
     const retry = hold('search');
-    await results.getByText(i18n.chat.retry, { exact: true }).click();
+    const retryRow = results.getByRole('button').filter({ hasText: i18n.chat.retry });
+    const highlightedRetry = retryRow.and(results.locator('[data-highlighted]'));
+    await search.press('ArrowDown');
+    await highlightedRetry.waitFor();
+    await search.press('ArrowUp');
+    await highlightedRetry.waitFor({ state: 'hidden' });
+    await retryRow.hover();
+    await highlightedRetry.waitFor();
+    await retryRow.click();
     assert.equal((await retry.request).postDataJSON().query, themeLabel);
     retry.release({ headers: { 'X-Search-Partial': '1' }, json: [{ id: 'late', role: 'title', title: themeLabel + ' result', text: '', updatedAt: 0 }] });
     await loading(results).waitFor({ state: 'detached' });
     await results.getByText(i18n.search.historyPartial).waitFor();
     assert.equal(await results.locator('[data-result]').count(), 3);
     const complete = hold('search');
-    await results.getByText(i18n.chat.retry, { exact: true }).click();
+    await retryRow.click();
     await complete.request;
     assert.equal(await results.locator('[data-result]').count(), 2);
     complete.release({ json: [] });
@@ -766,9 +783,13 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
     await sidebar(page).getByText('Plan', { exact: true }).click();
     await page.locator('[data-message=user]').getByText('Question').waitFor();
     await page.locator('[data-message=reply]').getByText('Reply', { exact: true }).waitFor();
-    await page.getByTitle(i18n.usage.title).click();
-    await page.getByText('250 / 1,000', { exact: true }).waitFor();
+    await sessionSettings(page);
+    const panel = page.getByRole('dialog', { name: i18n.chat.settings });
+    await panel.getByRole('heading', { name: i18n.usage.title }).waitFor();
+    await panel.getByText('250 / 1,000 (25%)', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    if (width === 390) await page.keyboard.press('Escape');
     const input = message(page);
     await input.fill('/');
     await button(i18n.templates.create).click();
@@ -866,6 +887,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   const search = home.getByRole('searchbox');
   await button(s.user).click();
   const username = modal.getByRole('textbox', { name: s.displayName, exact: true });
+  assert.equal(await username.inputValue(), i18n.chat.user);
   await username.fill('Reader');
   assert.deepEqual(preferences, []);
   await Promise.all([page.waitForResponse('**/api/settings'), username.press('Enter')]);
@@ -908,15 +930,23 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.equal(await name.inputValue(), 'Mobile');
   await back();
   await button(security.title).click();
-  const update = button(security.update);
+  const change = button(security.change);
   const logout = button(security.logout);
+  assert.ok((await change.boundingBox()).y < (await logout.boundingBox()).y);
+  await modal.getByText(security.current, { exact: true }).waitFor();
+  await change.click();
+  const password = page.getByRole('dialog', { name: security.change, exact: true });
+  const update = password.getByRole('button', { name: security.update });
   assert.ok(await update.isDisabled());
-  assert.ok((await update.boundingBox()).y < (await logout.boundingBox()).y);
-  assert.equal(await modal.getByText(security.current, { exact: true }).count(), 0);
-  for (const item of [update, logout]) {
-    const bounds = await item.boundingBox();
-    assert.ok(Math.abs(bounds.x + bounds.width / 2 - page.viewportSize().width / 2) < 1);
-  }
+  await password.getByLabel(security.oldPassword, { exact: true }).fill('previous');
+  await password.getByLabel(security.newPassword, { exact: true }).fill('replacement');
+  const again = password.getByLabel(security.confirm, { exact: true });
+  await again.fill('different');
+  assert.ok(await update.isEnabled());
+  await again.press('Enter');
+  await password.getByText(security.invalidPassword).waitFor();
+  await password.getByRole('button', { name: i18n.chat.cancel }).click();
+  await password.waitFor({ state: 'hidden' });
   await back();
   await button(s.advanced).click();
   const amount = modal.getByRole('textbox', { name: s.retries });
@@ -1020,8 +1050,7 @@ test('chat menus preserve danger and keyboard selection on either side of the se
     return route.fulfill({ json: key === 'models' ? models : data[key] ?? {} });
   });
   await page.goto(base);
-  await sidebar(page).getByText('Plan').hover();
-  await button(sidebar(page), ui.withMeta(chat.more, 'Plan')).click();
+  await conversationMenu(page, 'Plan');
   const remove = page.getByRole('menuitem', { name: chat.deleteChat });
   await remove.hover();
   assert.ok(await remove.evaluate(node => node.hasAttribute('data-destructive')));

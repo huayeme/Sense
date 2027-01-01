@@ -182,7 +182,7 @@ const access = entry.createAccess(app);
 if (app.hasAttribute('data-missing')) access.exception('missing', () => location.replace('/interface/'));
 
 export { watchTheme } from './preferences.ts';
-export const titles = { app: i18n.app.name, newTitle: i18n.chat.newTitle, justNow: i18n.chat.justNow };
+export const titles = { app: i18n.app.name, user: i18n.chat.user, newTitle: i18n.chat.newTitle, justNow: i18n.chat.justNow };
 export function preloadAvatar(url: string) { new Image().src = url; }
 export function clearView() { document.body.replaceChildren(); }
 export function isHidden() { return document.hidden; }

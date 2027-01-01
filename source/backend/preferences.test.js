@@ -43,7 +43,7 @@ async function setup(t, existing) {
 test(fixture.preferences, async t => {
   const { root, request, restart } = await setup(t);
   const path = join(root, 'settings.json');
-  const initial = { profile: { displayName: i18n.chat.user },
+  const initial = { profile: { displayName: 'User' },
     appearance: { theme: 'system', greeting: true, thinking: true, tools: 'collapsed' } };
   await assert.rejects(readFile(path), { code: 'ENOENT' });
   assert.deepEqual(await (await request('/api/settings')).json(), { ...initial, avatar: null });

@@ -334,9 +334,9 @@ export async function getSkillCatalog(path: string): Promise<SkillCatalog> {
 }
 
 export async function mcpSettings(path: string, change?: Record<string, unknown>) {
-  const cwd = await directory(path, 'mcp');
-  if (change && !await invoke('mcp', () => mcp.configure(cwd, change))) throw new ChatError('INVALID_INPUT', 'mcp');
-  return invoke('mcp', () => mcp.settings(cwd));
+  await directory(path, 'mcp');
+  if (change && !await invoke('mcp', () => mcp.configure(change))) throw new ChatError('INVALID_INPUT', 'mcp');
+  return invoke('mcp', mcp.settings);
 }
 
 export async function getExtensionCatalog(path: string) {

@@ -41,7 +41,7 @@ export function SearchDialog<T extends SearchItem>({
   const count = groups.reduce((n, group) => n + group.items.length, 0);
   const targets = groups.flatMap(group => {
     const keys = group.items.map(item => item.identity ?? item);
-    if (group.failure) keys.push(group.failure.retry);
+    if (group.failure) keys.push(group.failure);
     return keys;
   });
   const active = hovered && targets.includes(hovered) ? hovered : selected;
@@ -95,7 +95,7 @@ export function SearchDialog<T extends SearchItem>({
             <Text variant="secondary">{group.label}</Text>
             {group.items.map((item, index) => row(item, () => onSelect(item), index, group.icon))}
             {group.loading && <SkeletonGroup label={i18n.chat.loading} rows={['directory']} />}
-            {group.failure && row({ identity: group.failure.retry, title: group.failure.label,
+            {group.failure && row({ identity: group.failure, title: group.failure.label,
               icon: 'alertCircle', meta: i18n.chat.retry }, group.failure.retry)}
           </Stack>)}
         {!count && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}

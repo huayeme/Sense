@@ -37,7 +37,4 @@ export const i18n = {
     invalidFile: (path: string) => `Invalid user profile or avatar file: ${path}`,
     invalidData: 'Invalid system settings in database',
   },
-  chat: {
-    user: '用户',
-  },
 };

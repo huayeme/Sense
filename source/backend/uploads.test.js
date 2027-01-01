@@ -45,8 +45,10 @@ test(fixture.uploads, { timeout: 30000 }, async t => {
   assert.deepEqual(first.messages[0].attachments.map(f => f.token), tokens);
   assert.ok(!JSON.stringify(first).includes(root));
   const content = requests.at(-1).messages.at(-1).content;
-  assert.ok(content[0].text.includes(join(dir, docs[0].name)));
-  assert.equal(content[1].image_url.url, 'data:image/png;base64,' + png.toString('base64'));
+  const includesPath = (parts, file) => parts.some(part => part.type === 'text' && part.text.includes(join(dir, file.name)));
+  assert.ok(includesPath(content, docs[0]));
+  assert.deepEqual(content.filter(part => part.type === 'image_url').map(part => part.image_url.url),
+    ['data:image/png;base64,' + png.toString('base64')]);
   const preview = await request('/api/preview?token=' + image.token);
   assert.equal(preview.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await preview.arrayBuffer()), png);
@@ -55,7 +57,10 @@ test(fixture.uploads, { timeout: 30000 }, async t => {
   const fallback = await send(id, tokens, fixture.first);
   assert.equal(fallback.status, 'done');
   assert.ok(!JSON.stringify(requests.at(-1)).includes('image_url'));
-  assert.ok(requests.at(-1).messages.at(-1).content[0].text.includes(join(dir, image.name)));
+  const parts = requests.at(-1).messages.at(-1).content;
+  assert.ok(parts.some(part => part.type === 'text' && part.text.includes(fixture.first)));
+  assert.ok(includesPath(parts, image));
+  assert.ok(includesPath(parts, docs[0]));
   const other = await upload(fixture.imageName, png);
   assert.notEqual(other.chat, id);
   assert.equal((await request('/api/send', { id, text: '', attachments: [other.token] })).status, 400);

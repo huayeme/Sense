@@ -1,13 +1,11 @@
-import type { AgentSession, ExtensionCommandContext, InlineExtension, McpExposure } from '@earendil-works/pi-coding-agent';
+import type { AgentSession, ExtensionCommandContext, InlineExtension } from '@earendil-works/pi-coding-agent';
 import type { LoginInteraction } from './index.ts';
 import { join } from 'node:path';
 import { mcpNamespace } from '@earendil-works/pi-mcp';
+import { changeMcpConfig, loadMcpConfig } from './mcp-config.ts';
 import { agentRuntime } from './runtime.ts';
 
 const { sdk, agentDir } = await agentRuntime();
-// Pi's CLI configuration functions aren't re-exported from its SDK entry point.
-const config = await import('../../node_modules/@earendil-works/pi-coding-agent/dist/extensions/mcp/config.js');
-const { validateMcpServerConfig, MCP_EXPOSURES } = await import('../../node_modules/@earendil-works/pi-coding-agent/dist/core/mcp-servers.js');
 const file = join(agentDir, 'mcp.json');
 
 export function mcpExtensions(openUrl: (url: string) => void): InlineExtension[] {
@@ -15,16 +13,12 @@ export function mcpExtensions(openUrl: (url: string) => void): InlineExtension[]
     { name: 'codemode', builtin: true, replaceable: true, factory: sdk.createCodemodeExtension() },
     { name: 'tool-search', builtin: true, replaceable: true, factory: sdk.createToolSearchExtension() },
     // The browser belongs to the user, not to the server running Pi.
-    { name: 'mcp', builtin: true, replaceable: true, factory: sdk.createMcpExtension({ openUrl }) },
+    { name: 'mcp', builtin: true, replaceable: true, factory: sdk.createMcpExtension({ openUrl, loadConfig: () => loadMcpConfig(file) }) },
   ];
 }
 
-function read(cwd: string) {
-  return config.loadMcpConfig({ agentDir, cwd, projectTrusted: false });
-}
-
-export function settings(cwd: string) {
-  const { servers, errors } = read(cwd);
+export function settings() {
+  const { servers, errors } = loadMcpConfig(file);
   return {
     errors,
     servers: servers.map(({ name, config }) => ({
@@ -34,22 +28,8 @@ export function settings(cwd: string) {
   };
 }
 
-export function configure(cwd: string, { action, name, value }: Record<string, unknown>) {
-  if (typeof name !== 'string' || !name) return false;
-  const { servers } = read(cwd);
-  if (action === 'add') {
-    const entry = validateMcpServerConfig(name, value);
-    if (typeof entry === 'string' || servers.some(s => mcpNamespace(s.name) === mcpNamespace(name))) return false;
-    config.addMcpServerConfig(file, name, entry);
-  } else {
-    if (!servers.some(server => server.name === name)) return false;
-    if (action === 'remove') return config.removeMcpServerConfig(file, name);
-    if (action === 'enabled' && typeof value === 'boolean') config.updateMcpServerConfig(file, name, { enabled: value });
-    else if (action === 'exposure' && MCP_EXPOSURES.includes(value as McpExposure)) {
-      config.updateMcpServerConfig(file, name, { exposure: value as McpExposure });
-    } else return false;
-  }
-  return true;
+export function configure(change: Record<string, unknown>) {
+  return changeMcpConfig(file, change);
 }
 
 function mcpCommand(session: AgentSession) {
