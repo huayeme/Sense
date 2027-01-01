@@ -1135,3 +1135,154 @@ test('provider errors follow changes in sibling rows and header replacement requ
   assert.deepEqual(saved.postDataJSON().headers.map(entry => entry.key), ['X-Other', 'x-test']);
   assert.deepEqual(saved.postDataJSON().models.map(model => model.id), ['same']);
 });
+
+async function layerPage(t, mobile = false) {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ isMobile: mobile, hasTouch: mobile,
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 } });
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(30000);
+  const model = { provider: 'sample', id: 'chat' };
+  const models = { defaultModel: model, readOnly: false, providers: [{ id: model.provider, name: 'Sample',
+    connected: true, supports: ['apikey'], models: [{ id: model.id, name: 'Chat', enabled: true, levels: [] }] }] };
+  const picture = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1440"><rect width="960" height="1440"/></svg>' };
+  const chat = { model, thinking: 'auto', busy: false, paging: { ids: ['q1'] }, messages: [
+    { role: 'user', text: 'Picture', attachments: [{ name: 'sent.svg', type: picture.contentType, token: 'file', size: 120 }] },
+    { role: 'assistant', text: '![reply](https://example.invalid/reply.svg)' },
+  ] };
+  const responses = { ...data, models, chat, templates: [] };
+  await page.route('https://example.invalid/**', route => route.fulfill(picture));
+  await page.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname.slice(5);
+    return route.fulfill(key === 'preview' ? picture : { json: responses[key] ?? {} });
+  });
+  await page.goto(base);
+  await message(page).waitFor();
+  return page;
+}
+
+async function dropFile(target) {
+  return target.evaluate(node => {
+    const files = new DataTransfer();
+    files.items.add(new File(['example'], 'drop.txt', { type: 'text/plain' }));
+    const event = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files });
+    node.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+}
+
+async function edgeSwipe(target, from = 16, to = 140) {
+  await target.evaluate((node, [from, to]) => {
+    for (const [type, clientX] of [['touchstart', from], ['touchend', to]]) {
+      const touch = new Touch({ target: node, identifier: 1, clientX, clientY: 300 });
+      node.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchstart' ? [touch] : [], changedTouches: [touch] }));
+    }
+  }, [from, to]);
+}
+
+test('chat overlays escape the message mask and prevent background drop and focus', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const page = await layerPage(t);
+  const { ui, templates, markdown } = i18n;
+  const modal = dialog(page);
+  await message(page).fill('/');
+  await button(page, templates.create).click();
+  await modal.getByLabel(templates.name, { exact: true }).fill('sample');
+  assert.ok(await dropFile(modal));
+  assert.ok(await modal.evaluate(node => node.contains(document.activeElement)));
+  await page.keyboard.press('Escape');
+  assert.equal(await textAttachment(page).count(), 0);
+  await sidebar(page).getByText('Plan', { exact: true }).click();
+  await page.getByRole('button', { name: new RegExp(markdown.loadImage) }).click();
+  for (const name of ['sent.svg', 'reply']) {
+    const trigger = button(page, ui.zoom(name));
+    await trigger.click();
+    const close = button(modal, ui.closeImage);
+    await close.waitFor();
+    assert.ok(await dropFile(modal.locator('img')));
+    assert.ok(await modal.evaluate(node => node.contains(document.activeElement)));
+    for (const width of [1280, 861, 860, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await close.click({ trial: true });
+      assert.ok(await modal.evaluate(node => [[8, 8], [innerWidth - 8, innerHeight - 8]].every(([x, y]) =>
+        node.contains(document.elementFromPoint(x, y)))));
+    }
+    await modal.locator('img').click();
+    await close.click();
+    await modal.waitFor({ state: 'detached' });
+    await trigger.and(page.locator(':focus')).waitFor();
+    assert.equal(await textAttachment(page).count(), 0);
+  }
+  await dropFile(message(page));
+  await textAttachment(page).waitFor();
+});
+
+test('sidebar gestures, transient menus and session focus follow the active layer', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const page = await layerPage(t, true);
+  const { ui, chat, templates } = i18n;
+  await message(page).fill('/');
+  await button(page, templates.create).tap();
+  await edgeSwipe(dialog(page));
+  await button(dialog(page), ui.closeTitle(templates.create)).tap();
+  await dialog(page).waitFor({ state: 'detached' });
+  await button(page, ui.addAttachment).tap();
+  const menu = page.getByRole('menu');
+  await edgeSwipe(menu);
+  await menu.waitFor();
+  await page.keyboard.press('Escape');
+  await composer(page).getByLabel(ui.withMeta(chat.selectModel, 'Chat'), { exact: true }).tap();
+  await page.getByRole('option', { name: 'Chat' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('listbox').waitFor({ state: 'hidden' });
+  await edgeSwipe(composer(page));
+  await sidebar(page).waitFor();
+  await sessionSettings(page);
+  await button(dialog(page), ui.closeTitle(chat.settings)).tap();
+  const more = button(sidebar(page), ui.withMeta(chat.more, 'Plan'));
+  await more.and(page.locator(':focus')).waitFor();
+  await more.tap();
+  await edgeSwipe(menu, 250, 90);
+  await menu.waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await sidebar(page).waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 861, height: 720 });
+  await conversationMenu(page, 'Plan');
+  await menu.waitFor();
+  await page.setViewportSize({ width: 860, height: 720 });
+  await sidebar(page).waitFor({ state: 'hidden' });
+  await page.locator('[role=menu]').waitFor({ state: 'detached' });
+  await button(page, chat.expandSidebar).and(page.locator(':focus')).waitFor();
+  await page.setViewportSize({ width: 861, height: 720 });
+  await sidebar(page).waitFor();
+  assert.equal(await menu.count(), 0);
+});
+
+test('page recovery shields independently mounted overlays and restores focus', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const page = await layerPage(t);
+  await button(page, i18n.search.global).click();
+  const field = dialog(page).getByRole('searchbox');
+  await field.fill('Plan');
+  async function restore(key) {
+    const pending = Promise.withResolvers();
+    await page.route('**/api/me', async route => { await pending.promise; await route.fallback(); }, { times: 1 });
+    const request = page.waitForRequest('**/api/me');
+    await page.evaluate(() => {
+      for (const type of ['pagehide', 'pageshow']) window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+    });
+    try {
+      await request;
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => !document.activeElement.closest('[role=dialog], main')));
+      await page.keyboard.press(key);
+    } finally { pending.resolve(); }
+    await page.waitForFunction(() => !document.querySelector('main').inert);
+  }
+  await restore('Escape');
+  await field.and(page.locator(':focus')).waitFor();
+  assert.equal(await field.inputValue(), 'Plan');
+  await button(dialog(page), i18n.ui.closeTitle(i18n.search.global)).click();
+  await restore('Control+k');
+  assert.equal(await dialog(page).count(), 0);
+  await page.keyboard.press('Control+k');
+  await field.waitFor();
+});
