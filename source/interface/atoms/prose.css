@@ -1,13 +1,14 @@
 .sense-prose {
   overflow-wrap: anywhere;
-  font: var(--sense-type-body);
+  font: var(--sense-type-reading);
   color: var(--sense-text-default);
   min-inline-size: var(--sense-zero);
 }
 .sense-prose :is(h1,h2,h3,h4,h5,h6,p,ul,ol,pre,blockquote) { margin: var(--sense-space-none); }
-.sense-prose > * + *, .sense-prose :is(li,blockquote) > * + * { margin-block-start: var(--sense-space-md); }
+.sense-prose > * + *, .sense-prose :is(li,blockquote) > * + * { margin-block-start: var(--sense-space-lg); }
+.sense-prose > :is(h1,h2,h3,h4,h5,h6):not(:first-child) { margin-block-start: var(--sense-space-xxl); }
 .sense-prose :is(ul,ol) { padding-inline-start: var(--sense-space-xxl); }
-.sense-prose li + li { margin-block-start: var(--sense-space-xs); }
+.sense-prose li + li { margin-block-start: var(--sense-space-sm-nudge); }
 .sense-prose :is(blockquote,.footnotes) { color: var(--sense-text-secondary); }
 .sense-prose blockquote {
   padding-inline-start: var(--sense-space-lg);

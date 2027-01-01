@@ -76,6 +76,11 @@
 .scroll[data-centered] > * { flex: none; margin: auto; }
 .scroll[data-limited] { max-block-size: 65dvh; }
 .inset { padding: var(--sense-grid-margin); }
+.inset[data-fade] {
+  padding-block: var(--sense-grid-margin) var(--sense-space-xxxl);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, var(--sense-palette-black) var(--sense-space-xl), var(--sense-palette-black) calc(100% - var(--sense-space-xxl)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, var(--sense-palette-black) var(--sense-space-xl), var(--sense-palette-black) calc(100% - var(--sense-space-xxl)), transparent 100%);
+}
 .inset[data-centered] {
   display: flex;
   flex-direction: column;

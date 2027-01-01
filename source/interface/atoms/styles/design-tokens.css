@@ -26,8 +26,9 @@
   --sense-palette-grey-96: #f5f5f5;
   --sense-palette-grey-98: #fafafa;
 
-  --sense-font-sans: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
-  --sense-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --sense-font-cjk: 'HarmonyOS Sans SC', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei UI';
+  --sense-font-sans: 'Inter', var(--sense-font-cjk), system-ui, -apple-system, sans-serif;
+  --sense-font-mono: 'JetBrains Mono', ui-monospace, var(--sense-font-cjk), monospace;
   --sense-font-serif: ui-serif, serif;
   --sense-weight-regular: 400;
   --sense-weight-medium: 500;
@@ -45,6 +46,7 @@
   --sense-type-caption: var(--sense-weight-regular) var(--sense-font-size-xs)/var(--sense-line-height-xs) var(--sense-font-sans);
   --sense-type-secondary: var(--sense-weight-regular) var(--sense-font-size-sm)/var(--sense-line-height-sm) var(--sense-font-sans);
   --sense-type-body: var(--sense-weight-regular) var(--sense-font-size-md)/var(--sense-line-height-md) var(--sense-font-sans);
+  --sense-type-reading: var(--sense-weight-regular) var(--sense-font-size-reading)/var(--sense-line-height-reading) var(--sense-font-sans);
   --sense-type-label: var(--sense-weight-label) var(--sense-font-size-label)/var(--sense-line-height-label) var(--sense-font-sans);
   --sense-type-subtitle: var(--sense-weight-subtitle) var(--sense-font-size-lg)/var(--sense-line-height-lg) var(--sense-font-sans);
   --sense-type-title: var(--sense-weight-title) var(--sense-font-size-xl)/var(--sense-line-height-xl) var(--sense-font-sans);
@@ -226,6 +228,8 @@
   --sense-line-height-sm: 1.125rem;
   --sense-font-size-md: 0.875rem;
   --sense-line-height-md: 1.4rem;
+  --sense-font-size-reading: 0.9375rem;
+  --sense-line-height-reading: 1.5625rem;
   --sense-font-size-lg: 1rem;
   --sense-line-height-lg: 1.375rem;
   --sense-font-size-xl: 1.25rem;
@@ -294,6 +298,8 @@
   --sense-line-height-sm: 1.25rem;
   --sense-font-size-md: 1rem;
   --sense-line-height-md: 1.5rem;
+  --sense-font-size-reading: var(--sense-font-size-md);
+  --sense-line-height-reading: var(--sense-line-height-md);
   --sense-font-size-lg: 1.375rem;
   --sense-line-height-lg: 1.75rem;
   --sense-font-size-xl: 1.5rem;

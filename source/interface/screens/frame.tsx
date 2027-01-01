@@ -57,7 +57,7 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
           <Button variant="ghost" icon="search" title={i18n.search.global} aria-label={i18n.search.global}
             aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={search} />
         </Row></Region>
-        <Region kind="inset" centered={empty || waiting} ref={body}>
+        <Region kind="inset" centered={empty || waiting} fade={!empty && !waiting} ref={body}>
           {waiting && <Stack measure="content"><SkeletonGroup label={chat.loading} rows={['text', 'control']} /></Stack>}
           <div hidden={waiting || !empty}>
             {greeting && <Stack measure="content"><IllustratedHeader illustration={<Image src={deskDrawing} alt="" loading="eager" />}>
