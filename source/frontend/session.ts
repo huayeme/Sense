@@ -1,7 +1,7 @@
 import type { Routes } from './api.d.ts';
 import { clearView, isHidden } from '../interface/index.ts';
 
-type JsonPath = Exclude<keyof Routes, 'send' | 'provider-login' | 'mcp/command'>;
+type JsonPath = Exclude<keyof Routes, StreamPath>;
 
 let csrfToken: string;
 let authenticated = false;
@@ -99,7 +99,7 @@ export function requestJson<K extends JsonPath>(path: K, data: Routes[K][0], sig
 // Only an explicit server response can establish rejection. A broken transport cannot.
 export class RequestRejected extends Error {}
 
-type StreamPath = 'send' | 'provider-login' | 'mcp/command';
+type StreamPath = 'send' | 'provider-login' | 'mcp/command' | `events?${string}`;
 type Reader<T> = (response: Response, stage: (name: string) => void) => Promise<T>;
 export function request<K extends JsonPath>(path: K, data: Routes[K][0], signal?: AbortSignal): Promise<Response>;
 export function request<K extends StreamPath>(path: K, data: Routes[K][0], signal: AbortSignal | undefined,
@@ -120,7 +120,7 @@ async function perform<T>(path: keyof Routes, data: Routes[keyof Routes][0], sig
   const start = performance.now();
   let status = 0, headersMs: number | undefined, jsonMs: number | undefined, stage = 'network';
   const record = (outcome: string) => report({ id, route, outcome, status, headersMs, jsonMs, ms: performance.now() - start });
-  const slow = setTimeout(() => record('slow'), 5000);
+  const slow = route === 'events' ? undefined : setTimeout(() => record('slow'), 5000);
   const headers = { 'X-Request-ID': id };
   try {
     const response = await fetch('../api/' + path, data === undefined ? { signal, headers, cache: route === 'models' ? 'default' : 'no-store' } : {

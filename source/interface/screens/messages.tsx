@@ -63,6 +63,9 @@ function Actions({ row, reply, running, archived, quote }: {
   </MessageActions>;
 }
 
+// Remember explicit choices while a cached turn is off screen. A changed
+// reading preference still provides a fresh default for the new mode.
+const disclosures = new WeakMap<Turn, Map<string, boolean>>();
 function Answer({ turn, active, appearance, streams }: {
   turn: Turn; active: boolean; appearance: Appearance; streams: Map<Turn, () => void>;
 }) {
@@ -87,7 +90,12 @@ function Answer({ turn, active, appearance, streams }: {
       const currentThought = reasoning && part === last;
       const name = think ? i18n.settings.showThinking : part.name;
       const meta = think ? (currentThought ? chat.generating : undefined) : chat.toolStatus[part.status];
-      return <Collapsible key={`${index}:${mode}`} variant="activity" defaultOpen={mode === 'expanded'}
+      const key = `${index}:${think ? 'thinking' : part.id}:${mode}`;
+      return <Collapsible key={key} variant="activity" defaultOpen={disclosures.get(turn)?.get(key) ?? (mode === 'expanded')}
+        onOpenChange={open => {
+          if (!disclosures.has(turn)) disclosures.set(turn, new Map());
+          disclosures.get(turn)!.set(key, open);
+        }}
         label={meta ? ui.withMeta(name, meta) : name} badge={think ? chat.thinkingBadge : part.name}
         meta={meta} status={think ? (currentThought ? 'running' : undefined) : part.status}>
         {think ? <Text as="p" variant="secondary" preserve>{part.text}</Text> : <Stack gap="sm">
@@ -167,6 +175,7 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
         </div>
       </TurnGroup>;
     })}
+    {item.reconnecting && item.generation === 'running' && <Row role="status"><Text variant="caption">{chat.reconnecting}</Text></Row>}
     {item.after && !item.sending && page('after')}
   </Stack>);
   const refresh = () => flushSync(view.refresh);

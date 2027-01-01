@@ -5,7 +5,7 @@ import { project, trackServer } from './project.js';
 import { agentRuntime } from '../source/adapter/runtime.ts';
 import { join } from 'node:path';
 
-export async function setupModel(t, root, { usage, cost, thinkingLevelMap } = {}) {
+export async function setupModel(t, root, { usage, cost, thinkingLevelMap, control } = {}) {
   root ??= (await project(t)).root;
   const dir = join(root, 'agent'), cwd = join(root, 'work');
   await mkdir(cwd);
@@ -26,6 +26,7 @@ export async function setupModel(t, root, { usage, cost, thinkingLevelMap } = {}
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     const emit = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({id:'test',object:'chat.completion.chunk',model:'local',usage:finish_reason ? usage : undefined,choices:[{index:0,delta,finish_reason}]})}\n\n`);
+    if (control?.(request, emit, () => res.end('data: [DONE]\n\n'))) return;
     if (request.messages.at(-1).role === 'user' && prompt.includes('simulate-tool')) {
       const path = prompt.includes('missing') ? 'absent.txt' : 'sample.txt';
       emit({ role: 'assistant', reasoning_content: fixture.thought });

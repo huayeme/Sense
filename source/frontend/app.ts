@@ -6,6 +6,7 @@ import { logoutSite, requestJson, request, requestId, RequestRejected } from './
 import { createState, conversationActions } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
+import { followSessions } from './live.ts';
 
 export async function startApp(preferences: Preferences, ready: () => void) {
   const state = createState(preferences);
@@ -87,6 +88,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
   }, ready);
 
+  const live = followSessions(state, view, refresh, scope, checkDrafts);
+
   function thinkingFor(item: Conversation) {
     const level = item.thinking ?? (item.id ? 'auto' : preferences.defaultThinking);
     const ref = models.resolveModel(item.selection ?? item.model);
@@ -114,7 +117,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
 
   async function loadWorkspace() {
     try {
-      const { workspace, name, chats: rows } = await chats.list();
+      const { workspace, name, cursor, chats: rows } = await chats.list();
       Object.assign(state.workspace, { dir: workspace, name, status: 'ready' });
       selectionKey = 'sense:chat:' + workspace;
       const known = new Set(sessions.map(item => item.id));
@@ -128,6 +131,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         !state.active.initialPrompt && view.canRestore();
       if (saved && canResume) selectSession(saved);
       else if (state.active.id) remember();
+      live.watch(cursor);
       if (view.sidebarOpen()) warmRecent();
     } catch (error) {
       if (state.workspace.status === 'ready') return showError(error);
@@ -170,7 +174,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         if (recoveredId) {
           item.id = result.id;
           delete item.initialPrompt;
-          if (state.active === item) remember();
+          if (state.active === item) { remember(); live.watch(); }
         }
         if (state.active === item) view.syncSavedDraft(item);
         view.syncSession(item);
@@ -186,7 +190,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   function loadHistory(item: Conversation) {
     checkDrafts(item);
     if (!item.id || item.sending || item.loading || item.paging) return;
-    if (item.after && item.generation !== 'running') return;
+    if (item.after && (live.enabled || item.generation !== 'running')) return;
     if (item.turns && item.generation !== 'running' && item.generation !== 'error' &&
       cache.fresh(scope(item))) return;
     refresh(item);
@@ -195,13 +199,15 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   function warmRecent() {
     if (navigator.connection?.saveData) return;
     for (const item of sessions.filter(item => !item.archived && item !== state.active).slice(0, 2)) {
-      if (!item.turns && item.generation !== 'running' && item.generation !== 'error') loadHistory(item);
+      if (!item.turns && !item.unread && item.generation !== 'running' && item.generation !== 'error') loadHistory(item);
     }
   }
 
   function mergeHistory(item: Conversation, page: History, direction?: Direction) {
     if (!direction) item.usage = page.usage;
     const incoming = chats.toTurns(page.messages, page.paging.ids);
+    const last = incoming.at(-1);
+    if (page.live && last) last.pending = true;
     return chats.mergeTurns(item, incoming, page.paging, direction);
   }
 
@@ -211,11 +217,13 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     if (!cursor || item.loading || item.sending || item.paging || view.editing()) return;
     item.paging = direction;
     view.pageLoading(item, direction, true);
+    let tail: History | undefined;
     try {
       const page = await chats.historyOf(scope(item), direction, cursor);
       if (item[direction] !== cursor || item.sending || (item === state.active && view.editing())) return;
       mergeHistory(item, page, direction);
       if (direction === 'after' && !item.after) {
+        tail = page;
         item.model = page.model;
         item.compaction = page.compaction;
         item.generation = page.busy ? 'running' : 'done';
@@ -227,7 +235,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     } finally {
       item.paging = null;
       view.pageLoading(item, direction, false);
-      if (!item.sending && item.generation === 'running' && !item.poll) {
+      live.loaded(item, tail);
+      if (!live.enabled && !item.sending && item.generation === 'running' && !item.poll) {
         item.poll = setTimeout(() => refresh(item), 1500);
       }
     }
@@ -236,27 +245,36 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   async function refresh(item: Conversation, completed?: End['status']) {
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
-    if (item.loading || item.sending || item.paging) return;
+    if (item.loading || (item.sending && (!live.enabled || !item.accepted)) || item.paging) return;
     const previous = item.generation;
     const anchor = item.turns ? undefined : view.savedAnchor(item);
     let changed = false;
+    let snapshot: History | undefined;
+    const last = item.turns?.at(-1);
+    const tail = last?.pending && (!last.id || last.id.startsWith('pending-')) ? item.turns?.at(-2) : last;
+    const since = live.enabled && !item.after ? tail?.id : undefined;
     item.loading = true;
     try {
-      const page = await chats.historyOf(scope(item), anchor ? 'around' : null, anchor, true);
-      if (anchor && !page.paging.after) cache.put(scope(item), page);
+      const page = await chats.historyOf(scope(item), anchor ? 'around' : since ? 'since' : null, anchor ?? since, true);
+      snapshot = page;
+      if ((anchor || since) && !page.paging.after) cache.put(scope(item), page);
       item.model = page.model;
-      item.thinking ??= page.thinking;
+      if (item.thinking === undefined || page.live || item.turns?.at(-1)?.pending) item.thinking = page.thinking;
       if (completed || !item.after || previous === 'error') changed = mergeHistory(item, page);
       else item.usage = page.usage;
       item.compaction = page.compaction;
-      item.generation = page.busy ? 'running' : completed ?? 'done';
+      item.generation = page.busy ? 'running' : completed ?? (previous === 'stopped' || previous === 'truncated' ? previous : 'done');
       const finishing = !page.busy && (previous === 'running' || item.savedDrafts?.some(d => d.receipt?.status === 'running'));
       if (previous === 'error' || finishing) checkDrafts(item);
-      if (page.busy && (state.active === item || previous === 'running')) {
+      if (!live.enabled && page.busy && (state.active === item || previous === 'running')) {
         item.poll = setTimeout(() => refresh(item), 1500);
       }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
+      if (live.enabled && item === state.active && (previous === 'running' || item.turns?.at(-1)?.pending)) {
+        item.poll = setTimeout(() => { if (item === state.active) void refresh(item); }, 2500);
+        return;
+      }
       item.compaction = false;
       item.generation = 'error';
       if (item === state.active && item.turns) showError(error);
@@ -267,6 +285,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         if (changed || !item.turns || previous !== item.generation) view.renderAppFrame(true);
         else view.syncModel();
       }
+      live.loaded(item, snapshot);
     }
   }
 
@@ -328,6 +347,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       state.active = item;
       remember();
       view.afterSelection(source);
+      live.watch();
     }
     if (send) return sendMessage(item, text, files);
     sessions.unshift(item);
@@ -336,7 +356,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   }
 
   async function sendMessage(item: Conversation, text: string, files: DraftFile[]) {
-    if (item.compaction || item.sending || item.loading || (!text && !files.length)) return;
+    if (item.compaction || item.sending || item.generation === 'running' || item.loading || (!text && !files.length)) return;
     const model = models.resolveModel(item.selection ?? item.model);
     if (state.active === item) view.prepareSend(item, model);
     if (!model) return;
@@ -350,6 +370,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const turn: Turn = { question, attachments: files, answer: '', parts: [], pending: true };
     item.turns ??= [];
     item.turns.push(turn);
+    item.after = null;
     if (!item.id) item.title = (text.trim() || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
       accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
@@ -367,11 +388,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       delete item.initialPrompt;
       item.id = id;
       item.accepted = true;
-      if (item === state.active) remember();
+      if (item === state.active) { remember(); live.watch(); }
       if (item.stopRequested) stopReply(item);
     }
     let completed: End['status'] | undefined;
     let refreshHistory = false;
+    const finished = live.track(key, item, accept);
     try {
       item.upload = new AbortController();
       const tokens = await chats.upload(files, item.id, item.upload.signal);
@@ -382,23 +404,42 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         const part = chats.applyEvent(turn, event);
         if (item !== state.active || !part) return;
         view.updateAnswer(turn, part);
-      });
-      completed = result.status;
-      item.model = result.model;
-      item.thinking = result.thinking;
-      mergeHistory(item, result);
-      cache.put(scope(item), result);
+      }, live.enabled ? AbortSignal.timeout(30000) : undefined);
+      if (result.type === 'accepted') {
+        // The first send can beat the initial workspace list.
+        if (!live.enabled) live.watch(result.cursor);
+        const outcome = await finished;
+        if (outcome.code === 'DISCONNECTED') throw new Error(outcome.code);
+        if (outcome.status === 'failed' || outcome.status === 'running') throw new RequestRejected(outcome.code ?? 'SEND_FAILED');
+        completed = outcome.status;
+        refreshHistory = true;
+      } else if (result.type === 'end') {
+        completed = result.status;
+        item.model = result.model;
+        item.thinking = result.thinking;
+        mergeHistory(item, result);
+        cache.put(scope(item), result);
+      }
     } catch (error) {
       refreshHistory = true;
+      const recover = async () => {
+        if (!live.enabled) return chats.receipt(key, accept);
+        const receipt = await chats.readReceipt(key);
+        if (receipt.status === 'unknown') return receipt.status;
+        accept(receipt.id);
+        if (receipt.status !== 'running') return receipt.status;
+        const final = await finished;
+        return final.status === 'running' || final.code === 'DISCONNECTED' ? 'unknown' : final.status;
+      };
       const outcome = !item.upload && !completed && !(error instanceof RequestRejected)
-        ? await chats.receipt(key, accept).catch(() => 'unknown' as const) : 'failed';
+        ? await recover().catch(() => 'unknown' as const) : 'failed';
       if (outcome !== 'failed' && outcome !== 'unknown') completed = outcome;
       if (completed) {
         // Preserve streamed content even if the subsequent history read fails.
         if (item.turns.at(-1) === turn) item.turns.splice(-1, 1, { ...turn, pending: false });
       } else {
         item.generation = 'error';
-        item.turns.pop();
+        if (item.turns.at(-1)?.pending) item.turns.pop();
         view.recoverDraft(item, { text, quote, files, receipt: outcome === 'unknown' ? { key, status: outcome } : undefined });
         if (outcome === 'unknown' && !item.id) setTimeout(() => checkDrafts(item), 1500);
         // Unknown sends already have a recovery banner. A failed history refresh reports its own error.
@@ -414,6 +455,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         }
       }
     } finally {
+      live.forget(key);
       delete item.upload;
       item.compaction = false;
       item.sending = false;
@@ -422,12 +464,15 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         cache.invalidate('chats');
         item.generation = completed;
         item.unread = item !== state.active;
-        if (completed === 'truncated') view.showLengthLimit();
+        if (completed === 'truncated' && item === state.active) view.showLengthLimit();
       }
       view.syncSession(item);
       if (item === state.active) view.renderAppFrame(true);
     }
-    if (refreshHistory && item.id) await refresh(item, completed);
+    if (refreshHistory && item.id) {
+      if (live.enabled) live.completed(item);
+      else await refresh(item, completed);
+    }
   }
 
   function selectSession(item: Conversation | null) {
@@ -440,11 +485,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     }
     state.active.unread = false;
     remember();
+    live.watch();
     if (item) loadHistory(item);
     view.afterSelection(previous);
   }
 
   view.reloadModels(false);
   loadWorkspace();
-  return view.resume;
+  return () => { live.resume(); view.resume(); };
 }

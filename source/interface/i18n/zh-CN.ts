@@ -129,6 +129,7 @@ export default {
     lengthLimit: '回复已达到长度限制',
     compacting: '压缩中',
     generating: '生成中',
+    reconnecting: '实时连接中断，正在恢复进度…',
     stopped: '已停止',
     favorite: '收藏',
     recent: '最近',

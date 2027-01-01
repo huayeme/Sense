@@ -1,5 +1,5 @@
 import type { DraftFile, Actions, LoginEvent, Conversation, Direction, Turn, Part, ModelRef, Prompt, Thinking } from '../interface/index.ts';
-import type { Activity, End, History, Message, Routes } from './api.d.ts';
+import type { Accepted, Activity, End, History, Message, Routes } from './api.d.ts';
 import { cache, SupersededRead } from './cache.ts';
 import { request, requestJson, RequestRejected } from './session.ts';
 
@@ -23,7 +23,7 @@ export async function list() {
 }
 export const stop = (id: string) => requestJson('stop', { id });
 
-export function historyOf(scope: (string | undefined)[], direction: Direction | 'around' | null, cursor?: string, force = false) {
+export function historyOf(scope: (string | undefined)[], direction: Direction | 'around' | 'since' | null, cursor?: string, force = false) {
   const params = new URLSearchParams({ id: scope[2]! });
   if (direction && cursor) params.set(direction, cursor);
   const key = direction ? [...scope, direction, cursor] : scope;
@@ -73,12 +73,21 @@ export async function receipt(key: string, onId: (id: string) => void) {
 }
 
 export async function send(key: string, id: string | null, text: string, model: ModelRef, initialPrompt: Prompt | undefined,
-  attachments: string[], thinking: Thinking | undefined, onId: (id: string) => void, onEvent: (event: Activity) => void): Promise<End> {
-  return request('send', { key, id, text, model, initialPrompt, attachments, thinking }, undefined, {
-    stream: response => readStream<Activity | {type: 'chat'; id: string}, End>(response, event => {
-      if (event.type === 'chat') onId(event.id);
-      else onEvent(event);
-    }),
+  attachments: string[], thinking: Thinking | undefined, onId: (id: string) => void, onEvent: (event: Activity) => void,
+  signal?: AbortSignal): Promise<End | Accepted> {
+  return request('send', { key, id, text, model, initialPrompt, attachments, thinking, detached: true }, signal, {
+    async stream(response) {
+      if (response.status === 202) {
+        const receipt = await response.json();
+        if (!receipt?.id || !receipt.cursor || receipt.status !== 'running') throw new Error('DISCONNECTED');
+        onId(receipt.id);
+        return { type: 'accepted', id: receipt.id, cursor: receipt.cursor };
+      }
+      return readStream<Activity | {type: 'chat'; id: string}, End>(response, event => {
+        if (event.type === 'chat') onId(event.id);
+        else onEvent(event);
+      });
+    },
   });
 }
 
@@ -142,8 +151,18 @@ export function toTurns(messages: Message[], ids: string[]) {
 export function mergeTurns(item: Conversation, turns: Turn[], paging: History['paging'], direction?: Direction) {
   const old = item.turns ?? [];
   const byId = new Map(old.map(turn => [turn.id, turn]));
+  let updated = false;
   const incoming = turns.map(turn => {
     const prior = byId.get(turn.id);
+    const last = old.at(-1);
+    if (!direction && last?.pending && turn === turns.at(-1) && (last === prior ||
+      ((!last.id || last.id.startsWith('pending-')) && last.question === turn.question))) {
+      // Keep the React key (including expanded tools) when an optimistic turn
+      // gains a durable id, receives a snapshot or becomes final.
+      Object.assign(last, turn, { pending: turn.pending });
+      updated = true;
+      return last;
+    }
     return prior && JSON.stringify(prior) === JSON.stringify(turn) ? prior : turn;
   });
   let next: Turn[], before: Conversation['before'] = paging.before, after: Conversation['after'] = paging.after;
@@ -163,7 +182,7 @@ export function mergeTurns(item: Conversation, turns: Turn[], paging: History['p
       before = item.before;
     } else next = incoming;
   }
-  const changed = !item.turns || old.length !== next.length || next.some((turn, i) => turn !== old[i]) ||
+  const changed = updated || !item.turns || old.length !== next.length || next.some((turn, i) => turn !== old[i]) ||
     item.before !== before || item.after !== after;
   if (changed) Object.assign(item, { turns: next, before, after });
   return changed;

@@ -83,7 +83,7 @@ export interface Conversation {
   questionDrafts?: Map<string, { text: string; submitting?: boolean }>;
   editingTurn?: string;
   initialPrompt?: Prompt; messageDraft?: string; quoteDraft?: string; archived?: boolean;
-  unread?: boolean; loading?: boolean; sending?: boolean; compaction?: boolean;
+  unread?: boolean; loading?: boolean; sending?: boolean; compaction?: boolean; reconnecting?: boolean;
   before?: string | null; after?: string | null; paging?: Direction | null;
   thinking?: Thinking; model?: ModelRef | null; selection?: ModelRef | null;
   poll?: ReturnType<typeof setTimeout> | null; upload?: AbortController; stopRequested?: boolean; accepted?: boolean;
@@ -188,6 +188,9 @@ export const titles = { app: i18n.app.name, user: i18n.chat.user, newTitle: i18n
 export function preloadAvatar(url: string) { new Image().src = url; }
 export function clearView() { document.body.replaceChildren(); }
 export function isHidden() { return document.hidden; }
+export function onVisible(callback: () => void) {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) callback(); });
+}
 export const showLogin = access.login;
 export const showStartup = access.startup;
 export function showExpired(login: () => void) { access.exception('expired', login); }

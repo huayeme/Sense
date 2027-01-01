@@ -3,6 +3,7 @@ import type { McpList, McpChange, McpCommand, ExtensionList, Skill, ResourceInfo
 export interface Attachment { token: string; name: string; type: string; size: number }
 export type Message = { timestamp: number; attachments?: Attachment[] } & (Part | { role: 'user'; text: string });
 export interface History {
+  live?: { key: string; seq: number };
   usage: SessionUsage;
   messages: Message[];
   paging: { ids: string[]; before: string | null; after: string | null };
@@ -11,7 +12,15 @@ export interface History {
 export type Activity = { type: 'compaction'; active: boolean } | { type: 'delta'; text: string } | { type: 'thinking'; text: string } | ({ type: 'tool'; text: string } & Tool)
   | ({ type: 'result'; text: string } & Pick<Tool, 'id' | 'status'>);
 export interface End extends History { type: 'end'; status: 'done' | 'stopped' | 'truncated' }
-export interface ChatList { workspace: string; name: string; chats: { id: string; title: string; updatedAt: number; busy?: boolean }[] }
+export interface Accepted { type: 'accepted'; id: string; cursor: string }
+export interface Summary {
+  id: string; key: string; status: 'running' | 'failed' | End['status']; updatedAt: number; title?: string; code?: string; compact?: boolean;
+}
+export type Notification =
+  | { type: 'sync'; cursor: string; changes: Summary[]; active: Summary[]; seq: number; reset: boolean }
+  | { type: 'change'; cursor: string; summary: Summary }
+  | { type: 'progress'; key: string; seq: number; event: Activity };
+export interface ChatList { cursor?: string; workspace: string; name: string; chats: { id: string; title: string; updatedAt: number; busy?: boolean }[] }
 export interface Routes {
   me: [undefined, SessionState];
   setup: [{password: string; code: string}, {ok: true}];
@@ -48,7 +57,9 @@ export interface Routes {
   [path: `prompt?${string}`]: [undefined | Prompt, Prompt];
   [path: `upload?${string}`]: [File, Attachment & {chat: string}];
   [path: `send?${string}`]: [undefined, { status: 'unknown' } | { id: string; status: 'running' | 'failed' | End['status'] }];
-  send: [{key: string; id: string | null; text: string; model: ModelRef; initialPrompt?: Prompt; attachments: string[]; thinking?: Thinking}, End];
+  [path: `events?${string}`]: [undefined, void];
+  [path: `changes?${string}`]: [undefined, Extract<Notification, { type: 'sync' }>];
+  send: [{key: string; id: string | null; text: string; model: ModelRef; initialPrompt?: Prompt; attachments: string[]; thinking?: Thinking; detached?: boolean}, End | Accepted];
   compact: [{id: string; focus?: string}, {status: 'done' | 'stopped'; usage: SessionUsage}];
   stop: [{id: string}, {id: string; busy: boolean}];
 }

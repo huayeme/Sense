@@ -1426,3 +1426,12 @@ test('page recovery shields independently mounted overlays and restores focus', 
   await page.keyboard.press('Control+k');
   await field.waitFor();
 });
+
+// Run alongside the other browser journeys, not in a second concurrent suite
+// building the same Vite entry. This one also exercises the real HTTP service.
+test('two devices: recover a live tool, filter background details, stop remotely and resume after closing the sender', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 90000,
+}, async t => {
+  const { verifyLiveSession } = await import('./live-session.js');
+  await verifyLiveSession(t);
+});
