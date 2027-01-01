@@ -2,7 +2,7 @@ import type { Actions, Prompt, PromptScope, Conversation } from '../index.ts';
 import type { Modal } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import {
-  beginEntry, setSubmitting, setFormActions, createButton, createTextarea, createFormSection, createSwitch, openModal, showToast,
+  beginEntry, createStatus, setSubmitting, setFormActions, createButton, createTextarea, createFormSection, createSwitch, openModal, showToast,
 } from '../components/index.ts';
 
 const text = i18n.prompts;
@@ -79,6 +79,50 @@ function createEditor(actions: Actions, scope: PromptScope, original: Prompt, it
 }
 
 export function openPromptPage(modal: Modal, scope: PromptScope, actions: Actions, prompt: Prompt) {
+  if (scope === 'project' && document.documentElement.hasAttribute('data-mobile')) {
+    const input = createTextarea();
+    input.ariaLabel = text.project;
+    input.rows = 16;
+    input.maxLength = 100000;
+    input.value = prompt.body;
+    input.disabled = !prompt.enabled;
+    const retry = createButton(i18n.chat.retry, { onClick: () => void commit() });
+    const toggle = createSwitch({ label: text.enable(text.project), checked: prompt.enabled,
+      onChange(enabled) { input.disabled = !enabled; void commit(); },
+    });
+    const section = createFormSection(text.enable(text.project), { actions: toggle.root });
+    section.classList.add('ui-editor-section');
+    const error = createStatus(text.saveFailed, true);
+    retry.hidden = error.hidden = true;
+    section.append(input, error, retry);
+    let saved = { ...prompt, body: input.value };
+    let writing: Promise<boolean> | undefined;
+    function commit(): Promise<boolean> {
+      if (writing) return writing.then(ok => ok && commit());
+      const draft = { enabled: toggle.input.checked, body: input.value };
+      if (draft.enabled === saved.enabled && draft.body === saved.body) {
+        retry.hidden = error.hidden = true;
+        return Promise.resolve(true);
+      }
+      retry.hidden = error.hidden = true;
+      writing = actions.savePrompt(scope, undefined, draft).then(() => {
+        saved = draft;
+        return true;
+      }, () => {
+        retry.hidden = error.hidden = false;
+        return false;
+      }).finally(() => { writing = undefined; });
+      return writing;
+    }
+    let failed = false;
+    input.onblur = () => void commit();
+    modal.pushSubpage({
+      title: text.project, isDirty: () => failed,
+      async beforeLeave() { failed = !await commit(); return true; },
+      render(body) { body.append(section); },
+    });
+    return;
+  }
   const editor = createEditor(actions, scope, prompt);
   modal.pushSubpage({
     title: text[scope], isDirty: editor.isDirty,

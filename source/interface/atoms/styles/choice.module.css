@@ -64,10 +64,7 @@
 }
 
 [data-platform="mobile"] .label:has(> .track) {
-  min-inline-size: var(--sense-zero);
-  min-block-size: var(--sense-zero);
-  inline-size: fit-content;
-  block-size: fit-content;
+  min-block-size: var(--sense-height-sm);
 }
 
 [data-platform="mobile"] .track {

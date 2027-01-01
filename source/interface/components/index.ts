@@ -46,6 +46,7 @@ export interface SearchItem { identity?: object; title: string; detail?: string;
 interface Page {
   title: string | (() => string); providerId?: string; refreshParent?: boolean; compact?: boolean; scroll?: boolean;
   render(container: HTMLElement, page: PageContext): void;
+  beforeLeave?: () => Promise<boolean>;
   onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
 }
 export interface PageContext {
@@ -64,6 +65,7 @@ interface Category {
 }
 interface SplitPane {
   categories: Category[]; active?: string; searchPlaceholder?: string;
+  onLeave?(): void;
   renderContent(content: HTMLElement, id: string): void; onNavigate?(id: string): Promise<boolean>;
 }
 interface Navigation extends SplitPane {
@@ -1648,6 +1650,21 @@ function buildSplitPane(config: SplitPane) {
   }
 
   const search = createSearchInput({ placeholder: searchPlaceholder, onChange: q => renderNav(q) });
+  if (drillDown) search.input.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && search.input.value) {
+      event.preventDefault();
+      search.input.value = '';
+      search.input.dispatchEvent(new Event('input'));
+      return;
+    }
+    if (!navItems.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      event.preventDefault();
+      if (event.key === 'Enter') navItems[0].btn.click();
+      else navItems[0].btn.focus();
+    }
+  });
   rail.append(search.root, nav);
 
   function revealSelection() {
@@ -1662,6 +1679,7 @@ function buildSplitPane(config: SplitPane) {
   new ResizeObserver(revealSelection).observe(nav);
 
   function select(id: string | null, { preserveScroll = false, resetSearch = false } = {}) {
+    if (activeId !== id) config.onLeave?.();
     activeId = id;
     if (drillDown) {
       rail.hidden = !!id;
@@ -1671,7 +1689,11 @@ function buildSplitPane(config: SplitPane) {
           search.input.value = '';
           search.input.dispatchEvent(new Event('input'));
           nav.scrollTop = 0;
-        } else renderNav(search.input.value);
+        } else {
+          const top = nav.scrollTop;
+          renderNav(search.input.value);
+          nav.scrollTop = top;
+        }
         renderPane(content, () => {}, false);
         return;
       }
@@ -1825,7 +1847,7 @@ export function openModal({ title, background, canClose, render }: {
 }
 
 export function createNavigationModal({ title, categories, active, searchPlaceholder = i18n.settings.searchSettings,
-  renderContent, background, isDirty, confirmDiscard }: Navigation) {
+  renderContent, onLeave, background, isDirty, confirmDiscard }: Navigation) {
   const mobile = isMobile();
   const modal = el('div', 'ui-modal');
   modal.setAttribute('role', 'dialog');
@@ -1837,7 +1859,6 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   const { head, titleEl, close } = modalHeading(title, requestClose, backBtn);
   const sectionTitle = el('h3', 'ui-nav-title');
   if (!mobile) head.insertBefore(sectionTitle, head.lastElementChild);
-  close.hidden = mobile;
   const overlay = createOverlay(modal, requestClose, {
     background, settings: true,
     onEscape() { if (!stack.at(-1)?.onEscape?.()) void goBack(); },
@@ -1857,17 +1878,17 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     categories,
     active,
     searchPlaceholder,
-    renderContent,
+    renderContent, onLeave,
     onNavigate: select,
   });
 
-  const stack: (Pick<Page, 'title' | 'providerId' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; key?: string; setting?: string})[] = [];
+  const stack: (Pick<Page, 'title' | 'providerId' | 'beforeLeave' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; key?: string; setting?: string})[] = [];
 
   function syncHeader() {
     const top = stack[stack.length - 1];
     const hasSubpage = Boolean(top);
     head.classList.toggle('has-back', mobile || hasSubpage);
-    backBtn.hidden = !mobile && !hasSubpage;
+    backBtn.hidden = !hasSubpage && !(mobile && rootPane.getActive());
     const category = categories.find(cat => cat.id === rootPane.getActive());
     sectionTitle.textContent = category?.label ?? '';
     const pageTitle = typeof top?.title === 'function' ? top.title() : top?.title;
@@ -1894,7 +1915,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   }
 
   function focusTarget(target: HTMLElement) {
-    const controls = 'input:enabled, textarea:enabled, button:enabled:not([tabindex="-1"])';
+    const controls = 'input:enabled:not([type=hidden]), textarea:enabled, button:enabled:not([tabindex="-1"]), [role=button]:not([aria-disabled=true]), [role=radio][tabindex="0"], [role=switch]';
     const focus = target.matches(controls) ? target : target.querySelector<HTMLElement>(controls) ?? target;
     if (!focus.matches(controls)) focus.tabIndex = -1;
     focus.focus({ preventScroll: true });
@@ -1911,7 +1932,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     const focused = document.activeElement;
     const key = focused instanceof HTMLElement ? focused.dataset.focusKey : undefined;
     const setting = focused?.closest<HTMLElement>('[data-setting-key]')?.dataset.settingKey;
-    const entry = { key, setting, el: wrap, title, providerId, onBack, isDirty, refreshParent, onEscape,
+    const entry = { key, setting, el: wrap, title, providerId, beforeLeave: config.beforeLeave, onBack, isDirty, refreshParent, onEscape,
       trigger: focused instanceof HTMLElement && modal.contains(focused) ? focused : null };
     const ctx: PageContext = {
       back: () => stack.at(-1) === entry ? popSubpage({ force: true }) : Promise.resolve(false),
@@ -1931,6 +1952,14 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   async function canLeave(topOnly = false) {
     if (modal.querySelector('[data-submitting]') || leaving) return false;
     const top = stack.at(-1);
+    if (mobile && document.activeElement instanceof HTMLInputElement && modal.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    if (top?.beforeLeave) {
+      leaving = true;
+      try { if (!await top.beforeLeave() || stack.at(-1) !== top) return false; }
+      finally { leaving = false; }
+    }
     const dirty = topOnly ? top?.isDirty?.() : (rootPane.getActive() && isDirty?.()) || stack.some(page => page.isDirty?.());
     if (!dirty) return true;
     leaving = true;

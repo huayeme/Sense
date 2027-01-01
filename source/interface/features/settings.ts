@@ -7,7 +7,7 @@ import { isModelEnabled, providerSettings } from './providers.ts';
 import { unavailable } from '../unavailable.ts';
 import {
   createException, createSkeleton, createActionBar,
-  createAvatar,
+  createAvatar, createSpinner,
   pickImage,
   createButton, createInput,
   createField,
@@ -24,7 +24,7 @@ import {
   showToast,
 } from '../components/index.ts';
 import { loadPrompt, openPromptPage } from './prompts.ts';
-import { categories, target, searchableSettings, archiveEntry, systemPromptEntry } from './settings-index.ts';
+import { categories, mobileCategories, mobileSettings, target, searchableSettings, archiveEntry, systemPromptEntry } from './settings-index.ts';
 
 type Field = ReturnType<typeof createField>;
 interface SettingsOptions {
@@ -39,11 +39,12 @@ export function createSettings({
   app, mobile, workspaces, syncModel, preferences, actions, catalog,
   syncProfile, syncAppearance, confirmDiscardChanges, renderPrivacy, showHistory, confirmLogout, closeSidebar,
 }: SettingsOptions) {
+  const entries = mobile ? mobileSettings : searchableSettings;
   const { enabledModels: availableModels } = actions;
   const { profile: profileState, appearance } = preferences;
   let avatarBusy = false;
 
-  async function changeAppearance(...args: {[K in keyof Appearance]: [K, Appearance[K]]}[keyof Appearance]) {
+  async function changeAppearance(...args: {[K in Exclude<keyof Appearance, 'reading'>]: [K, Appearance[K]]}[Exclude<keyof Appearance, 'reading'>]) {
     const [key, value] = args;
     const saving = preferences.update('appearance', ...args);
     if (key === 'theme') applyTheme(value);
@@ -70,12 +71,15 @@ export function createSettings({
     } finally {
       avatarBusy = false;
       const active = settingsModal.getActive();
-      if (!active || active === 'general') settingsModal.refresh();
+      if (mobile) mobileView?.refresh();
+      else if (!active || active === 'general') settingsModal.refresh();
     }
   }
 
   function revealSetting(item: Setting) {
-    settingsModal.reveal(item.key ?? item.page!);
+    const key = item.key ?? item.page!;
+    if (mobile && loadingPage) pendingFocus = key;
+    else settingsModal.reveal(key);
   }
 
   let pendingDefault: ModelRef | undefined;
@@ -92,10 +96,11 @@ export function createSettings({
   }
   async function refreshCatalog(force: boolean) {
     const active = () => settingsModal.isOpen() && settingsModal.getActive() === 'models';
-    const restore = active() ? settingsModal.showPlaceholder(modelsPlaceholder()) : undefined;
+    const restore = !mobile && active() ? settingsModal.showPlaceholder(modelsPlaceholder()) : undefined;
     try {
       if (!await actions.loadCatalog(force)) return;
       syncCatalog();
+      if (mobile) { mobileView?.refresh(); return; }
       if (settingsModal.getActive() === 'models' && !catalog.refreshFailed) {
         // A newer visit may already be editing the directory. Update data in place.
         if (defaults?.parentElement) {
@@ -166,20 +171,68 @@ export function createSettings({
   const advancedState = advancedDefaults();
   let rootDirty: (() => boolean) | null;
 
+  let mobileView: ReturnType<typeof import('../mobile/settings.js').mountSettings> | undefined;
+  let loadingPage: HTMLElement | undefined, pendingFocus: string | undefined;
+  let stylesheet: Promise<void> | undefined;
+  function mobileAssets() {
+    stylesheet ??= new Promise<void>((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = new URL('../mobile/settings.css', import.meta.url).href;
+      link.onload = () => resolve();
+      link.onerror = () => { link.remove(); stylesheet = undefined; reject(); };
+      document.head.append(link);
+    });
+    return Promise.all([import('../mobile/settings.js'), stylesheet]);
+  }
+  function leavePage() {
+    pendingFocus = loadingPage = undefined;
+    mobileView?.dispose();
+    mobileView = undefined;
+  }
+  async function renderMobile(content: HTMLElement, id: string) {
+    if (mobileView) {
+      content.append(mobileView.host);
+      mobileView.refresh();
+      return;
+    }
+    if (['general', 'voice', 'about'].includes(id)) return;
+    const host = loadingPage = el('div');
+    host.append(createSpinner(i18n.chat.loading));
+    content.append(host);
+    try {
+      const [module] = await mobileAssets();
+      if (loadingPage !== host) return;
+      host.replaceChildren();
+      mobileView = module.mountSettings(host, id, {
+        modal: settingsModal, preferences, actions, catalog, workspaces,
+        syncCatalog, syncAppearance, syncProfile, loadCatalog, changeAppearance, changeAvatar,
+        pickImage, confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
+        openProjectPrompt: prompt => openPromptPage(settingsModal, 'project', actions, prompt),
+        notify: message => showToast(message, 'error'),
+      });
+      if (pendingFocus) settingsModal.reveal(pendingFocus);
+    } catch {
+      if (loadingPage === host) host.replaceChildren(createButton(i18n.mobile.settingsFailed + i18n.ui.separator + i18n.chat.retry,
+        { onClick: () => settingsModal.refresh() }));
+    } finally { if (loadingPage === host) loadingPage = pendingFocus = undefined; }
+  }
+
   const settingsModal = createNavigationModal({
     title: i18n.chat.systemSettings,
     background: app,
     active: 'general',
     searchPlaceholder: mobile ? i18n.settings.searchSettings : i18n.settings.search,
-    categories: categories.map(category => {
-      const entries = searchableSettings.filter(item => item.catId === category.id);
+    onLeave: leavePage,
+    categories: (mobile ? mobileCategories : categories).map(category => {
+      const matches = entries.filter(item => item.catId === category.id);
       return {
         ...category,
-        profile: category.id === 'general' ? () => profileState : undefined,
-        matches: query => entries.some(item => item.title.toLowerCase().includes(query)),
+        profile: !mobile && category.id === 'general' ? () => profileState : undefined,
+        matches: query => matches.some(item => item.title.toLowerCase().includes(query)),
         onSearch(query) {
-          const hit = entries.find(item => item.title.toLowerCase() === query)
-            || entries.find(item => item.title.toLowerCase().includes(query));
+          const hit = matches.find(item => item.title.toLowerCase() === query)
+            || matches.find(item => item.title.toLowerCase().includes(query));
           if (hit) revealSetting(hit);
         },
       };
@@ -188,6 +241,7 @@ export function createSettings({
     confirmDiscard: confirmDiscardChanges,
     renderContent(content, catId) {
       rootDirty = null;
+      if (mobile) { void renderMobile(content, catId); return; }
 
       if (catId === 'general') {
         const s1 = createGroup();
@@ -301,8 +355,7 @@ export function createSettings({
         );
         const updatePassword = createButton(i18n.security.update, { variant: 'primary', disabled: true });
         content.append(login, password);
-        if (mobile) setFormActions(content, { submit: updatePassword });
-        else password.append(createActionBar({ right: updatePassword }));
+        password.append(createActionBar({ right: updatePassword }));
       } else if (catId === 'advanced') {
         renderAdvancedPane(content);
       }
@@ -586,6 +639,7 @@ export function createSettings({
 
   const openSettingsCategory = async (id?: string, page?: string, prompt?: Prompt) => {
     if (id && !await settingsModal.select(id)) return false;
+    if (mobile) void mobileAssets().catch(() => {});
     settingsModal.open();
     if (page === archiveEntry.page) showHistory();
     else if (prompt) openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt);

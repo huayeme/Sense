@@ -17,6 +17,7 @@ export interface Provider {
   id: string; name: string; supports: AuthMethod[]; connected: boolean;
   custom?: boolean; protocol?: string; baseUrl?: string; hasKey?: boolean; headerNames?: string[];
   connection?: AuthMethod | 'local'; canAddModels?: boolean;
+  authorization?: { url?: string; expires?: number };
   authMode?: AuthMethod; removable: boolean; models: Model[];
 }
 export type ProviderChange =
@@ -30,7 +31,9 @@ export interface Catalog { providers: Provider[]; defaultModel: ModelRef | null;
 export type LoginEvent = { type: 'waiting' } | { type: 'notice'; text?: string; url?: string; code?: string }
   | { type: 'prompt'; id: string; label: string; hint?: string; secret: boolean;
       choices?: { id: string; label: string; description?: string }[] };
+export type ReadingMode = 'off' | 'collapsed' | 'expanded';
 export interface Appearance {
+  reading?: Record<'thinking' | 'tools', ReadingMode>;
   theme: 'system' | 'light' | 'dark'; greeting: boolean; thinking: boolean; tools: 'collapsed' | 'expanded';
 }
 export interface Preferences {
@@ -38,7 +41,7 @@ export interface Preferences {
   saveThinking(level: Thinking): Promise<void>;
   profile: { displayName: string; avatar?: string | null };
   appearance: Appearance;
-  update(...args: ['profile', 'displayName', string] | { [K in keyof Appearance]: ['appearance', K, Appearance[K]] }[keyof Appearance]): Promise<boolean>;
+  update(...args: ['profile', 'displayName', string] | { [K in Exclude<keyof Appearance, 'reading'>]: ['appearance', K, Appearance[K]] }[Exclude<keyof Appearance, 'reading'>]): Promise<boolean>;
   setAvatar(image: string | null): Promise<void>;
 }
 export type McpCommand = 'login' | 'logout' | 'reconnect';

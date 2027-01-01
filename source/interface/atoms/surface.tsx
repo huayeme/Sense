@@ -5,7 +5,7 @@ import styles from './styles/surface.module.css';
 type BoxProps = ComponentProps<'div'>;
 
 export type SurfaceProps = BoxProps & {
-  variant: 'canvas' | 'card' | 'panel' | 'dialog' | 'drawer' | 'popover' | 'menu' | 'list' | 'tooltip' | 'notice';
+  variant: 'canvas' | 'base' | 'group' | 'card' | 'panel' | 'dialog' | 'drawer' | 'popover' | 'menu' | 'list' | 'tooltip' | 'notice';
 };
 
 export function Surface({ variant, ...props }: SurfaceProps) {

@@ -100,7 +100,7 @@ test('shared controls and global search are independent of the page and viewport
         blocked: false, running: false, compacting: false, canStop: false });
       host.append(composer.root);
     }, width < 860);
-    for (const [query, expected] of [['Archive', 'Archive'], ['Reply', 'Archive'], [i18n.settings.greeting, 'appearance']]) {
+    for (const [query, expected] of [['Archive', 'Archive'], ['Reply', 'Archive'], [mobile ? i18n.mobile.tools : i18n.settings.greeting, 'appearance']]) {
       await page.evaluate(() => { window.selected = null; window.search(); });
       await page.getByPlaceholder(i18n.search.globalPlaceholder).fill(query);
       await page.locator('.ui-search-results [role=option]').first().click();
@@ -196,15 +196,20 @@ test('shared controls and global search are independent of the page and viewport
     const rail = page.locator('.ui-settings-nav');
     const items = rail.locator('.ui-nav-item');
     const labels = i18n.settings;
-    assert.equal(await rail.locator(':scope > *').count(), 7);
-    assert.deepEqual((await items.allTextContents()).slice(1), [labels.appearance, labels.models,
-      labels.workspace, labels.privacy, i18n.security.title, labels.advanced]);
-    assert.deepEqual(await rail.locator('[data-group-start]').allTextContents(), [labels.appearance, labels.privacy]);
-    await page.locator('.ui-modal-rail input').fill(labels.toolDetails);
+    const m = i18n.mobile;
+    const expected = mobile ? [m.user, labels.appearance, m.general, labels.models, m.voice, labels.workspace,
+      labels.privacy, i18n.security.title, labels.advanced, m.about] : [labels.general, labels.appearance, labels.models,
+      labels.workspace, labels.privacy, i18n.security.title, labels.advanced];
+    assert.deepEqual(await items.allTextContents(), expected);
+    assert.deepEqual(await rail.locator('[data-group-start]').allTextContents(), [mobile ? labels.models : labels.appearance, labels.privacy]);
+    await page.locator('.ui-modal-rail input').fill(mobile ? m.tools : labels.toolDetails);
     assert.deepEqual(await items.allTextContents(), [labels.appearance]);
     assert.equal(await rail.locator('[data-group-start]').count(), 0);
     await items.click();
-    await page.locator('.ui-settings-content .ui-row-label').filter({ hasText: labels.toolDetails }).waitFor();
+    if (mobile) {
+      await page.getByRole('radiogroup', { name: m.tools }).waitFor();
+      assert.equal(await page.getByRole('radio').count(), 9);
+    } else await page.locator('.ui-settings-content .ui-row-label').filter({ hasText: labels.toolDetails }).waitFor();
     assert.equal(await page.locator('.ui-settings-content .ui-section-title').count(), 0);
     await page.close();
   }

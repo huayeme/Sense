@@ -10,7 +10,7 @@ const network = /^(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)$/;
 const dom = /^(document|window|HTMLElement|Element|HTML\w+Element|querySelector(All)?|innerHTML|outerHTML|getElementById|createElement|createTextNode|replaceChildren|classList)$/;
 
 function allowed(file, layer, specifier) {
-  if (specifier === 'typescript') return file === 'source/backend/assets.ts';
+  if (specifier === 'typescript' || specifier === 'vite') return file === 'source/backend/assets.ts';
   if (specifier.startsWith('node:')) return layer === 'backend' || layer === 'adapter';
   if (specifier.startsWith('@earendil-works/pi-')) return layer === 'adapter';
   if (!specifier.startsWith('./') && !specifier.startsWith('../')) return false;

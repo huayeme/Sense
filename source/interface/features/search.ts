@@ -5,7 +5,7 @@ import type { createWorkspaceView } from './workspace.ts';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
 import { beginEntry, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
-import { searchableSettings, categories } from './settings-index.ts';
+import { searchableSettings, categories, mobileCategories, mobileSettings } from './settings-index.ts';
 
 type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setting'; prompt?: Prompt} & Setting |
   {type: 'message'; target: Conversation; role: string; turn?: string; query: string; open?: () => void});
@@ -63,10 +63,10 @@ export function mountSearch({
       }
     }
 
-    const settingHits = searchableSettings
+    const settingHits = (mobile ? mobileSettings : searchableSettings)
       .filter(s => matchText(s.title))
       .slice(0, 6)
-      .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
+      .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: (mobile ? mobileCategories : categories).find(category => category.id === s.catId)?.icon }));
 
     return [
       { label: i18n.chat.conversation, icon: 'chat', items: titleHits, ...listState },

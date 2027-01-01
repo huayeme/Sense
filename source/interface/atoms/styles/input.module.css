@@ -74,7 +74,7 @@
   padding: calc(var(--sense-space-xs) - var(--sense-border-width-thin)) var(--sense-space-md);
   border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
   border-radius: var(--sense-radius-control);
-  background-color: var(--sense-surface-muted);
+  background-color: var(--control-fill, var(--sense-surface-muted));
   color: var(--sense-text-default);
   font: var(--sense-type-body);
   transition: border-color var(--sense-duration-fast) var(--sense-ease-standard);

@@ -1,5 +1,5 @@
 .button {
-  --button-fill: var(--sense-surface-muted);
+  --button-fill: var(--control-fill, var(--sense-surface-muted));
   --button-hover: var(--sense-surface-hover);
   --button-pressed: var(--sense-surface-pressed);
   --button-ink: var(--sense-text-default);
@@ -111,4 +111,10 @@
   .button {
     outline: var(--sense-border-width-thin) solid currentColor;
   }
+}
+
+.button[data-large] {
+  inline-size: var(--sense-size-full);
+  min-block-size: var(--sense-height-lg);
+  font: var(--sense-type-body);
 }

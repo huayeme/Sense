@@ -362,6 +362,9 @@
 }
 
 [data-sense-theme="light"] {
+  --sense-danger: #af2536;
+  --sense-danger-fill: #c2323e;
+  --sense-danger-soft: #ffeded;
   --sense-surface-canvas: var(--sense-palette-grey-98);
   --sense-surface-default: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
@@ -393,6 +396,10 @@
 }
 
 [data-sense-theme="dark"] {
+  --sense-danger: #ffabb4;
+  --sense-danger-fill: #ff9da4;
+  --sense-on-danger: #421218;
+  --sense-danger-soft: #4a252b;
   --sense-surface-canvas: var(--sense-palette-grey-12);
   --sense-surface-default: var(--sense-palette-grey-16);
   --sense-surface-raised: var(--sense-palette-grey-20);

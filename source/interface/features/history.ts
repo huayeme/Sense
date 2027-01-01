@@ -135,7 +135,10 @@ export function openHistory(modal: Modal, { title, workspace, createRow, onOpen,
     },
     render(body) {
       const content = el('div', 'sense-history');
-      content.append(search.root, list, actions);
+      if (document.documentElement.hasAttribute('data-mobile')) {
+        content.classList.add('ui-section');
+        content.append(search.root, actions, list);
+      } else content.append(search.root, list, actions);
       body.append(content);
       renderList();
     },

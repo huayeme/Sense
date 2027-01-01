@@ -78,25 +78,25 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   list.release({ json: chats });
   await visible('.ui-search-results [role=option]');
   assert.equal(await query.inputValue(), 'Plan');
-  await query.fill(i18n.prompts.system);
+  await query.fill(i18n.prompts.project);
   const late = hold('prompt');
   await click('.ui-search-results [role=option]');
   await visible('.ui-search-results .ui-spinner');
   await page.keyboard.press('Escape');
   late.release({ json: data.prompt });
   await visible('.sense-greeting');
-  await open(i18n.settings.models);
+  await open(i18n.settings.workspace);
   await no('.ui-modal-subpage');
-  const edit = page.locator('[data-setting-key=systemPrompt] button');
+  const edit = page.locator('[data-setting-key=prompt]');
   const read = hold('prompt');
-  await edit.evaluate(btn => { btn.click(); btn.click(); });
-  await visible('[data-setting-key=systemPrompt] .ui-spinner');
+  await edit.dblclick();
+  await visible('[data-setting-key=prompt] [role=status]');
   assert.equal(read.count(), 1);
   await no('.ui-modal-subpage');
   read.release(failed);
-  await visible('[data-setting-key=systemPrompt] .ui-retry');
+  await visible('[data-setting-key=prompt] [role=alert]');
   await edit.click();
-  await visible('[data-setting-key=systemPrompt] .ui-retry');
+  await visible('[data-setting-key=prompt] [role=alert]');
   assert.equal(read.count(), 2);
   await no('.ui-toast, .ui-modal-subpage');
   handlers.delete('prompt');
@@ -104,49 +104,51 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   const input = page.locator('.ui-modal-subpage textarea');
   await input.fill('draft');
   handlers.set('prompt', () => failed);
-  await click('.ui-form-actions .primary');
-  await visible('.ui-form-actions .ui-retry');
+  await input.blur();
+  await visible('.ui-editor-section [role=alert]');
   assert.equal(await input.inputValue(), 'draft');
-  await no('.ui-toast');
+  await no('.ui-toast, .ui-form-actions');
   handlers.delete('prompt');
-  await click('.ui-form-actions .ui-retry');
+  await page.getByRole('button', { name: i18n.chat.retry, exact: true }).click();
+  await page.keyboard.press('Escape');
   await input.waitFor({ state: 'detached' });
-
+  await page.keyboard.press('Escape');
+  await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
   const directory = page.locator('.ui-settings-content input[type=search]');
   await directory.fill('Amazon');
   const connect = hold('provider-login');
-  await click('[data-focus-key="provider:amazon-bedrock"]');
-  await visible('.ui-provider-link .ui-spinner');
-  await no('.ui-modal-subpage');
+  const action = name => page.locator('.ui-settings').getByRole('button', { name, exact: true });
+  await page.getByText('Amazon Bedrock', { exact: true }).click();
+  await action(i18n.settings.awsCredentials).click();
+  await visible('.ui-modal-subpage:visible [role=status]');
   connect.release(failed);
-  await visible('.ui-provider-link.ui-retry');
-  assert.ok(await page.getByText(i18n.recovery.connect, { exact: true }).isVisible());
+  await action(i18n.login.reconnect).waitFor();
   const update = hold('models');
   handlers.set('provider-login', () => ({ body: '{"type":"end"}\n' }));
-  await click('.ui-provider-link.ui-retry');
-  await visible('.ui-placeholder.models');
+  await action(i18n.login.reconnect).click();
+  await visible('.ui-modal-subpage:visible [role=status]');
   update.release(failed);
-  await visible('.ui-provider-link.ui-retry');
+  await action(i18n.recovery.models).waitFor();
   assert.equal(await directory.inputValue(), 'Amazon');
-  assert.ok(await page.getByText(i18n.recovery.models, { exact: true }).last().isVisible());
   handlers.delete('models');
-  await click('.ui-provider-link.ui-retry');
-  await visible('.ui-provider-link:not(.ui-retry)');
+  await action(i18n.recovery.models).click();
+  await action(i18n.recovery.models).waitFor({ state: 'detached' });
   assert.equal(update.count(), 1);
+  await page.keyboard.press('Escape');
   await directory.fill('');
-  await click('[data-focus-key="provider:anthropic"]');
+  await page.getByText('Anthropic', { exact: true }).click();
   const oauth = hold('provider-login');
-  await click('.ui-login-stage button');
-  await visible('.ui-login-stage .ui-spinner');
+  await action(i18n.login.claude).click();
+  await visible('.ui-modal-subpage:visible [role=status]');
   oauth.release(failed);
-  await visible('.ui-login-stage .ui-retry');
-  assert.equal(await page.locator('.ui-modal-subpage').count(), 1);
+  await action(i18n.recovery.authorize).waitFor();
+  assert.equal(await page.locator('.ui-modal-subpage:visible').count(), 1);
 
   handlers.clear();
   const ws = hold('chats');
   await page.reload();
   await open(i18n.settings.workspace);
-  await visible('.ui-placeholder.workspace');
+  await visible('.ui-settings-content [role=status]');
   await no('[data-setting-key=chats]');
   ws.release({ json: chats });
   await visible('[data-setting-key=chats]');
@@ -171,11 +173,11 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   const models = hold('models');
   await page.reload();
   await open(i18n.settings.models);
-  await visible('.ui-placeholder.models');
+  await visible('.ui-settings-content [role=status]');
   models.release(failed);
-  await visible('.ui-settings .ui-exception');
-  assert.equal(await page.locator('.ui-settings .ui-exception button').count(), 2);
-  await click('.ui-settings .ui-exception .secondary');
+  await action(i18n.recovery.models).waitFor();
+  await click('.ui-modal-head .ui-topbar-end button');
+  await page.keyboard.press('Escape');
   await visible('.ui-model-btn.ui-retry');
   await page.locator('.ui-message-input').fill('draft');
   const reload = hold('models');
@@ -238,44 +240,29 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   await page.goto(base);
   await visible('.ui-topbar-chat:visible');
   await openModels();
-  await click('[data-focus-key="provider:amazon-bedrock"]');
-  await visible('.ui-modal-subpage input');
-  await visible('.ui-modal-subpage .ui-retry');
-  assert.equal(await page.locator('.ui-modal-subpage .ui-retry').innerText(), i18n.login.reconnect);
+  const action = name => page.locator('.ui-settings').getByRole('button', { name, exact: true });
+  await page.getByText('Amazon Bedrock', { exact: true }).click();
+  await action(i18n.settings.awsCredentials).click();
+  const field = page.locator('.ui-modal-subpage:visible input');
+  await action(i18n.login.reconnect).waitFor();
   assert.ok(await page.getByText(i18n.login.interrupted, { exact: true }).isVisible());
-  assert.equal(await page.locator('.ui-modal-subpage input').isDisabled(), false);
-  await page.locator('.ui-modal-subpage input').fill('work');
-  await page.evaluate(() => {
-    const seen = window.__seen = [];
-    new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) {
-        const input = node instanceof HTMLElement ? node.querySelector('input') : null;
-        if (input) seen.push({ value: input.value, disabled: input.disabled });
-      }
-    }).observe(document.body, { childList: true, subtree: true });
-  });
-  await click('.ui-modal-subpage .ui-retry');
-  await page.waitForFunction(() => window.__seen.some(item => item.value === 'work' && !item.disabled));
-  await page.locator('.ui-modal-subpage').waitFor({ state: 'detached' });
+  assert.equal(await field.isDisabled(), false);
+  await field.fill('work');
+  await action(i18n.login.reconnect).click();
+  await action(i18n.settings.awsCredentials).waitFor();
   assert.equal(calls, 2);
-  assert.equal(await page.locator('.ui-modal-subpage .ui-field-error').count(), 0);
-
-  await click('[data-focus-key="provider:anthropic"]');
-  await visible('.ui-login-stage button');
-  const top = '.ui-modal-subpage:not([hidden])';
-  await click('.ui-login-stage button');
-  await visible(top + ' input');
-  await visible(top + ' .ui-retry');
-  assert.equal(await page.locator(top + ' .ui-retry').innerText(), i18n.recovery.authorize);
+  assert.equal(await page.locator('.ui-modal-subpage [role=alert]').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.getByText('Anthropic', { exact: true }).click();
+  await action(i18n.login.claude).click();
+  await action(i18n.recovery.authorize).waitFor();
   assert.ok(await page.getByText(i18n.login.interruptedAuth, { exact: true }).isVisible());
-  assert.equal(await page.locator(top + ' input').inputValue(), '');
-  assert.equal(await page.locator(top + ' input').isDisabled(), true);
-  await page.evaluate(() => { window.__seen.length = 0; });
-  await click(top + ' .ui-retry');
-  await page.waitForFunction(() => window.__seen?.some(item => item.value === '' && !item.disabled));
-  await page.locator('.ui-modal-subpage').waitFor({ state: 'detached' });
+  assert.equal(await field.inputValue(), '');
+  assert.equal(await field.isDisabled(), true);
+  await action(i18n.recovery.authorize).click();
+  await action(i18n.login.claude).waitFor();
   assert.equal(oauthCalls, 2);
-  assert.equal(await page.locator('.ui-modal-subpage .ui-field-error').count(), 0);
+  assert.equal(await page.locator('.ui-modal-subpage [role=alert]').count(), 0);
   assert.deepEqual(errors, []);
 
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 844 }, colorScheme: 'light' });
@@ -336,30 +323,38 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     await side();
     await page.getByTitle(i18n.chat.systemSettings, { exact: true }).click();
     await page.locator('.ui-settings-nav').getByText(i18n.settings.models, { exact: true }).click();
-    const toolbar = page.locator('.ui-settings-content .ui-search-toolbar');
-    const widths = mobile ? [320, 349, 350, 390] : [861, 1280];
-    const measure = async () => {
-      const positions = [];
-      for (const w of widths) {
-        await page.setViewportSize({ width: w, height: 844 });
-        positions.push(await toolbar.evaluate(bar => [...bar.children, bar.nextElementSibling.querySelector('.ui-provider-link'),
-          ...bar.closest('.ui-settings-content').querySelectorAll('.ui-section .ui-row')].map(el => {
-          const { x, y, width, height } = el.getBoundingClientRect();
-          return [x, y, width, height];
-        })));
-      }
-      return positions;
-    };
-    await page.locator('.ui-placeholder.models').waitFor();
-    assert.ok(await toolbar.evaluate(el => el.inert));
-    const before = await measure();
-    assert.equal(before[0].length, 10);
-    initial.release({ json: models });
-    await page.locator('[data-focus-key=provider-add]').waitFor();
-    assert.deepEqual(await measure(), before);
     if (mobile) {
-      assert.ok(before[0][0][1] < before[0][1][1]);
-      assert.equal(before.at(-1)[0][1], before.at(-1)[1][1]);
+      await page.locator('.ui-settings-content [role=status]').waitFor();
+      initial.release({ json: models });
+      const search = page.getByPlaceholder(i18n.providers.searchCatalog);
+      await search.waitFor();
+      for (const width of [320, 349, 350, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.equal(await search.evaluate(node => node.getBoundingClientRect().width), width - 32);
+        assert.equal(await page.getByRole('button', { name: i18n.custom.addProvider }).count(), 0);
+      }
+    } else {
+      const toolbar = page.locator('.ui-settings-content .ui-search-toolbar');
+      const widths = [861, 1280];
+      const measure = async () => {
+        const positions = [];
+        for (const w of widths) {
+          await page.setViewportSize({ width: w, height: 844 });
+          positions.push(await toolbar.evaluate(bar => [...bar.children, bar.nextElementSibling.querySelector('.ui-provider-link'),
+            ...bar.closest('.ui-settings-content').querySelectorAll('.ui-section .ui-row')].map(el => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return [x, y, width, height];
+          })));
+        }
+        return positions;
+      };
+      await page.locator('.ui-placeholder.models').waitFor();
+      assert.ok(await toolbar.evaluate(el => el.inert));
+      const before = await measure();
+      assert.equal(before[0].length, 10);
+      initial.release({ json: models });
+      await page.locator('[data-focus-key=provider-add]').waitFor();
+      assert.deepEqual(await measure(), before);
     }
     await page.setViewportSize({ width, height: 844 });
     await page.keyboard.press('Escape');
@@ -372,8 +367,9 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     const results = page.locator('.ui-search-results');
     const history = hold('search');
     await page.keyboard.press('Control+k');
-    await search.fill(i18n.settings.theme);
-    const setting = results.getByText(i18n.settings.theme, { exact: true });
+    const themeLabel = mobile ? i18n.mobile.theme : i18n.settings.theme;
+    await search.fill(themeLabel);
+    const setting = results.getByText(themeLabel, { exact: true });
     await history.request;
     await setting.waitFor();
     await results.locator('.ui-placeholder.search').waitFor();
@@ -384,8 +380,8 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     assert.equal(await results.locator('.ui-empty,.ui-exception').count(), 0);
     const retry = hold('search');
     await results.getByText(i18n.chat.retry, { exact: true }).click();
-    assert.equal((await retry.request).postDataJSON().query, i18n.settings.theme);
-    retry.release({ headers: { 'X-Search-Partial': '1' }, json: [{ id: 'late', role: 'title', title: i18n.settings.theme + ' result', text: '', updatedAt: 0 }] });
+    assert.equal((await retry.request).postDataJSON().query, themeLabel);
+    retry.release({ headers: { 'X-Search-Partial': '1' }, json: [{ id: 'late', role: 'title', title: themeLabel + ' result', text: '', updatedAt: 0 }] });
     await results.locator('.ui-placeholder.search').waitFor({ state: 'detached' });
     await results.getByText(i18n.search.historyPartial).waitFor();
     assert.equal(await results.locator('[role=option]').count(), 3);
@@ -396,7 +392,7 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     complete.release({ json: [] });
     await results.locator('.ui-placeholder.search').waitFor({ state: 'detached' });
     assert.equal(await results.locator('[role=option]').count(), 1);
-    assert.equal(await results.locator('[aria-selected=true] .ui-search-item-title').textContent(), i18n.settings.theme);
+    assert.equal(await results.locator('[aria-selected=true] .ui-search-item-title').textContent(), themeLabel);
     await search.press('Enter');
     await page.locator('[data-setting-key=theme]').waitFor();
     await page.keyboard.press('Escape');
@@ -522,6 +518,25 @@ test('editing survives navigation; catalog writes, navigation and availability a
     await select(i18n.chat.create);
     await page.locator('.ui-message-input').fill('ready');
     await open();
+    if (width === 390) {
+      const query = page.getByPlaceholder(i18n.providers.searchCatalog);
+      await query.fill('Sample');
+      await page.getByText('Sample', { exact: true }).click();
+      await page.getByRole('button', { name: i18n.custom.list, exact: true }).click();
+      const cards = page.getByRole('article');
+      await cards.first().waitFor();
+      assert.equal(await cards.count(), 4);
+      await page.getByPlaceholder(i18n.chat.searchModels).fill('Beta');
+      assert.equal(await cards.count(), 1);
+      await page.keyboard.press('Escape');
+      if (await cards.first().isVisible()) await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      assert.equal(await query.inputValue(), 'Sample');
+      await close();
+      assert.equal(await page.locator('.ui-send-button').isEnabled(), true);
+      await page.close();
+      continue;
+    }
     const model = page.locator('[data-setting-key=defaultModel] button');
     for (const name of ['Beta', 'Gamma', 'Delta']) {
       await model.click();
@@ -723,4 +738,110 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
     assert.deepEqual(errors, []);
     await page.close();
   }
+});
+
+test('mobile settings: grouped home, inline changes, provider permissions and model editor', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const errors = [], writes = [];
+  page.setDefaultTimeout(6500);
+  page.on('pageerror', error => errors.push(error.message));
+  const { mobile: m, settings: s, providers: p, custom: c, security, workspace: w } = i18n;
+  const model = { id: 'sample-v1', name: 'Sample', manual: true, enabled: false, image: true, thinking: true,
+    levels: ['off', 'low', 'high'], contextWindow: 128000, maxTokens: 8192, cost: { input: 0, output: 1 } };
+  const provider = { id: 'anthropic', name: 'Anthropic', supports: ['oauth', 'apikey'], models: [model], connected: false };
+  const models = { providers: [provider], defaultModel: null, readOnly: false };
+  await page.route('**/api/**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.slice(5);
+    if (path === 'provider-catalog') {
+      const change = request.postDataJSON();
+      writes.push(change);
+      if (change.op === 'models') Object.assign(model, change.models[0]);
+      if (change.op === 'removeModel') provider.models = [];
+    }
+    return route.fulfill({ json: path === 'models' || path === 'provider-catalog' ? models : data[path] ?? {} });
+  });
+  const modal = page.locator('.ui-settings');
+  const button = name => modal.getByRole('button', { name, exact: true });
+  const back = () => modal.locator('.ui-topbar-start button').click();
+  const open = async () => {
+    await page.goto(base);
+    await page.getByTitle(i18n.chat.expandSidebar).click();
+    await page.getByTitle(i18n.chat.systemSettings).click();
+    await modal.locator('.ui-settings-nav').waitFor();
+  };
+  await open();
+  assert.deepEqual(await modal.locator('.ui-nav-item').allTextContents(), [m.user, s.appearance, m.general, s.models,
+    m.voice, s.workspace, s.privacy, security.title, s.advanced, m.about]);
+  await button(s.appearance).click();
+  await modal.getByRole('radio', { name: s.dark }).click();
+  await page.locator('html[data-theme=dark] [data-sense-theme=dark]').waitFor();
+  await modal.getByRole('radiogroup', { name: m.tools }).getByText(m.off).click();
+  await back();
+  await button(s.workspace).click();
+  const name = modal.getByRole('textbox', { name: w.name });
+  await name.fill('Mobile');
+  await name.press('Enter');
+  await back();
+  await button(s.workspace).click();
+  assert.equal(await name.inputValue(), 'Mobile');
+  await back();
+  await button(s.advanced).click();
+  const amount = modal.getByRole('textbox', { name: s.retries });
+  await amount.fill('11');
+  await amount.blur();
+  await button(i18n.advanced.reset).click();
+  assert.equal(await amount.inputValue(), '3');
+  assert.equal(await modal.locator('.ui-form-actions').count(), 0);
+  await back();
+  await button(s.models).click();
+  await modal.getByText('Anthropic', { exact: true }).click();
+  await button(m.keyLogin).click();
+  await modal.getByPlaceholder(p.apiKey, { exact: true }).fill('sample-key');
+  assert.ok(await button(p.connect).isEnabled());
+  await back();
+  await button(c.list).click();
+  assert.ok(await modal.getByRole('switch').isDisabled());
+  assert.ok(await button(m.editModel).isDisabled());
+  assert.ok(await button(m.deleteModel).isDisabled());
+  await back(); await back();
+  await modal.getByText(m.custom, { exact: true }).click();
+  await button(p.addRow).click();
+  await modal.getByLabel(p.headerName).waitFor();
+  await button(p.addModel).click();
+  assert.equal(await modal.getByLabel(i18n.models.id, { exact: true }).count(), 2);
+  assert.deepEqual(writes, []);
+  Object.assign(provider, { connected: true, authMode: 'apikey', connection: 'apikey', removable: true });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open();
+  await button(s.models).click();
+  await modal.getByText(m.group(p.statusOnline, 1)).waitFor();
+  await modal.getByText('Anthropic', { exact: true }).click();
+  await button(m.changeKey).waitFor();
+  await button(m.deleteKey).waitFor();
+  await button(c.list).click();
+  const query = modal.getByPlaceholder(i18n.chat.searchModels);
+  await query.fill('sample');
+  await button(m.editModel).click();
+  await modal.getByLabel(m.modelName, { exact: true }).fill('Sample edited');
+  await button(m.classify).click();
+  await button(i18n.prompts.save).click();
+  await modal.getByRole('article', { name: 'Sample edited' }).waitFor();
+  assert.equal(await query.inputValue(), 'sample');
+  assert.equal(writes[0].previousId, model.id);
+  assert.ok(await modal.getByRole('article').evaluate(node => node.scrollWidth <= node.clientWidth));
+  await button(m.deleteModel).click();
+  const confirm = page.getByRole('alertdialog');
+  await confirm.getByText(i18n.chat.cancel, { exact: true }).click();
+  assert.equal(writes.length, 1);
+  await button(m.deleteModel).click();
+  await confirm.getByRole('button', { name: m.deleteModel }).click();
+  await modal.getByRole('article').waitFor({ state: 'detached' });
+  assert.equal(writes[1].op, 'removeModel');
+  await modal.locator('.ui-topbar-end button').click();
+  assert.equal(await modal.count(), 0);
+  assert.deepEqual(errors, []);
 });

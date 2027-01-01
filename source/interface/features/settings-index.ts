@@ -10,6 +10,20 @@ export const categories = [
   { id: 'advanced', label: i18n.settings.advanced, icon: 'wrench' },
 ];
 
+const mobile = i18n.mobile;
+export const mobileCategories = [
+  { id: 'user', label: mobile.user, icon: 'user' },
+  { id: 'appearance', label: i18n.settings.appearance, icon: 'palette' },
+  { id: 'general', label: mobile.general, icon: 'sliders' },
+  { id: 'models', label: i18n.settings.models, icon: 'cpu', startsGroup: true },
+  { id: 'voice', label: mobile.voice, icon: 'microphone' },
+  { id: 'workspace', label: i18n.settings.workspace, icon: 'folder' },
+  { id: 'privacy', label: i18n.settings.privacy, icon: 'database', startsGroup: true },
+  { id: 'security', label: i18n.security.title, icon: 'shield' },
+  { id: 'advanced', label: i18n.settings.advanced, icon: 'wrench' },
+  { id: 'about', label: mobile.about, icon: 'info' },
+];
+
 export function target(key: string, node: HTMLElement) {
   node.dataset.settingKey = key;
   return node;
@@ -44,4 +58,13 @@ export const searchableSettings: Setting[] = [
   ...rows('advanced', s.thinkingBudget, { minimal: s.minimal, low: i18n.chat.low, medium: i18n.chat.medium, high: i18n.chat.high }),
   ...rows('advanced', s.connection, { transport: s.transport, warmup: s.warmup }),
   ...rows('advanced', s.retryTimeout, { autoRetry: s.autoRetry, maxRetries: s.retries, baseDelayMs: s.retryDelay, httpIdleTimeoutMs: s.idleTimeout }),
+];
+
+export const mobileSettings: Setting[] = [
+  ...mobileCategories.map(({ id, label }) => ({ catId: id, key: id, title: label, detail: i18n.chat.systemSettings })),
+  ...rows('user', mobile.user, { avatar: s.avatar, displayName: mobile.name }),
+  ...rows('appearance', s.appearance, { theme: mobile.theme, showThinking: mobile.thinking, toolDetails: mobile.tools }),
+  ...searchableSettings.filter(item => ['privacy', 'advanced', 'workspace', 'security'].includes(item.catId)
+    && item.key !== 'current' && item.key !== 'workspace'),
+  ...rows('models', s.models, { custom: mobile.custom }),
 ];

@@ -10,6 +10,14 @@ function markdown(part: Part, partial: boolean) {
   return { panel, update() { panel.innerHTML = renderMarkdown(part.text, index, partial); } };
 }
 
+function applyDetail(panel: HTMLDetailsElement, appearance: Appearance) {
+  const thinking = panel.hasAttribute('data-thinking');
+  const mode = thinking ? appearance.reading?.thinking ?? (appearance.thinking ? 'expanded' : 'off')
+    : appearance.reading?.tools ?? appearance.tools;
+  panel.hidden = mode === 'off';
+  panel.open = mode === 'expanded';
+}
+
 function detail(part: Exclude<Part, {role: 'assistant'}>, appearance: Appearance) {
   const panel = el('details', 'ui-details');
   const summary = el('summary');
@@ -20,12 +28,11 @@ function detail(part: Exclude<Part, {role: 'assistant'}>, appearance: Appearance
   summary.append(arrow);
   if (part.role === 'thinking') {
     panel.dataset.thinking = '';
-    panel.hidden = !appearance.thinking;
-    panel.open = true;
+    applyDetail(panel, appearance);
     summary.append(i18n.settings.thinking);
     return { panel, update() { body.textContent = part.text; } };
   }
-  panel.open = appearance.tools === 'expanded';
+  applyDetail(panel, appearance);
   const meta = el('span', 'ui-details-meta');
   summary.append(el('span', 'ui-details-badge', part.name), meta);
   const output = el('pre');
@@ -71,7 +78,6 @@ export function renderAnswer(turn: Turn, appearance: Appearance) {
 
 export function syncAnswerAppearance(root: HTMLElement, appearance: Appearance) {
   for (const panel of root.querySelectorAll<HTMLDetailsElement>('.ui-details')) {
-    if (panel.hasAttribute('data-thinking')) panel.hidden = !appearance.thinking;
-    else panel.open = appearance.tools === 'expanded';
+    applyDetail(panel, appearance);
   }
 }

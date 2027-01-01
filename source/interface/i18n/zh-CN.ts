@@ -361,6 +361,18 @@ export default {
     global: '全局搜索',
     globalPlaceholder: '搜索对话、消息或设置',
   },
+  mobile: {
+    user: '用户', name: '用户名', general: '常规', voice: '语音输入', about: '关于',
+    theme: '主题样式', thinking: '思考过程', tools: '工具详情', off: '关闭',
+    custom: '自定义服务商', logo: '标志', pickLogo: '选择标志',
+    changeKey: '更换密钥', deleteKey: '删除密钥', reauthorize: '重新鉴权', signOut: '退出鉴权',
+    keyLogin: 'API 密钥登录', keyConnected: 'API 已登录', expires: '有效期',
+    modelName: '模型名称', editModel: '编辑模型', deleteModel: '删除模型', classify: '分类器',
+    context: '上下文大小', cacheInput: '缓存输入', cacheOutput: '缓存输出',
+    levels: '思考等级', invalidPassword: '两次输入的密码不一致',
+    unavailable: '此功能暂不可用', settingsFailed: '设置加载失败',
+    group: (name: string, count: number) => `${name}（${count}）`,
+  },
   settings: {
     clear: '清除',
     changeAvatar: '更换头像',

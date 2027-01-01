@@ -6,6 +6,7 @@ import { Text } from '../atoms/text.tsx';
 
 export interface DirectoryRowProps {
   title: ReactNode;
+  settingKey?: string;
   detail?: ReactNode;
   leading?: ReactNode;
   meta?: string;
@@ -17,11 +18,12 @@ export interface DirectoryRowProps {
 }
 
 export function DirectoryRow({
-  title, detail, leading, meta, trailing = <SubmenuArrow />, current, disabled, onClick, ref,
+  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, current, disabled, onClick, ref,
 }: DirectoryRowProps) {
   return (
     <BaseButton
       nativeButton={false}
+      data-setting-key={settingKey}
       render={<OptionRow action />}
       aria-current={current ? 'page' : undefined}
       disabled={disabled}

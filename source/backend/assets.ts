@@ -39,7 +39,30 @@ async function readUiAsset(path: string) {
   }
 }
 
+// The authenticated site serves TypeScript directly. Bundle the React entry and its
+// CSS modules together once, without running a dev server or writing public files.
+async function buildSettings() {
+  const { build } = await import('vite');
+  const built = await build({
+    configFile: false, logLevel: 'error', publicDir: false, envFile: false,
+    root: fileURLToPath(new URL('../interface/', import.meta.url)),
+    define: { 'process.env.NODE_ENV': '"production"' },
+    build: { write: false, lib: { entry: 'mobile/settings.tsx', formats: ['es'] } },
+  });
+  const bundle = Array.isArray(built) ? built[0] : built;
+  if (!('output' in bundle)) throw new Error('Unexpected settings watcher');
+  const js = bundle.output.find(file => file.type === 'chunk' && file.isEntry);
+  const css = bundle.output.find(file => file.fileName.endsWith('.css'));
+  if (js?.type !== 'chunk' || css?.type !== 'asset') throw new Error('Incomplete settings bundle');
+  return { js: js.code, css: css.source };
+}
+let settings: ReturnType<typeof buildSettings> | undefined;
+
 async function readAsset(path: string) {
+  if (path === '/interface/mobile/settings.js' || path === '/interface/mobile/settings.css') {
+    settings ??= buildSettings().catch(error => { settings = undefined; throw error; });
+    return (await settings)[path.endsWith('.js') ? 'js' : 'css'];
+  }
   if (path === diagramScript || (!uiPath.test(path) && !providerIcon.test(path))) return null;
   const file = await readUiAsset(path);
   if (file || !path.endsWith('.js')) return file;

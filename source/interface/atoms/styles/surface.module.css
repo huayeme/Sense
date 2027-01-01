@@ -260,3 +260,31 @@
   justify-content: flex-end;
   gap: var(--sense-target-gap);
 }
+
+.base { --control-fill: var(--sense-surface-default); }
+.group {
+  --control-fill: var(--sense-surface-muted);
+  background: var(--sense-surface-default);
+  color: var(--sense-text-default);
+  border-radius: var(--sense-radius-panel);
+  min-inline-size: var(--sense-zero);
+  overflow-wrap: anywhere;
+  font-variant-numeric: var(--sense-numerals-data);
+}
+.group > * { position: relative; }
+.group > :not([role="button"]) { padding: var(--sense-space-lg); }
+.group > [role="button"] {
+  min-block-size: var(--sense-height-xl);
+  padding: var(--sense-space-md) var(--sense-space-lg);
+  gap: var(--sense-space-md);
+  border-radius: var(--sense-zero);
+}
+.group > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.group > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.group > * + *::before {
+  content: "";
+  position: absolute;
+  inset: var(--sense-zero) var(--sense-space-lg) auto;
+  block-size: var(--sense-border-width-thin);
+  background: var(--sense-border-color-subtle);
+}

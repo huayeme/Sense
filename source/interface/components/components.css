@@ -1724,6 +1724,12 @@ html[data-mobile] .ui-backdrop:has(> :is(.ui-dialog, .ui-search-modal)) { paddin
 html[data-mobile] .ui-dialog { padding: var(--sp-4); border: 0; }
 html[data-mobile] .ui-backdrop:has(> .ui-search-modal) { grid-template-rows: min(100%, 34rem); align-content: start; }
 
+html[data-mobile][data-theme="light"] .ui-settings {
+  --bg-recessed: #f4f4f4;
+  --bg-panel: #fff;
+  --settings-search: #e7e7e7;
+  --hairline: #e4e4e4;
+}
 html[data-mobile] .ui-settings {
   padding: 0;
   grid-template-rows: minmax(0, 1fr);
@@ -1747,12 +1753,12 @@ html[data-mobile] .ui-settings .ui-settings-nav {
   flex-direction: column; gap: var(--gap-option); overflow-x: hidden; overscroll-behavior: contain;
 }
 html[data-mobile] .ui-settings :is(.ui-settings-content, .ui-modal-subpage-body) {
-  padding: var(--sp-4); overscroll-behavior: contain; background: var(--bg-panel);
+  padding: var(--sp-4); padding-bottom: max(var(--sp-6), env(safe-area-inset-bottom)); overscroll-behavior: contain; background: transparent;
 }
 html[data-mobile] .ui-settings :is(.ui-settings-content, .ui-modal-subpage-body):has(> .ui-section) { background: transparent; }
 html[data-mobile] .ui-settings .ui-section {
   padding: var(--sp-4); border-radius: var(--r-xl); background: var(--bg-panel);
-  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-sm);
+  box-shadow: none;
 }
 html[data-mobile] .ui-settings .ui-row { column-gap: var(--sp-3); }
 
@@ -1954,18 +1960,19 @@ html:root .ui-settings {
 }
 
 html:root[data-mobile] .ui-settings {
-  & .ui-modal-rail { padding-top: 0; gap: 12px; }
+  & .ui-modal-rail { padding-top: 4px; gap: 16px; }
+  & .ui-nav-item[data-group-start] { margin-top: 20px; }
   & .ui-settings-nav { gap: 0; }
   & .ui-nav-item {
     position: relative;
     flex: none;
-    min-height: 48px;
-    padding: 10px 16px;
+    min-height: 56px;
+    padding: 12px 16px;
     border-radius: 0;
     font-size: 15px;
     line-height: 24px;
-    &:first-child, &[data-group-start] { border-top-left-radius: 14px; border-top-right-radius: 14px; }
-    &:last-child, &:has(+ [data-group-start]) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
+    &:first-child, &[data-group-start] { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+    &:last-child, &:has(+ [data-group-start]) { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
     & + .ui-nav-item:not([data-group-start])::before {
       content: '';
       position: absolute;
@@ -1974,9 +1981,6 @@ html:root[data-mobile] .ui-settings {
       background: var(--hairline);
     }
   }
-  & .ui-nav-item:has(.ui-nav-profile) { padding-block: 14px; }
-  & .ui-nav-profile { min-width: 0; gap: 2px; text-align: left; }
-  & .ui-nav-profile .t-heading { font-size: 16px; }
   & .ui-nav-chevron { color: var(--fg-muted); }
 }
 html[data-mobile] .ui-settings .ui-modal-head {
@@ -1986,7 +1990,8 @@ html[data-mobile] .ui-settings .ui-modal-head {
   box-shadow: none;
   & .ui-topbar-start { flex: 1; justify-content: center; padding-inline: var(--icon-button-size); position: relative; }
   & .ui-topbar-start > button { position: absolute; left: 0; }
-  & .ui-topbar-end { display: none; }
+  & .ui-topbar-end { display: flex; position: absolute; right: var(--sp-2); padding: 0; }
+  position: relative;
   & .t-heading { text-align: center; font-size: 18px; font-weight: 600; }
 }
 .ui-live-message { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
