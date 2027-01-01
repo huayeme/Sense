@@ -65,21 +65,40 @@
     color var(--sense-duration-fast) var(--sense-ease-standard);
 }
 
+.button[data-variant="surface"]:not([data-icon-only], :disabled, [data-disabled]) .content > svg {
+  color: var(--sense-icon-secondary);
+  transition: color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
 @media (hover: hover) {
   .button[data-variant="surface"]:where(:not(:disabled, [data-disabled])):hover {
     border-color: var(--sense-border-color-input-hover);
+  }
+  .button[data-variant="surface"]:not([data-icon-only], :disabled, [data-disabled]):hover .content > svg {
+    color: var(--sense-icon-default);
   }
 }
 
 .button[data-variant="ghost"] {
   --button-fill: var(--sense-surface-clear);
+  --button-ink: var(--sense-icon-secondary);
+}
+
+@media (hover: hover) {
+  .button[data-variant="ghost"]:where(:not(:disabled, [data-disabled])):hover {
+    color: var(--sense-text-default);
+  }
+}
+
+.button[data-variant="ghost"]:where(:not(:disabled, [data-disabled])):active {
+  color: var(--sense-text-default);
 }
 
 .button[data-variant="ghostDanger"] {
   --button-fill: var(--sense-surface-clear);
   --button-hover: var(--sense-danger-soft);
   --button-pressed: var(--sense-danger-soft-pressed);
-  --button-ink: var(--sense-text-default);
+  --button-ink: var(--sense-icon-secondary);
 }
 
 @media (hover: hover) {

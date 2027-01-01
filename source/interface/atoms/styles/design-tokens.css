@@ -78,6 +78,7 @@
   --sense-border-width-thin: 1px;
   --sense-border-width-strong: 2px;
   --sense-stroke-thin: 1;
+  --sense-stroke-icon: 1.55;
   --sense-stroke-normal: 2;
   --sense-target-gap: var(--sense-space-sm);
   --sense-focus-offset: 2px;
@@ -175,10 +176,11 @@
   --sense-text-heading: var(--sense-text-strong);
   --sense-text-strong: var(--sense-text-default);
   --sense-text-placeholder: var(--sense-text-muted);
-  --sense-icon-stroke: var(--sense-stroke-normal);
+  --sense-icon-stroke: var(--sense-stroke-icon);
   --sense-icon-linecap: round;
   --sense-icon-linejoin: round;
   --sense-icon-default: var(--sense-text-default);
+  --sense-icon-secondary: var(--sense-text-secondary);
   --sense-icon-muted: var(--sense-text-muted);
   --sense-icon-disabled: var(--sense-text-disabled);
   --sense-text-selected: var(--sense-text-default);
