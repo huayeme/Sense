@@ -88,7 +88,7 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
   return (
     <ConversationRowFrame>
       <Stack grow>
-        <DirectoryRow ref={opener} current={current === item.id} onClick={() => onSelect(item.id)}
+        <DirectoryRow contained ref={opener} current={current === item.id} onClick={() => onSelect(item.id)}
           leading={<Icon name={item.starred ? 'star' : 'chat'} tone="muted" />}
           title={<Text truncate>{title}</Text>} meta={item.meta}
           trailing={item.unread ? <span role="img" aria-label={chat.unread}><Icon name="bell" size="sm" /></span> : null} />

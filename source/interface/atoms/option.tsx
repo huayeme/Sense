@@ -12,8 +12,8 @@ export function EmptyOption(props: BoxProps) {
   return <div {...props} className={styles.empty} />;
 }
 
-export function OptionRow({ action, grouped, ...props }: BoxProps & { action?: boolean; grouped?: boolean }) {
-  return <div {...props} data-grouped={grouped || undefined} className={action ? styles.action : styles.item} />;
+export function OptionRow({ action, grouped, contained, ...props }: BoxProps & { action?: boolean; grouped?: boolean; contained?: boolean }) {
+  return <div {...props} data-grouped={grouped || undefined} data-contained={contained || undefined} className={action ? styles.action : styles.item} />;
 }
 
 export function OptionLabel(props: ComponentProps<'span'>) {

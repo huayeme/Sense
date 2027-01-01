@@ -178,9 +178,13 @@
   cursor: not-allowed;
 }
 
-@media (hover: hover) {
-  .action[role="button"]:not([data-disabled]):hover { background: var(--sense-surface-hover); }
+.action[data-contained] {
+  padding-inline: var(--sense-space-sm);
 }
 
-.action[role="button"]:not([data-disabled]):active { background: var(--sense-surface-pressed); }
-.action[role="button"][aria-current="page"] { background: var(--sense-surface-selected); }
+@media (hover: hover) {
+  .action[role="button"]:not([data-disabled], [data-contained]):hover { background: var(--sense-surface-hover); }
+}
+
+.action[role="button"]:not([data-disabled], [data-contained]):active { background: var(--sense-surface-pressed); }
+.action[role="button"]:not([data-contained])[aria-current="page"] { background: var(--sense-surface-selected); }

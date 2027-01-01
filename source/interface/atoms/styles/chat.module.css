@@ -65,17 +65,6 @@
   background: var(--sense-surface-selected);
 }
 
-.convRow [role="button"] {
-  padding-inline: var(--sense-space-sm);
-  background: var(--sense-surface-clear);
-}
-
-.convRow [role="button"]:hover,
-.convRow [role="button"]:active,
-.convRow [role="button"][aria-current="page"] {
-  background: var(--sense-surface-clear);
-}
-
 .convMore {
   flex: none;
   display: flex;
@@ -84,6 +73,8 @@
 }
 
 .convMore > button {
+  --button-hover: var(--sense-surface-action-hover);
+  --button-pressed: var(--sense-surface-action-pressed);
   min-inline-size: var(--sense-height-xs);
   min-block-size: var(--sense-height-xs);
 }
