@@ -8,3 +8,14 @@
   resize: vertical;
   overflow-wrap: anywhere;
 }
+
+.control[data-variant="message"] {
+  min-block-size: var(--sense-height-xxs);
+  max-block-size: min(calc(var(--sense-height-xxs) * 10), calc(var(--sense-viewport-height) / 3));
+  padding: var(--sense-space-none) var(--sense-space-sm);
+  border: none;
+  background: var(--sense-surface-clear);
+  font-size: max(1rem, var(--sense-font-size-md));
+  line-height: var(--sense-height-xxs);
+  resize: none;
+}

@@ -1,9 +1,10 @@
 import { Field } from '@base-ui/react/field';
-import type { Ref } from 'react';
+import type { ComponentProps, Ref } from 'react';
 import { textareaParts } from './styles/textarea.ts';
 import { FormField, type FieldProps, type FieldValue } from './form-field.tsx';
 
-export type TextareaProps = FieldProps & FieldValue<string> & {
+export type TextareaProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'textarea'>, 'onKeyDown' | 'onPaste'> & {
+  variant?: 'default' | 'message';
   maxLength?: number;
   ref?: Ref<HTMLTextAreaElement>;
 };
@@ -14,7 +15,8 @@ export function Textarea(props: TextareaProps) {
     <FormField field={props}>
       <Field.Control
         {...textareaParts.control}
-        render={<textarea ref={ref} />}
+        render={<textarea ref={ref} rows={props.variant === 'message' ? 1 : undefined}
+          data-variant={props.variant} onKeyDown={props.onKeyDown} onPaste={props.onPaste} />}
         id={id}
         aria-label={props['aria-label']}
         value={value}

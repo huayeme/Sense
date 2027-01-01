@@ -179,3 +179,11 @@
 }
 
 .list > li + li { margin-block-start: var(--sense-space-xs); }
+
+.text[data-truncate] {
+  display: block;
+  min-inline-size: var(--sense-zero);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

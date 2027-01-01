@@ -118,3 +118,21 @@
   min-block-size: var(--sense-height-lg);
   font: var(--sense-type-body);
 }
+
+.button[data-picker] {
+  min-inline-size: var(--sense-height-sm);
+  padding-inline: var(--sense-space-sm);
+}
+.button[data-picker] .content { gap: var(--sense-space-xs); }
+.button[data-picker] .content > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.button[data-variant="dangerGhost"] {
+  --button-fill: var(--sense-surface-clear);
+  --button-ink: var(--sense-danger);
+}
+.button[data-variant="dangerGhost"]:is(:disabled, [data-disabled]) {
+  background-color: var(--sense-surface-clear);
+}

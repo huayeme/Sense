@@ -11,6 +11,7 @@ export type ButtonProps = {
   type?: 'button' | 'submit' | 'reset';
   form?: string;
   large?: boolean;
+  picker?: boolean;
   disabled?: boolean;
   loading?: boolean;
   onClick?: MouseEventHandler<HTMLButtonElement>;
@@ -37,7 +38,7 @@ export function triggerElement(trigger: ButtonTrigger, mode: 'button' | 'tooltip
 }
 
 function buttonElement({
-  children, icon, large, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, variant = 'secondary', type = 'button', form, disabled = false,
+  children, icon, large, picker, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, variant = 'secondary', type = 'button', form, disabled = false,
   loading = false, onClick, ref, 'aria-label': label, 'aria-describedby': description,
 }: ButtonProps, tooltip = false) {
   const iconOnly = !children?.trim();
@@ -46,6 +47,7 @@ function buttonElement({
   return (
     <BaseButton
       {...buttonAttributes(variant, iconOnly, loading)}
+      data-picker={picker || undefined}
       data-large={large || undefined}
       ref={ref}
       type={type}
@@ -63,6 +65,7 @@ function buttonElement({
       <span {...buttonContent}>
         {icon && <Icon name={icon} tone="inherit" />}
         {!iconOnly && <span>{children}</span>}
+        {picker && <Icon name="chevronDown" size="sm" tone="inherit" />}
       </span>
       {loading && <span {...buttonSpinner}><Spinner decorative /></span>}
     </BaseButton>

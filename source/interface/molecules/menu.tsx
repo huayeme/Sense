@@ -17,15 +17,16 @@ export type MenuItem = {
 
 export interface MenuProps {
   trigger: ButtonTrigger;
+  side?: 'top' | 'bottom';
   items: readonly MenuItem[];
 }
 
-export function Menu({ trigger, items }: MenuProps) {
+export function Menu({ trigger, items, side }: MenuProps) {
   const disabled = !items.length || trigger.props.disabled || trigger.props.loading;
   return (
     <BaseMenu.Root disabled={disabled}>
       <BaseMenu.Trigger disabled={disabled} render={triggerElement(trigger, disabled ? 'disabled' : 'button')} />
-      <MenuPopup items={items} />
+      <MenuPopup items={items} side={side} />
     </BaseMenu.Root>
   );
 }
@@ -40,7 +41,7 @@ function matchesShortcut(event: KeyboardEvent, shortcut: string) {
     && keys.includes('meta') === event.metaKey;
 }
 
-function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
+function MenuPopup({ items, side }: Pick<MenuProps, 'items' | 'side'>) {
   const { container, positioner } = useAnchoredPopup();
   const actions = useRef(new Map<string, HTMLElement>());
 
@@ -56,7 +57,7 @@ function MenuPopup({ items }: Pick<MenuProps, 'items'>) {
 
   return (
     <BaseMenu.Portal container={container}>
-      <BaseMenu.Positioner {...positioner} align="start">
+      <BaseMenu.Positioner {...positioner} side={side} align="start">
         <BaseMenu.Popup render={<Surface variant="menu" />} onKeyDownCapture={handleShortcut}>
           {items.map(item => {
             const content = (

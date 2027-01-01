@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type RefObject } from 'react';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
 import { Icon } from '../atoms/icon.tsx';
@@ -17,11 +17,15 @@ export type AttachmentBarProps = {
   items: readonly AttachmentItem[];
 } & (
   | { addLabel: string; onAdd: () => void; removeLabel: (name: string) => string; onRemove: (id: string) => void }
+  | { addLabel?: never; onAdd?: never; removeLabel: (name: string) => string; onRemove: (id: string) => void;
+      addButtonRef: RefObject<HTMLButtonElement | null> }
   | { addLabel?: never; onAdd?: never; removeLabel?: never; onRemove?: never }
 );
 
-export function AttachmentBar({ label, items, addLabel, onAdd, removeLabel, onRemove }: AttachmentBarProps) {
-  const addButton = useRef<HTMLButtonElement>(null);
+export function AttachmentBar(props: AttachmentBarProps) {
+  const { label, items, addLabel, onAdd, removeLabel, onRemove } = props;
+  const internalButton = useRef<HTMLButtonElement>(null);
+  const addButton = 'addButtonRef' in props ? props.addButtonRef : internalButton;
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   if (!items.length && !onAdd) return null;
 
