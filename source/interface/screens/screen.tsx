@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../index.ts';
 import type { SettingsNavigationOptions, Modal, openConfirmDialog, pickImage } from '../components/index.ts';
-import type { createWorkspaceView } from '../features/workspace.ts';
+import type { createWorkspaceView } from './workspace.tsx';
 import { i18n } from '../i18n/index.ts';
 import { Button, type ButtonProps, Row, SearchField, NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
 
@@ -139,4 +139,13 @@ export function mountScreens(host: HTMLElement, content: ReactNode, options: Set
   const unmount = mount(host, content, { ...options, refresh, push, host, guard: { dirty: false }, back: () => options.modal.select(null) });
   const stopWatching = watchTheme(refresh);
   return { host, refresh, dispose() { stopWatching(); unmount(); } };
+}
+
+// The navigation stack owns the lifetime of each independently mounted view.
+export function mountView(host: HTMLElement, view: () => ReactNode, fill = false) {
+  const root = createRoot(host);
+  const refresh = () => root.render(themed(view(), fill));
+  flushSync(refresh);
+  const stop = watchTheme(refresh);
+  return { refresh, dispose() { stop(); root.unmount(); } };
 }

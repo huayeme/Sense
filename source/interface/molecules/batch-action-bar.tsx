@@ -2,15 +2,15 @@ import { Button } from '../atoms/button.tsx';
 import { Checkbox } from '../atoms/checkbox.tsx';
 import { Row } from '../atoms/layout.tsx';
 import { Status } from '../atoms/status.tsx';
+import { Menu, type MenuItem } from './menu.tsx';
 
-export interface BatchAction {
+export type BatchAction = {
   id: string;
   label: string;
-  onClick: () => void;
   destructive?: boolean;
   disabled?: boolean;
   loading?: boolean;
-}
+} & ({ items: readonly MenuItem[]; onClick?: never } | { items?: never; onClick: () => void });
 
 export interface BatchActionBarProps {
   visibleCount: number;
@@ -39,7 +39,9 @@ export function BatchActionBar({
         <Status>{selectionLabel(selectedCount, selectedCount - visibleSelectedCount)}</Status>
       </Row>
       <Row wrap>
-        {actions.map(action => (
+        {actions.map(action => action.items ? (
+          <Menu key={action.id} items={action.items} trigger={<Button disabled={!selectedCount || busy || action.disabled}>{action.label}</Button>} />
+        ) : (
           <Button
             key={action.id}
             variant={action.destructive ? 'destructive' : 'secondary'}

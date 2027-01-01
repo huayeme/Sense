@@ -41,7 +41,6 @@ html:root .sense-chat-pane {
   & .sense-question { border-bottom-right-radius: 5px; }
   & .sense-msg-ai { gap: 4px; }
   & .sense-msg-ai .markdown { margin-block: 6px; }
-  & .sense-msg-actions { gap: 4px; }
 }
 
 html:root[data-mobile] .sense-chat-pane {

@@ -1,11 +1,11 @@
 import { i18n } from './i18n/index.ts';
-import { closeMenu, el, hasOpenLayer } from './components/index.ts';
+import { el, hasOpenLayer } from './components/index.ts';
 
 function swipe(node: HTMLElement, direction: number, run: () => void) {
   let start: Touch | null;
   node.addEventListener('touchstart', event => {
     start = null;
-    if (event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest('input, textarea, pre, .ui-attachments, [contenteditable]')) return;
+    if (event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest('input, textarea, pre, [contenteditable]')) return;
     start = event.touches[0];
     if (direction === 1 && start?.clientX > 36) start = null;
   }, { passive: true });
@@ -49,7 +49,6 @@ export function mountSidebar({ compact, frame, side, pane, expand, collapseTarge
   }
   function open() {
     if (!side.inert) return;
-    closeMenu();
     if (compact.matches) drawerOpen = true;
     else collapsed = false;
     sync();
@@ -58,7 +57,6 @@ export function mountSidebar({ compact, frame, side, pane, expand, collapseTarge
   }
   function collapse() {
     if (side.inert) return;
-    closeMenu();
     if (compact.matches) drawerOpen = false;
     else collapsed = true;
     sync();

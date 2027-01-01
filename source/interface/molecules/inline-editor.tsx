@@ -13,21 +13,22 @@ export interface InlineEditorProps {
   onSave: (value: string) => void;
   onCancel: () => void;
   loading?: boolean;
+  autoFocus?: boolean;
   error?: string;
 }
 
 export function InlineEditor({
-  label, originalValue, value, onValueChange, saveLabel, cancelLabel, onSave, onCancel, loading, error,
+  label, originalValue, value, onValueChange, saveLabel, cancelLabel, onSave, onCancel, loading, error, autoFocus = true,
 }: InlineEditorProps) {
   const input = useRef<HTMLTextAreaElement>(null);
-  const disabled = !value.trim() || value === originalValue;
+  const disabled = !value.trim() || value.trim() === originalValue;
 
   useLayoutEffect(() => {
     const field = input.current;
-    if (!field) return;
+    if (!field || !autoFocus) return;
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
-  }, []);
+  }, [autoFocus]);
 
   return (
     <form

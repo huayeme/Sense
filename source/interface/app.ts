@@ -6,29 +6,19 @@ import { createTimeline } from './features/timeline.ts';
 import { i18n } from './i18n/index.ts';
 import { setupMarkdown, enhanceMarkdown } from './components/markdown.ts';
 import { renderAnswer, updateAnswer, syncAnswerAppearance } from './components/answer.ts';
-import { createTemplates } from './components/templates.ts';
 import { createUsage } from './components/usage.ts';
-import { createSessionRow, setSessionTitle } from './components/session-row.ts';
+import { setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
 import {
-  beginEntry, createSkeleton,
-  attachmentSize, createAttachmentBar, createTextarea,
-  createCopyButton,
-  createQuoteBar,
+  createSkeleton, createTextarea,
   createTopbar,
   hasOpenModal,
   createButton,
-  createIconButton,
-  createInlineEditor,
   createTimelinePlaceholder,
   el,
   openConfirmDialog,
-  openPopoverMenu,
   showToast,
 } from './components/index.ts';
-import { openHistory } from './features/history.ts';
-import { openSessionSettings } from './features/prompts.ts';
-import { createWorkspaceView } from './features/workspace.ts';
 import { mountSearch } from './features/search.ts';
 import { createSettings } from './features/settings.ts';
 import { archiveEntry } from './features/settings-index.ts';
@@ -56,7 +46,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
   }
 
-  const workspaces = createWorkspaceView(state.workspace, actions, () => state.active.id);
+  const workspaces = ui.createWorkspaceView(state.workspace, actions, () => state.active.id, { confirm: openConfirmDialog, unavailable });
   function startBlankChat() {
     cancelPrompt();
     if (state.active.mode === 'empty') sidebar.close();
@@ -64,7 +54,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     focusInput();
   }
 
-  let historyView: ReturnType<typeof openHistory> | null;
+  let historyView: ReturnType<typeof ui.openHistory> | null;
   function sessionMeta(item: Conversation) {
     if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.uncertain) ? i18n.chat.sendUnknown : i18n.chat.unsent;
     if (item.compaction) return i18n.chat.compacting;
@@ -74,10 +64,9 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   }
 
   function showHistory() {
-    historyView = openHistory(settingsModal, {
+    historyView = ui.openHistory(settingsModal, {
       title: archiveEntry.title,
-      workspace: workspaces.current,
-      createRow: (item, mode, onOpen) => sessionRow(item, mode, onOpen),
+      state, meta: item => !item.compaction && item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
       onLeave() { historyView = null; },
       async onOpen(item) {
         await settingsModal.requestClose();
@@ -85,10 +74,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       },
       onRestore: () => unavailable(i18n.unsupported.restore),
       onDelete: deleteSessions,
-      onExport: trigger => openPopoverMenu({
-        trigger, above: true, items: exportOptions,
-        onSelect: () => unavailable(i18n.unsupported.export),
-      }),
+      onExport: () => unavailable(i18n.unsupported.export),
     });
   }
 
@@ -130,15 +116,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     return saved;
   }
 
-  function sessionRow(item: Conversation, mode: 'select' | 'open', onOpen?: () => void) {
-    const row = createSessionRow({ mode, onOpen });
-    const sync = () => row.sync({
-      name: item.title, meta: !item.compaction && item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
-      active: state.active === item,
-    });
-    return { root: row.root, sync, select: row.select };
-  }
-
   function confirmLogout() {
     openConfirmDialog({
       title: i18n.security.logoutTitle,
@@ -167,7 +144,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     try {
       const prompt = await actions.readPrompt('session', item.id, controller.signal);
       if (!controller.signal.aborted && sidebar.visible && !hasOpenModal()) {
-        openSessionSettings(app, item, confirmDiscardChanges, actions, prompt);
+        ui.openSessionSettings(item, actions, prompt, showToast);
       }
     } catch {
       if (!controller.signal.aborted && sidebar.visible) showToast(i18n.prompts.loadFailed, 'error');
@@ -248,8 +225,9 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     syncComposer();
     if (state.active.mode === 'chat') focusInput();
   }
-  const writableActions: HTMLButtonElement[] = [];
-  const idleActions: HTMLButtonElement[] = [];
+  const messageHost = el('div');
+  const messages = ui.mountMessages(messageHost, setQuote);
+  let messageKey = 0;
   let closePromptEditor: (() => void) | null;
 
   function openPromptEditor(turn: Turn, message: HTMLElement, trigger: HTMLElement, restore = false) {
@@ -268,23 +246,21 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       drafts.delete(id);
       if (source.editingTurn === id) delete source.editingTurn;
     }
-    const editor = createInlineEditor({ label: i18n.chat.editQuestion, text: turn.question, draft: draft.text,
-      action: i18n.ui.confirm, onInput(value) { draft.text = value; },
-      async onSave(value) {
-        draft.submitting = true;
-        try {
-          await actions.forkTurn(source, turn, { edit: value }, () => wrapper.isConnected);
-          discard();
-        } catch (error) {
-          draft.submitting = false;
-          if (source === state.active && !wrapper.isConnected && source.editingTurn === id) renderAppFrame(true);
-          showToast(errorText(error as Error), 'error');
-        }
-      }, onClose() { discard(); close(true); } });
     const wrapper = el('div', 'sense-edit-question');
-    if (turn.attachments?.length) wrapper.append(createAttachmentBar(turn.attachments));
-    wrapper.append(editor.root);
+    message.replaceWith(wrapper);
+    const editor = ui.mountQuestionEditor(wrapper, turn, draft, restore, async value => {
+      draft.submitting = true;
+      try {
+        await actions.forkTurn(source, turn, { edit: value }, () => wrapper.isConnected);
+        discard();
+      } catch (error) {
+        draft.submitting = false;
+        if (source === state.active && !wrapper.isConnected && source.editingTurn === id) renderAppFrame(true);
+        showToast(errorText(error as Error), 'error');
+      }
+    }, () => { discard(); close(true); });
     function close(restoreFocus = false) {
+      editor.dispose();
       wrapper.replaceWith(message);
       closePromptEditor = null;
       chatBody.scrollTop = atBottom ? chatBody.scrollHeight : previousScroll;
@@ -292,72 +268,32 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     }
 
     closePromptEditor = close;
-    message.replaceWith(wrapper);
     if (restore) return;
-    editor.focus();
     if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
     wrapper.scrollIntoView({ block: 'nearest', container: 'nearest', behavior: 'instant' });
   }
 
   function buildTurn(turn: Turn) {
-    function forkButton(action: 'question' | 'reply' | 'regenerate', label: string) {
-      const button = createIconButton(action === 'regenerate' ? 'refresh' : 'fork', {
-        label, async onClick() {
-          const finish = beginEntry(button);
-          if (!finish) return;
-          try { await actions.forkTurn(state.active, turn, action, () => button.isConnected); }
-          catch (error) { showToast(errorText(error as Error), 'error'); }
-          finally { finish(); }
-        },
-      });
-      return button;
-    }
-    const content = renderAnswer(turn, appearance);
     const user = typeElement('div', 'body', 'sense-msg-user');
-    const promptText = turn.question ?? '';
-    const promptActions = el('div', 'sense-msg-actions ui-message-actions');
-    const quotePrompt = createIconButton('quote', {
-      label: i18n.chat.quoteQuestion, onClick: () => setQuote(promptText),
-    });
-    const editPrompt = createIconButton('edit', {
-      label: i18n.chat.editQuestion, onClick: () => openPromptEditor(turn, user, editPrompt),
-    });
-    const forkPrompt = forkButton('question', i18n.chat.branchQuestion);
-    promptActions.append(createCopyButton(() => promptText, { label: i18n.chat.copyQuestion }), quotePrompt, editPrompt, forkPrompt);
-    if (turn.attachments?.length) {
-      user.append(createAttachmentBar(turn.attachments));
-    }
-    if (turn.question) user.append(el('span', 'sense-question', promptText), promptActions);
-    else if (turn.attachments?.length) {
-      promptActions.replaceChildren(forkPrompt);
-      user.append(promptActions);
-    }
-
     const reply = el('div', 'sense-msg-ai');
-    const replyActions = el('div', 'sense-msg-actions ui-message-actions');
-    const quoteReply = createIconButton('quote', {
-      label: i18n.chat.quoteReply,
-      onClick: () => setQuote(turn.answer),
-    });
-    const regenerateReply = forkButton('regenerate', i18n.chat.regenerate);
-    const forkReply = forkButton('reply', i18n.chat.branchReply);
-    replyActions.append(
-      createCopyButton(() => turn.answer, { label: i18n.chat.copyReply }),
-      quoteReply, regenerateReply, forkReply,
-    );
-    reply.append(...content, replyActions);
-    if (turn.quote) user.prepend(createQuoteBar(turn.quote));
+    const tools = el('div');
+    tools.hidden = !!turn.pending || !turn.answer;
+    reply.append(...renderAnswer(turn, appearance), tools);
     user.hidden = !turn.question && !turn.attachments?.length;
-    replyActions.hidden = !!turn.pending || !turn.answer;
-    return { user, reply, restoreEditor: () => openPromptEditor(turn, user, editPrompt, true),
-      writable: [quotePrompt, editPrompt, forkPrompt, quoteReply, regenerateReply, forkReply],
-      idle: [editPrompt, forkPrompt, regenerateReply, forkReply] };
+    return {
+      key: String(++messageKey), turn, user, reply, tools, streaming: !!turn.pending,
+      edit: (button: HTMLButtonElement) => openPromptEditor(turn, user, button),
+      restoreEditor: () => openPromptEditor(turn, user, user, true),
+      async fork(action: 'question' | 'reply' | 'regenerate', button: HTMLButtonElement) {
+        try { await actions.forkTurn(state.active, turn, action, () => button.isConnected); }
+        catch (error) { showToast(errorText(error as Error), 'error'); }
+      },
+    };
   }
 
   function syncReadOnly() {
     if (state.active.archived) closePromptEditor?.();
     chatFoot.hidden = starting || state.active.mode === 'empty' || !!state.active.archived;
-    for (const button of writableActions) button.hidden = !!state.active.archived;
   }
   pane.append(chatTop, chatBody, chatFoot);
   const homeSkeleton = createSkeleton('home', { omitHeader: true });
@@ -376,7 +312,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   frame.append(side, pane);
   sidebar = mountSidebar({ compact, frame, side, pane, expand: expandSideBtn,
     collapseTarget: sidebarView.collapseTarget, onClose: cancelPrompt, warmRecent });
-  app.append(frame);
+  app.append(frame, messageHost);
 
   function syncAppearance() {
     const greeting = chatBody.querySelector('.sense-greeting');
@@ -444,7 +380,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
     type Level = { value: Thinking; label: string };
     const composer = ui.createComposer<ModelChoice, Level>({
-      attachments, createTemplates,
+      attachments,
       dropTarget: pane, empty: draft,
       templates: reload => actions.templates(item.id, reload), createTemplate: actions.createTemplate,
       onDraft: text => actions.draft(item, text),
@@ -455,7 +391,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         void openSettingsCategory('models');
       },
       onUnavailable: hint => showToast(hint),
-      sizeLabel: attachmentSize, quote: () => item.quoteDraft ?? '', clearQuote: () => setQuote(''),
+      quote: () => item.quoteDraft ?? '', clearQuote: () => setQuote(''),
     });
     disposeComposer = composer.dispose;
     focusInput = composer.focus;
@@ -487,7 +423,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     syncComposer = () => {
       const running = item.generation === 'running' || !!item.compaction;
       if (running) closePromptEditor?.();
-      for (const button of idleActions) button.disabled = running;
+      messages.setRunning(running);
       syncModel();
     };
     syncComposer();
@@ -507,12 +443,11 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       mounted = item;
       mountedMode = mode;
     }
-    writableActions.length = 0;
-    idleActions.length = 0;
     syncSavedDraft(item);
     if (mode === 'empty') {
       setSessionTitle(chatTitle, i18n.chat.newTitle);
       chatBody.className = 'sense-chat-body empty-mode';
+      messages.update([], false, false);
       timeline.render(null);
       const greeting = typeElement('h2', compact.matches ? 'title' : 'display', 'sense-greeting', i18n.chat.greeting);
       greeting.append(Object.assign(el('img', 'sense-desk'), { src: deskDrawing, alt: '', width: 342, height: 146 }));
@@ -525,10 +460,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         loadHistory(item);
         renderAppFrame(true);
       }));
-      for (const row of rows) {
-        writableActions.push(...row.writable);
-        idleActions.push(...row.idle);
-      }
+      messages.update([...rows], !!item.archived, item.generation === 'running' || !!item.compaction);
       if (same) syncComposer();
       else chatFoot.append(buildComposer());
       if (item.editingTurn) timeline.restoreEditor(item.editingTurn);
@@ -552,6 +484,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     syncWorkspace() {
       if (starting) syncHome();
       else renderSidebar();
+      historyView?.syncCurrent();
       triggerGlobalSearch.refresh();
       if (settingsModal.getActive() === 'workspace') settingsModal.refresh();
     },

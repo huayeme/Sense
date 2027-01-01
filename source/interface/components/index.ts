@@ -1,35 +1,20 @@
 import { typeClass, typeElement } from '../atoms/typography.ts';
 import type { SettingsEntry } from '../organisms/settings-navigation.tsx';
-import type { Turn } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { drawings } from '../icons/desk.ts';
 import { iconMarkup, spinnerAttributes, type IconSize } from '../atoms/icon-shape.ts';
 
-type Attachment = NonNullable<Turn['attachments']>[number];
-
 interface ButtonOptions {
   variant?: 'primary' | 'danger' | 'destructive' | 'ghost' | 'secondary' | 'plain'; icon?: string; disabled?: boolean;
   type?: 'button' | 'submit'; onClick?: (event: MouseEvent) => void;
-  popup?: 'menu';
 }
 interface IconOptions {
-  variant?: 'destructive';
   label?: string; disabled?: boolean; onClick?: (event: MouseEvent) => void;
-}
-interface SwitchOptions {
-  checked?: boolean; disabled?: boolean; label?: string; onChange?: (checked: boolean) => void;
-}
-interface ChoiceOptions<V extends string = string> {
-  options: { value: V; label: string; disabled?: boolean }[];
-  value: V; label?: string; onChange?: (value: V) => void;
 }
 interface ConfirmOptions {
   content?: HTMLElement;
   title: string; description?: string; action: string; tone: 'danger' | 'destructive' | 'primary';
   onConfirm(): void | Promise<void>; failure?: string; onCancel?: () => void;
-}
-interface FormActions {
-  submit: HTMLButtonElement; secondary?: HTMLElement; isDirty: () => boolean;
 }
 export interface SearchOptions<T extends SearchItem = SearchItem> {
   mountField: typeof import('../screens/settings.js').mountSearchField;
@@ -42,7 +27,7 @@ export interface SearchOptions<T extends SearchItem = SearchItem> {
 }
 export interface SearchItem { identity?: object; title: string; detail?: string; meta?: string; icon?: string }
 interface Page {
-  title: string; refreshParent?: boolean; scroll?: boolean;
+  title: string; refreshParent?: boolean;
   render(container: HTMLElement, page: PageContext): void;
   beforeLeave?: () => Promise<boolean>;
   onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
@@ -50,10 +35,6 @@ interface Page {
 interface PageContext {
   back(): Promise<boolean>;
 }
-
-type Buttons = HTMLElement | (HTMLElement | null | undefined)[];
-
-type MenuItem = { value: string; label: string; icon?: string };
 
 interface Category extends SettingsEntry {
   startsGroup?: boolean;
@@ -258,14 +239,10 @@ export function createAccessSubmit(label: string) {
 }
 
 function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 'variant'>) {
-  const { icon = '', disabled = false, type = 'button', onClick, popup } = config;
+  const { icon = '', disabled = false, type = 'button', onClick } = config;
   const btn = el('button', `${classes} ${typeClass('label')}`);
   const caption = el('span', 'ui-btn-label', label);
   btn.type = type;
-  if (popup) {
-    btn.setAttribute('aria-haspopup', popup);
-    btn.setAttribute('aria-expanded', 'false');
-  }
   if (icon) btn.append(iconEl(icon));
   if (label) btn.append(caption);
   btn.disabled = disabled;
@@ -288,15 +265,12 @@ function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 
   }
 
   if (onClick) btn.onclick = onClick;
-  return Object.assign(btn, {
-    setLoading,
-    setLabel(next: string) { caption.textContent = next; },
-  });
+  return Object.assign(btn, { setLoading });
 }
 
 export function createIconButton(icon: string, config?: IconOptions) {
-  const { label = '', disabled = false, onClick, variant } = config ?? {};
-  const btn = el('button', variant ? `ui-icon-btn ${variant}` : 'ui-icon-btn');
+  const { label = '', disabled = false, onClick } = config ?? {};
+  const btn = el('button', 'ui-icon-btn');
   btn.type = 'button';
   btn.disabled = disabled;
   if (label) btn.title = btn.ariaLabel = label;
@@ -380,74 +354,6 @@ export function createTextarea() {
   return el('textarea', `ui-textarea ${typeClass('body')}`);
 }
 
-function createCheckbox({ label, onChange }: Required<Pick<SwitchOptions, 'label' | 'onChange'>>) {
-  const input = el('input', 'ui-checkbox');
-  input.type = 'checkbox';
-  input.title = input.ariaLabel = label;
-  input.onchange = () => onChange?.(input.checked);
-  return input;
-}
-
-export function createSwitch(config?: SwitchOptions) {
-  const { checked = false, disabled = false, label = '', onChange } = config ?? {};
-  const wrap = el('label', 'ui-switch');
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.checked = checked;
-  input.disabled = disabled;
-  if (label) input.ariaLabel = label;
-  input.onchange = () => onChange?.(input.checked);
-  input.setAttribute('role', 'switch');
-  const track = el('span', 'ui-switch-track');
-  wrap.append(input, track);
-  return { root: wrap, input };
-}
-
-export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
-  const { options, value, label = '', onChange } = config;
-  const group = el('div', 'ui-segmented');
-  group.setAttribute('role', 'radiogroup');
-  if (label) group.ariaLabel = label;
-  let current = value;
-  const buttons = options.map(opt => {
-    const btn = el('button', typeClass('label'));
-    btn.type = 'button';
-    btn.disabled = opt.disabled ?? false;
-    btn.setAttribute('role', 'radio');
-    btn.append(el('span', '', opt.label));
-    btn.onclick = () => {
-      if (current === opt.value) return;
-      current = opt.value;
-      sync();
-      onChange?.(current);
-    };
-    group.append(btn);
-    return { btn, value: opt.value };
-  });
-  function sync() {
-    const selected = buttons.find(item => item.value === current);
-    const tabStop = selected && !selected.btn.disabled ? selected : buttons.find(item => !item.btn.disabled);
-    for (const item of buttons) {
-      item.btn.setAttribute('aria-checked', String(item === selected));
-      item.btn.tabIndex = item === tabStop ? 0 : -1;
-    }
-  }
-  group.onkeydown = event => {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
-    const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[event.key];
-    if (!step) return;
-    const enabled = buttons.filter(item => !item.btn.disabled);
-    const index = enabled.findIndex(item => item.btn === event.target);
-    if (index < 0) return;
-    event.preventDefault();
-    const next = enabled[(index + step + enabled.length) % enabled.length].btn;
-    next.focus();
-    next.click();
-  };
-  sync();
-  return { root: group };
-}
-
 let fieldSequence = 0;
 export function createField(control: HTMLElement, { label, showLabel = false }: {label?: string; showLabel?: boolean} = {}) {
   const wrap = el('div', 'ui-field');
@@ -490,12 +396,6 @@ export function createField(control: HTMLElement, { label, showLabel = false }: 
   return { root: wrap, setError, fail };
 }
 
-export function createCopyButton(text: () => string, { label }: { label: string }) {
-  function onClick() { void copyFeedback(button, text()); }
-  const button = createIconButton('copy', { label, onClick });
-  return button;
-}
-
 export function createPageControl(label: string, onClick: () => void) {
   const button = createButton(label, { variant: 'ghost', onClick });
   const root = el('div', 'ui-page-control');
@@ -517,105 +417,6 @@ export function createTimelinePlaceholder(loading: boolean, retry: () => void) {
     for (let i = 0; i < count; i++) lines.append(el('span'));
     root.append(el('div', 'ui-timeline-bubble'), lines);
   }
-  return root;
-}
-
-export function createInlineEditor({ label, text, draft = text, onInput, action = i18n.chat.send, onSave, onClose }: {
-  draft?: string; onInput?(value: string): void;
-  label: string; text: string; action?: string; onSave(text: string): void | Promise<void>; onClose(): void;
-}) {
-  const root = el('div', 'ui-section');
-  const input = createTextarea();
-  input.ariaLabel = label;
-  input.rows = 3;
-  input.value = draft;
-  const cancel = createButton(i18n.chat.cancel, { variant: 'plain', onClick: onClose });
-  const send = createButton(action, { variant: 'primary', disabled: true,
-    async onClick() {
-      if (input.readOnly) return;
-      input.readOnly = cancel.disabled = true;
-      send.setLoading(true);
-      try { await onSave(input.value.trim()); }
-      finally {
-        input.readOnly = cancel.disabled = false;
-        send.setLoading(false);
-        if (input.isConnected) input.focus();
-      }
-    } });
-  function sync() { send.disabled = !input.value.trim() || input.value.trim() === text; }
-  input.oninput = () => { onInput?.(input.value); sync(); };
-  sync();
-  root.onkeydown = event => {
-    if (event.key !== 'Escape' || event.isComposing || input.readOnly) return;
-    event.preventDefault();
-    onClose();
-  };
-  root.append(input, createActionBar({ right: [cancel, send] }));
-  return { root, focus() {
-    input.focus({ preventScroll: true });
-    input.setSelectionRange(input.value.length, input.value.length);
-  } };
-}
-
-export function createSectionForm(field: HTMLElement, actions: HTMLElement[], onSubmit: () => void) {
-  const form = el('form', 'ui-section');
-  const line = el('div', 'ui-section-head');
-  const footer = el('div', 'ui-section-actions');
-  footer.append(...actions);
-  line.append(field, footer);
-  form.onsubmit = event => {
-    event.preventDefault();
-    onSubmit();
-  };
-  form.append(line);
-  return form;
-}
-
-export function attachmentSize(bytes: number) {
-  const units = i18n.ui.units;
-  let unit = 0;
-  while (bytes >= 1024 && unit < units.length - 1) {
-    bytes /= 1024;
-    unit++;
-  }
-  return i18n.ui.fileSize(Number(bytes.toFixed(1)), units[unit]);
-}
-
-export function createAttachmentBar(files: Attachment[]) {
-  const root = el('div', 'ui-attachments');
-  root.setAttribute('role', 'group');
-  root.ariaLabel = i18n.ui.attachment;
-  for (const file of files) {
-    const item = el('div', 'ui-attachment');
-    const info = el('div', 'ui-attachment-info');
-    info.title = file.name;
-    const name = typeElement('span', 'body', 'ui-attachment-name');
-    const dot = file.name.lastIndexOf('.');
-    const split = dot > 0 ? dot : file.name.length;
-    name.append(el('span', '', file.name.slice(0, split)));
-    if (dot > 0) name.append(el('span', '', file.name.slice(split)));
-    info.append(name, typeElement('span', 'caption', '', attachmentSize(file.size)));
-    const icon = iconEl('fileText', 'ui-attachment-icon');
-    item.append(icon, info);
-    if (file.type?.startsWith('image/')) {
-      const local = file instanceof Blob;
-      const thumb = el('span', 'ui-attachment-thumb');
-      const image = el('img');
-      image.alt = '';
-      if (!local) image.loading = 'lazy';
-      image.onload = () => { if (local) URL.revokeObjectURL(image.src); };
-      image.onerror = () => {
-        if (local) URL.revokeObjectURL(image.src);
-        thumb.replaceWith(icon);
-      };
-      thumb.append(image);
-      icon.replaceWith(thumb);
-      image.src = local ? URL.createObjectURL(file) : file.previewUrl;
-    }
-    root.append(item);
-  }
-  root.scrollTop = root.scrollHeight;
-  if (isMobile()) root.scrollLeft = root.scrollWidth;
   return root;
 }
 
@@ -645,61 +446,6 @@ export function createAccessPasswordInput(options: PasswordOptions = {}) {
   return { root: wrap, input };
 }
 
-export function createSearchInput(config?: {placeholder?: string; label?: string; value?: string; onChange?: (value: string) => void}) {
-  const { placeholder = i18n.settings.search, label, value = '', onChange } = config ?? {};
-  const wrap = el('div', 'ui-search');
-  const icon = iconEl('search', 'ui-search-icon');
-  const input = createInput();
-  input.type = 'search';
-  input.placeholder = placeholder;
-  input.value = value;
-  if (label) input.ariaLabel = label;
-  const clear = createIconButton('close', {
-    label: i18n.ui.clear,
-    onClick() {
-      input.value = '';
-      input.dispatchEvent(new Event('input'));
-      input.focus();
-    },
-  });
-  clear.classList.add('ui-search-clear');
-  clear.hidden = !value;
-  wrap.append(icon, input, clear);
-  input.oninput = () => {
-    clear.hidden = !input.value;
-    onChange?.(input.value);
-  };
-  return { root: wrap, input };
-}
-
-export function createSelectionCheckbox({ label, caption, onChange }: {
-  label: string; caption?: string; onChange(checked: boolean): void;
-}) {
-  const input = createCheckbox({ label, onChange });
-  const root = caption ? el('label', 'ui-selection-control') : input;
-  if (caption) root.append(input, el('span', '', caption));
-  return {
-    root,
-    get checked() { return input.checked; },
-    set checked(value: boolean) { input.checked = value; },
-    update({ disabled, checked, indeterminate }: {disabled: boolean; checked: boolean; indeterminate: boolean}) {
-      input.disabled = disabled;
-      input.checked = checked;
-      input.indeterminate = indeterminate;
-    },
-  };
-}
-
-export function createQuoteBar(text: string) {
-  const root = el('div', 'ui-alert-bar');
-  root.append(iconEl('quote'), typeElement('span', 'secondary', 'ui-alert-bar-text', text));
-  return root;
-}
-
-export function createRowList() {
-  return el('div', 'ui-list');
-}
-
 export function pickImage(onSelect: (file: File) => void) {
   const picker = el('input');
   picker.type = 'file';
@@ -711,303 +457,9 @@ export function pickImage(onSelect: (file: File) => void) {
 function isMobile() {
   return document.documentElement.hasAttribute('data-mobile');
 }
-let activeMenu: {menu: HTMLElement; trigger: HTMLElement; reposition: (() => void) | null; onKeyDown(event: KeyboardEvent): void} | null = null;
-export function closeMenu({ restoreFocus = false } = {}) {
-  if (!activeMenu) return;
-  const { menu, trigger } = activeMenu;
-  activeMenu = null;
-  menu.remove();
-  trigger.removeAttribute('aria-controls');
-  trigger.setAttribute('aria-expanded', 'false');
-  if (restoreFocus) trigger.focus({ preventScroll: true });
-}
-
-let menuEventsBound = false;
-function bindMenuEvents() {
-  if (menuEventsBound) return;
-  menuEventsBound = true;
-  document.addEventListener('pointerdown', event => {
-    if (!activeMenu) return;
-    const target = event.target;
-    if (!(target instanceof Node)) return;
-    if (!activeMenu.menu.contains(target) && !activeMenu.trigger.contains(target)) closeMenu();
-  });
-  document.addEventListener('keydown', event => {
-    if (!activeMenu || event.defaultPrevented || event.isComposing) return;
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      closeMenu({ restoreFocus: true });
-    } else if (activeMenu.onKeyDown) {
-      activeMenu.onKeyDown(event);
-    }
-  });
-  window.addEventListener('resize', () => {
-    if (activeMenu?.reposition) activeMenu.reposition();
-    else if (activeMenu) closeMenu();
-  });
-  for (const event of ['resize', 'scroll']) {
-    window.visualViewport?.addEventListener(event, () => activeMenu?.reposition?.());
-  }
-  document.addEventListener('scroll', event => {
-    if (!activeMenu) return;
-    if (event.target instanceof Node && activeMenu.menu.contains(event.target)) return;
-    if (activeMenu.reposition) {
-      if (event.target === document) return activeMenu.reposition();
-      if (!(event.target instanceof Node) || !event.target.contains(activeMenu.trigger)) return;
-    }
-    closeMenu();
-  }, true);
-}
-
-let menuSequence = 0;
-export function openPopoverMenu<T extends MenuItem>(config: {
-  trigger: HTMLElement; items: T[]; value?: string; above?: boolean; onSelect(item: T): void;
-}) {
-  const mobile = isMobile();
-  bindMenuEvents();
-  const { trigger, items, value, above = false, onSelect } = config;
-  if (activeMenu?.trigger === trigger) { closeMenu(); return; }
-  closeMenu();
-  const menu = el('div', 'ui-menu');
-  const commands = trigger.getAttribute('aria-haspopup') === 'menu';
-  const optionBtns: HTMLButtonElement[] = [];
-  let activeIndex = -1;
-
-  const listEl = el('div', 'ui-menu-list');
-  listEl.id = `popup-${++menuSequence}`;
-  listEl.setAttribute('role', commands ? 'menu' : 'listbox');
-  listEl.ariaLabel = trigger.ariaLabel || trigger.title || trigger.textContent;
-  trigger.setAttribute('aria-controls', listEl.id);
-
-  function revealOption() {
-    const option = optionBtns[activeIndex];
-    if (!mobile) return option.scrollIntoView({ block: 'nearest' });
-    const row = option.getBoundingClientRect();
-    const list = listEl.getBoundingClientRect();
-    if (row.top < list.top) listEl.scrollTop += row.top - list.top;
-    else if (row.bottom > list.bottom) listEl.scrollTop += row.bottom - list.bottom;
-  }
-  function setActive(index: number, keyboard = true) {
-    if (!optionBtns.length) { activeIndex = -1; return; }
-    activeIndex = ((index % optionBtns.length) + optionBtns.length) % optionBtns.length;
-    optionBtns.forEach((b, i) => b.dataset.active = i === activeIndex ? 'true' : 'false');
-    const target = optionBtns[activeIndex];
-    if (keyboard) target.focus({ preventScroll: true });
-    revealOption();
-  }
-
-  let pending = false;
-  function schedulePosition() {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(() => {
-      pending = false;
-      if (activeMenu?.menu === menu) positionMenu();
-    });
-  }
-  function positionMenu() {
-    const rect = trigger.getBoundingClientRect();
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const gap = rem * 0.3125;
-    const margin = rem * 0.5;
-    const viewport = window.visualViewport;
-    const start = (viewport?.offsetLeft ?? 0) + margin;
-    const available = Math.max(0, (viewport?.width ?? window.innerWidth) - 2 * margin);
-    menu.style.width = `${Math.min(available, contentWidth)}px`;
-    const width = menu.getBoundingClientRect().width;
-    const centered = rect.left + (rect.width - width) / 2;
-    menu.style.left = `${Math.max(start, Math.min(centered, start + available - width))}px`;
-
-    if (mobile) {
-      const top = viewport?.offsetTop ?? 0;
-      const height = viewport?.height ?? window.innerHeight;
-      const up = rect.top - gap - top - margin;
-      const down = top + height - margin - rect.bottom - gap;
-      const space = Math.min(Math.max(up, down, 0), height * 0.55);
-      menu.style.maxHeight = `${space}px`;
-      const placedHeight = menu.getBoundingClientRect().height;
-      const placeUp = above ? up >= placedHeight : down < placedHeight;
-      menu.style.top = `${placeUp ? rect.top - gap - placedHeight : rect.bottom + gap}px`;
-      return;
-    }
-    const h = menu.offsetHeight;
-    const fitsAbove = rect.top - gap - h >= margin;
-    const fitsBelow = rect.bottom + gap + h <= window.innerHeight - margin;
-    const placeUp = above ? (fitsAbove || !fitsBelow) : (!fitsBelow && fitsAbove);
-    const top = placeUp ? Math.max(margin, rect.top - gap - h) : Math.min(window.innerHeight - margin - h, rect.bottom + gap);
-    menu.style.top = `${top}px`;
-  }
-
-  for (const item of items) {
-    const btn = el('button', `ui-menu-item ui-option ${typeClass('body')}`);
-    btn.type = 'button';
-    btn.tabIndex = -1;
-    btn.setAttribute('role', commands ? 'menuitem' : 'option');
-    const isSelected = item.value === value;
-    if (!commands) btn.setAttribute('aria-selected', String(isSelected));
-    if (item.icon) btn.append(iconEl(item.icon, 'ui-menu-icon'));
-    btn.append(el('span', 'ui-menu-label', item.label));
-    btn.title = item.label;
-    const idx = optionBtns.length;
-    btn.onmouseenter = () => setActive(idx, false);
-    btn.onclick = () => {
-      if (activeMenu?.menu !== menu) return;
-      closeMenu({ restoreFocus: true });
-      onSelect(item);
-    };
-    optionBtns.push(btn);
-    if (isSelected) activeIndex = idx;
-    listEl.append(btn);
-  }
-  menu.append(listEl);
-  document.body.append(menu);
-  const contentWidth = menu.getBoundingClientRect().width;
-  positionMenu();
-
-  if (activeIndex >= 0) revealOption();
-  optionBtns[Math.max(0, activeIndex)]?.focus({ preventScroll: true });
-
-  trigger.setAttribute('aria-expanded', 'true');
-  activeMenu = {
-    menu,
-    trigger,
-    reposition: mobile ? schedulePosition : null,
-    onKeyDown(event) {
-      if (!optionBtns.length) return;
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        setActive(activeIndex + 1);
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        setActive(activeIndex <= 0 ? optionBtns.length - 1 : activeIndex - 1);
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        setActive(0);
-      } else if (event.key === 'End') {
-        event.preventDefault();
-        setActive(optionBtns.length - 1);
-      } else if (event.key === 'Enter' && activeIndex >= 0) {
-        event.preventDefault();
-        optionBtns[activeIndex].click();
-      }
-    },
-  };
-}
-
-export function createSelect<V extends string>(config: ChoiceOptions<V>) {
-  const { options, value, label = '', onChange } = config;
-  let current = value;
-  const trigger = el('button', `ui-select-trigger ${typeClass('body')}`);
-  trigger.type = 'button';
-  trigger.setAttribute('aria-haspopup', 'listbox');
-  trigger.setAttribute('aria-expanded', 'false');
-  if (label) trigger.ariaLabel = label;
-  const text = el('span', 'ui-select-label');
-  const caret = iconEl('chevronDown', 'ui-select-caret');
-  trigger.append(text, caret);
-  function sync() {
-    const hit = options.find(opt => opt.value === current);
-    text.textContent = hit?.label ?? '';
-  }
-  sync();
-  trigger.onclick = () => {
-    openPopoverMenu({
-      trigger,
-      items: options,
-      value: current,
-      onSelect(item) {
-        current = item.value;
-        sync();
-        onChange?.(current);
-        trigger.dispatchEvent(new Event('change', { bubbles: true }));
-      },
-    });
-  };
-  return { root: trigger };
-}
-
-export function createFormSection(title: string, config?: {subtitle?: string; actions?: Buttons}) {
-  const { subtitle = '', actions = null } = config ?? {};
-  const sec = el('div', 'ui-section');
-  const heading = typeElement('h4', 'subtitle', 'ui-section-title', title);
-  if (actions) {
-    const head = el('div', 'ui-section-head');
-    head.append(heading);
-    const actWrap = el('div', 'ui-section-actions');
-    if (Array.isArray(actions)) actWrap.append(...actions.filter(item => !!item));
-    else actWrap.append(actions);
-    head.append(actWrap);
-    sec.append(head);
-  } else {
-    sec.append(heading);
-  }
-  if (subtitle) sec.append(typeElement('p', 'secondary', 'ui-section-sub', subtitle));
-  return sec;
-}
-
-export function createActionRow(content: HTMLElement, action: HTMLElement) {
-  const row = el('div', 'ui-row ui-row-actions-inline');
-  row.append(content, action);
-  return row;
-}
-
-export function createSettingRow(label: string, control: HTMLElement | HTMLElement[], config?: { description?: string }) {
-  const row = el('div', 'ui-row');
-  const textWrap = el('div', 'ui-row-text');
-  textWrap.append(typeElement('span', 'label', 'ui-row-label', label));
-  if (config?.description) textWrap.append(typeElement('span', 'secondary', 'ui-row-desc', config.description));
-  row.append(textWrap);
-  const right = el('div', 'ui-row-control');
-  if (Array.isArray(control)) right.append(...control);
-  else right.append(control);
-  const field = right.querySelector('input, textarea, .ui-select-trigger, .ui-segmented');
-  if (field && !field.hasAttribute('aria-label') && !field.hasAttribute('aria-labelledby')) {
-    field.setAttribute('aria-label', label);
-  }
-  row.append(right);
-  return row;
-}
-
-export function createActionBar(config?: {left?: Buttons | null; right?: Buttons; wrap?: boolean; flush?: boolean}) {
-  const { left = [], right = [], wrap = false } = config ?? {};
-  const leftItems = Array.isArray(left) ? left.filter(item => !!item) : [left].filter(item => !!item);
-  const rightItems = Array.isArray(right) ? right.filter(item => !!item) : [right].filter(item => !!item);
-  const bar = el('div', leftItems.length ? 'ui-actions split' : 'ui-actions');
-  bar.classList.toggle('ui-actions-wrap', wrap);
-  bar.classList.toggle('ui-actions-flush', !!config?.flush);
-  if (leftItems.length) {
-    const leftGroup = el('div', 'ui-actions-group');
-    leftGroup.append(...leftItems);
-    bar.append(leftGroup);
-  }
-  if (rightItems.length) {
-    const rightGroup = el('div', 'ui-actions-group');
-    rightGroup.append(...rightItems);
-    bar.append(rightGroup);
-  }
-  return bar;
-}
-
-export function setSubmitting(body: HTMLElement, busy: boolean) {
-  const page = body.parentElement!;
-  page.toggleAttribute('data-submitting', busy);
-  page.inert = busy;
-}
-
-export function setFormActions(body: HTMLElement, config: FormActions) {
-  const { submit, secondary, isDirty } = config;
-  const bar = createActionBar({ right: [secondary, submit] });
-  bar.classList.add('ui-form-actions');
-  body.after(bar);
-  function sync() { submit.disabled = !isDirty(); }
-  body.oninput = body.onchange = body.onclick = sync;
-  sync();
-  return sync;
-}
 
 function renderPane(body: HTMLElement, render: () => void, preserveScroll = true) {
   const top = preserveScroll ? body.scrollTop : 0;
-  body.oninput = body.onchange = body.onclick = null;
-  body.parentElement!.querySelector(':scope > .ui-form-actions')?.remove();
   body.replaceChildren();
   render();
   body.scrollTop = top;
@@ -1058,11 +510,11 @@ function isTopOverlay(backdrop: HTMLElement) {
 }
 
 export function hasOpenModal() {
-  return !!document.querySelector('.ui-backdrop, dialog[open]');
+  return !!document.querySelector('.ui-backdrop, dialog[open], [role=dialog][aria-modal=true], [role=alertdialog][aria-modal=true]');
 }
 
 export function hasOpenLayer() {
-  return !!activeMenu || hasOpenModal();
+  return hasOpenModal() || !!document.querySelector('[role=menu], [role=listbox]:not(.ui-search-results)');
 }
 
 function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
@@ -1082,11 +534,9 @@ function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
 
   function onKey(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || !isTopOverlay(backdrop)) return;
-    if (event.key === 'Tab') {
-      closeMenu({ restoreFocus: true });
-      trapModalTab(event, dialog);
-    }
-    if (event.key === 'Escape' && !activeMenu) {
+    if (dialog.querySelector('[role=menu], [role=listbox]:not(.ui-search-results)')) return;
+    if (event.key === 'Tab') trapModalTab(event, dialog);
+    if (event.key === 'Escape') {
       event.preventDefault();
       onEscape();
     }
@@ -1094,7 +544,6 @@ function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
 
   function open(focus: HTMLElement = dialog) {
     if (backdrop.isConnected) return;
-    closeMenu({ restoreFocus: true });
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (background) {
       wasInert = background.inert;
@@ -1107,45 +556,12 @@ function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
 
   function close() {
     if (!backdrop.isConnected) return;
-    closeMenu();
     document.body.removeEventListener('keydown', onKey);
     backdrop.remove();
     if (background) background.inert = wasInert;
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   }
   return { open, close, isOpen: () => backdrop.isConnected };
-}
-
-function modalHeading(title: string, requestClose: () => void) {
-  const titleEl = typeElement('h3', 'subtitle', 'ui-topbar-title', title);
-  const close = createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: requestClose });
-  const head = createTopbar([titleEl], [close]);
-  head.classList.add('ui-modal-head');
-  return { head, close };
-}
-
-export function openModal({ title, background, canClose, render }: {
-  title: string; background: HTMLElement; canClose(): Promise<boolean>;
-  render(body: HTMLElement, close: () => void, cancel: HTMLButtonElement): void;
-}) {
-  const dialog = el('div', 'ui-modal');
-  dialog.tabIndex = -1;
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.ariaLabel = title;
-  let checking = false;
-  async function requestClose() {
-    if (checking) return;
-    checking = true;
-    try { if (await canClose()) overlay.close(); }
-    finally { checking = false; }
-  }
-  const overlay = createOverlay(dialog, requestClose, { background });
-  const { head, close } = modalHeading(title, requestClose);
-  const body = el('div', 'ui-modal-subpage-body');
-  dialog.append(head, body);
-  overlay.open(close);
-  render(body, overlay.close, createButton(i18n.chat.cancel, { onClick: requestClose }));
 }
 
 export function createNavigationModal(config: Navigation) {
@@ -1214,10 +630,9 @@ export function createNavigationModal(config: Navigation) {
   }
 
   function pushSubpage(config: Page): PageContext {
-    const { title, onBack, isDirty, refreshParent = true, onEscape, scroll = true } = config;
+    const { title, onBack, isDirty, refreshParent = true, onEscape } = config;
     const wrap = el('div', 'ui-modal-subpage');
     const body = el('div', 'ui-modal-subpage-body');
-    body.toggleAttribute('data-fixed', !scroll);
     wrap.append(body);
     const focused = document.activeElement;
     const setting = focused?.closest<HTMLElement>('[data-setting-key]')?.dataset.settingKey;
@@ -1238,7 +653,7 @@ export function createNavigationModal(config: Navigation) {
 
   let leaving = false;
   async function canLeave(topOnly = false) {
-    if (modal.querySelector('[data-submitting]') || leaving) return false;
+    if (leaving || modal.querySelector('[data-submitting]')) return false;
     const top = stack.at(-1);
     if (document.activeElement instanceof HTMLInputElement && modal.contains(document.activeElement)) {
       document.activeElement.blur();

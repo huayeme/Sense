@@ -1,7 +1,8 @@
 import { createRef } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import type { createTemplates, TemplateActions } from '../components/templates.ts';
+import { Templates, type TemplateActions } from './templates.tsx';
+import { attachmentSize } from './messages.tsx';
 import type { DraftFile } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
@@ -40,8 +41,6 @@ interface ComposerOptions extends TemplateActions {
   dropTarget: HTMLElement;
   empty: boolean;
   attachments: ReturnType<typeof createDraftFiles>;
-  createTemplates: typeof createTemplates;
-  sizeLabel(bytes: number): string;
   quote(): string;
   clearQuote(): void;
   onDraft(text: string): void;
@@ -52,7 +51,7 @@ interface ComposerOptions extends TemplateActions {
 }
 
 export function createComposer<M extends Choice, T extends Choice>(options: ComposerOptions) {
-  const { attachments, dropTarget, empty, sizeLabel } = options;
+  const { attachments, dropTarget, empty } = options;
   const root = document.createElement('div');
   root.className = 'sense-chat-composer';
   const view = createRoot(root);
@@ -71,16 +70,10 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   };
   let disposed = false;
   const focus = () => input.current?.focus({ preventScroll: true });
-  const templates = options.createTemplates(options, !empty, text => { change(text); focus(); });
-  function mountTemplates(host: HTMLDivElement | null) {
-    if (host) host.append(templates.root);
-  }
-
   function change(text: string) {
     if (disposed) return;
     state.draft = text;
     options.onDraft(text);
-    templates.update(text, state.running, state.compacting);
     flushSync(render);
   }
   function add(files: File[]) {
@@ -107,7 +100,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
           previews.set(id, previewUrl);
         } else previewUrl = file.previewUrl;
       }
-      return { id, name: file.name, sizeLabel: sizeLabel(file.size), previewUrl,
+      return { id, name: file.name, sizeLabel: attachmentSize(file.size), previewUrl,
         previewLabel: i18n.ui.zoom(file.name), closeLabel: i18n.ui.closeImage };
     });
   }
@@ -117,8 +110,9 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     const quote = options.quote();
     view.render(themed(
       <Stack measure="reading" gap="none">
-        <div ref={mountTemplates} />
         <ChatComposer inputRef={input} value={state.draft} onValueChange={change}
+          suggestions={/^\/\S*$/.test(state.draft) && <Templates actions={options} existing={!empty} query={state.draft.slice(1)}
+            select={text => { change(text); focus(); }} />}
           placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
           quote={quote ? { text: quote, onClear: options.clearQuote } : undefined}
           attachments={{ items: items(), onFiles: add,
@@ -159,7 +153,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     setThinking(next: typeof thinking) { thinking = next; },
     update(next: typeof state) {
       state = next;
-      templates.update(state.draft, state.running, state.compacting);
       flushSync(render);
     },
     dispose() {

@@ -1,9 +1,9 @@
 import type { Actions, Prompt, Appearance, ModelRef, Preferences, Thinking, ViewState } from '../index.ts';
-import type { createWorkspaceView } from './workspace.ts';
+import type { createWorkspaceView } from '../screens/workspace.tsx';
 import { i18n } from '../i18n/index.ts';
 import { applyTheme, encodeAvatar } from '../preferences.ts';
 import { createNavigationModal, el, openConfirmDialog, pickImage, showToast } from '../components/index.ts';
-import { loadPrompt, openPromptPage } from './prompts.ts';
+import { loadPrompt } from './prompts.ts';
 import { categories, searchableSettings, archiveEntry, systemPromptEntry, type Setting } from './settings-index.ts';
 
 interface SettingsOptions {
@@ -143,7 +143,7 @@ export function createSettings({
         modal: settingsModal, preferences, actions, catalog, workspaces,
         syncCatalog: syncModel, syncAppearance, syncProfile, loadCatalog, changeAppearance, changeAvatar,
         pickImage, confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
-        openProjectPrompt: prompt => openPromptPage(settingsModal, 'project', actions, prompt),
+        openProjectPrompt: prompt => ui.openPromptPage(settingsModal, 'project', actions, prompt, showToast),
         notify: message => showToast(message, 'error'),
       });
     },
@@ -153,7 +153,7 @@ export function createSettings({
     if (id && !await settingsModal.select(id)) return false;
     settingsModal.open();
     if (page === archiveEntry.page) showHistory();
-    else if (prompt) openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt);
+    else if (prompt) ui.openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt, showToast);
     else if (page) workspaces.open(page, settingsModal);
     return true;
   };

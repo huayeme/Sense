@@ -65,16 +65,6 @@
 
   --success: #287052;
 
-  --switch-track: #818181;
-  --switch-on: var(--accent);
-  --switch-thumb: #ffffff;
-
-  --seg-bg: var(--bg-control);
-  --seg-active-bg: #ffffff;
-  --seg-active-fg: var(--fg-heading);
-  --segment-shade: rgb(0 0 0 / 10%);
-  --segment-edge: rgb(0 0 0 / 3.5%);
-
   --scrim: rgba(0, 0, 0, .24);
   --settings-scrim: rgb(29 24 16 / 22%);
   --focus-color: var(--accent);
@@ -150,16 +140,6 @@ html[data-theme="dark"],
 
   --success: #65c79a;
 
-  --switch-track: #6d717a;
-  --switch-on: #447bd6;
-  --switch-thumb: #f3f4f6;
-
-  --seg-bg: var(--bg-subtle);
-  --seg-active-bg: var(--bg-item-selected);
-  --seg-active-fg: #f0f1f3;
-  --segment-shade: rgb(0 0 0 / 28%);
-  --segment-edge: transparent;
-
   --scrim: rgba(0, 0, 0, .54);
   --settings-scrim: var(--scrim);
   --focus-color: #a2a9b5;
@@ -174,7 +154,6 @@ html[data-theme="dark"],
 :root, .ui-media-surface {
   --panel-shadow: 0 1px 3px var(--desk-shade), 0 12px 34px -10px var(--panel-shade);
   --search-shadow: 0 12px 32px var(--search-shade), 0 2px 6px var(--search-edge);
-  --seg-active-shadow: 0 1px 3px var(--segment-shade), 0 0 0 1px var(--segment-edge);
   --shadow-md: 0 6px 24px -4px var(--shade-md), 0 1px 3px var(--edge-md);
   --shadow-modal: 0 20px 56px -12px var(--modal-shade), 0 0 0 1px var(--modal-edge);
 }

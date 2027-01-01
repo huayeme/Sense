@@ -1,7 +1,7 @@
 import type { Actions, SearchMatch, Prompt, Conversation } from '../index.ts';
 import type { SearchOptions, SearchItem } from '../components/index.ts';
 import type { Setting } from './settings-index.ts';
-import type { createWorkspaceView } from './workspace.ts';
+import type { createWorkspaceView } from '../screens/workspace.tsx';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
 import type { mountSidebar } from '../sidebar.ts';

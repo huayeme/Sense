@@ -1,7 +1,3 @@
 @media (width > 47.5em) {
   html:root:not([data-mobile]) body:has(> .ui-settings) .sense-app-frame { filter: blur(4px); }
 }
-
-.ui-settings .sense-col { overflow-wrap: anywhere; }
-.ui-settings .sense-col:empty, .ui-settings .sense-col > [role="status"]:empty { display: none; }
-.sense-server-actions { display: flex; flex-wrap: wrap; gap: var(--gap-inline); margin-top: var(--gap-control); }

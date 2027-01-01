@@ -44,13 +44,10 @@ test('shared controls are independent of the page and viewport', {
       const ui = await import('/interface/components/index.js');
       const panel = document.createElement('div');
       panel.style.cssText = 'display:grid;gap:6px;width:260px';
-      const choice = { value: 'a', options: [{ value: 'a', label: 'A' }] };
-      const search = ui.createSearchInput({ value: 'abc' });
       const numeric = ui.createInput();
       numeric.inputMode = 'numeric';
       const controls = {
-        input: ui.createInput(), numeric, search: search.root, password: ui.createAccessPasswordInput().root,
-        select: ui.createSelect(choice).root, segmented: ui.createSegmented(choice).root,
+        input: ui.createInput(), numeric, password: ui.createAccessPasswordInput().root,
         secondary: ui.createButton('Edit'), primary: ui.createButton('Save', { variant: 'primary' }),
         danger: ui.createButton('Delete', { variant: 'danger' }), access: ui.createAccessSubmit('Login'),
       };
@@ -70,62 +67,12 @@ test('shared controls are independent of the page and viewport', {
       return { heights, actions, colors };
     }, mobile);
     for (const [name, actual] of Object.entries(dimensions.heights)) assert.equal(actual, height, `${name} at ${width}`);
-    assert.deepEqual(dimensions.actions, Array(2).fill([height, height, 0, 0]));
+    assert.deepEqual(dimensions.actions, Array(1).fill([height, height, 0, 0]));
     for (const [label, color, background] of dimensions.colors) {
       const fg = luminance(color), bg = luminance(background);
       const ratio = (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
       assert.ok(ratio >= 4.5, `${label} contrast ${ratio} at ${width}`);
     }
-    const { buttons, menus, widths } = await page.evaluate(async () => {
-      const ui = await import('/interface/components/index.js');
-      await document.fonts.ready;
-      const host = document.getElementById('app');
-      host.replaceChildren();
-      const buttons = ['', 'ui-settings'].map(cls => {
-        const panel = ui.el('div', cls);
-        const row = ui.el('div', 'ui-row-control');
-        row.style.width = '108px';
-        const button = ui.createButton('LongAction'.repeat(5), { icon: 'plus' });
-        row.append(button);
-        panel.append(row);
-        host.append(panel);
-        const bounds = () => [button.offsetWidth, button.offsetHeight, button.scrollWidth];
-        const before = bounds();
-        button.setLoading(true);
-        const busy = bounds();
-        const blocked = button.disabled && button.ariaBusy === 'true';
-        button.setLoading(false);
-        return { before, busy, after: bounds(), blocked };
-      });
-      const menus = [32, 280].map(size => {
-        const trigger = ui.el('button');
-        trigger.style.cssText = `width:${size}px;font-size:${size / 4}px`;
-        host.append(trigger);
-        ui.openPopoverMenu({ trigger, items: [{ value: '1', label: 'GPT-5.4 mini' }] });
-        const menu = document.querySelector('.ui-menu');
-        const label = menu.querySelector('.ui-menu-label');
-        const rect = menu.getBoundingClientRect();
-        const result = [rect.width, rect.left >= 8, rect.right <= innerWidth - 8, label.scrollWidth <= label.clientWidth];
-        ui.closeMenu();
-        return result;
-      });
-      const normal = ui.createButton('OK');
-      const save = ui.createButton('OK', { variant: 'primary' });
-      const body = ui.el('div');
-      const modal = ui.el('div', 'ui-modal');
-      modal.append(body);
-      host.append(normal, modal);
-      ui.setFormActions(body, { submit: save, isDirty: () => true });
-      return { buttons, menus, widths: [normal.offsetWidth, save.offsetWidth] };
-    });
-    assert.deepEqual(widths, [64, 80]);
-    assert.deepEqual(buttons[0], buttons[1]);
-    const { before, busy, after, blocked } = buttons[0];
-    assert.ok(blocked && before[0] <= 108 && before[1] > height && before[2] <= before[0]);
-    assert.deepEqual(before, busy);
-    assert.deepEqual(before, after);
-    assert.deepEqual(menus[0], menus[1]);
-    assert.deepEqual(menus[0].slice(1), [true, true, true]);
     await page.close();
   }
 });

@@ -6,6 +6,10 @@ import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { setReadingMode } from '../preferences.ts';
 
+export { createWorkspaceView } from './workspace.tsx';
+export { openHistory } from './history.tsx';
+export { openPromptPage, openSessionSettings } from './prompts.tsx';
+export { mountMessages, mountQuestionEditor } from './messages.tsx';
 export { mountChatSidebar, createComposer, createDraftFiles } from './chat.tsx';
 export { mountNavigation, mountTopbarButton, mountSearchTrigger, mountSearchField } from './screen.tsx';
 

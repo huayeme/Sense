@@ -3,7 +3,7 @@ import { createPageControl, el } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 
 type Position = {bottom?: boolean; top?: number; anchor?: string; offset?: number};
-type Row = { restoreEditor(): void; user: HTMLElement; reply: HTMLElement; writable: HTMLButtonElement[]; idle: HTMLButtonElement[] };
+type Row = import('../screens/messages.tsx').MessageRow & { restoreEditor(): void; reply: HTMLElement; streaming: boolean };
 interface Timeline {
   item: Conversation; stream: HTMLElement; nodes: Map<Turn, Row>; anchors: HTMLElement[];
   before: ReturnType<typeof createPageControl>; after: ReturnType<typeof createPageControl>;
@@ -73,7 +73,7 @@ export function createTimeline(body: HTMLElement, active: () => Conversation, sc
     if (item.before) children.push(before.root);
     for (const turn of item.turns ?? []) {
       let row = view.nodes.get(turn);
-      if (!row || turn.pending) row = buildTurn(turn);
+      if (!row || row.streaming || turn.pending) row = buildTurn(turn);
       if (turn.id && !row.user.dataset.anchor) {
         row.user.dataset.anchor = turn.id + ':user';
         row.reply.dataset.anchor = turn.id + ':reply';
