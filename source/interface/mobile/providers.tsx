@@ -3,9 +3,9 @@ import type { AuthMethod, LoginEvent, Provider } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { loginChoice, loginField, loginNotice } from '../features/login-copy.ts';
 import { Button, CopyButton, DirectoryRow, EmptyState, Grid, Heading, Icon, Input, NavigationRow,
-  PasswordField, ProviderIcon, Row, SearchField, Spinner, Stack, Status, Surface, Text } from '../ui.ts';
+  PasswordField, ProviderDirectory, ProviderIcon, Row, Spinner, Stack, Status, Surface, Text } from '../ui.ts';
 import { useScreen } from './screen.tsx';
-import { CustomProvider, ModelList, Logo } from './models.tsx';
+import { CustomProvider, ProviderModels, providerLogo } from './models.tsx';
 
 const { providers: p, login: l, custom: c, mobile: m } = i18n;
 const keyLabels: Record<string, string> = {
@@ -27,37 +27,19 @@ function description(provider: Provider) {
     (provider.custom ? p.apiKey : p.noConnectionMethod);
 }
 
-export function ProviderDirectory() {
+export function ProvidersPage() {
   const { catalog, push, loadCatalog } = useScreen();
-  const [query, setQuery] = useState('');
   if (catalog.status === 'loading') return <Spinner aria-label={c.loading} />;
   if (catalog.status === 'error') return <Button onClick={loadCatalog}>{i18n.recovery.models}</Button>;
-  const term = query.trim().toLowerCase();
-  const matches = (entry: { name: string; id: string }) => `${entry.name} ${entry.id}`.toLowerCase().includes(term);
-  const visible = catalog.providers.filter(entry => matches(entry) || entry.models.some(matches));
-  const grouped = catalog.providers.some(entry => entry.connected);
-  const add = m.custom.includes(term) || p.apiKey.toLowerCase().includes(term);
-  return <>
-    <SearchField aria-label={p.searchCatalog} placeholder={p.searchCatalog} clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />
-    {catalog.refreshFailed && <Button onClick={loadCatalog}>{c.reload}</Button>}
-    {[true, false].map(connected => {
-      const entries = visible.filter(entry => !!entry.connected === connected);
-      const offerCustom = !connected && add;
-      if (!entries.length && !offerCustom) return null;
-      const title = connected ? p.statusOnline : p.statusOffline;
-      return <Stack key={title}>
-        {grouped && <Text variant="secondary">{m.group(title, entries.length)}</Text>}
-        <Surface variant="group">
-          {entries.map(entry => <DirectoryRow key={entry.id} leading={<Logo provider={entry.id} />} title={entry.name}
-            detail={<Text variant="caption">{description(entry)}</Text>} onClick={() => push(entry.custom ? entry.name : p.connection,
-              entry.custom ? <CustomProvider id={entry.id} /> : <ProviderPage id={entry.id} />)} />)}
-          {offerCustom && <DirectoryRow leading={<Icon name="server" />} settingKey="custom" title={m.custom} detail={<Text variant="caption">{p.apiKey}</Text>}
-            disabled={catalog.readOnly} onClick={() => push(m.custom, <CustomProvider />)} />}
-        </Surface>
-      </Stack>;
-    })}
-    {!visible.length && !add && <EmptyState title={c.noMatches} />}
-  </>;
+  return <ProviderDirectory
+    providers={catalog.providers.map(entry => ({ ...entry, detail: description(entry), logo: providerLogo(entry.id) }))}
+    onRetry={catalog.refreshFailed ? loadCatalog : undefined}
+    onSelect={id => {
+      const entry = catalog.providers.find(provider => provider.id === id);
+      if (entry?.custom) push(entry.name, <CustomProvider id={id} />);
+      else if (entry) push(p.connection, <ProviderPage id={id} />);
+    }}
+    addDisabled={catalog.readOnly} onAdd={() => push(m.custom, <CustomProvider />)} />;
 }
 
 function Identity({ provider }: { provider: Provider }) {
@@ -107,7 +89,7 @@ function ProviderPage({ id }: { id: string }) {
     </Surface>}
     {catalog.readOnly && <Status>{c.readOnly}</Status>}
     {!current && !remaining.length && <Status>{p.noConnectionMethod}</Status>}
-    <Surface variant="group"><NavigationRow icon="cpu" label={c.list} onClick={() => push(c.list, <ModelList id={id} />)} /></Surface>
+    <Surface variant="group"><NavigationRow icon="cpu" label={c.list} onClick={() => push(c.list, <ProviderModels id={id} />)} /></Surface>
   </>;
 }
 

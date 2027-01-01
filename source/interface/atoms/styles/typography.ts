@@ -1,13 +1,14 @@
 import styles from './typography.module.css';
 
 export type TextVariant = 'body' | 'label' | 'secondary' | 'caption';
-export type HeadingVariant = 'display' | 'heading' | 'title' | 'subtitle';
+export type HeadingVariant = 'body' | 'display' | 'heading' | 'title' | 'subtitle';
 
 export function textAttributes(variant: TextVariant) {
   return { className: styles.text, 'data-variant': variant };
 }
 
 export function headingAttributes(variant: HeadingVariant) {
+  if (variant === 'body') return textAttributes(variant);
   return { className: styles.heading, 'data-variant': variant };
 }
 

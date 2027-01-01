@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Model, ModelDraft, Provider, ProviderChange, Thinking } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, EmptyState, Grid, Icon, Input, NavigationRow, PasswordField, ProviderIcon, Row, SearchField,
-  Select, Separator, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
+import { Avatar, Button, Grid, Input, ModelList, NavigationRow, PasswordField, ProviderIcon, Row,
+  Select, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
 import { useScreen } from './screen.tsx';
 import { encodeAvatar } from '../preferences.ts';
 import { protocols } from '../features/protocols.ts';
@@ -19,91 +19,49 @@ const capabilityKeys = Object.keys(capabilities) as (keyof typeof capabilities)[
 const logos = new Map<string, string>();
 const classifiers = new Map<string, Set<string>>();
 
-export function Logo({ provider }: { provider: string }) {
-  const src = logos.get(provider);
-  return src ? <Avatar src={src} size="sm" name={m.logo} decorative /> : <ProviderIcon provider={provider} />;
+export function providerLogo(id: string) {
+  return logos.get(id);
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return <Row justify="between" wrap gap="xs"><Text variant="secondary">{label}</Text><Text variant="label">{value}</Text></Row>;
-}
-
-function ModelCard({ provider, model }: { provider: Provider; model: Model }) {
+export function ProviderModels({ id }: { id: string }) {
   const { catalog, push, actions, confirm, syncCatalog, refresh, notify } = useScreen();
-  const [busy, setBusy] = useState(false);
-  const editable = provider.custom || model.manual;
-  const disabled = busy || catalog.readOnly || !provider.connected;
-  const name = model.name || model.id;
-  const selected = model.selected ?? model.enabled;
-  const features = { thinking: model.thinking, image: model.image, classifier: classifiers.get(provider.id)?.has(model.id) };
-  const supported = capabilityKeys.filter(key => features[key]);
-  const thinking = model.thinking ? model.levels ?? [] : [];
-  async function toggle(enabled: boolean) {
-    if (disabled) return;
-    setBusy(true);
+  const provider = catalog.providers.find(entry => entry.id === id);
+  const readOnly = catalog.readOnly || !provider?.connected;
+  const models = provider?.models ?? [];
+  const classified = classifiers.get(id);
+  async function toggle(modelId: string, enabled: boolean) {
+    if (readOnly) return;
     try {
-      await actions.changeProvider({ op: 'enable', provider: provider.id, modelId: model.id, enabled });
+      await actions.changeProvider({ op: 'enable', provider: id, modelId, enabled });
       syncCatalog(); refresh();
     } catch { notify(enabled ? labels.enableFailed : labels.disableFailed); }
-    finally { setBusy(false); }
   }
-  function remove() {
+  const editable = (model: Model) => !!(provider?.custom || model.manual);
+  function editableModel(modelId: string) {
+    return models.find(model => model.id === modelId && editable(model));
+  }
+  function edit(modelId: string) {
+    const model = editableModel(modelId);
+    if (!readOnly && provider && model) push(m.editModel, <ModelEditor provider={provider} model={model} />);
+  }
+  function remove(modelId: string) {
+    const model = editableModel(modelId);
+    if (readOnly || !provider || !model) return;
     const current = catalog.defaultModel;
-    confirm({ title: c.deleteTitle(name), action: m.deleteModel, tone: 'danger', failure: labels.removeFailed,
-      description: labels.removeDescription(provider.name, current?.provider === provider.id && current.id === model.id),
+    confirm({ title: c.deleteTitle(model.name || model.id), action: m.deleteModel, tone: 'danger', failure: labels.removeFailed,
+      description: labels.removeDescription(provider.name, current?.provider === id && current.id === modelId),
       async onConfirm() {
-        await actions.changeProvider({ op: 'removeModel', provider: provider.id, modelId: model.id });
-        classifiers.get(provider.id)?.delete(model.id);
+        await actions.changeProvider({ op: 'removeModel', provider: id, modelId });
+        classifiers.get(id)?.delete(modelId);
         syncCatalog(); refresh();
       },
     });
   }
-  return <Surface variant="group" role="article" aria-label={name}>
-    <Stack gap="md">
-      <Stack gap="xs">
-        <Row justify="between" gap="xs">
-          <Text>{name}</Text>
-          <Row gap="xs">
-            {editable && <>
-              <Button variant="destructive" icon="trash" aria-label={m.deleteModel} disabled={disabled} onClick={remove} />
-              <Button variant="ghost" icon="edit" aria-label={m.editModel} disabled={disabled}
-                onClick={() => push(m.editModel, <ModelEditor provider={provider} model={model} />)} />
-            </>}
-            <Switch aria-label={i18n.prompts.enable(name)} checked={selected} disabled={disabled} onCheckedChange={toggle} />
-          </Row>
-        </Row>
-        <Text variant="caption">{model.id}</Text>
-      </Stack>
-      {!!supported.length && <Row wrap gap="lg">{supported.map(key => <Row key={key} gap="xs">
-        <Icon name={key === 'thinking' ? 'brain' : key === 'image' ? 'image' : 'layers'} size="xs" tone="muted" />
-        <Text variant="secondary">{capabilities[key]}</Text>
-      </Row>)}</Row>}
-      {!!thinking.length && <Row aria-label={m.levels} wrap>{thinking.map(level => <Text key={level} variant="secondary">{levels[level]}</Text>)}</Row>}
-      <Grid gap="lg">
-        <Metric label={labels.context} value={String(model.contextWindow)} />
-        <Metric label={labels.maxOutput} value={String(model.maxTokens)} />
-      </Grid>
-      <Separator />
-      {model.cost && <Text variant="caption">{labels.priceUnit}</Text>}
-      <Grid gap="lg">{priceKeys.map(key => {
-        const amount = model.cost?.[key];
-        return <Metric key={key} label={prices[key]} value={amount == null ? i18n.ui.missing : labels.dollars(amount)} />;
-      })}</Grid>
-    </Stack>
-  </Surface>;
-}
-
-export function ModelList({ id }: { id: string }) {
-  const { catalog } = useScreen();
-  const [query, setQuery] = useState('');
-  const provider = catalog.providers.find(entry => entry.id === id);
-  const term = query.trim().toLowerCase();
-  const visible = provider?.models.filter(item => `${item.name} ${item.id}`.toLowerCase().includes(term));
-  return <>
-    <SearchField aria-label={chat.searchModels} placeholder={chat.searchModels} clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />
-    {provider && visible?.length ? visible.map(model => <ModelCard key={model.id} provider={provider} model={model} />)
-      : <EmptyState title={term ? p.noMatches : p.noModels} />}
-  </>;
+  return <ModelList filterable={false} readOnly={readOnly} onEnabledChange={toggle} onEdit={edit} onDelete={remove}
+    models={models.map(model => ({
+      ...model, enabled: model.selected ?? model.enabled, editable: editable(model),
+      classifier: classified?.has(model.id), levels: model.thinking ? model.levels?.map(level => levels[level]) : undefined,
+    }))} />;
 }
 
 let sequence = 0;
@@ -293,7 +251,7 @@ export function CustomProvider({ id }: { id?: string }) {
       <AddRow title={c.list} label={p.addModel} disabled={!!current && !current.connected} add={() => {
         const next = newModel(); setModels([...models, next]); focus(next.key);
       }} />
-      {current && <NavigationRow label={p.allModels} icon="cpu" onClick={() => push(c.list, <ModelList id={current.id} />)} />}
+      {current && <NavigationRow label={p.allModels} icon="cpu" onClick={() => push(c.list, <ProviderModels id={current.id} />)} />}
       {models.map(draft => <div key={draft.key} id={draft.key}><ModelFields draft={draft}
         update={next => setModels(models.map(item => item === draft ? next : item))}
         remove={current || models.length > 1 ? () => setModels(models.filter(item => item !== draft)) : undefined} /></div>)}

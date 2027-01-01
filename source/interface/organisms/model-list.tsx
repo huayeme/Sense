@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../atoms/button.tsx';
-import { Grid, Stack } from '../atoms/layout.tsx';
+import { Stack } from '../atoms/layout.tsx';
 import { i18n } from '../i18n/index.ts';
 import { EmptyState } from '../molecules/empty-state.tsx';
 import { FilterBar } from '../molecules/filter-bar.tsx';
@@ -17,6 +17,7 @@ const filters = [
 type Filter = typeof filters[number]['value'];
 
 function useListFocus(visible: readonly ModelData[]) {
+  const searchRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLButtonElement>(null);
   const switches = useRef(new Map<string, HTMLElement>());
   const restore = useRef<(() => HTMLElement | null) | null>(null);
@@ -27,7 +28,7 @@ function useListFocus(visible: readonly ModelData[]) {
       const element = switches.current.get(model.id);
       if (element) return element;
     }
-    return filterRef.current;
+    return filterRef.current ?? searchRef.current;
   }
 
   function switchRef(index: number) {
@@ -50,42 +51,41 @@ function useListFocus(visible: readonly ModelData[]) {
     if (target && document.activeElement === document.body) target()?.focus();
   });
 
-  return { filterRef, switchRef };
+  return { searchRef, filterRef, switchRef };
 }
 
 export interface ModelListProps {
   models: readonly ModelData[];
-  onEnabledChange?: (id: string, enabled: boolean) => void;
+  readOnly?: boolean;
+  filterable?: boolean;
+  onEnabledChange?: (id: string, enabled: boolean) => void | Promise<void>;
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string) => void;
   onAdd?: () => void;
 }
 
-export function ModelList({ models, onEnabledChange, onAdd }: ModelListProps) {
+export function ModelList({ models, readOnly, filterable = true, onEnabledChange, onEdit, onDelete, onAdd }: ModelListProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const term = query.trim().toLowerCase();
-  const visible = models.filter(model => (filter === 'all' || model[filter])
+  const visible = models.filter(model => (!filterable || filter === 'all' || model[filter])
     && `${model.name} ${model.id}`.toLowerCase().includes(term));
-  const { filterRef, switchRef } = useListFocus(visible);
-
+  const { searchRef, filterRef, switchRef } = useListFocus(visible);
+  const search = <SearchField ref={searchRef} aria-label={i18n.chat.searchModels} placeholder={i18n.chat.searchModels}
+    clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />;
+  const add = onAdd && <Button icon="plus" disabled={readOnly} onClick={onAdd}>{i18n.providers.addModel}</Button>;
   return (
-    <Stack gap="lg">
-      <FilterBar<Filter>
-        search={<SearchField aria-label={i18n.chat.searchModels} placeholder={i18n.chat.searchModels}
-          clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />}
-        filter={{
-          ref: filterRef, 'aria-label': i18n.models.filter, options: filters, value: filter,
-          onValueChange: next => setFilter(next ?? 'all'),
-        }}
-        actions={onAdd && <Button icon="plus" onClick={onAdd}>{i18n.providers.addModel}</Button>}
-      />
-      {visible.length ? (
-        <Grid columns="cards" gap="lg">
-          {visible.map((model, index) => (
-            <ModelCard key={model.id} model={model} switchRef={switchRef(index)}
-              onEnabledChange={onEnabledChange && (enabled => onEnabledChange(model.id, enabled))} />
-          ))}
-        </Grid>
-      ) : <EmptyState icon="cpu" title={models.length ? i18n.providers.noMatches : i18n.providers.noModels} />}
+    <Stack gap="section">
+      {filterable ? <FilterBar<Filter> search={search} actions={add} filter={{
+        ref: filterRef, 'aria-label': i18n.models.filter, options: filters, value: filter,
+        onValueChange: next => setFilter(next ?? 'all'),
+      }} /> : <>{search}{add}</>}
+      {visible.map((model, index) => (
+        <ModelCard key={model.id} model={model} switchRef={switchRef(index)} readOnly={readOnly}
+          onEdit={onEdit && (() => onEdit(model.id))} onDelete={onDelete && (() => onDelete(model.id))}
+          onEnabledChange={onEnabledChange && (enabled => onEnabledChange(model.id, enabled))} />
+      ))}
+      {!visible.length && <EmptyState title={term || models.length ? i18n.providers.noMatches : i18n.providers.noModels} />}
     </Stack>
   );
 }

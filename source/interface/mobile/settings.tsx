@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { i18n } from '../i18n/index.ts';
 import { Avatar, Button, CopyButton, DirectoryRow, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
   SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
-import { ProviderDirectory } from './providers.tsx';
+import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { setReadingMode } from '../preferences.ts';
 
@@ -204,7 +204,7 @@ function Privacy() {
 }
 
 export function mountSettings(host: HTMLElement, id: string, options: SettingsOptions) {
-  const pages = { user: User, appearance: Appearance, models: ProviderDirectory, workspace: Workspace,
+  const pages = { user: User, appearance: Appearance, models: ProvidersPage, workspace: Workspace,
     privacy: Privacy, security: Security, advanced: Advanced };
   const Page = pages[id as keyof typeof pages];
   return mountScreens(host, <Page />, options);

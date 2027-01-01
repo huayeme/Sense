@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
-import { Row, Stack } from '../atoms/layout.tsx';
+import { Icon } from '../atoms/icon.tsx';
+import { Stack } from '../atoms/layout.tsx';
 import { ProviderIcon } from '../atoms/provider-icon.tsx';
-import { usePlatform } from '../atoms/theme.tsx';
+import { Surface } from '../atoms/surface.tsx';
+import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
-import { DirectoryGroup } from '../molecules/directory-group.tsx';
 import { DirectoryRow } from '../molecules/directory-row.tsx';
 import { EmptyState } from '../molecules/empty-state.tsx';
 import { SearchField } from '../molecules/search-field.tsx';
@@ -14,6 +16,7 @@ export interface ProviderEntry {
   name: string;
   connected: boolean;
   detail: string;
+  logo?: string;
   models?: readonly { id: string; name: string }[];
 }
 
@@ -22,42 +25,40 @@ export interface ProviderDirectoryProps {
   current?: string;
   onSelect: (id: string) => void;
   onAdd?: () => void;
+  addDisabled?: boolean;
+  onRetry?: () => void;
 }
 
-export function ProviderDirectory({ providers, current, onSelect, onAdd }: ProviderDirectoryProps) {
-  const platform = usePlatform();
+export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisabled, onRetry }: ProviderDirectoryProps) {
+  const { providers: p, mobile: m, custom } = i18n;
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
   const matches = ({ id, name }: { id: string; name: string }) => `${name} ${id}`.toLowerCase().includes(term);
-  const visible = providers.flatMap(provider => {
-    if (matches(provider)) return [provider];
-    const model = provider.models?.find(matches);
-    return model ? [{ ...provider, detail: model.name || model.id }] : [];
-  });
-
+  const visible = providers.filter(entry => matches(entry) || entry.models?.some(matches));
+  const grouped = providers.some(entry => entry.connected);
+  const add = m.custom.toLowerCase().includes(term) || p.apiKey.toLowerCase().includes(term) ? onAdd : undefined;
   return (
     <Stack gap="section">
-      <Row>
-        <Stack grow>
-          <SearchField aria-label={i18n.providers.searchCatalog} placeholder={i18n.providers.searchCatalog}
-            clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />
-        </Stack>
-        {onAdd && <Button icon="plus" aria-label={i18n.custom.addProvider} onClick={onAdd} />}
-      </Row>
+      <SearchField aria-label={p.searchCatalog} placeholder={p.searchCatalog} clearLabel={i18n.ui.clear}
+        value={query} onValueChange={setQuery} />
+      {onRetry && <Button onClick={onRetry}>{custom.reload}</Button>}
       {[true, false].map(connected => {
         const entries = visible.filter(entry => entry.connected === connected);
-        const title = connected ? i18n.providers.statusOnline : i18n.providers.statusOffline;
-        return entries.length ? (
-          <DirectoryGroup key={title} title={title} count={entries.length}>
-            {entries.map(entry => (
-              <DirectoryRow key={entry.id} title={entry.name} detail={entry.detail} current={current === entry.id}
-                leading={<ProviderIcon provider={entry.id} size={platform === 'mobile' ? 'md' : 'lg'} />}
-                onClick={() => onSelect(entry.id)} />
-            ))}
-          </DirectoryGroup>
-        ) : null;
+        const offerCustom = connected ? undefined : add;
+        if (!entries.length && !offerCustom) return null;
+        const title = connected ? p.statusOnline : p.statusOffline;
+        return <Stack key={title}>
+          {grouped && <Text variant="secondary">{m.group(title, entries.length)}</Text>}
+          <Surface variant="group">
+            {entries.map(entry => <DirectoryRow key={entry.id} title={entry.name} current={current === entry.id}
+              leading={entry.logo ? <Avatar src={entry.logo} size="sm" name={m.logo} decorative /> : <ProviderIcon provider={entry.id} />}
+              detail={<Text variant="caption">{entry.detail}</Text>} onClick={() => onSelect(entry.id)} />)}
+            {offerCustom && <DirectoryRow leading={<Icon name="server" />} settingKey="custom" title={m.custom}
+              detail={<Text variant="caption">{p.apiKey}</Text>} disabled={addDisabled} onClick={offerCustom} />}
+          </Surface>
+        </Stack>;
       })}
-      {!visible.length && <EmptyState title={term ? i18n.custom.noMatches : i18n.custom.none} />}
+      {!visible.length && !add && <EmptyState title={term ? custom.noMatches : custom.none} />}
     </Stack>
   );
 }
