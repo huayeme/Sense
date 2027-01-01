@@ -5,7 +5,8 @@ import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../ind
 import type { Modal } from './navigation.tsx';
 import type { openConfirmDialog } from './feedback.tsx';
 import type { createWorkspaceView } from './workspace.tsx';
-import { Stack, Surface, ThemeProvider } from '../ui.ts';
+import { Stack, Surface } from '../ui.ts';
+import { SiteTheme } from '../site-theme.tsx';
 
 interface Advanced {
   budgets: { minimal: number; low: number; medium: number; high: number };
@@ -33,20 +34,6 @@ interface Screen extends SettingsOptions {
 const Context = createContext<Screen | null>(null);
 export function useScreen() { return useContext(Context)!; }
 
-export function themed(view: ReactNode, fill = false) {
-  const { senseTheme: theme, platform } = document.documentElement.dataset;
-  return <ThemeProvider fill={fill} theme={theme === 'dark' ? 'dark' : 'light'}
-    platform={platform === 'mobile' ? 'mobile' : 'desktop'}>
-    {view}
-  </ThemeProvider>;
-}
-
-export function watchTheme(refresh: () => void) {
-  const observer = new MutationObserver(refresh);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-sense-theme', 'data-platform'] });
-  return () => observer.disconnect();
-}
-
 // Keep each visited screen mounted while a child is visible. The site modal owns
 // navigation, scroll position, focus restoration and discard confirmation.
 export function mountScreens(host: HTMLElement, content: ReactNode, options: SettingsOptions) {
@@ -54,11 +41,11 @@ export function mountScreens(host: HTMLElement, content: ReactNode, options: Set
   function refresh() { screens.forEach(render => render()); }
   function mount(target: HTMLElement, view: ReactNode, screen: Screen) {
     const root = createRoot(target);
-    const render = () => root.render(themed(
-      <Context value={{ ...screen }}>
+    const render = () => root.render(
+      <SiteTheme><Context value={{ ...screen }}>
         <Surface variant="base"><Stack gap="section">{view}</Stack></Surface>
-      </Context>,
-    ));
+      </Context></SiteTheme>,
+    );
     screens.add(render);
     flushSync(render);
     return () => { screens.delete(render); root.unmount(); };
@@ -73,17 +60,15 @@ export function mountScreens(host: HTMLElement, content: ReactNode, options: Set
     });
   }
   const unmount = mount(host, content, { ...options, refresh, push, host, guard: { dirty: false }, back: () => options.modal.select(null) });
-  const stopWatching = watchTheme(refresh);
-  return { host, refresh, dispose() { stopWatching(); unmount(); } };
+  return { host, refresh, dispose: unmount };
 }
 
 // The navigation stack owns the lifetime of each independently mounted view.
 export function mountView(host: HTMLElement, view: () => ReactNode, fill = false) {
   const root = createRoot(host);
-  const refresh = () => root.render(themed(view(), fill));
+  const refresh = () => root.render(<SiteTheme fill={fill}>{view()}</SiteTheme>);
   flushSync(refresh);
-  const stop = watchTheme(refresh);
-  return { refresh, dispose() { stop(); root.unmount(); } };
+  return { refresh, dispose() { root.unmount(); } };
 }
 
 export function mountOverlay(view: () => ReactNode) {

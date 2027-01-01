@@ -10,7 +10,7 @@ import { Row, Stack } from './atoms/layout.tsx';
 import { Spinner } from './atoms/spinner.tsx';
 import { Status } from './atoms/status.tsx';
 import { Text } from './atoms/text.tsx';
-import { ThemeProvider } from './atoms/theme.tsx';
+import { SiteTheme } from './site-theme.tsx';
 import { PasswordField } from './molecules/password-field.tsx';
 import { SkeletonGroup } from './molecules/skeleton-group.tsx';
 import { drawings } from './icons/desk.ts';
@@ -73,20 +73,11 @@ function Login({ setup, authenticate }: { setup: boolean; authenticate: Authenti
 
 export function createAccess(app: HTMLElement) {
   trackViewport();
-  let root: Root | undefined, overlay: Root | undefined, content: ReactNode;
+  let root: Root | undefined, overlay: Root | undefined;
   const host = document.createElement('div');
-  function render() {
-    const { senseTheme, platform } = document.documentElement.dataset;
-    root?.render(<ThemeProvider fill theme={senseTheme === 'dark' ? 'dark' : 'light'} platform={platform === 'mobile' ? 'mobile' : 'desktop'}>
-      <Center>{content}</Center>
-    </ThemeProvider>);
-  }
-  const observer = new MutationObserver(render);
-  function display(node: ReactNode) {
-    content = node;
+  function display(content: ReactNode) {
     root ??= createRoot(app);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-sense-theme', 'data-platform'] });
-    render();
+    root.render(<SiteTheme fill><Center>{content}</Center></SiteTheme>);
   }
   return {
     startup() { display(<SkeletonGroup label={i18n.chat.loading} rows={['text', 'control', 'control']} />); },
@@ -108,6 +99,6 @@ export function createAccess(app: HTMLElement) {
         <Spinner aria-label={i18n.chat.loading} />{reconnect && <Text>{text.reconnecting}</Text>}
       </Row></Center>));
     },
-    release() { observer.disconnect(); root?.unmount(); root = undefined; content = null; },
+    release() { root?.unmount(); root = undefined; },
   };
 }

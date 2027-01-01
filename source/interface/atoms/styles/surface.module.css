@@ -336,6 +336,15 @@
   padding: var(--sense-safe-top) var(--sense-safe-right) var(--sense-safe-bottom) var(--sense-safe-left);
   border-radius: var(--sense-radius-none);
 }
+
+/* Panels already provide outer spacing. Workspaces only reserve the safe area. */
+.panel > .scroll {
+  padding: var(--sense-space-sm);
+  margin: calc(var(--sense-space-none) - var(--sense-space-sm));
+}
+.workspace > .compact { padding: var(--sense-grid-margin) var(--sense-grid-margin) var(--sense-space-sm); }
+.workspace > .scroll { padding: var(--sense-space-sm) var(--sense-grid-margin) var(--sense-grid-margin); }
+
 .viewer {
   composes: workspace;
   inset: var(--sense-zero);

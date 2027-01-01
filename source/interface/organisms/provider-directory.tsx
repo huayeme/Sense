@@ -30,13 +30,13 @@ export interface ProviderDirectoryProps {
 }
 
 export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisabled, onRetry }: ProviderDirectoryProps) {
-  const { providers: p, mobile: m, custom } = i18n;
+  const { providers: p, custom } = i18n;
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
   const matches = ({ id, name }: { id: string; name: string }) => `${name} ${id}`.toLowerCase().includes(term);
   const visible = providers.filter(entry => matches(entry) || entry.models?.some(matches));
   const grouped = providers.some(entry => entry.connected);
-  const add = m.custom.toLowerCase().includes(term) || p.apiKey.toLowerCase().includes(term) ? onAdd : undefined;
+  const add = p.custom.toLowerCase().includes(term) || p.apiKey.toLowerCase().includes(term) ? onAdd : undefined;
   return (
     <Stack gap="section">
       <SearchField aria-label={p.searchCatalog} placeholder={p.searchCatalog} clearLabel={i18n.ui.clear}
@@ -48,12 +48,12 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
         if (!entries.length && !offerCustom) return null;
         const title = connected ? p.statusOnline : p.statusOffline;
         return <Stack key={title}>
-          {grouped && <Text variant="secondary">{m.group(title, entries.length)}</Text>}
+          {grouped && <Text variant="secondary">{p.group(title, entries.length)}</Text>}
           <Surface variant="group">
             {entries.map(entry => <DirectoryRow key={entry.id} title={entry.name} current={current === entry.id}
-              leading={entry.logo ? <Avatar src={entry.logo} size="sm" name={m.logo} decorative /> : <ProviderIcon provider={entry.id} />}
+              leading={entry.logo ? <Avatar src={entry.logo} size="sm" name={p.logo} decorative /> : <ProviderIcon provider={entry.id} />}
               detail={<Text variant="caption">{entry.detail}</Text>} onClick={() => onSelect(entry.id)} />)}
-            {offerCustom && <DirectoryRow leading={<Icon name="server" />} settingKey="custom" title={m.custom}
+            {offerCustom && <DirectoryRow leading={<Icon name="server" />} settingKey="custom" title={p.custom}
               detail={<Text variant="caption">{p.apiKey}</Text>} disabled={addDisabled} onClick={offerCustom} />}
           </Surface>
         </Stack>;

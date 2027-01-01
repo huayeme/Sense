@@ -1,102 +1,45 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
-import { Button, EmptyState, Kbd, ModalLayer, Row, SearchField, SearchResultItem, SkeletonGroup, Spinner,
-  Stack, Status, SurfaceBody, Text, type IconName } from '../ui.ts';
+import { SearchDialog, type SearchGroup, type SearchItem } from '../ui.ts';
 import { i18n } from '../i18n/index.ts';
 import { mountOverlay } from './screen.tsx';
 
-export interface SearchItem { identity?: object; title: string; detail?: string; meta?: string; icon?: IconName }
 export interface SearchOptions<T extends SearchItem> {
   title: string;
-  search(query: string): {
-    label: string; icon?: IconName; items: T[]; loading?: boolean; failure?: { label: string; retry(): void };
-  }[];
+  search(query: string): SearchGroup<T>[];
   prepare(item: T, signal: AbortSignal): Promise<string | undefined>;
   onSelect(item: T): void;
   onClose(): void;
 }
 
 export function openGlobalSearchDialog<T extends SearchItem>(options: SearchOptions<T>) {
-  const { title } = options;
-  let query = '', groups = options.search(query), pending: AbortController | undefined;
+  let query = '', groups = options.search(query), error: string | undefined;
+  let pending: { item: T; controller: AbortController } | undefined;
   function close() {
-    pending?.abort();
+    pending?.controller.abort();
     options.onClose();
     view.dispose();
   }
-  function Results() {
-    const mobile = document.documentElement.hasAttribute('data-mobile');
-    const input = useRef<HTMLInputElement>(null);
-    const results = useRef<HTMLDivElement>(null);
-    const [active, highlight] = useState(mobile ? -1 : 0);
-    const [busy, wait] = useState<number>();
-    const [error, fail] = useState<string>();
-    const count = groups.reduce((n, group) => n + group.items.length, 0);
-    function change(next: string) {
-      pending?.abort(); wait(undefined); fail(undefined);
-      query = next; highlight(mobile ? -1 : 0);
-      results.current?.scrollTo(0, 0);
-      refresh();
-    }
-    async function select(item: T, index: number) {
-      pending?.abort();
-      const { signal } = pending = new AbortController();
-      wait(index); fail(undefined);
-      const message = await options.prepare(item, signal).catch(() => i18n.chat.loadFailed);
-      if (signal.aborted) return;
-      if (message) { wait(undefined); fail(message); return; }
-      pending = undefined;
-      close(); options.onSelect(item);
-    }
-    function navigate(event: KeyboardEvent) {
-      if (event.target !== input.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
-      const items = results.current!.querySelectorAll<HTMLElement>('[data-result] [role=button]');
-      if (!items.length) return;
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        if (active < 0 && mobile) input.current?.blur();
-        else (items[active] ?? items[0]).click();
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const next = (items.length + (active < 0 ? (event.key === 'ArrowDown' ? 0 : -1) : active + (event.key === 'ArrowDown' ? 1 : -1))) % items.length;
-        highlight(next); items[next].scrollIntoView({ block: 'nearest' });
-      }
-    }
-    let cursor = 0;
-    return <ModalLayer title={title} variant={mobile ? 'workspace' : 'panel'} initialFocus={input}
-      onKeyDown={navigate} onClose={close}>
-      <SurfaceBody variant="compact">
-        <Row><Stack grow><SearchField ref={input} aria-label={title} placeholder={i18n.search.globalPlaceholder}
-          clearLabel={i18n.ui.clear} value={query} onValueChange={change} /></Stack>
-          <Button variant="ghost" aria-label={i18n.ui.closeTitle(title)} onClick={close}>{i18n.chat.cancel}</Button>
-        </Row>
-        {error && <Status tone="error">{error}</Status>}
-      </SurfaceBody>
-      <SurfaceBody ref={results} variant="scroll">
-        <Stack gap="lg">
-          {groups.map(group => !group.items.length && !group.loading && !group.failure ? null :
-            <Stack key={group.label} role="group" aria-label={group.label}>
-              <Text variant="secondary">{group.label}</Text>
-              {group.items.map(item => {
-                const index = cursor++;
-                return <div key={index} data-result="" onMouseMove={() => { if (!mobile) highlight(index); }}>
-                  <SearchResultItem title={item.title || i18n.chat.newTitle} detail={item.detail} query={query}
-                    meta={item.meta} icon={item.icon ?? group.icon} highlighted={index === active} onClick={() => select(item, index)} />
-                  {busy === index && <Spinner aria-label={i18n.chat.loading} />}
-                </div>;
-              })}
-              {group.loading && <SkeletonGroup label={i18n.chat.loading} rows={['directory']} />}
-              {group.failure && <div data-result=""><SearchResultItem title={group.failure.label} icon="alertCircle"
-                meta={i18n.chat.retry} highlighted={active === cursor++} onClick={group.failure.retry} /></div>}
-            </Stack>)}
-          {!count && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}
-        </Stack>
-      </SurfaceBody>
-      {!mobile && !!count && <Row justify="between"><Text variant="caption">{i18n.ui.results(title, count)}</Text>
-        <Row><Kbd>{i18n.ui.up}</Kbd><Kbd>{i18n.ui.down}</Kbd><Text variant="caption">{i18n.history.select}</Text>
-          <Kbd>{i18n.ui.enter}</Kbd><Text variant="caption">{i18n.ui.open}</Text></Row></Row>}
-    </ModalLayer>;
+  function change(next: string) {
+    pending?.controller.abort();
+    pending = undefined;
+    error = undefined;
+    query = next;
+    refresh();
+  }
+  async function select(item: T) {
+    pending?.controller.abort();
+    const controller = new AbortController();
+    pending = { item, controller };
+    error = undefined;
+    view.refresh();
+    const message = await options.prepare(item, controller.signal).catch(() => i18n.chat.loadFailed);
+    if (controller.signal.aborted) return;
+    pending = undefined;
+    if (message) { error = message; view.refresh(); return; }
+    close();
+    options.onSelect(item);
   }
   function refresh() { groups = options.search(query); view.refresh(); }
-  const view = mountOverlay(() => <Results />);
+  const view = mountOverlay(() => <SearchDialog title={options.title} query={query} groups={groups}
+    busy={pending?.item} error={error} onQueryChange={change} onSelect={select} onClose={close} />);
   return refresh;
 }

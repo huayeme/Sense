@@ -305,6 +305,75 @@ test('interrupted sign-in stays in form and feedback stays in active window (lig
   assert.deepEqual(errors, []);
 });
 
+test('search uses the actual input across layout changes', { skip: !process.env.CHROMIUM_PATH }, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const hits = [{ id: 'one', turn: 'question', role: 'user', title: 'Plan', text: 'Search me', updatedAt: 0 }];
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname.slice(5);
+    return route.fulfill({ json: path === 'search' ? hits : data[path] ?? {} });
+  });
+  await page.goto(base);
+  const greeting = page.getByText(i18n.chat.greeting, { exact: true });
+  await greeting.waitFor();
+  const fontSize = () => greeting.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const small = await fontSize();
+  const modal = dialog(page);
+  const input = modal.getByRole('searchbox');
+  await button(page, i18n.search.global).click();
+  await input.fill('Search');
+  const result = modal.locator('[data-result] [role=button]').filter({ hasText: 'Search me' });
+  await result.waitFor();
+  const detail = i18n.search.question('Plan');
+  assert.ok((await result.textContent()).includes(detail));
+  await result.hover();
+  const highlighted = modal.locator('[data-highlighted]');
+  await highlighted.waitFor();
+  await input.hover();
+  await highlighted.waitFor({ state: 'hidden' });
+  await input.press('ArrowDown');
+  await highlighted.waitFor();
+  for (const width of [1280, 860, 861, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForFunction(wide => !!document.querySelector('[role=dialog] kbd') === wide, width > 860);
+    assert.equal(await input.inputValue(), 'Search');
+    const box = await input.boundingBox();
+    assert.ok(box.x >= 16 && box.y >= 16 && box.x + box.width < width);
+    assert.ok(await input.evaluate(el => el === document.activeElement));
+    assert.ok((await result.textContent()).includes(detail));
+    assert.ok(await result.evaluate(el => el.hasAttribute('data-highlighted')));
+    assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (width === 1280) assert.ok(await fontSize() > small);
+    for (const event of [{ code: 'Enter', isComposing: true }, { code: '' }, { code: 'Enter', shiftKey: true }]) {
+      await input.dispatchEvent('keydown', { key: 'Enter', ...event });
+      assert.ok(await input.evaluate(el => el === document.activeElement));
+    }
+  }
+  await input.fill(i18n.settings.theme);
+  await input.press('Enter');
+  await page.locator('[data-setting-key=theme]').waitFor();
+  await button(modal, i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await button(page, i18n.search.global).click();
+  await input.fill(i18n.settings.theme);
+  await page.evaluate(() => Object.defineProperty(navigator, 'virtualKeyboard', {
+    configurable: true, value: { boundingRect: { height: 240 } },
+  }));
+  await input.press('Enter');
+  assert.ok(await input.evaluate(el => el === document.activeElement));
+  await page.evaluate(() => { delete navigator.virtualKeyboard; });
+  await modal.locator('[data-result]').first().dispatchEvent('pointermove', { pointerType: 'touch' });
+  assert.equal(await modal.locator('[data-highlighted]').count(), 0);
+  await input.press('ArrowDown');
+  await modal.locator('[data-highlighted]').waitFor();
+  await input.press('Enter');
+  await page.locator('[data-setting-key=theme]').waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test('independent drafts, search sources and toolbar geometry (light)', { skip: !process.env.CHROMIUM_PATH }, async t => {
   const { browser, base } = await lightSite(t);
   const errors = [];
@@ -356,7 +425,7 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     const search = results.getByRole('searchbox');
     const history = hold('search');
     await page.keyboard.press('Control+k');
-    const themeLabel = i18n.mobile.theme;
+    const themeLabel = i18n.settings.theme;
     await search.fill(themeLabel);
     const setting = results.getByText(themeLabel, { exact: true });
     await history.request;
@@ -524,7 +593,7 @@ test('editing and catalog filters survive navigation and layout changes (light)'
     await settings(page, i18n.settings.models);
     await query.fill('a');
     refresh.resolve({ json: { ...snapshot, providers: [provider, { ...other, connected: true }] } });
-    await modal.getByText(i18n.mobile.group(i18n.providers.statusOnline, 2), { exact: true }).waitFor();
+    await modal.getByText(i18n.providers.group(i18n.providers.statusOnline, 2), { exact: true }).waitFor();
     assert.equal(await query.inputValue(), 'a');
     assert.ok(await query.evaluate(el => document.activeElement === el));
     await button(modal, i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
@@ -716,7 +785,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   const errors = [], writes = [], preferences = [];
   page.setDefaultTimeout(6000);
   page.on('pageerror', error => errors.push(error.message));
-  const { mobile: m, settings: s, providers: p, custom: c, security, workspace: w } = i18n;
+  const { settings: s, providers: p, custom: c, security, workspace: w } = i18n;
   const model = { id: 'sample-v1', name: 'Sample', manual: true, enabled: false, image: true, thinking: true,
     levels: ['off', 'low', 'high'], contextWindow: 128000, maxTokens: 8192, cost: { input: 0, output: 1 } };
   const provider = { id: 'anthropic', name: 'Anthropic', supports: ['oauth', 'apikey'], models: [model], connected: false };
@@ -743,29 +812,29 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   };
   await open();
   const home = directory(page);
-  assert.deepEqual(await home.getByRole('button').allTextContents(), [m.user, s.appearance, m.general, s.models,
-    m.voice, s.workspace, s.privacy, security.title, s.advanced, m.about]);
+  assert.deepEqual(await home.getByRole('button').allTextContents(), [s.user, s.appearance, s.general, s.models,
+    s.voice, s.workspace, s.privacy, security.title, s.advanced, s.about]);
   const search = home.getByRole('searchbox');
-  await button(m.user).click();
-  const username = modal.getByRole('textbox', { name: m.name, exact: true });
+  await button(s.user).click();
+  const username = modal.getByRole('textbox', { name: s.displayName, exact: true });
   await username.fill('Reader');
   assert.deepEqual(preferences, []);
   await Promise.all([page.waitForResponse('**/api/settings'), username.press('Enter')]);
   assert.deepEqual(preferences, [{ profile: { displayName: 'Reader' } }]);
   assert.equal(await button(i18n.prompts.save).count(), 0);
   await back();
-  await search.fill(m.tools);
+  await search.fill(s.toolDetails);
   await search.press('Enter');
   await modal.locator('[data-setting-key=toolDetails] :focus').waitFor();
   await back();
-  assert.equal(await search.inputValue(), m.tools);
+  assert.equal(await search.inputValue(), s.toolDetails);
   await search.press('Escape');
   assert.equal(await search.inputValue(), '');
   await search.fill(s.appearance);
   await search.press('ArrowDown');
   assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
   await page.keyboard.press('Enter');
-  for (const label of [m.thinking, m.tools]) {
+  for (const label of [s.showThinking, s.toolDetails]) {
     const options = modal.getByRole('radiogroup', { name: label });
     assert.equal(await options.getByRole('radio').count(), 3);
     assert.ok(await options.getByRole('radio', { name: s.expanded }).isChecked());
@@ -776,7 +845,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.deepEqual(preferences.at(-1), { appearance: { theme: 'dark' } });
   await page.locator('html[data-sense-theme=dark] [role=dialog] [data-sense-theme=dark]:visible').waitFor();
   assert.deepEqual(await radio.boundingBox(), before);
-  await modal.getByRole('radiogroup', { name: m.tools }).getByText(m.off).click();
+  await modal.getByRole('radiogroup', { name: s.toolDetails }).getByText(s.off).click();
   await back();
   assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
   await home.getByRole('button', { name: i18n.ui.clear }).click();
@@ -823,21 +892,21 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   const homeStyle = await fieldStyle(search);
   await button(s.models).click();
   assert.deepEqual(await fieldStyle(modal.getByPlaceholder(p.searchCatalog)), homeStyle);
-  assert.equal(await modal.getByText(m.group(p.statusOffline, 1)).count(), 0);
+  assert.equal(await modal.getByText(p.group(p.statusOffline, 1)).count(), 0);
   const customRow = modal.locator('[data-setting-key=custom]');
   await customRow.waitFor();
   assert.ok((await customRow.boundingBox()).y > (await modal.getByText('Anthropic', { exact: true }).boundingBox()).y);
   await modal.getByText('Anthropic', { exact: true }).click();
-  await button(m.keyLogin).click();
+  await button(p.keyLogin).click();
   await modal.getByPlaceholder(p.apiKey, { exact: true }).fill('sample-key');
   assert.ok(await button(p.connect).isEnabled());
   await back();
   await button(c.list).click();
   assert.ok(await modal.getByRole('switch').isDisabled());
-  assert.ok(await button(m.editModel).isDisabled());
-  assert.ok(await button(m.deleteModel).isDisabled());
+  assert.ok(await button(i18n.models.edit).isDisabled());
+  assert.ok(await button(i18n.models.delete).isDisabled());
   await back(); await back();
-  await modal.getByText(m.custom, { exact: true }).click();
+  await modal.getByText(p.custom, { exact: true }).click();
   await button(p.addRow).click();
   await modal.getByLabel(p.headerName).waitFor();
   await button(p.addModel).click();
@@ -847,32 +916,32 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await page.setViewportSize({ width: 320, height: 700 });
   await open();
   await button(s.models).click();
-  await modal.getByText(m.group(p.statusOnline, 1)).waitFor();
+  await modal.getByText(p.group(p.statusOnline, 1)).waitFor();
   await modal.getByText('Anthropic', { exact: true }).click();
-  await button(m.changeKey).waitFor();
-  await button(m.deleteKey).waitFor();
+  await button(p.changeKey).waitFor();
+  await button(p.deleteKey).waitFor();
   await button(c.list).click();
   const query = modal.getByPlaceholder(i18n.chat.searchModels);
   await query.fill('sample');
-  await button(m.editModel).click();
-  await modal.getByLabel(m.modelName, { exact: true }).fill('Sample edited');
-  await button(m.classify).click();
+  await button(i18n.models.edit).click();
+  await modal.getByLabel(i18n.models.name, { exact: true }).fill('Sample edited');
+  await button(i18n.models.classify).click();
   await back();
   const discard = page.getByRole('alertdialog');
   await discard.getByRole('button', { name: i18n.chat.cancel }).click();
-  assert.equal(await modal.getByLabel(m.modelName, { exact: true }).inputValue(), 'Sample edited');
+  assert.equal(await modal.getByLabel(i18n.models.name, { exact: true }).inputValue(), 'Sample edited');
   assert.deepEqual(writes, []);
   await button(i18n.prompts.save).click();
   await modal.getByRole('article', { name: 'Sample edited' }).waitFor();
   assert.equal(await query.inputValue(), 'sample');
   assert.equal(writes[0].previousId, model.id);
   assert.ok(await modal.getByRole('article').evaluate(node => node.scrollWidth <= node.clientWidth));
-  await button(m.deleteModel).click();
+  await button(i18n.models.delete).click();
   const confirm = page.getByRole('alertdialog');
   await confirm.getByText(i18n.chat.cancel, { exact: true }).click();
   assert.equal(writes.length, 1);
-  await button(m.deleteModel).click();
-  await confirm.getByRole('button', { name: m.deleteModel }).click();
+  await button(i18n.models.delete).click();
+  await confirm.getByRole('button', { name: i18n.models.delete }).click();
   await modal.getByRole('article').waitFor({ state: 'detached' });
   assert.equal(writes[1].op, 'removeModel');
   await button(i18n.ui.closeTitle(i18n.chat.systemSettings)).click();

@@ -61,7 +61,7 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
           {waiting && <Stack measure="content"><SkeletonGroup label={chat.loading} rows={['text', 'control']} /></Stack>}
           <div hidden={waiting || !empty}>
             {greeting && <Stack measure="content"><Region kind="illustration">
-              <Heading level={2} variant={document.documentElement.hasAttribute('data-mobile') ? 'title' : 'display'}>{chat.greeting}</Heading>
+              <Heading level={2} variant="display">{chat.greeting}</Heading>
               <Image src={deskDrawing} alt="" loading="eager" />
             </Region></Stack>}
             <div ref={home} />

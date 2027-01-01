@@ -1,11 +1,11 @@
 import type { Actions, SearchMatch, Prompt, Conversation } from '../index.ts';
-import type { SearchOptions, SearchItem } from '../screens/search.tsx';
+import type { SearchItem } from '../ui.ts';
 import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from '../screens/workspace.tsx';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
 import type { mountSidebar } from '../sidebar.ts';
-import { openGlobalSearchDialog } from '../screens/search.tsx';
+import { openGlobalSearchDialog, type SearchOptions } from '../screens/search.tsx';
 import { hasOpenModal } from '../screens/feedback.tsx';
 import { searchableSettings, categories } from './settings-index.ts';
 
@@ -21,7 +21,6 @@ export function mountSearch({
   selectSession: Actions['selectSession']; settings: ReturnType<typeof createSettings>;
 }) {
   function runGlobalSearch(rawQuery: string): ReturnType<SearchOptions<Hit>['search']> {
-    const mobile = document.documentElement.hasAttribute('data-mobile');
     const q = rawQuery.trim().toLowerCase();
     updateHistory(q);
     const workspace = workspaces.current;
@@ -41,10 +40,9 @@ export function mountSearch({
     const titleHits: Hit[] = [];
     const msgHits: Hit[] = [];
     function addMessage(target: Conversation, turn: string | undefined, role: string, title: string, identity?: SearchMatch) {
-      const name = target.title ?? '';
+      const name = target.title || i18n.chat.newTitle;
       msgHits.push({ type: 'message', identity, target, turn, role, title, query: q,
-        detail: mobile ? (role === 'user' ? i18n.search.question(name) : i18n.search.answer(name)) : name,
-        meta: mobile ? undefined : role === 'user' ? i18n.chat.user : i18n.search.assistant });
+        detail: role === 'user' ? i18n.search.question(name) : i18n.search.answer(name) });
     }
     for (const hit of matches) {
       let target = byId.get(hit.id);

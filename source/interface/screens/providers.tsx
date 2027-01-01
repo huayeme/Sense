@@ -7,7 +7,7 @@ import { Button, CopyButton, DirectoryRow, EmptyState, Grid, Heading, Icon, Inpu
 import { useScreen } from './screen.tsx';
 import { CustomProvider, ProviderModels, providerLogo } from './models.tsx';
 
-const { providers: p, login: l, custom: c, mobile: m } = i18n;
+const { providers: p, login: l, custom: c } = i18n;
 const keyLabels: Record<string, string> = {
   'amazon-bedrock': i18n.settings.awsCredentials, 'google-vertex': i18n.settings.googleCredentials,
   'github-copilot': p.token, huggingface: p.token,
@@ -39,7 +39,7 @@ export function ProvidersPage() {
       if (entry?.custom) push(entry.name, <CustomProvider id={id} />);
       else if (entry) push(p.connection, <ProviderPage id={id} />);
     }}
-    addDisabled={catalog.readOnly} onAdd={() => push(m.custom, <CustomProvider />)} />;
+    addDisabled={catalog.readOnly} onAdd={() => push(p.custom, <CustomProvider />)} />;
 }
 
 function Identity({ provider }: { provider: Provider }) {
@@ -55,7 +55,7 @@ function ProviderPage({ id }: { id: string }) {
   const remaining = provider.supports.filter(method => method !== current);
   const account = id === 'anthropic' ? l.claude : l.signIn(accounts[id] || provider.name);
   const key = methodLabel(provider, 'apikey');
-  const remove = oauth ? m.signOut : m.deleteKey;
+  const remove = oauth ? p.signOut : p.deleteKey;
   const revoke = p.removal(provider.name, current, key);
   function login(method: AuthMethod) {
     push(method === 'oauth' ? p.oauthAccount : key, <Login id={id} method={method} />);
@@ -69,13 +69,13 @@ function ProviderPage({ id }: { id: string }) {
           <Row justify="between"><Text>{p.authMethod}</Text><Text variant="secondary">{p.oauthLabel}</Text></Row>
           <Row justify="between" wrap><Text>{l.link}</Text><Text variant="secondary">{provider.authorization?.url || i18n.ui.missing}</Text></Row>
           <Row justify="between" wrap><Text>{c.endpoint}</Text><Text variant="secondary">{provider.baseUrl || i18n.ui.missing}</Text></Row>
-          <Row justify="between" wrap><Text>{m.expires}</Text><Text variant="secondary">{provider.authorization?.expires
+          <Row justify="between" wrap><Text>{p.expires}</Text><Text variant="secondary">{provider.authorization?.expires
             ? new Date(provider.authorization.expires).toLocaleString(i18n.app.locale) : i18n.ui.missing}</Text></Row>
-        </> : <Row justify="center"><Text>{current === 'local' ? p.localConnection : m.keyConnected}</Text></Row>}
+        </> : <Row justify="center"><Text>{current === 'local' ? p.localConnection : p.keyConnected}</Text></Row>}
       </Surface>
       <Grid>
         <Button disabled={catalog.readOnly || !provider.supports.includes(oauth ? 'oauth' : 'apikey')}
-          onClick={() => login(oauth ? 'oauth' : 'apikey')}>{oauth ? m.reauthorize : m.changeKey}</Button>
+          onClick={() => login(oauth ? 'oauth' : 'apikey')}>{oauth ? p.reauthorize : p.changeKey}</Button>
         <Button variant="destructive" disabled={catalog.readOnly || !provider.removable} onClick={() => confirm({
           ...revoke, action: remove, tone: 'danger', failure: p.removeFailed,
           async onConfirm() { await actions.logout(id); syncCatalog(); refresh(); },
@@ -84,7 +84,7 @@ function ProviderPage({ id }: { id: string }) {
     </Stack>}
     {!!remaining.length && <Surface variant="group">
       {remaining.map(method => <NavigationRow key={method} icon={method === 'oauth' ? 'user' : 'key'}
-        label={method === 'oauth' ? account : key === p.apiKey ? m.keyLogin : key}
+        label={method === 'oauth' ? account : key === p.apiKey ? p.keyLogin : key}
         disabled={catalog.readOnly} onClick={() => login(method)} />)}
     </Surface>}
     {catalog.readOnly && <Status>{c.readOnly}</Status>}
@@ -147,7 +147,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
       if (!interrupted || oauth || interrupted.secret) setValue('');
       if (interrupted?.choices) setStep(undefined);
       setError(provider?.connected && provider.authMode !== method
-        ? p.switchMethod(provider.authMode === 'oauth' ? m.signOut : m.deleteKey)
+        ? p.switchMethod(provider.authMode === 'oauth' ? p.signOut : p.deleteKey)
         : interrupted ? oauth ? l.interruptedAuth : l.interrupted : oauth ? l.failed : l.credentialsFailed);
     });
     return () => controller.abort();

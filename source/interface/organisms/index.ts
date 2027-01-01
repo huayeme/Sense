@@ -6,3 +6,4 @@ export { ModelList, type ModelListProps } from './model-list.tsx';
 export { ChatComposer, type ChatComposerProps } from './chat-composer.tsx';
 export { ConversationList, type ConversationListProps, type ConversationEntry } from './conversation-list.tsx';
 export { ChatSidebar, type ChatSidebarProps } from './chat-sidebar.tsx';
+export { SearchDialog, type SearchDialogProps, type SearchGroup, type SearchItem } from './search-dialog.tsx';

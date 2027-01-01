@@ -3,34 +3,33 @@ import { i18n } from '../i18n/index.ts';
 
 type Category = { id: string; label: string; icon: IconName; startsGroup?: boolean };
 
-const mobile = i18n.mobile;
+const s = i18n.settings, w = i18n.workspace;
 export const categories: Category[] = [
-  { id: 'user', label: mobile.user, icon: 'user' },
-  { id: 'appearance', label: i18n.settings.appearance, icon: 'palette' },
-  { id: 'general', label: mobile.general, icon: 'sliders' },
-  { id: 'models', label: i18n.settings.models, icon: 'cpu', startsGroup: true },
-  { id: 'voice', label: mobile.voice, icon: 'microphone' },
-  { id: 'workspace', label: i18n.settings.workspace, icon: 'folder' },
-  { id: 'privacy', label: i18n.settings.privacy, icon: 'database', startsGroup: true },
+  { id: 'user', label: s.user, icon: 'user' },
+  { id: 'appearance', label: s.appearance, icon: 'palette' },
+  { id: 'general', label: s.general, icon: 'sliders' },
+  { id: 'models', label: s.models, icon: 'cpu', startsGroup: true },
+  { id: 'voice', label: s.voice, icon: 'microphone' },
+  { id: 'workspace', label: s.workspace, icon: 'folder' },
+  { id: 'privacy', label: s.privacy, icon: 'database', startsGroup: true },
   { id: 'security', label: i18n.security.title, icon: 'shield' },
-  { id: 'advanced', label: i18n.settings.advanced, icon: 'wrench' },
-  { id: 'about', label: mobile.about, icon: 'info' },
+  { id: 'advanced', label: s.advanced, icon: 'wrench' },
+  { id: 'about', label: s.about, icon: 'info' },
 ];
 
-export const archiveEntry = { catId: 'privacy', page: 'archive', title: i18n.settings.archived, detail: i18n.settings.privacy };
-export const importEntry = { catId: 'privacy', key: 'import', title: i18n.settings.importChat, detail: i18n.settings.privacy };
-export const systemPromptEntry = { catId: 'models', page: 'systemPrompt', title: i18n.prompts.system, detail: i18n.settings.models };
+export const archiveEntry = { catId: 'privacy', page: 'archive', title: s.archived, detail: s.privacy };
+export const importEntry = { catId: 'privacy', key: 'import', title: s.importChat, detail: s.privacy };
+export const systemPromptEntry = { catId: 'models', page: 'systemPrompt', title: i18n.prompts.system, detail: s.models };
 export type Setting = {catId: string; title: string; detail: string} &
   ({key: string; page?: never} | {key?: never; page: string});
 function rows(catId: string, detail: string, fields: Record<string, string>): Setting[] {
   return Object.entries(fields).map(([key, title]) => ({ catId, title, key, detail }));
 }
-const s = i18n.settings, w = i18n.workspace;
 export const searchableSettings: Setting[] = [
   ...categories.map(({ id, label }) => ({ catId: id, key: id, title: label, detail: i18n.chat.systemSettings })),
-  ...rows('user', mobile.user, { avatar: s.avatar, displayName: mobile.name }),
-  ...rows('appearance', s.appearance, { theme: mobile.theme, showThinking: mobile.thinking, toolDetails: mobile.tools }),
-  ...rows('models', s.models, { custom: mobile.custom }),
+  ...rows('user', s.user, { avatar: s.avatar, displayName: s.displayName }),
+  ...rows('appearance', s.appearance, { theme: s.theme, showThinking: s.showThinking, toolDetails: s.toolDetails }),
+  ...rows('models', s.models, { custom: i18n.providers.custom }),
   ...rows('workspace', s.workspace, { name: w.name, directory: w.directory, chats: w.chats, trustPolicy: w.trustPolicy }),
   { catId: 'workspace', page: 'switch', title: w.switchWorkspace, detail: s.workspace },
   { catId: 'workspace', page: 'prompt', title: i18n.prompts.project, detail: s.workspace },

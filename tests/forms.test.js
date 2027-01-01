@@ -23,8 +23,6 @@ test('settings forms do not introduce collapsible fields', () => {
 
 test('theme selection cannot change feature logic or page layout', () => {
   for (const file of globSync('source/interface/{features,screens,markdown,organisms,molecules}/**/*.{ts,tsx}')) {
-    // Only the shared root reads and observes the theme for ThemeProvider.
-    if (file === 'source/interface/screens/screen.tsx') continue;
     assert.doesNotMatch(readFileSync(file, 'utf8'), /\bsenseTheme\b|data-sense-theme|prefers-color-scheme/, file);
   }
   let selectors = 0;
@@ -39,4 +37,14 @@ test('theme selection cannot change feature logic or page layout', () => {
     }
   }
   assert.ok(selectors >= 2);
+});
+
+test('site pages do not branch on platform or maintain a second layout flag', () => {
+  for (const file of globSync('source/interface/**/*.{ts,tsx,css}')) {
+    const source = readFileSync(file, 'utf8');
+    assert.doesNotMatch(source, /data-mobile|dataset\.mobile\b/, file);
+    if (/\/(screens|features)\//.test(file)) {
+      assert.doesNotMatch(source, /data-platform|dataset\.platform|usePlatform\(|['"](?:mobile|desktop)['"]/, file);
+    }
+  }
 });

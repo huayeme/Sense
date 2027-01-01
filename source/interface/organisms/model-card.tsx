@@ -10,13 +10,13 @@ import { Switch } from '../atoms/switch.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
 
-const { models: labels, mobile: m, settings } = i18n;
+const { models: labels, settings } = i18n;
 const capabilityFields = [
-  ['thinking', 'brain', settings.thinking], ['image', 'image', settings.image], ['classifier', 'layers', m.classify],
+  ['thinking', 'brain', settings.thinking], ['image', 'image', settings.image], ['classifier', 'layers', labels.classify],
 ] as const;
 const priceFields = [
   ['input', labels.inputPrice], ['output', labels.outputPrice],
-  ['cacheRead', m.cacheInput], ['cacheWrite', m.cacheOutput],
+  ['cacheRead', labels.cacheInput], ['cacheWrite', labels.cacheOutput],
 ] as const;
 
 export interface ModelData {
@@ -66,9 +66,9 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
         <Row justify="between" gap="xs">
           <Heading level={3} variant="body">{name}</Heading>
           <Row gap="xs">
-            {model.editable && onDelete && <Button variant="destructive" icon="trash" aria-label={m.deleteModel}
+            {model.editable && onDelete && <Button variant="destructive" icon="trash" aria-label={labels.delete}
               disabled={disabled} onClick={onDelete} />}
-            {model.editable && onEdit && <Button variant="ghost" icon="edit" aria-label={m.editModel}
+            {model.editable && onEdit && <Button variant="ghost" icon="edit" aria-label={labels.edit}
               disabled={disabled} onClick={onEdit} />}
             <Switch ref={switchRef} aria-label={i18n.prompts.enable(name)} checked={model.enabled}
               disabled={disabled || !onEnabledChange} onCheckedChange={toggle} />
@@ -82,7 +82,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
         </Row>)}
         {model.unavailable && <Badge tone="warning">{labels.unavailable}</Badge>}
       </Row>}
-      {!!model.levels?.length && <Row aria-label={m.levels} wrap>
+      {!!model.levels?.length && <Row aria-label={labels.levels} wrap>
         {model.levels.map(level => <Text key={level} variant="secondary">{level}</Text>)}
       </Row>}
       <Grid gap="lg">

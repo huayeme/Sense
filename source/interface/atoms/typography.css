@@ -15,6 +15,9 @@
   letter-spacing: var(--sense-tracking-caption);
 }
 .sense-type-display { font: var(--sense-type-display); }
+@container (width < 560px) {
+  .sense-type-display { font: var(--sense-type-title); }
+}
 .sense-type-heading, .sense-prose h1 { font: var(--sense-type-heading); }
 .sense-type-title, .sense-prose h2 { font: var(--sense-type-title); }
 .sense-type-subtitle, .sense-prose :is(h3, h4, h5, h6) { font: var(--sense-type-subtitle); }

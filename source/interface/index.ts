@@ -175,7 +175,6 @@ root.lang = i18n.app.locale;
 document.title = i18n.app.name;
 const compact = matchMedia('(max-width: 53.75em)');
 function syncLayout() {
-  root.toggleAttribute('data-mobile', compact.matches);
   root.dataset.platform = compact.matches ? 'mobile' : 'desktop';
 }
 applyTheme('system');

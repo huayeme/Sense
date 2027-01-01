@@ -7,12 +7,12 @@ import { useScreen } from './screen.tsx';
 import { encodeAvatar } from '../preferences.ts';
 import { protocols } from '../features/protocols.ts';
 
-const { models: labels, providers: p, custom: c, mobile: m, settings: s, chat } = i18n;
+const { models: labels, providers: p, custom: c, settings: s, chat } = i18n;
 const levels: Record<Exclude<Thinking, 'auto'>, string> = {
-  off: m.off, minimal: s.minimal, low: chat.low, medium: chat.medium, high: chat.high, xhigh: chat.extraHigh, max: s.maximum,
+  off: s.off, minimal: s.minimal, low: chat.low, medium: chat.medium, high: chat.high, xhigh: chat.extraHigh, max: s.maximum,
 };
-const capabilities = { thinking: s.thinking, image: s.image, classifier: m.classify };
-const prices = { input: labels.inputPrice, output: labels.outputPrice, cacheRead: m.cacheInput, cacheWrite: m.cacheOutput };
+const capabilities = { thinking: s.thinking, image: s.image, classifier: labels.classify };
+const prices = { input: labels.inputPrice, output: labels.outputPrice, cacheRead: labels.cacheInput, cacheWrite: labels.cacheOutput };
 const priceKeys = Object.keys(prices) as (keyof typeof prices)[];
 const capabilityKeys = Object.keys(capabilities) as (keyof typeof capabilities)[];
 // Presentation-only metadata not present in the provider API.
@@ -42,13 +42,13 @@ export function ProviderModels({ id }: { id: string }) {
   }
   function edit(modelId: string) {
     const model = editableModel(modelId);
-    if (!readOnly && provider && model) push(m.editModel, <ModelEditor provider={provider} model={model} />);
+    if (!readOnly && provider && model) push(labels.edit, <ModelEditor provider={provider} model={model} />);
   }
   function remove(modelId: string) {
     const model = editableModel(modelId);
     if (readOnly || !provider || !model) return;
     const current = catalog.defaultModel;
-    confirm({ title: c.deleteTitle(model.name || model.id), action: m.deleteModel, tone: 'danger', failure: labels.removeFailed,
+    confirm({ title: c.deleteTitle(model.name || model.id), action: labels.delete, tone: 'danger', failure: labels.removeFailed,
       description: labels.removeDescription(provider.name, current?.provider === id && current.id === modelId),
       async onConfirm() {
         await actions.changeProvider({ op: 'removeModel', provider: id, modelId });
@@ -100,9 +100,9 @@ function ModelFields({ draft, update, remove }: { draft: Draft; update(next: Dra
       onValueChange={value => update({ ...draft, [key]: value })} />;
   return <Stack gap="lg">
     {remove && <Row justify="end"><Button icon="trash" aria-label={labels.removeModel} variant="destructive" onClick={remove} /></Row>}
-    {input('name', m.modelName, labels.nameHint)}
+    {input('name', labels.name, labels.nameHint)}
     {input('id', labels.id)}
-    {input('contextWindow', m.context, '128000')}
+    {input('contextWindow', labels.contextWindow, '128000')}
     {input('maxTokens', labels.maxOutput, '8192')}
     <Grid columns={3} role="group" aria-label={labels.capabilities}>{capabilityKeys.map(key =>
       <Toggle key={key} label={capabilities[key]} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
@@ -177,8 +177,8 @@ export function CustomProvider({ id }: { id?: string }) {
   const dirty = !!secret || !!headers.length || replace || original.current.name !== name || original.current.url !== url ||
     original.current.protocol !== protocol || original.current.logo !== logo || JSON.stringify(models) !== JSON.stringify(original.current.models);
   const names = new Set(catalog.providers.map(item => item.name));
-  let fallback = m.custom;
-  for (let i = 2; names.has(fallback); i++) fallback = `${m.custom} ${i}`;
+  let fallback = p.custom;
+  for (let i = 2; names.has(fallback); i++) fallback = `${p.custom} ${i}`;
   const providerName = name.trim() || fallback;
   const focus = (key: string) => requestAnimationFrame(() => document.getElementById(key)?.querySelector('input')?.focus());
   const headerNames = current?.headerNames ?? [];
@@ -210,15 +210,15 @@ export function CustomProvider({ id }: { id?: string }) {
   }}>
     <Surface variant="group">
       <Stack gap="lg">
-        <Row justify="between" wrap><Text>{m.logo}</Text><Row wrap>
-          {logo ? <Avatar name={m.logo} src={logo} /> : <ProviderIcon provider="custom" />}
-          <FilePicker label={m.pickLogo} onFiles={async ([file]) => {
+        <Row justify="between" wrap><Text>{p.logo}</Text><Row wrap>
+          {logo ? <Avatar name={p.logo} src={logo} /> : <ProviderIcon provider="custom" />}
+          <FilePicker label={p.pickLogo} onFiles={async ([file]) => {
             const data = await encodeAvatar(file).catch(() => null);
             if (data) setLogo(`data:image/webp;base64,${data}`); else notify(s.invalidAvatar);
           }}>
-            {open => <Button onClick={() => open('image/*')}>{m.pickLogo}</Button>}
+            {open => <Button onClick={() => open('image/*')}>{p.pickLogo}</Button>}
           </FilePicker>
-          {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(m.logo)} onClick={() => setLogo(undefined)} />}
+          {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)} onClick={() => setLogo(undefined)} />}
         </Row></Row>
         <Input label={c.providerName} value={name} onValueChange={setName} placeholder={fallback} />
       </Stack>

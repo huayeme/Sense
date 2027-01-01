@@ -6,7 +6,7 @@ import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { setReadingMode } from '../preferences.ts';
 
-const { settings: s, mobile: m, workspace: w, security, advanced } = i18n;
+const { settings: s, workspace: w, security, advanced } = i18n;
 
 function CommitInput({ label, value, limit, required, min, commit, disabled }: {
   label: string; value: string; limit?: number; required?: string; min?: number; disabled?: boolean;
@@ -54,7 +54,7 @@ function User() {
       </SettingRow>
     </div>
     <div data-setting-key="displayName">
-      <CommitInput label={m.name} value={profile.displayName} limit={128} required={s.emptyName} commit={async next => {
+      <CommitInput label={s.displayName} value={profile.displayName} limit={128} required={s.emptyName} commit={async next => {
         const saving = preferences.update('profile', 'displayName', next);
         syncProfile();
         const ok = await saving;
@@ -68,16 +68,16 @@ function User() {
 
 function Appearance() {
   const { preferences: { appearance }, changeAppearance, refresh, syncAppearance } = useScreen();
-  const options = [{ value: 'off', label: m.off }, { value: 'collapsed', label: s.collapsed },
+  const options = [{ value: 'off', label: s.off }, { value: 'collapsed', label: s.collapsed },
     { value: 'expanded', label: s.expanded }] as const;
   return <Surface variant="group">
     <div data-setting-key="theme">
-      <SegmentedControl label={m.theme} value={appearance.theme} options={[
+      <SegmentedControl label={s.theme} value={appearance.theme} options={[
         { value: 'system', label: s.system }, { value: 'light', label: s.light }, { value: 'dark', label: s.dark },
       ]} onValueChange={next => { void changeAppearance('theme', next).then(refresh); refresh(); }} />
     </div>
-    {(['thinking', 'tools'] as const).map(key => <div key={key} data-setting-key={key === 'thinking' ? 'showThinking' : 'toolDetails'}>
-      <SegmentedControl label={m[key]} options={options} value={appearance.reading?.[key] ?? 'expanded'}
+    {([['thinking', 'showThinking'], ['tools', 'toolDetails']] as const).map(([key, field]) => <div key={key} data-setting-key={field}>
+      <SegmentedControl label={s[field]} options={options} value={appearance.reading?.[key] ?? 'expanded'}
         onValueChange={next => { setReadingMode(appearance, key, next); syncAppearance(); refresh(); }} />
     </div>)}
   </Surface>;
@@ -144,7 +144,7 @@ function Security() {
           {error && <Status tone="error">{error}</Status>}
         </Stack>
         <Row justify="center"><Button variant="primary" disabled={!old || !next || !again}
-          onClick={() => setError(next.length < 8 ? security.enterNew : next !== again ? m.invalidPassword : m.unavailable)}>{security.update}</Button></Row>
+          onClick={() => setError(next.length < 8 ? security.enterNew : next !== again ? security.invalidPassword : security.unavailable)}>{security.update}</Button></Row>
       </Surface>
     </Stack>
     <Stack><Text variant="secondary">{security.sessions}</Text>
@@ -176,7 +176,7 @@ function Advanced() {
           options={[{ value: 'auto', label: i18n.chat.auto }, { value: 'sse', label: advanced.sse }, { value: 'websocket', label: advanced.webSocket }]}
           onValueChange={value => { state.transport = value; refresh(); }} /></div>
         <div data-setting-key="warmup"><SegmentedControl label={s.warmup} value={state.cacheWarming}
-          options={[{ value: 'off', label: m.off }, { value: 'streaming', label: advanced.stream }, { value: 'idle', label: advanced.idle }]}
+          options={[{ value: 'off', label: s.off }, { value: 'streaming', label: advanced.stream }, { value: 'idle', label: advanced.idle }]}
           onValueChange={value => { state.cacheWarming = value; refresh(); }} /></div>
       </Surface>
     </Stack>

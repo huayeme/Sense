@@ -6,17 +6,13 @@ import { attachmentSize } from './messages.tsx';
 import type { DraftFile } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
-import { themed, watchTheme } from './screen.tsx';
+import { SiteTheme } from '../site-theme.tsx';
 
 export function mountChatSidebar(host: HTMLElement) {
   const root = createRoot(host);
   const collapse = createRef<HTMLButtonElement>();
   let props: ChatSidebarProps;
-  function render() { root.render(themed(<ChatSidebar {...props} collapseRef={collapse} />, true)); }
-  const stop = watchTheme(() => {
-    if (host.isConnected) render();
-    else { stop(); root.unmount(); }
-  });
+  function render() { root.render(<SiteTheme fill><ChatSidebar {...props} collapseRef={collapse} /></SiteTheme>); }
   return {
     collapseTarget: () => collapse.current,
     update(next: ChatSidebarProps) { props = next; flushSync(render); },
@@ -99,8 +95,8 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     if (disposed) return;
     const groups = (model.groups ?? []).map((group, index) => ({ ...group, id: String(index) }));
     const quote = options.quote();
-    view.render(themed(
-      <Stack measure="content" gap="none">
+    view.render(
+      <SiteTheme><Stack measure="content" gap="none">
         <ChatComposer inputRef={input} value={state.draft} onValueChange={change}
           suggestions={/^\/\S*$/.test(state.draft) && <Templates actions={options} existing={!empty} query={state.draft.slice(1)}
             select={text => { change(text); focus(); }} />}
@@ -122,10 +118,9 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
           } }}
           onUnavailable={() => { if (model.hint) options.onUnavailable(model.hint); }}
           onSend={text => options.onSend(text, attachments.files)} onStop={state.running ? options.onStop : undefined} />
-      </Stack>,
-    ));
+      </Stack></SiteTheme>,
+    );
   }
-  const stop = watchTheme(render);
   // Drops outside the editor still belong to the current conversation.
   function drag(event: DragEvent) {
     if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
@@ -147,7 +142,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     },
     dispose() {
       disposed = true;
-      stop();
       dropTarget.removeEventListener('dragover', drag);
       dropTarget.removeEventListener('drop', drag);
       view.unmount();

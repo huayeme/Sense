@@ -6,7 +6,7 @@ import { Status } from '../atoms/status.tsx';
 import { Surface } from '../atoms/surface.tsx';
 import { Textarea } from '../atoms/textarea.tsx';
 import { i18n } from '../i18n/index.ts';
-import { isSendKey } from '../message-key.ts';
+import { isPhysicalEnter } from '../keyboard.ts';
 import { AttachmentBar, type AttachmentItem } from '../molecules/attachment-bar.tsx';
 import { FilePicker } from '../molecules/file-picker.tsx';
 import { Menu } from '../molecules/menu.tsx';
@@ -92,7 +92,7 @@ export function ChatComposer({
           attachments.onFiles(images);
         }}
         onKeyDown={event => {
-          if (event.defaultPrevented || !isSendKey(event.nativeEvent)) return;
+          if (event.defaultPrevented || !isPhysicalEnter(event.nativeEvent)) return;
           event.preventDefault();
           if (event.repeat || busy) return;
           if (hasContent && !selected) onUnavailable?.();
