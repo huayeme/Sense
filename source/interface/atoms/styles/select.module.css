@@ -128,6 +128,15 @@
   overflow-wrap: anywhere;
 }
 
+.action[data-grouped] {
+  min-block-size: var(--sense-height-xl);
+  padding: var(--sense-space-md) var(--sense-space-lg);
+  gap: var(--sense-space-md);
+  border-radius: var(--sense-zero);
+}
+.action[data-grouped]:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.action[data-grouped]:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+
 .optionLabel { flex-grow: var(--sense-flex-fluid); }
 .arrow { display: inline-flex; }
 .arrow:dir(rtl) { transform: rotate(var(--sense-angle-half)); }

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { SessionUsage } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { deskDrawing } from '../icons/desk.ts';
-import { Button, Heading, Image, Popover, Region, Row, SkeletonGroup, Stack, Text } from '../ui.ts';
+import { Button, Heading, IllustratedHeader, Image, Popover, Region, Row, SkeletonGroup, Stack, Text } from '../ui.ts';
 import { mountView } from './screen.tsx';
 
 const number = new Intl.NumberFormat(i18n.app.locale);
@@ -60,10 +60,9 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
         <Region kind="inset" centered={empty || waiting} ref={body}>
           {waiting && <Stack measure="content"><SkeletonGroup label={chat.loading} rows={['text', 'control']} /></Stack>}
           <div hidden={waiting || !empty}>
-            {greeting && <Stack measure="content"><Region kind="illustration">
+            {greeting && <Stack measure="content"><IllustratedHeader illustration={<Image src={deskDrawing} alt="" loading="eager" />}>
               <Heading level={2} variant="display">{chat.greeting}</Heading>
-              <Image src={deskDrawing} alt="" loading="eager" />
-            </Region></Stack>}
+            </IllustratedHeader></Stack>}
             <div ref={home} />
           </div>
           <div hidden={waiting || empty} ref={timeline} />

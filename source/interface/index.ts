@@ -1,3 +1,4 @@
+import type { ModelSpec } from './model-fields.ts';
 import { i18n } from './i18n/index.ts';
 import { applyTheme } from './preferences.ts';
 
@@ -6,12 +7,7 @@ export type Authenticate = (setup: boolean, data: { password: string; code?: str
 export type ModelRef = { provider: string; id: string };
 export type Thinking = 'auto' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type AuthMethod = 'oauth' | 'apikey';
-export interface ModelDraft {
-  id: string; name: string; contextWindow: number; maxTokens: number;
-  cost?: {input: number; output: number; cacheRead: number; cacheWrite: number};
-  thinking: boolean; image: boolean;
-}
-export interface Model extends ModelDraft {
+export interface Model extends ModelSpec {
   levels: Exclude<Thinking, 'auto'>[]; enabled: boolean; selected?: boolean; manual?: boolean;
 }
 export interface Provider {
@@ -23,10 +19,10 @@ export interface Provider {
 }
 export type ProviderChange =
   | {op: 'save'; provider?: string; name: string; protocol: string; baseUrl: string; key?: string; local?: true;
-      headers?: {key: string; value: string}[]; models?: ModelDraft[]}
+      headers?: {key: string; value: string}[]; models?: ModelSpec[]}
   | {op: 'remove'; provider: string}
   | {op: 'enable'; provider: string; modelId: string; enabled: boolean}
-  | {op: 'models'; provider: string; models: ModelDraft[]; previousId?: string}
+  | {op: 'models'; provider: string; models: ModelSpec[]; previousId?: string}
   | {op: 'removeModel'; provider: string; modelId: string};
 export interface Catalog { providers: Provider[]; defaultModel: ModelRef | null; readOnly: boolean }
 export type LoginEvent = { type: 'waiting' } | { type: 'notice'; text?: string; url?: string; code?: string }

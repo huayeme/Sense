@@ -110,3 +110,14 @@
   inline-size: min(var(--sense-size-full), var(--sense-measure-content));
   margin-inline: auto;
 }
+
+.illustration {
+  container-type: inline-size;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding-inline: var(--sense-space-sm);
+}
+.art { inline-size: 40%; }
+.caption { padding-block-end: var(--sense-space-lg); }
+@media (max-height: 34rem) { .art { display: none; } }

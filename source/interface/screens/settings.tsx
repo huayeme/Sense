@@ -119,13 +119,13 @@ function Workspace() {
       <div data-setting-key="trustPolicy"><SegmentedControl label={w.trustPolicy} value={draft.policy ?? ws.policy}
         options={[{ value: 'trust', label: w.trusted }, { value: 'block', label: w.blocked }]}
         onValueChange={policy => update({ policy })} /></div>
-      <DirectoryRow settingKey="prompt" title={i18n.prompts.project} disabled={pending} onClick={projectPrompt}
+      <DirectoryRow grouped settingKey="prompt" title={i18n.prompts.project} disabled={pending} onClick={projectPrompt}
         detail={failed ? <Status tone="error">{i18n.prompts.loadFailed}</Status> : undefined}
         trailing={pending ? <Spinner aria-label={i18n.chat.loading} /> : undefined} />
-      <NavigationRow settingKey="resources" label={w.extensions} onClick={() => workspaces.open('resources', modal)} />
-      <NavigationRow settingKey="mcp" label={i18n.mcp.title} onClick={() => workspaces.open('mcp', modal)} />
+      <NavigationRow grouped settingKey="resources" label={w.extensions} onClick={() => workspaces.open('resources', modal)} />
+      <NavigationRow grouped settingKey="mcp" label={i18n.mcp.title} onClick={() => workspaces.open('mcp', modal)} />
     </Surface>
-    <Surface variant="group"><NavigationRow settingKey="switch" label={w.switchWorkspace} onClick={() => workspaces.open('switch', modal)} /></Surface>
+    <Surface variant="group"><NavigationRow grouped settingKey="switch" label={w.switchWorkspace} onClick={() => workspaces.open('switch', modal)} /></Surface>
   </>;
 }
 
@@ -197,8 +197,8 @@ function Advanced() {
 function Privacy() {
   const { showHistory, notify } = useScreen();
   return <Surface variant="group">
-    <NavigationRow settingKey="archive" label={s.archived} onClick={showHistory} />
-    <NavigationRow settingKey="import" label={s.importChat} onClick={() => notify(i18n.unsupported.action(s.importChat))} />
+    <NavigationRow grouped settingKey="archive" label={s.archived} onClick={showHistory} />
+    <NavigationRow grouped settingKey="import" label={s.importChat} onClick={() => notify(i18n.unsupported.action(s.importChat))} />
   </Surface>;
 }
 

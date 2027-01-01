@@ -83,13 +83,13 @@ function ProviderPage({ id }: { id: string }) {
       </Grid>
     </Stack>}
     {!!remaining.length && <Surface variant="group">
-      {remaining.map(method => <NavigationRow key={method} icon={method === 'oauth' ? 'user' : 'key'}
+      {remaining.map(method => <NavigationRow grouped key={method} icon={method === 'oauth' ? 'user' : 'key'}
         label={method === 'oauth' ? account : key === p.apiKey ? p.keyLogin : key}
         disabled={catalog.readOnly} onClick={() => login(method)} />)}
     </Surface>}
     {catalog.readOnly && <Status>{c.readOnly}</Status>}
     {!current && !remaining.length && <Status>{p.noConnectionMethod}</Status>}
-    <Surface variant="group"><NavigationRow icon="cpu" label={c.list} onClick={() => push(c.list, <ProviderModels id={id} />)} /></Surface>
+    <Surface variant="group"><NavigationRow grouped icon="cpu" label={c.list} onClick={() => push(c.list, <ProviderModels id={id} />)} /></Surface>
   </>;
 }
 
@@ -189,7 +189,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
     <Identity provider={provider} />
     {step?.choices ? <Surface variant="group">{step.choices.map(choice => {
         const display = loginChoice(id, choice);
-        return <DirectoryRow key={choice.id} leading={<Icon name={display.icon as import('../ui.ts').IconName} />}
+        return <DirectoryRow grouped key={choice.id} leading={<Icon name={display.icon as import('../ui.ts').IconName} />}
           title={display.label} detail={display.description} onClick={() => submit(choice.id)} />;
       })}</Surface> : <>
         {notices.map((notice, index) => {

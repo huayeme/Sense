@@ -1,0 +1,35 @@
+.sidebar {
+  composes: canvas from './surface.module.css';
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: var(--sense-grid-single);
+  grid-template-rows: auto auto var(--sense-track-fluid) auto;
+  gap: var(--sense-space-md);
+  block-size: var(--sense-size-full);
+  min-block-size: var(--sense-zero);
+  padding: var(--sense-space-md);
+}
+
+.composer {
+  composes: raised from './surface.module.css';
+  display: flex;
+  flex-direction: column;
+  min-inline-size: var(--sense-zero);
+  border-radius: var(--sense-radius-panel);
+  padding: var(--sense-space-lg) var(--sense-space-sm) var(--sense-space-md);
+  gap: var(--sense-space-md);
+}
+[data-platform="mobile"] .composer {
+  padding-block: var(--sense-space-md) calc(var(--sense-space-md) + var(--sense-space-sm-nudge));
+  gap: var(--sense-space-sm-nudge);
+}
+
+.outgoing { max-inline-size: 85%; margin-inline-start: auto; }
+.bubble {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--sense-surface-muted);
+  padding: var(--sense-space-md) var(--sense-space-lg);
+  border-radius: var(--sense-radius-panel);
+  border-end-end-radius: var(--sense-radius-xs);
+}

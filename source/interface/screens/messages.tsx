@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useReducer, useState, Fragment } from 'reac
 import { flushSync } from 'react-dom';
 import type { DraftFile, Turn, Direction, Appearance, Conversation } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { AttachmentBar, Button, CopyButton, InlineEditor, QuoteBar, Row, Stack, Collapsible, Pre, Region, RetryState, SkeletonGroup, Spinner, Text } from '../ui.ts';
+import { AttachmentBar, Button, Collapsible, CopyButton, InlineEditor, MessageBubble, OutgoingMessage, Pre,
+  QuoteBar, RetryState, Row, SkeletonGroup, Spinner, Stack, Text } from '../ui.ts';
 import { Markdown } from './markdown.tsx';
 import { mountView } from './screen.tsx';
 
@@ -78,7 +79,7 @@ function Answer({ turn, appearance, streams }: { turn: Turn; appearance: Appeara
       if (mode === 'off') return null;
       return <Collapsible key={`${index}:${mode}`} defaultOpen={mode === 'expanded'}
         label={think ? i18n.settings.thinking : ui.withMeta(part.name, chat.toolStatus[part.status])}>
-        {think ? <Region kind="preserve"><Text variant="secondary">{part.text}</Text></Region> : <Stack>
+        {think ? <Text as="p" variant="secondary" preserve>{part.text}</Text> : <Stack>
           <Text variant="secondary">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre>
           <Text variant="secondary">{chat.toolOutput}</Text><Pre>{part.text}</Pre>
         </Stack>}
@@ -101,7 +102,7 @@ function Editor({ turn, draft, restore, onSave, onCancel }: EditorProps) {
       onValueChange={value => { draft.text = value; change(value); }} saveLabel={ui.confirm} cancelLabel={chat.cancel}
       onCancel={onCancel} onSave={async value => {
         wait(true);
-        try { await onSave(value.trim()); } finally { wait(false); }
+        try { await onSave(value); } finally { wait(false); }
       }} />
   </Stack>;
 }
@@ -126,12 +127,12 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
       const props = { row: rowFor(turn), running, archived: !!item!.archived, quote };
       return <Fragment key={ids.get(turn)}>
         {(turn.question || !!turn.attachments?.length) && <div data-message="user" data-anchor={turn.id && turn.id + ':user'}>
-          <Region kind="outgoing" hidden={editor?.turn === turn}><Stack align="end" gap="xs">
+          <OutgoingMessage hidden={editor?.turn === turn}><Stack align="end" gap="xs">
             {turn.quote && <QuoteBar label={chat.quote} text={turn.quote} />}
             {!!turn.attachments?.length && <Files files={turn.attachments} />}
-            {turn.question && <Region kind="bubble" data-searchable="">{turn.question}</Region>}
+            {turn.question && <MessageBubble data-searchable="">{turn.question}</MessageBubble>}
             <Actions {...props} />
-          </Stack></Region>
+          </Stack></OutgoingMessage>
           {editor?.turn === turn && <Editor {...editor} />}
         </div>}
         <div data-message="reply" data-anchor={turn.id && turn.id + ':reply'}>

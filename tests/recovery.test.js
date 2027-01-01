@@ -459,10 +459,12 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     const draft = message(page);
     const send = button(composer(page), i18n.chat.send);
     const fresh = async () => { await side(); await page.getByText(i18n.chat.create, { exact: true }).click(); };
-    await draft.fill('first');
+    const original = '    first\n';
+    await draft.fill(original);
     await fresh();
-    assert.equal(await draft.inputValue(), 'first');
-    await draft.evaluate(input => {
+    assert.equal(await draft.inputValue(), original);
+    const target = mobile ? draft : page.getByRole('heading', { name: i18n.chat.greeting });
+    await target.evaluate(input => {
       const files = new DataTransfer();
       files.items.add(new File(['abc'], 'note.txt'));
       input.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }));
@@ -475,7 +477,9 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     assert.equal(await draft.inputValue(), '');
     await draft.fill('second');
     upload.release({ json: { chat: 'first', token: 'file' } });
-    assert.deepEqual((await first.request).postDataJSON().attachments, ['file']);
+    const sent = (await first.request).postDataJSON();
+    assert.deepEqual(sent.attachments, ['file']);
+    assert.equal(sent.text, original);
     const second = hold('send');
     await send.click();
     await second.request;
@@ -487,12 +491,12 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     const rows = sidebar(page).getByRole('group', { name: i18n.chat.recent });
     await rows.getByText(i18n.chat.unsent).nth(1).waitFor();
     await rows.getByText('first', { exact: true }).click();
-    assert.equal(await draft.inputValue(), 'first');
+    assert.equal(await draft.inputValue(), original);
     assert.equal(await textAttachment(page).textContent(), 'note.txt');
     const resend = hold('send');
     await send.click();
     const payload = (await resend.request).postDataJSON();
-    assert.equal(payload.text, 'first');
+    assert.equal(payload.text, original);
     assert.deepEqual(payload.attachments, ['file']);
     await side();
     await rows.getByText('second', { exact: true }).click();
@@ -524,7 +528,7 @@ test('editing and catalog filters survive navigation and layout changes (light)'
       models: ['Alpha', 'Beta', 'Gamma', 'Delta'].map(id => ({ id, name: id, enabled: true, levels: [] })) };
     const other = catalog.providers[1];
     const snapshot = { readOnly: false, providers: [provider, other], defaultModel: { provider: provider.id, id: 'Alpha' } };
-    let refresh;
+    let refresh, branch;
     const writes = [];
     const first = Promise.withResolvers();
     await page.route('**/api/**', async route => {
@@ -538,7 +542,12 @@ test('editing and catalog filters survive navigation and layout changes (light)'
         if (model.id === 'Alpha') return route.fulfill(failed);
         return route.fulfill({ json: { ...snapshot, defaultModel: model } });
       }
-      if (key === 'branch') return route.fulfill(failed);
+      if (key === 'branch') return route.fulfill(branch ?? failed);
+      if (key === 'send') return route.fulfill({ body: [
+        { type: 'chat', id: 'edited' },
+        { type: 'end', status: 'done', model: snapshot.defaultModel, thinking: 'auto',
+          messages: [{ role: 'user', text: route.request().postDataJSON().text }], paging: { ids: ['q2'] } },
+      ].map(event => JSON.stringify(event) + '\n').join('') });
       if (key === 'chat') return route.fulfill({ json: { messages: [{ role: 'user', text: 'question' }], paging: { ids: ['q'] } } });
       await route.fulfill({ json: data[key] ?? {} });
     });
@@ -559,7 +568,14 @@ test('editing and catalog filters survive navigation and layout changes (light)'
     await draft.press('Escape');
     await edit.click();
     assert.equal(await draft.inputValue(), 'question');
-    await draft.press('Escape');
+    branch = { json: { id: 'edited', messages: [], paging: { ids: [] } } };
+    const original = '    question\n';
+    await draft.fill(original);
+    const [sent] = await Promise.all([page.waitForRequest('**/api/send'), button(page, i18n.ui.confirm).click()]);
+    assert.equal(sent.postDataJSON().text, original);
+    const bubble = page.locator('[data-message=user] [data-searchable]');
+    assert.equal(await bubble.textContent(), original);
+    assert.equal(await bubble.evaluate(node => getComputedStyle(node).whiteSpace), 'pre-wrap');
     await select(i18n.chat.create);
     await message(page).fill('ready');
     await settings(page, i18n.settings.models);
@@ -904,6 +920,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await button(c.list).click();
   assert.ok(await modal.getByRole('switch').isDisabled());
   assert.ok(await button(i18n.models.edit).isDisabled());
+  assert.equal(await button(i18n.models.edit).evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.ok(await button(i18n.models.delete).isDisabled());
   await back(); await back();
   await modal.getByText(p.custom, { exact: true }).click();
@@ -935,6 +952,9 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await modal.getByRole('article', { name: 'Sample edited' }).waitFor();
   assert.equal(await query.inputValue(), 'sample');
   assert.equal(writes[0].previousId, model.id);
+  assert.deepEqual(writes[0].models[0].cost, { input: 0, output: 1 });
+  assert.equal(await modal.getByRole('article').getByText(i18n.ui.missing, { exact: true }).count(), 2);
+  await modal.getByRole('article').getByText(i18n.models.dollars(0), { exact: true }).waitFor();
   assert.ok(await modal.getByRole('article').evaluate(node => node.scrollWidth <= node.clientWidth));
   await button(i18n.models.delete).click();
   const confirm = page.getByRole('alertdialog');

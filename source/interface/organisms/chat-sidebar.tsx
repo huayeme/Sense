@@ -1,9 +1,9 @@
 import type { Ref } from 'react';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
+import { SidebarFrame } from '../atoms/chat.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
 import { ScrollArea } from '../atoms/scroll-area.tsx';
-import { Surface } from '../atoms/surface.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
 import { RetryState } from '../molecules/retry-state.tsx';
@@ -28,7 +28,7 @@ export function ChatSidebar({
   const { chat, security, ui } = i18n;
   const name = profile.displayName.trim() || chat.user;
   return (
-    <Surface variant="sidebar" role="navigation" aria-label={ui.sidebar}>
+    <SidebarFrame role="navigation" aria-label={ui.sidebar}>
       <Row>
         <Stack grow><Text truncate variant="label">{workspace}</Text></Stack>
         <Button ref={collapseRef} variant="ghost" icon="sidebar" aria-label={chat.collapseSidebar} onClick={onCollapse} />
@@ -48,6 +48,6 @@ export function ChatSidebar({
         <Button variant="ghost" icon="settings" aria-label={chat.systemSettings} onClick={onSettings} />
         <Button variant="destructive" icon="logout" aria-label={security.logout} onClick={onLogout} />
       </Row>
-    </Surface>
+    </SidebarFrame>
   );
 }

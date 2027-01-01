@@ -21,7 +21,7 @@ export function InlineEditor({
   label, originalValue, value, onValueChange, saveLabel, cancelLabel, onSave, onCancel, loading, error, autoFocus = true,
 }: InlineEditorProps) {
   const input = useRef<HTMLTextAreaElement>(null);
-  const disabled = !value.trim() || value.trim() === originalValue;
+  const disabled = !value.trim() || value === originalValue;
 
   useLayoutEffect(() => {
     const field = input.current;

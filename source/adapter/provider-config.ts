@@ -5,7 +5,8 @@ const protocols = new Set([
   'openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai',
   'mistral-conversations', 'azure-openai-responses', 'bedrock-converse-stream', 'google-vertex',
 ]);
-const prices = ['input', 'output', 'cacheRead', 'cacheWrite'];
+const prices = ['input', 'output', 'cacheRead', 'cacheWrite'] as const;
+export type ModelPrices = Partial<Record<typeof prices[number], number>>;
 const providerId = /^sense-[0-9a-f-]{36}$/;
 
 type Fields = Record<string, unknown>;
@@ -47,13 +48,16 @@ function parseModels(value: unknown): ModelDefinition[] {
     requireValue(typeof maxTokens === 'number' && Number.isSafeInteger(maxTokens) && maxTokens > 0);
     requireValue(typeof image === 'boolean' && typeof thinking === 'boolean');
     requireValue(draftCost === undefined || record(draftCost));
-    const cost = Object.fromEntries(prices.map(key => {
+    // Pi requires all four rates when cost is present. Keep its fallback zeros out of the catalog.
+    const missing = prices.filter(key => draftCost?.[key] == null);
+    const cost = missing.length === prices.length ? undefined : Object.fromEntries(prices.map(key => {
       const rate = draftCost?.[key] ?? 0;
       requireValue(typeof rate === 'number' && Number.isFinite(rate) && rate >= 0);
       return [key, rate];
     }));
     return { id, name: name || id, contextWindow, maxTokens,
-      reasoning: thinking, input: image ? ['text', 'image'] : ['text'], cost };
+      reasoning: thinking, input: image ? ['text', 'image'] : ['text'], cost,
+      senseMissingPrices: cost && missing.length ? missing : undefined };
   });
   requireValue(new Set(models.map(model => model.id)).size === models.length);
   return models;
@@ -103,9 +107,17 @@ function definitions(config: Config, id: string) {
   return record(provider) && Array.isArray(provider.models) ? provider.models.filter(record) : [];
 }
 
-export function manualModel(config: Config, provider: string, modelId: string) {
-  return !!managed(config, provider) ||
-    definitions(config, provider).some(model => model.id === modelId && model.senseManaged === true);
+export function describeModel(config: Config, provider: string, id: string, rates: ModelPrices) {
+  const definition = definitions(config, provider).find(item => item.id === id && (!item.type || item.type === 'chat'));
+  const manual = !!managed(config, provider) || definition?.senseManaged === true;
+  if (manual && !definition?.cost) return { manual, cost: undefined };
+  const missing = definition?.senseMissingPrices;
+  const cost: ModelPrices = {};
+  for (const key of prices) {
+    if (manual && Array.isArray(missing) && missing.includes(key)) continue;
+    if (rates[key] != null) cost[key] = rates[key];
+  }
+  return { manual, cost };
 }
 
 export function modelDefaults(config: Config, provider: string, models: readonly CatalogModel[]) {

@@ -48,6 +48,7 @@ textarea.sense-type-message {
   color: var(--sense-text-heading);
   text-wrap: balance;
 }
+.sense-text[data-preserve] { white-space: pre-wrap; }
 .sense-text[data-truncate] {
   display: block;
   min-inline-size: var(--sense-zero);

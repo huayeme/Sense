@@ -44,7 +44,7 @@ export function SettingsNavigation({ groups, current, onSelect }: SettingsNaviga
           clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />
         {visible.map((group, index) => {
           const rows = group.map((item, row) => (
-            <NavigationRow key={item.id} ref={index === 0 && row === 0 ? first : undefined}
+            <NavigationRow grouped={mobile} key={item.id} ref={index === 0 && row === 0 ? first : undefined}
               icon={item.icon} label={item.label} current={item.id === current} onClick={() => onSelect(item.id, term)} />
           ));
           return mobile

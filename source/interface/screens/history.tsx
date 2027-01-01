@@ -60,7 +60,7 @@ function History({ options, open, escape }: {
           const label = item.title || chat.newTitle;
           const meta = options.meta(item);
           return checked ? <SelectionRow key={item.id ?? i} label={label} meta={meta} checked={checked.has(item)}
-            onCheckedChange={value => toggle([item], value)} /> : <DirectoryRow key={item.id ?? i} meta={meta}
+            onCheckedChange={value => toggle([item], value)} /> : <DirectoryRow grouped key={item.id ?? i} meta={meta}
             title={<KeywordHighlight text={label} query={query.trim()} />} current={options.state.active === item} onClick={() => open(item)} />;
         })}
       </Surface>}

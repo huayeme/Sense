@@ -271,52 +271,13 @@
   overflow-wrap: anywhere;
   font-variant-numeric: var(--sense-numerals-data);
 }
-.group > * { position: relative; }
-.group > :not([role="button"]) { padding: var(--sense-space-lg); }
-.group > [role="button"] {
-  min-block-size: var(--sense-height-xl);
-  padding: var(--sense-space-md) var(--sense-space-lg);
-  gap: var(--sense-space-md);
-  border-radius: var(--sense-zero);
-}
-.group > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
-.group > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+:where(.group) > * { position: relative; padding: var(--sense-space-lg); }
 .group > * + *::before {
   content: "";
   position: absolute;
   inset: var(--sense-zero) var(--sense-space-lg) auto;
   block-size: var(--sense-border-width-thin);
   background: var(--sense-border-color-subtle);
-}
-
-.sidebar {
-  composes: canvas;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: var(--sense-grid-single);
-  grid-template-rows: auto auto var(--sense-track-fluid) auto;
-  gap: var(--sense-space-md);
-  block-size: var(--sense-size-full);
-  min-block-size: var(--sense-zero);
-  padding: var(--sense-space-md);
-}
-
-.composer {
-  composes: raised;
-  display: flex;
-  flex-direction: column;
-  min-inline-size: var(--sense-zero);
-  border-radius: var(--sense-radius-panel);
-  padding: var(--sense-space-lg) var(--sense-space-sm) var(--sense-space-md);
-  gap: var(--sense-space-md);
-}
-[data-platform="mobile"] .composer {
-  padding-block: var(--sense-space-md) calc(var(--sense-space-md) + var(--sense-space-sm-nudge));
-  gap: var(--sense-space-sm-nudge);
-}
-
-.composer button[data-variant="ghost"][data-icon-only]:is(:disabled, [data-disabled]) {
-  background-color: var(--sense-surface-clear);
 }
 
 .workspace {

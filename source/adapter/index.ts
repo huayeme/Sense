@@ -4,7 +4,7 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import * as mcp from './mcp.ts';
 import * as engine from './pi.ts';
-import { InvalidProviderConfig } from './provider-config.ts';
+import { InvalidProviderConfig, type ModelPrices } from './provider-config.ts';
 import type { LoadedSkills, SkillCatalog, SkillDetail } from './resource-config.ts';
 import * as resources from './resource-config.ts';
 
@@ -80,7 +80,7 @@ export interface Catalog {
     models: Array<{
       id: string; name: string; contextWindow: number; maxTokens: number;
       thinking: boolean; levels: ThinkingLevel[]; image: boolean; enabled: boolean;
-      selected?: boolean; manual?: boolean; cost?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+      selected?: boolean; manual?: boolean; cost?: ModelPrices;
     }>;
   }>;
 }

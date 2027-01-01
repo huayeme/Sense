@@ -9,29 +9,16 @@ import { Surface } from '../atoms/surface.tsx';
 import { Switch } from '../atoms/switch.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
+import { capabilityFields, priceFields, type ModelSpec } from '../model-fields.ts';
 
-const { models: labels, settings } = i18n;
-const capabilityFields = [
-  ['thinking', 'brain', settings.thinking], ['image', 'image', settings.image], ['classifier', 'layers', labels.classify],
-] as const;
-const priceFields = [
-  ['input', labels.inputPrice], ['output', labels.outputPrice],
-  ['cacheRead', labels.cacheInput], ['cacheWrite', labels.cacheOutput],
-] as const;
+const { models: labels } = i18n;
 
-export interface ModelData {
-  id: string;
-  name: string;
+export interface ModelData extends ModelSpec {
   enabled: boolean;
   editable?: boolean;
   unavailable?: boolean;
-  contextWindow: number;
-  maxTokens: number;
-  image: boolean;
-  thinking: boolean;
   classifier?: boolean;
   levels?: readonly string[];
-  cost?: Partial<Record<typeof priceFields[number][0], number>>;
 }
 
 export interface ModelCardProps {
@@ -51,7 +38,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
   const [busy, setBusy] = useState(false);
   const disabled = busy || readOnly;
   const name = model.name || model.id;
-  const supported = capabilityFields.filter(([key]) => model[key]);
+  const supported = capabilityFields.filter(({ key }) => model[key]);
   async function toggle(enabled: boolean) {
     if (disabled || !onEnabledChange) return;
     const pending = onEnabledChange(enabled);
@@ -77,7 +64,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
         <Text variant="caption">{model.id}</Text>
       </Stack>
       {(supported.length > 0 || model.unavailable) && <Row wrap gap="lg">
-        {supported.map(([key, icon, label]) => <Row key={key} gap="xs">
+        {supported.map(({ key, icon, label }) => <Row key={key} gap="xs">
           <Icon name={icon} size="xs" tone="muted" /><Text variant="secondary">{label}</Text>
         </Row>)}
         {model.unavailable && <Badge tone="warning">{labels.unavailable}</Badge>}
@@ -90,8 +77,8 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
         <Metric label={labels.maxOutput} value={String(model.maxTokens)} />
       </Grid>
       <Separator />
-      {priceFields.some(([key]) => model.cost?.[key] != null) && <Text variant="caption">{labels.priceUnit}</Text>}
-      <Grid gap="lg">{priceFields.map(([key, label]) => {
+      {priceFields.some(({ key }) => model.cost?.[key] != null) && <Text variant="caption">{labels.priceUnit}</Text>}
+      <Grid gap="lg">{priceFields.map(({ key, label }) => {
         const amount = model.cost?.[key];
         return <Metric key={key} label={label} value={amount == null ? i18n.ui.missing : labels.dollars(amount)} />;
       })}</Grid>

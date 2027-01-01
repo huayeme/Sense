@@ -133,6 +133,7 @@
   --button-fill: var(--sense-surface-clear);
   --button-ink: var(--sense-danger);
 }
+.button[data-variant="ghost"][data-icon-only]:is(:disabled, [data-disabled]),
 .button[data-variant="dangerGhost"]:is(:disabled, [data-disabled]) {
   background-color: var(--sense-surface-clear);
 }

@@ -8,7 +8,7 @@ import { constants } from 'node:fs';
 import { open as openFile, stat, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { agentRuntime } from './runtime.ts';
-import { describeManagedProvider, enabledModels, manualModel, modelDefaults, modelSelected,
+import { describeManagedProvider, describeModel, enabledModels, modelDefaults, modelSelected,
   readProviderConfig, updateProviderConfig, writeProviderConfig } from './provider-config.ts';
 
 type Upload = Attachment & { path: string };
@@ -446,9 +446,8 @@ export function catalog(cwd: string | null) {
         id: m.id, name: m.name || m.id, contextWindow: m.contextWindow, maxTokens: m.maxTokens,
         thinking: !!m.reasoning, levels: getSupportedThinkingLevels(m), image: m.input.includes('image'),
         selected: modelSelected(enabled, p.id, m.id),
-        manual: manualModel(config, p.id, m.id),
+        ...describeModel(config, p.id, m.id, m.cost),
         enabled: modelSelected(enabled, p.id, m.id) && available.has(JSON.stringify([p.id, m.id])),
-        cost: { input: m.cost.input, output: m.cost.output, cacheRead: m.cost.cacheRead, cacheWrite: m.cost.cacheWrite },
       }));
       const connected = !!cwd && (runtime.hasConfiguredAuth(p.id) || models.some(m => available.has(JSON.stringify([p.id, m.id]))));
       const authMode = stored.get(p.id) === 'oauth' ? 'oauth' :

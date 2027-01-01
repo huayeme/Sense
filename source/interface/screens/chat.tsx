@@ -102,7 +102,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
             select={text => { change(text); focus(); }} />}
           placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
           quote={quote ? { text: quote, onClear: options.clearQuote } : undefined}
-          attachments={{ items: items(), onFiles: add,
+          attachments={{ items: items(), onFiles: add, dropTarget,
             onRemove(id) { attachments.entries.delete(id); flushSync(render); },
           }}
           model={{ groups, value: model.choice?.value ?? null, loading: state.loading || state.waiting, failed: model.retry,
@@ -121,17 +121,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
       </Stack></SiteTheme>,
     );
   }
-  // Drops outside the editor still belong to the current conversation.
-  function drag(event: DragEvent) {
-    if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = state.blocked || state.archived ? 'none' : 'copy';
-    if (event.type === 'drop') add(Array.from(event.dataTransfer.items)
-      .filter(entry => entry.kind === 'file' && !entry.webkitGetAsEntry?.()?.isDirectory)
-      .map(entry => entry.getAsFile()).filter(file => file !== null));
-  }
-  dropTarget.addEventListener('dragover', drag);
-  dropTarget.addEventListener('drop', drag);
   return {
     focus,
     setModel(next: typeof model) { model = next; },
@@ -142,8 +131,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     },
     dispose() {
       disposed = true;
-      dropTarget.removeEventListener('dragover', drag);
-      dropTarget.removeEventListener('drop', drag);
       view.unmount();
       for (const url of previews.values()) URL.revokeObjectURL(url);
       previews.clear();

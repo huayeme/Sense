@@ -60,3 +60,10 @@ export function FieldLayout({ label, children, size }: FieldLayoutProps) {
     </div>
   );
 }
+
+export function IllustratedHeader({ children, illustration }: { children: ReactNode; illustration: ReactNode }) {
+  return <div className={styles.illustration}>
+    <div className={styles.caption}>{children}</div>
+    <div className={styles.art}>{illustration}</div>
+  </div>;
+}

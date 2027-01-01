@@ -303,7 +303,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const turn: Turn = { question, attachments: files, answer: '', parts: [], pending: true };
     item.turns ??= [];
     item.turns.push(turn);
-    if (!item.id) item.title = (text || files[0].name).slice(0, 64);
+    if (!item.id) item.title = (text.trim() || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
       accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
     const index = sessions.indexOf(item);

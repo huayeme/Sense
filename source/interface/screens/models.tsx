@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { Model, ModelDraft, Provider, ProviderChange, Thinking } from '../index.ts';
+import type { Model, Provider, ProviderChange, Thinking } from '../index.ts';
+import { capabilityFields, priceFields, type ModelPrices, type ModelSpec } from '../model-fields.ts';
 import { i18n } from '../i18n/index.ts';
 import { Avatar, Button, FilePicker, Grid, Input, ModelList, NavigationRow, PasswordField, ProviderIcon, Row,
   Select, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
@@ -11,10 +12,6 @@ const { models: labels, providers: p, custom: c, settings: s, chat } = i18n;
 const levels: Record<Exclude<Thinking, 'auto'>, string> = {
   off: s.off, minimal: s.minimal, low: chat.low, medium: chat.medium, high: chat.high, xhigh: chat.extraHigh, max: s.maximum,
 };
-const capabilities = { thinking: s.thinking, image: s.image, classifier: labels.classify };
-const prices = { input: labels.inputPrice, output: labels.outputPrice, cacheRead: labels.cacheInput, cacheWrite: labels.cacheOutput };
-const priceKeys = Object.keys(prices) as (keyof typeof prices)[];
-const capabilityKeys = Object.keys(capabilities) as (keyof typeof capabilities)[];
 // Presentation-only metadata not present in the provider API.
 const logos = new Map<string, string>();
 const classifiers = new Map<string, Set<string>>();
@@ -67,16 +64,17 @@ export function ProviderModels({ id }: { id: string }) {
 let sequence = 0;
 function fieldId() { return `setting-field-${++sequence}`; }
 function newModel(model?: Model, provider?: string) {
+  const cost: ModelPrices<string> = {};
+  for (const { key } of priceFields) cost[key] = String(model?.cost?.[key] ?? '');
   return {
     key: fieldId(), id: model?.id ?? '', name: model?.name ?? '',
     contextWindow: String(model?.contextWindow ?? ''), maxTokens: String(model?.maxTokens ?? ''),
     thinking: !!model?.thinking, image: !!model?.image, classifier: !!classifiers.get(provider ?? '')?.has(model?.id ?? ''),
-    input: String(model?.cost?.input ?? ''), output: String(model?.cost?.output ?? ''),
-    cacheRead: String(model?.cost?.cacheRead ?? ''), cacheWrite: String(model?.cost?.cacheWrite ?? ''),
+    cost,
   };
 }
 type Draft = ReturnType<typeof newModel>;
-function parseDraft(draft: Draft, ids: Set<string>): ModelDraft {
+function parseDraft(draft: Draft, ids: Set<string>): ModelSpec {
   const id = draft.id.trim();
   if (!id) throw new Error(labels.idRequired);
   if (/\s/.test(id)) throw new Error(labels.idWhitespace);
@@ -84,9 +82,11 @@ function parseDraft(draft: Draft, ids: Set<string>): ModelDraft {
   ids.add(id);
   const contextWindow = Number(draft.contextWindow.trim() || 128000), maxTokens = Number(draft.maxTokens.trim() || 8192);
   if (![contextWindow, maxTokens].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error(labels.positiveInteger);
-  const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-  for (const key of priceKeys) {
-    const rate = Number(draft[key]);
+  const cost: ModelPrices = {};
+  for (const { key } of priceFields) {
+    const text = draft.cost[key]?.trim();
+    if (!text) continue;
+    const rate = Number(text);
     if (!Number.isFinite(rate) || rate < 0) throw new Error(labels.nonNegativeNumber);
     cost[key] = rate;
   }
@@ -94,9 +94,9 @@ function parseDraft(draft: Draft, ids: Set<string>): ModelDraft {
 }
 
 function ModelFields({ draft, update, remove }: { draft: Draft; update(next: Draft): void; remove?: () => void }) {
-  const input = (key: 'name' | 'id' | 'contextWindow' | 'maxTokens' | keyof typeof prices, label: string, placeholder?: string) =>
+  const input = (key: 'name' | 'id' | 'contextWindow' | 'maxTokens', label: string, placeholder?: string) =>
     <Input key={key} label={label} placeholder={placeholder} value={draft[key]}
-      inputMode={key === 'name' || key === 'id' ? 'text' : priceKeys.some(k => k === key) ? 'decimal' : 'numeric'}
+      inputMode={key === 'name' || key === 'id' ? 'text' : 'numeric'}
       onValueChange={value => update({ ...draft, [key]: value })} />;
   return <Stack gap="lg">
     {remove && <Row justify="end"><Button icon="trash" aria-label={labels.removeModel} variant="destructive" onClick={remove} /></Row>}
@@ -104,10 +104,12 @@ function ModelFields({ draft, update, remove }: { draft: Draft; update(next: Dra
     {input('id', labels.id)}
     {input('contextWindow', labels.contextWindow, '128000')}
     {input('maxTokens', labels.maxOutput, '8192')}
-    <Grid columns={3} role="group" aria-label={labels.capabilities}>{capabilityKeys.map(key =>
-      <Toggle key={key} label={capabilities[key]} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
+    <Grid columns={capabilityFields.length} role="group" aria-label={labels.capabilities}>{capabilityFields.map(({ key, label }) =>
+      <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
     <Stack><Text variant="label">{labels.pricing}</Text>
-      <Grid gap="md">{priceKeys.map(key => input(key, prices[key], c.optionalKey))}</Grid>
+      <Grid gap="md">{priceFields.map(({ key, label }) =>
+        <Input key={key} label={label} placeholder={c.optionalKey} inputMode="decimal" value={draft.cost[key] ?? ''}
+          onValueChange={value => update({ ...draft, cost: { ...draft.cost, [key]: value } })} />)}</Grid>
     </Stack>
   </Stack>;
 }
@@ -253,7 +255,7 @@ export function CustomProvider({ id }: { id?: string }) {
       <AddRow title={c.list} label={p.addModel} disabled={!!current && !current.connected} add={() => {
         const next = newModel(); setModels([...models, next]); focus(next.key);
       }} />
-      {current && <NavigationRow label={p.allModels} icon="cpu" onClick={() => push(c.list, <ProviderModels id={current.id} />)} />}
+      {current && <NavigationRow grouped label={p.allModels} icon="cpu" onClick={() => push(c.list, <ProviderModels id={current.id} />)} />}
       {models.map(draft => <div key={draft.key} id={draft.key}><ModelFields draft={draft}
         update={next => setModels(models.map(item => item === draft ? next : item))}
         remove={current || models.length > 1 ? () => setModels(models.filter(item => item !== draft)) : undefined} /></div>)}
