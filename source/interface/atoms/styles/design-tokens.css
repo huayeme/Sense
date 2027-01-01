@@ -370,9 +370,10 @@
   --sense-danger-soft: #ffeded;
   --sense-surface-canvas: var(--sense-palette-grey-98);
   --sense-surface-ambient:
-    radial-gradient(ellipse 68% 52% at 50% 34%, rgb(25 181 254 / 11%), transparent 72%),
-    radial-gradient(ellipse 52% 44% at 62% 58%, rgb(195 39 43 / 4.5%), transparent 74%),
-    linear-gradient(180deg, #f7f9fc 0%, #f3f5f8 100%);
+    radial-gradient(ellipse 90% 80% at 12% 8%, rgb(25 181 254 / 8.5%), transparent 64%),
+    radial-gradient(ellipse 80% 75% at 88% 92%, rgb(195 39 43 / 4%), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 85% 15%, rgb(25 181 254 / 3.5%), transparent 65%),
+    linear-gradient(180deg, #f8fafc 0%, #f5f6f9 100%);
   --sense-surface-default: var(--sense-palette-white);
   --sense-surface-input: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
@@ -421,9 +422,10 @@
   --sense-danger-soft: #4a252b;
   --sense-surface-canvas: var(--sense-palette-grey-12);
   --sense-surface-ambient:
-    radial-gradient(ellipse 68% 52% at 50% 34%, rgb(25 181 254 / 14%), transparent 70%),
-    radial-gradient(ellipse 48% 42% at 62% 60%, rgb(195 39 43 / 7%), transparent 74%),
-    linear-gradient(180deg, #15181d 0%, #111317 100%);
+    radial-gradient(ellipse 90% 80% at 12% 8%, rgb(25 181 254 / 11%), transparent 62%),
+    radial-gradient(ellipse 80% 75% at 88% 92%, rgb(195 39 43 / 5.5%), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 85% 15%, rgb(25 181 254 / 4.5%), transparent 64%),
+    linear-gradient(180deg, #14171c 0%, #111317 100%);
   --sense-surface-default: var(--sense-palette-grey-16);
   --sense-surface-input: #1a1a1a;
   --sense-surface-raised: var(--sense-palette-grey-20);
