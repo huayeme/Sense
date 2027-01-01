@@ -39,12 +39,12 @@ export function SettingsNavigation({ groups, current, onSelect }: SettingsNaviga
       if (event.key === 'ArrowDown') first.current.focus();
       else onSelect(visible[0][0].id, term);
     }}>
-      <Stack gap="section">
+      <Stack gap={mobile ? 'section' : 'lg'}>
         <SearchField ref={search} aria-label={i18n.settings.searchSettings} placeholder={i18n.settings.searchSettings}
           clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />
         {visible.map((group, index) => {
           const rows = group.map((item, row) => (
-            <NavigationRow grouped={mobile} key={item.id} ref={index === 0 && row === 0 ? first : undefined}
+            <NavigationRow grouped={mobile} drillDown={mobile} key={item.id} ref={index === 0 && row === 0 ? first : undefined}
               icon={item.icon} label={item.label} current={item.id === current} onClick={() => onSelect(item.id, term)} />
           ));
           return mobile

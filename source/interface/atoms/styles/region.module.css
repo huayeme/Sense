@@ -46,7 +46,7 @@
   animation: reveal var(--sense-duration-normal) var(--sense-ease-enter);
 }
 @keyframes reveal { from { transform: translateX(-100%); } }
-.column, .fill {
+.column:not([hidden]), .fill {
   display: flex;
   flex-direction: column;
   min-inline-size: var(--sense-zero);
@@ -90,4 +90,8 @@
 .inset[data-centered] > * { flex: none; }
 .dock { padding: var(--sense-space-sm) var(--sense-grid-margin) var(--sense-grid-margin); }
 .bounded { max-block-size: min(30dvh, var(--sense-width-sm)); padding-block-end: var(--sense-space-sm); }
-[data-platform='desktop'] .inset[data-narrow] { flex: none; inline-size: var(--sense-width-md); }
+[data-platform='desktop'] .column[data-narrow] {
+  flex: none;
+  inline-size: var(--sense-width-sm);
+  border-inline-end: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+}

@@ -595,6 +595,12 @@ test('editing and catalog filters survive navigation and layout changes (light)'
       await page.locator(`html[data-platform=${size <= 860 ? 'mobile' : 'desktop'}]`).waitFor({ state: 'attached' });
       assert.equal(await filter.inputValue(), 'Beta');
       await modal.getByRole('article', { name: 'Beta' }).waitFor();
+      await directory(page).waitFor({ state: size > 860 ? 'visible' : 'hidden' });
+      if (size > 860) {
+        const rail = await directory(page).boundingBox();
+        assert.ok((await filter.boundingBox()).x >= rail.x + rail.width);
+        assert.equal(await button(directory(page), i18n.settings.models).getAttribute('aria-current'), 'page');
+      }
     }
     await button(modal, i18n.ui.back).click();
     await button(modal, i18n.ui.back).click();
@@ -791,6 +797,33 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
     assert.deepEqual(errors, []);
     await page.close();
   }
+});
+
+test('desktop settings: navigating from a nested page respects drafts and keeps directory search', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(6000);
+  await page.route('**/api/**', route => route.fulfill({ json: data[new URL(route.request().url()).pathname.slice(5)] ?? {} }));
+  await page.goto(base);
+  await settings(page, i18n.settings.models);
+  const modal = dialog(page);
+  await modal.locator('[data-setting-key=custom]').click();
+  const name = modal.getByLabel(i18n.custom.providerName, { exact: true });
+  await name.fill('Draft');
+  const search = directory(page).getByRole('searchbox');
+  await search.fill(i18n.settings.appearance);
+  const confirm = page.getByRole('alertdialog');
+  await category(page, i18n.settings.appearance);
+  await button(confirm, i18n.chat.cancel).click();
+  assert.equal(await name.inputValue(), 'Draft');
+  await category(page, i18n.settings.appearance);
+  await button(confirm, i18n.chat.discard).click();
+  await name.waitFor({ state: 'detached' });
+  await modal.getByText(i18n.settings.theme, { exact: true }).waitFor();
+  assert.equal(await search.inputValue(), i18n.settings.appearance);
+  assert.ok(await button(modal, i18n.ui.back).isHidden());
 });
 
 test('mobile settings: grouped home, inline changes, provider permissions and model editor', {

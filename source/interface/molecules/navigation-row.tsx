@@ -5,8 +5,10 @@ export type NavigationRowProps = Pick<DirectoryRowProps, 'settingKey' | 'grouped
   label: string;
   icon?: IconName;
   value?: string;
+  drillDown?: boolean;
 };
 
-export function NavigationRow({ label, icon, value, ...props }: NavigationRowProps) {
-  return <DirectoryRow {...props} title={label} leading={icon && <Icon name={icon} />} meta={value} />;
+export function NavigationRow({ label, icon, value, drillDown = true, ...props }: NavigationRowProps) {
+  return <DirectoryRow {...props} title={label} leading={icon && <Icon name={icon} />} meta={value}
+    trailing={drillDown ? undefined : null} />;
 }

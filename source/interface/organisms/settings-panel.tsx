@@ -17,24 +17,28 @@ export function SettingsPanel({
   title, back, close, navigation, navigationRef, contentRef, children, pages = [],
 }: SettingsPanelProps) {
   const compact = usePlatform() === 'mobile';
-  const showContent = !navigation || !!navigation.current;
   const top = pages.at(-1);
-  const showBack = !navigation || !!top || (compact && showContent);
+  const directoryOnly = compact && !!navigation && !navigation.current && !top;
+  const showBack = !navigation || !!top || (compact && !directoryOnly);
+  const bar = <Region kind="bar"><NavigationBar title={title} back={showBack ? back : undefined} close={close} /></Region>;
   return (
-    <Region kind="column">
-      <Region kind="bar"><NavigationBar title={title} back={showBack ? back : undefined} close={close} /></Region>
-      <Region kind="split" hidden={!!top}>
-        {navigation && (
-          <Region kind="inset" narrow ref={navigationRef} hidden={compact && showContent}>
+    <Region kind="split">
+      {navigation && (
+        <Region kind="column" narrow hidden={compact && !directoryOnly}>
+          {directoryOnly && bar}
+          <Region kind="inset" ref={navigationRef}>
             <Surface variant="base"><SettingsNavigation {...navigation} /></Surface>
           </Region>
-        )}
-        <Region kind="inset" ref={contentRef} hidden={!showContent}>{children}</Region>
+        </Region>
+      )}
+      <Region kind="column" hidden={directoryOnly}>
+        {!directoryOnly && bar}
+        <Region kind="inset" ref={contentRef} hidden={!!top}>{children}</Region>
+        {/* Keep the stack mounted across layout changes so drafts and scroll positions survive. */}
+        {pages.map(page => (
+          <Region kind="inset" key={page.key} ref={page.ref} hidden={page !== top}>{page.children}</Region>
+        ))}
       </Region>
-      {/* Keep covered pages mounted so drafts, focus targets and scroll positions survive a return. */}
-      {pages.map(page => (
-        <Region kind="inset" key={page.key} ref={page.ref} hidden={page !== top}>{page.children}</Region>
-      ))}
     </Region>
   );
 }

@@ -114,9 +114,14 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     const wide = { platform: 'desktop', current: 'user' };
     await show(wide);
     assert.ok(await directory.isVisible() && await draft.isVisible() && await back.isHidden());
+    const rail = await directory.boundingBox();
     await show({ ...wide, child: true });
-    assert.ok(await directory.isHidden() && await draft.isHidden() && await back.isVisible());
-    assert.ok(await page.getByText('Child page').isVisible());
+    assert.deepEqual(await directory.boundingBox(), rail);
+    assert.ok(await draft.isHidden() && await back.isVisible());
+    const child = page.getByText('Child page');
+    assert.ok((await child.boundingBox()).x >= rail.x + rail.width);
+    await show({ current: 'user', child: true });
+    assert.ok(await directory.isHidden() && await child.isVisible() && await back.isVisible());
     await show(wide);
     assert.equal(await draft.inputValue(), 'unsubmitted');
   });
