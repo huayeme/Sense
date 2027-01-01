@@ -1,20 +1,16 @@
-import { typeElement } from '../atoms/typography.ts';
 import type { Actions, ViewState } from '../index.ts';
 import type { Modal } from '../components/index.ts';
 import { i18n } from '../i18n/index.ts';
 import { unavailable } from '../unavailable.ts';
 import {
-  createSkeleton, createException, createActionRow, createButton, createCopyableText, createInput, createEmptyState, createField, createFormSection,
-  createIconButton, createSearchItem, createRowList, createSectionForm, createSegmented, createSettingRow,
+  createActionRow, createButton, createInput, createEmptyState, createFormSection,
+  createIconButton, createSearchItem, createRowList, createSectionForm, createSettingRow,
   openConfirmDialog,
 } from '../components/index.ts';
 import { renderMcp } from './mcp.ts';
 import { renderResources } from './resources.ts';
-import { loadPrompt, openPromptPage } from './prompts.ts';
 
 type Workspace = ViewState['workspace'];
-
-import { target } from './settings-index.ts';
 
 const isTrusted = (ws: Workspace) => ws.policy === 'trust';
 
@@ -117,62 +113,5 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
     }
   }
 
-  function render(content: HTMLElement, modal: Modal, returnHome: () => void) {
-    const ws = current;
-    if (ws.status !== 'ready') {
-      content.append(ws.status === 'loading' ? createSkeleton('workspace') :
-        createException('failed', actions.retryWorkspace, returnHome));
-      return;
-    }
-    const info = createFormSection(i18n.workspace.current, {
-      actions: target('switch', createButton(i18n.workspace.switch, { onClick: () => open('switch', modal) })),
-    });
-    const name = createInput({ commitOnEnter: true, escapeValue: () => ws.name });
-    name.ariaLabel = i18n.workspace.workspaceName;
-    name.maxLength = 80;
-    name.value = ws.name;
-    const field = createField(name);
-    name.onchange = () => {
-      name.value = name.value.trim();
-      if (!name.value) return field.setError(i18n.workspace.nameRequired);
-      if (name.value === ws.name) return;
-      name.value = ws.name;
-      unavailable(i18n.unsupported.renameWorkspace);
-    };
-    const path = createCopyableText({ label: i18n.workspace.workspaceDirectory, text: ws.dir,
-      copyLabel: i18n.workspace.copyDirectory, fallbackMessage: i18n.workspace.copyManually });
-    target('workspace', info).append(
-      target('name', createSettingRow(i18n.workspace.name, field.root, { compact: true })),
-      target('directory', createSettingRow(i18n.workspace.directory, path)),
-      target('chats', createSettingRow(i18n.workspace.chats, typeElement('span', 'body', '', ws.sessions.length))),
-    );
-
-    const project = createFormSection(i18n.workspace.project);
-    const policy = createSegmented({
-      label: i18n.workspace.trustPolicy, value: ws.policy,
-      options: [
-        { value: 'trust', label: i18n.workspace.trusted },
-        { value: 'block', label: i18n.workspace.blocked },
-      ],
-      onChange() {
-        policy.setValue(ws.policy);
-        unavailable(i18n.unsupported.trust);
-      },
-    });
-    project.append(
-      target('trustPolicy', createSettingRow(i18n.workspace.trustPolicy, policy.root, { compact: true })),
-      createSettingRow(i18n.prompts.project, target('prompt', createButton(i18n.custom.edit, { async onClick(event) {
-        const prompt = await loadPrompt(event.currentTarget as HTMLButtonElement, actions, 'project');
-        if (prompt) openPromptPage(modal, 'project', actions, prompt);
-      } }))),
-      createSettingRow(i18n.mcp.title, target('mcp', createButton(i18n.chat.manage, { onClick: () => open('mcp', modal) }))),
-      createSettingRow(i18n.workspace.extensions, target('resources', createButton(i18n.chat.manage, { onClick: () => open('resources', modal) }))),
-    );
-    content.append(info, project);
-  }
-
-  return {
-    get current() { return current; },
-    render, open,
-  };
+  return { current, open };
 }

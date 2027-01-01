@@ -35,7 +35,6 @@ body { overflow: hidden; overscroll-behavior: none; }
 .sense-side-foot::before {
   content: ''; position: absolute; inset: 0 var(--sp-2) auto; height: 1px; background: var(--border);
 }
-.sense-side-user { margin-left: var(--sp-1); }
 
 .sense-chat-body, .sense-side-list { overscroll-behavior: contain; }
 

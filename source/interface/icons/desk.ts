@@ -78,7 +78,6 @@ function scene(prop: string) {
   return image(`${header.replace('0 0 342 146', '55 0 260 146')}<path class="fine" d="M65 143h115m5 0h120m-33-4h37"/>${cat}${prop}</svg>`);
 }
 export const drawings = {
-  failed: scene(`<path d="M189 134c22 2 16-21 30-21h9m41 0h12q12 0 11 13t22 7" stroke-width="3"/><path class="red" d="M223 103h12q5 0 5 4v13q0 4-5 4h-12q-5-11 0-21Z"/><path d="M240 109h8m-8 9h8m-21-10v11"/><path class="paper" d="M262 103h13q6 9 0 20h-13z"/><path stroke="#cd543c" stroke-width="2.4" d="M251 93v-9m-9 12-7-8m25 8 7-8"/>`),
   missing: scene(`<g transform="rotate(-11 244 104)"><path class="paper" d="M214 66h48l14 15v51h-62z"/><path d="M262 66v15h14m-51 3h25m-25 8h40m-40 8h18"/></g><g stroke-width="2.5"><circle cx="258" cy="102" r="21" fill="#fffbf2"/><path class="red" d="M271 119l6-5 22 22q1 6-6 6z"/><path d="M252 96c0-9 14-8 13 0 0 5-7 5-7 10m0 6v1"/></g>`),
   expired: scene(`<path d="M231 103V88a17 17 0 1 1 34 0v15" stroke-width="8"/><path d="M231 103V88a17 17 0 1 1 34 0v15" stroke="#fffdf6" stroke-width="4"/><rect class="red" x="221" y="96" width="54" height="46" rx="7"/><path class="paper" d="M245 119a6 6 0 1 1 6 0l2 11h-10z"/><path stroke="#c58334" d="M276 81l9-6m-9 13h11m-18-18 3-8"/>`),
   home: deskDrawing,

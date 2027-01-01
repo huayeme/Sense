@@ -36,13 +36,6 @@
   border-right: 1px solid var(--hairline);
   min-height: 0;
 }
-.sense-side-name,
-.sense-side-user {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .sense-side-new { display: grid; flex: none; }
 html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
 .sense-side-group {
@@ -65,7 +58,6 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
   padding-top: var(--gap-control);
   border-top: 1px solid var(--hairline);
 }
-.sense-side-user { flex: 1; }
 .sense-chat-pane {
   display: flex;
   flex-direction: column;
@@ -137,12 +129,6 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.sense-msg-context {
-  align-self: flex-end;
-  gap: var(--gap-inline);
-  max-width: 100%;
-}
-.sense-msg-context .sense-msg-user { max-width: 100%; }
 .sense-msg-ai { min-width: 0; }
 .sense-msg-actions {
   display: flex;

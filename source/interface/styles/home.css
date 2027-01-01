@@ -6,8 +6,6 @@ html:root .sense-side {
     flex: none;
     padding: 22px 12px 6px;
   }
-  & .sense-thread-icon { display: inline-grid; color: var(--fg-muted); }
-  & .sense-thread-icon.favorite { color: var(--favorite-ink); }
   & .sense-side-foot { padding: 14px 4px 2px 12px; }
 }
 

@@ -7,7 +7,6 @@ import { i18n } from './i18n/index.ts';
 import { setupMarkdown, enhanceMarkdown } from './components/markdown.ts';
 import { renderAnswer, updateAnswer, syncAnswerAppearance } from './components/answer.ts';
 import { createTemplates } from './components/templates.ts';
-import type { createComposer } from './components/composer.ts';
 import { createUsage } from './components/usage.ts';
 import { createSessionRow, setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
@@ -87,7 +86,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       onRestore: () => unavailable(i18n.unsupported.restore),
       onDelete: deleteSessions,
       onExport: trigger => openPopoverMenu({
-        trigger, above: true, groups: [{ items: exportOptions }],
+        trigger, above: true, items: exportOptions,
         onSelect: () => unavailable(i18n.unsupported.export),
       }),
     });
@@ -135,8 +134,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const row = createSessionRow({ mode, onOpen });
     const sync = () => row.sync({
       name: item.title, meta: !item.compaction && item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
-      active: state.active === item, unread: item.unread, menuAvailable: !!item.id,
-      busyLabel: item.compaction ? i18n.chat.compacting : item.generation === 'running' ? i18n.chat.running : undefined,
+      active: state.active === item,
     });
     return { root: row.root, sync, select: row.select };
   }
@@ -284,7 +282,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         }
       }, onClose() { discard(); close(true); } });
     const wrapper = el('div', 'sense-edit-question');
-    if (turn.attachments?.length) wrapper.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
+    if (turn.attachments?.length) wrapper.append(createAttachmentBar(turn.attachments));
     wrapper.append(editor.root);
     function close(restoreFocus = false) {
       wrapper.replaceWith(message);
@@ -327,7 +325,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const forkPrompt = forkButton('question', i18n.chat.branchQuestion);
     promptActions.append(createCopyButton(() => promptText, { label: i18n.chat.copyQuestion }), quotePrompt, editPrompt, forkPrompt);
     if (turn.attachments?.length) {
-      user.append(createAttachmentBar({ files: turn.attachments, readOnly: true }).root);
+      user.append(createAttachmentBar(turn.attachments));
     }
     if (turn.question) user.append(el('span', 'sense-question', promptText), promptActions);
     else if (turn.attachments?.length) {
@@ -348,7 +346,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       quoteReply, regenerateReply, forkReply,
     );
     reply.append(...content, replyActions);
-    if (turn.quote) user.prepend(createQuoteBar(turn.quote).root);
+    if (turn.quote) user.prepend(createQuoteBar(turn.quote));
     user.hidden = !turn.question && !turn.attachments?.length;
     replyActions.hidden = !!turn.pending || !turn.answer;
     return { user, reply, restoreEditor: () => openPromptEditor(turn, user, editPrompt, true),
@@ -445,7 +443,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const attachments = filesFor(item);
     type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
     type Level = { value: Thinking; label: string };
-    const options: Omit<Parameters<typeof createComposer>[0], 'attachments'> = {
+    const composer = ui.createComposer<ModelChoice, Level>({
+      attachments, createTemplates,
       dropTarget: pane, empty: draft,
       templates: reload => actions.templates(item.id, reload), createTemplate: actions.createTemplate,
       onDraft: text => actions.draft(item, text),
@@ -456,8 +455,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         void openSettingsCategory('models');
       },
       onUnavailable: hint => showToast(hint),
-    };
-    const composer = ui.createMobileComposer<ModelChoice, Level>({ ...options, attachments, createTemplates,
       sizeLabel: attachmentSize, quote: () => item.quoteDraft ?? '', clearQuote: () => setQuote(''),
     });
     disposeComposer = composer.dispose;
@@ -475,7 +472,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       const items = [automatic, ...levels ?? []];
       const current = actions.resolveThinking(item);
       composer.setThinking({ items, current: items.find(option => option.value === current) ?? automatic,
-        unconfigured: false, onChange({ value }) {
+        onChange({ value }) {
           actions.setThinking(item, value);
           syncModel();
         },
@@ -485,7 +482,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       composer.update({ draft: item.messageDraft ?? '', placeholder: draft ? placeholder : availability.hint || placeholder,
         archived: !!item.archived, loading: !!item.loading, waiting, blocked: missingHistory || waiting,
         running: item.generation === 'running' || !!item.compaction, compacting: !!item.compaction,
-        canStop: item.generation === 'running' || !!item.compaction,
       });
     };
     syncComposer = () => {

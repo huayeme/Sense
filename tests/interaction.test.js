@@ -3,7 +3,6 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { createAssets } from '../source/backend/assets.ts';
-import { i18n } from '../source/interface/i18n/index.ts';
 
 function luminance(rgb) {
   const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(rgb);
@@ -31,7 +30,7 @@ async function controlsPage(t) {
   return { browser, url: `http://127.0.0.1:${server.address().port}/interface/` };
 }
 
-test('shared controls and global search are independent of the page and viewport', {
+test('shared controls are independent of the page and viewport', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
   const { browser, url } = await controlsPage(t);
@@ -46,7 +45,7 @@ test('shared controls and global search are independent of the page and viewport
       const panel = document.createElement('div');
       panel.style.cssText = 'display:grid;gap:6px;width:260px';
       const choice = { value: 'a', options: [{ value: 'a', label: 'A' }] };
-      const search = ui.createSearchInput({ value: 'abc', filter: ui.createIconButton('sliders', { label: 'Filter' }) });
+      const search = ui.createSearchInput({ value: 'abc' });
       const numeric = ui.createInput();
       numeric.inputMode = 'numeric';
       const controls = {
@@ -63,65 +62,20 @@ test('shared controls and global search are independent of the page and viewport
         const input = button.parentElement.querySelector('input').getBoundingClientRect();
         return [box.width, box.height, box.top - input.top, box.bottom - input.bottom];
       });
-      const clear = search.root.querySelector('.ui-search-clear').getBoundingClientRect();
-      const filter = search.root.querySelector('.ui-search-filter').getBoundingClientRect();
       const colors = [controls.primary, controls.access].map(button => {
         const { color, backgroundColor } = getComputedStyle(button);
         return [button.textContent, color, backgroundColor];
       });
       panel.remove();
-      return { heights, actions, colors, separate: clear.right <= filter.left };
+      return { heights, actions, colors };
     }, mobile);
     for (const [name, actual] of Object.entries(dimensions.heights)) assert.equal(actual, height, `${name} at ${width}`);
-    assert.deepEqual(dimensions.actions, Array(3).fill([height, height, 0, 0]));
-    assert.ok(dimensions.separate);
+    assert.deepEqual(dimensions.actions, Array(2).fill([height, height, 0, 0]));
     for (const [label, color, background] of dimensions.colors) {
       const fg = luminance(color), bg = luminance(background);
       const ratio = (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
       assert.ok(ratio >= 4.5, `${label} contrast ${ratio} at ${width}`);
     }
-    await page.evaluate(async mobile => {
-      document.documentElement.toggleAttribute('data-mobile', mobile);
-      const ui = await import('/interface/components/index.js');
-      const { createComposer } = await import('/interface/components/composer.js');
-      const { mountSearch } = await import('/interface/features/search.js');
-      const host = document.getElementById('app');
-      const sessions = [{ title: 'Archive', archived: true, turns: [{ question: 'Question', answer: 'Reply' }] }];
-      window.search = mountSearch({ mobile, side: { hidden: true }, sidebar: { close() {} }, chatBody: host,
-        actions: { searchMessages: async () => ({ hits: [], partial: false }) },
-        workspaces: { current: { status: 'ready', sessions } }, sessionMeta: () => '', selectSession: item => window.selected = item.title,
-        settings: { openSettingsCategory: id => { window.selected = id; return true; }, revealSetting() {} } });
-      window.sent = [];
-      const composer = createComposer({ dropTarget: host, attachments: ui.createAttachmentBar(), empty: true,
-        onDraft() {}, onSend: text => window.sent.push(text) });
-      composer.setModel({ label: 'A', choice: { value: 'a', label: 'A' } });
-      composer.setThinking({ items: [], current: { value: 'auto', label: 'Auto' } });
-      composer.update({ draft: '', placeholder: '', archived: false, loading: false, waiting: false,
-        blocked: false, running: false, compacting: false, canStop: false });
-      host.append(composer.root);
-    }, width < 860);
-    for (const [query, expected] of [['Archive', 'Archive'], ['Reply', 'Archive'], [mobile ? i18n.mobile.tools : i18n.settings.greeting, 'appearance']]) {
-      await page.evaluate(() => { window.selected = null; window.search(); });
-      await page.getByPlaceholder(i18n.search.globalPlaceholder).fill(query);
-      await page.locator('.ui-search-results [role=option]').first().click();
-      assert.equal(await page.evaluate(() => window.selected), expected);
-    }
-    const input = page.locator('.ui-message-input');
-    await input.fill('text');
-    await input.press('Shift+Enter');
-    assert.equal(await input.inputValue(), 'text\n');
-    await input.press('Enter');
-    await input.press('NumpadEnter');
-    const native = await input.evaluate(node => {
-      const enter = options => node.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Enter', code: 'Enter', cancelable: true, ...options,
-      }));
-      const results = [enter({ code: '' }), enter({ isComposing: true }), enter({ keyCode: 229 })];
-      Object.defineProperty(navigator, 'virtualKeyboard', { value: { boundingRect: { height: 240 } } });
-      return [...results, enter({})];
-    });
-    assert.deepEqual(native, [true, true, true, true]);
-    assert.deepEqual(await page.evaluate(() => window.sent), ['text', 'text']);
     const { buttons, menus, widths } = await page.evaluate(async () => {
       const ui = await import('/interface/components/index.js');
       await document.fonts.ready;
@@ -147,7 +101,7 @@ test('shared controls and global search are independent of the page and viewport
         const trigger = ui.el('button');
         trigger.style.cssText = `width:${size}px;font-size:${size / 4}px`;
         host.append(trigger);
-        ui.openPopoverMenu({ trigger, searchable: true, groups: [{ items: [{ value: '1', label: 'GPT-5.4 mini' }] }] });
+        ui.openPopoverMenu({ trigger, items: [{ value: '1', label: 'GPT-5.4 mini' }] });
         const menu = document.querySelector('.ui-menu');
         const label = menu.querySelector('.ui-menu-label');
         const rect = menu.getBoundingClientRect();
@@ -161,7 +115,7 @@ test('shared controls and global search are independent of the page and viewport
       const modal = ui.el('div', 'ui-modal');
       modal.append(body);
       host.append(normal, modal);
-      ui.setFormActions(body, { submit: save });
+      ui.setFormActions(body, { submit: save, isDirty: () => true });
       return { buttons, menus, widths: [normal.offsetWidth, save.offsetWidth] };
     });
     assert.deepEqual(widths, [64, 80]);
@@ -172,52 +126,6 @@ test('shared controls and global search are independent of the page and viewport
     assert.deepEqual(before, after);
     assert.deepEqual(menus[0], menus[1]);
     assert.deepEqual(menus[0].slice(1), [true, true, true]);
-    const hints = await page.evaluate(async mobile => {
-      const { createSettings } = await import('/interface/features/settings.js');
-      const catalog = { status: 'ready', providers: [] };
-      const { settingsModal, composerModel } = createSettings({
-        app: document.getElementById('app'), mobile, catalog,
-        actions: { enabledModels: p => p.models.filter(m => m.enabled) },
-        preferences: { profile: { displayName: 'User' }, appearance: { theme: 'light', tools: 'expanded' } },
-        workspaces: { current: { name: 'Workspace' } },
-      });
-      settingsModal.open();
-      const hints = [composerModel().hint];
-      const provider = { connected: true, models: [] };
-      catalog.providers.push(provider);
-      hints.push(composerModel().hint);
-      provider.models.push({ enabled: false, selected: false });
-      hints.push(composerModel().hint);
-      provider.models[0].selected = true;
-      return [...hints, composerModel().hint];
-    }, width < 860);
-    assert.deepEqual(hints, [i18n.errors.noModel, i18n.custom.noModels, i18n.errors.noEnabledModel,
-      i18n.errors.enabledModelsUnavailable]);
-    const rail = page.locator('.ui-settings nav');
-    const items = mobile ? rail.locator('[role=button]') : rail.getByRole('button');
-    await items.first().waitFor();
-    const labels = i18n.settings;
-    const m = i18n.mobile;
-    const expected = mobile ? [m.user, labels.appearance, m.general, labels.models, m.voice, labels.workspace,
-      labels.privacy, i18n.security.title, labels.advanced, m.about] : [labels.general, labels.appearance, labels.models,
-      labels.workspace, labels.privacy, i18n.security.title, labels.advanced];
-    assert.deepEqual(await items.allTextContents(), expected);
-    if (mobile) {
-      assert.deepEqual(await items.evaluateAll(rows => [...new Set(rows.map(row => row.parentElement))]
-        .map(group => group.children.length)), [3, 3, 4]);
-      await rail.getByRole('searchbox').fill(m.tools);
-    } else {
-      assert.deepEqual(await rail.locator('[data-group-start]').allTextContents(), [labels.appearance, labels.privacy]);
-      await page.locator('.ui-modal-rail input').fill(labels.toolDetails);
-    }
-    assert.deepEqual(await items.allTextContents(), [labels.appearance]);
-    assert.equal(await rail.locator('[data-group-start]').count(), 0);
-    await items.click();
-    if (mobile) {
-      await page.getByRole('radiogroup', { name: m.tools }).waitFor();
-      assert.equal(await page.getByRole('radio').count(), 9);
-    } else await page.locator('.ui-settings-content .ui-row-label').filter({ hasText: labels.toolDetails }).waitFor();
-    assert.equal(await page.locator('.ui-settings-content .ui-section-title').count(), 0);
     await page.close();
   }
 });
@@ -235,16 +143,13 @@ test('status and search text contrasts with its rendered surface in both themes'
       const ui = await import('/interface/components/index.js');
       const { renderAnswer } = await import('/interface/components/answer.js');
       const host = document.getElementById('app');
-      const { card, setStates } = ui.createModelCard({ name: 'Model', id: 'model', capabilities: [],
-        controls: [], limits: [], prices: [] });
-      setStates(['Default']);
       const stream = ui.el('div', 'sense-stream');
       stream.append(...renderAnswer({ parts: [{ role: 'assistant', text: '[Link](https://example.org)' }] }, {}),
         ui.el('mark', '', 'Match'));
       const option = ui.createSearchItem({ title: 'Match', detail: 'Detail' });
       ui.createSearchHighlighter('Match')(option.querySelector('.ui-search-item-title'));
       const parts = ['running', 'failed', 'done'].map(status => ({ role: 'tool', name: 'Tool', text: '', args: {}, status }));
-      host.replaceChildren(card, stream, option, ...renderAnswer({ parts }, { tools: 'expanded' }),
+      host.replaceChildren(stream, option, ...renderAnswer({ parts }, { tools: 'expanded' }),
         ui.createButton('Remove', { variant: 'destructive' }), ui.createButton('Save', { variant: 'primary' }),
         ui.createAccessSubmit('Login'), ui.createButton('Delete', { variant: 'danger' }));
     }, theme);
@@ -269,7 +174,7 @@ test('status and search text contrasts with its rendered surface in both themes'
         });
       }, selectors));
     }
-    await check('.ui-model-state', '.markdown a', '.sense-stream mark', '.ui-search-item mark',
+    await check('.markdown a', '.sense-stream mark', '.ui-search-item mark',
       '.running .ui-details-meta', '.error .ui-details-meta', '.error .ui-details-badge',
       '.ui-details:not(.running,.error) .ui-details-meta', '.ui-btn.destructive', '.ui-btn.primary', '.ui-access-submit', '.ui-btn.danger');
     await page.locator('.ui-search-item').evaluate(item => { item.ariaSelected = 'true'; });

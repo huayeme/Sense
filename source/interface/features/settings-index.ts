@@ -17,11 +17,6 @@ export const categories: Category[] = [
   { id: 'about', label: mobile.about, icon: 'info' },
 ];
 
-export function target(key: string, node: HTMLElement) {
-  node.dataset.settingKey = key;
-  return node;
-}
-
 export const archiveEntry = { catId: 'privacy', page: 'archive', title: i18n.settings.archived, detail: i18n.settings.privacy };
 export const importEntry = { catId: 'privacy', key: 'import', title: i18n.settings.importChat, detail: i18n.settings.privacy };
 export const systemPromptEntry = { catId: 'models', page: 'systemPrompt', title: i18n.prompts.system, detail: i18n.settings.models };

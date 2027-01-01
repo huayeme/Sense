@@ -1,8 +1,7 @@
 import { createRef } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import type { createComposer } from '../components/composer.ts';
-import type { createTemplates } from '../components/templates.ts';
+import type { createTemplates, TemplateActions } from '../components/templates.ts';
 import type { DraftFile } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
@@ -37,16 +36,22 @@ export function createDraftFiles() {
 }
 
 type Choice = { value: string; label: string };
-export function createMobileComposer<M extends Choice, T extends Choice>(options:
-  Omit<Parameters<typeof createComposer<M, T>>[0], 'attachments'> & {
-    attachments: ReturnType<typeof createDraftFiles>;
-    createTemplates: typeof createTemplates;
-    sizeLabel(bytes: number): string;
-    quote(): string;
-    clearQuote(): void;
-  },
-): ReturnType<typeof createComposer<M, T>> {
-  type Composer = ReturnType<typeof createComposer<M, T>>;
+interface ComposerOptions extends TemplateActions {
+  dropTarget: HTMLElement;
+  empty: boolean;
+  attachments: ReturnType<typeof createDraftFiles>;
+  createTemplates: typeof createTemplates;
+  sizeLabel(bytes: number): string;
+  quote(): string;
+  clearQuote(): void;
+  onDraft(text: string): void;
+  onSend(text: string, files: DraftFile[]): void;
+  onStop(): void;
+  onConfigureModel(): void | Promise<void>;
+  onUnavailable(message: string): void;
+}
+
+export function createComposer<M extends Choice, T extends Choice>(options: ComposerOptions) {
   const { attachments, dropTarget, empty, sizeLabel } = options;
   const root = document.createElement('div');
   root.className = 'sense-chat-composer';
@@ -56,9 +61,14 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
   picker.type = 'file';
   picker.multiple = true;
   const previews = new Map<string, string>();
-  let model: Parameters<Composer['setModel']>[0];
-  let thinking: Parameters<Composer['setThinking']>[0];
-  let state: Parameters<Composer['update']>[0];
+  let model: {
+    groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; hint?: string; onChange(choice: M): void;
+  };
+  let thinking: { current: T; items: T[]; onChange(choice: T): void };
+  let state: {
+    draft: string; placeholder: string; archived: boolean; loading: boolean; waiting: boolean;
+    blocked: boolean; running: boolean; compacting: boolean;
+  };
   let disposed = false;
   const focus = () => input.current?.focus({ preventScroll: true });
   const templates = options.createTemplates(options, !empty, text => { change(text); focus(); });
@@ -127,7 +137,7 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
             if (next) thinking.onChange(next);
           } }}
           onUnavailable={() => { if (model.hint) options.onUnavailable(model.hint); }}
-          onSend={text => options.onSend(text, attachments.files)} onStop={state.canStop ? options.onStop : undefined} />
+          onSend={text => options.onSend(text, attachments.files)} onStop={state.running ? options.onStop : undefined} />
       </Stack>,
     ));
   }
@@ -145,9 +155,9 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
   dropTarget.addEventListener('drop', drag);
   return {
     root, focus,
-    setModel(next) { model = next; },
-    setThinking(next) { thinking = next; },
-    update(next) {
+    setModel(next: typeof model) { model = next; },
+    setThinking(next: typeof thinking) { thinking = next; },
+    update(next: typeof state) {
       state = next;
       templates.update(state.draft, state.running, state.compacting);
       flushSync(render);

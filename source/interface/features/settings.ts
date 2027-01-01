@@ -80,27 +80,26 @@ export function createSettings({
   const modelGroups = () => catalog.providers.filter(p => p.connected).map(p => ({
     label: p.name,
     items: availableModels(p).map(m => ({
-      value: p.id + '/' + m.id, providerId: p.id,
+      value: p.id + '/' + m.id,
       levels: m.thinking ? THINKING_LEVEL_OPTIONS.filter(option => option.value !== 'auto' && m.levels.includes(option.value)) : [],
       label: m.name || m.id, ref: { provider: p.id, id: m.id },
     })),
   })).filter(group => group.items.length);
   function composerModel(selection?: ModelRef | null) {
-    if (catalog.status === 'loading') return { loading: true, label: '' };
-    if (catalog.status === 'error') return { retry: true, label: i18n.recovery.models, hint: i18n.chat.catalogFailed };
+    if (catalog.status === 'loading') return { loading: true };
+    if (catalog.status === 'error') return { retry: true, hint: i18n.chat.catalogFailed };
     const groups = modelGroups();
     if (!groups.length) {
       const connected = catalog.providers.filter(p => p.connected);
       const hint = !connected.length ? i18n.errors.noModel
         : connected.some(p => p.models.some(model => model.selected ?? model.enabled)) ? i18n.errors.enabledModelsUnavailable
         : connected.some(p => p.models.length) ? i18n.errors.noEnabledModel : i18n.custom.noModels;
-      return { label: i18n.chat.configureModel, hint };
+      return { hint };
     }
     const selected = actions.resolveModel(selection);
     const choice = selected && groups.flatMap(group => group.items).find(item =>
       item.ref.provider === selected.provider && item.ref.id === selected.id);
-    return { groups, choice, label: choice?.label || i18n.chat.selectModel,
-      hint: choice ? '' : selection ? i18n.errors.modelUnavailable : i18n.chat.chooseBeforeSend };
+    return { groups, choice, hint: choice ? '' : selection ? i18n.errors.modelUnavailable : i18n.chat.chooseBeforeSend };
   }
 
   const advancedDefaults = () => ({

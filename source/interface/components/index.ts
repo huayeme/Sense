@@ -2,32 +2,26 @@ import { typeClass, typeElement } from '../atoms/typography.ts';
 import type { SettingsEntry } from '../organisms/settings-navigation.tsx';
 import type { Turn } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { providerName } from '../icons/index.ts';
 import { drawings } from '../icons/desk.ts';
-import { iconMarkup, providerIconAttributes, spinnerAttributes, type IconSize } from '../atoms/icon-shape.ts';
+import { iconMarkup, spinnerAttributes, type IconSize } from '../atoms/icon-shape.ts';
 
 type Attachment = NonNullable<Turn['attachments']>[number];
 
 interface ButtonOptions {
-  variant?: 'primary' | 'danger' | 'destructive' | 'ghost' | 'new-chat' | 'secondary' | 'plain'; icon?: string; disabled?: boolean; loading?: boolean;
-  type?: 'button' | 'submit' | 'reset'; onClick?: (event: MouseEvent) => void;
-  popup?: 'listbox' | 'menu' | 'dialog';
+  variant?: 'primary' | 'danger' | 'destructive' | 'ghost' | 'secondary' | 'plain'; icon?: string; disabled?: boolean;
+  type?: 'button' | 'submit'; onClick?: (event: MouseEvent) => void;
+  popup?: 'menu';
 }
 interface IconOptions {
-  variant?: 'destructive' | 'secondary';
+  variant?: 'destructive';
   label?: string; disabled?: boolean; onClick?: (event: MouseEvent) => void;
-  popup?: ButtonOptions['popup']; shortcut?: string;
 }
 interface SwitchOptions {
-  checked?: boolean; disabled?: boolean; label?: string; onChange?: (checked: boolean) => void; inLabel?: boolean;
+  checked?: boolean; disabled?: boolean; label?: string; onChange?: (checked: boolean) => void;
 }
 interface ChoiceOptions<V extends string = string> {
-  options: { value: V; label: string; providerId?: string; icon?: string; disabled?: boolean }[];
+  options: { value: V; label: string; disabled?: boolean }[];
   value: V; label?: string; onChange?: (value: V) => void;
-}
-interface RowOptions {
-  description?: string; badges?: string[]; badgesBelow?: boolean; fullWidth?: boolean; providerId?: string;
-  onClick?: (event: MouseEvent) => void; compact?: boolean;
 }
 interface ConfirmOptions {
   content?: HTMLElement;
@@ -35,7 +29,7 @@ interface ConfirmOptions {
   onConfirm(): void | Promise<void>; failure?: string; onCancel?: () => void;
 }
 interface FormActions {
-  submit?: HTMLButtonElement; left?: HTMLElement | null; secondary?: HTMLElement; isDirty?: () => boolean; syncSecondary?: () => void;
+  submit: HTMLButtonElement; secondary?: HTMLElement; isDirty: () => boolean;
 }
 export interface SearchOptions<T extends SearchItem = SearchItem> {
   mountField: typeof import('../screens/settings.js').mountSearchField;
@@ -48,19 +42,18 @@ export interface SearchOptions<T extends SearchItem = SearchItem> {
 }
 export interface SearchItem { identity?: object; title: string; detail?: string; meta?: string; icon?: string }
 interface Page {
-  title: string | (() => string); providerId?: string; refreshParent?: boolean; compact?: boolean; scroll?: boolean;
+  title: string; refreshParent?: boolean; scroll?: boolean;
   render(container: HTMLElement, page: PageContext): void;
   beforeLeave?: () => Promise<boolean>;
   onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
 }
-export interface PageContext {
+interface PageContext {
   back(): Promise<boolean>;
-  rerender(): void;
 }
 
 type Buttons = HTMLElement | (HTMLElement | null | undefined)[];
 
-type MenuItem = { meta?: string; value: string; label: string; icon?: string; providerId?: string; variant?: 'destructive' };
+type MenuItem = { value: string; label: string; icon?: string };
 
 interface Category extends SettingsEntry {
   startsGroup?: boolean;
@@ -129,17 +122,17 @@ export function beginEntry(button: HTMLButtonElement, controller?: AbortControll
     button.classList.add('ui-wait');
     button.append(spinner);
   }, 120);
-  return (failure?: string, caption = i18n.chat.retry) => {
+  return (failure?: string) => {
     observer?.disconnect();
     clearTimeout(timer);
     spinner.remove();
     button.classList.remove('ui-wait');
     button.ariaBusy = button.ariaDisabled = null;
-    if (failure) entryFailure(button, failure, caption);
+    if (failure) entryFailure(button, failure);
   };
 }
 
-export function entryFailure(button: HTMLButtonElement, failure: string, caption = i18n.chat.retry) {
+function entryFailure(button: HTMLButtonElement, failure: string) {
   const label = button.querySelector('.ui-btn-label, .ui-search-item-detail');
   button.querySelector('.ui-entry-error[role=alert]')?.remove();
   button.classList.add('ui-retry');
@@ -148,7 +141,7 @@ export function entryFailure(button: HTMLButtonElement, failure: string, caption
   error.append(iconEl('alertCircle'), el('span', 'ui-live-message', failure));
   if (label) {
     button.dataset.caption ??= label.textContent;
-    label.textContent = caption;
+    label.textContent = i18n.chat.retry;
   }
   button.prepend(error);
 }
@@ -157,86 +150,15 @@ function skBar() {
   return el('span', 'ui-sk');
 }
 
-function skControl() {
-  const wrap = el('div', 'ui-input-wrap');
-  wrap.append(skBar());
-  return wrap;
-}
-
-function skSegmented() {
-  const group = el('div', 'ui-segmented');
-  group.append(skBar(), skBar());
-  return group;
-}
-
-function skRow(control: HTMLElement, kind: '' | 'compact' = '') {
-  const row = el('div', 'ui-row' + (kind === 'compact' ? ' ui-row-compact' : ''));
-  const textWrap = el('div', 'ui-row-text');
-  const labelWrap = typeElement('span', 'label', 'ui-row-label');
-  labelWrap.append(skBar());
-  textWrap.append(labelWrap);
-  const right = el('div', 'ui-row-control');
-  right.append(control);
-  row.append(textWrap, right);
-  return row;
-}
-
-function skSection(action?: HTMLElement) {
-  const section = el('div', 'ui-section');
-  const heading = typeElement('h4', 'subtitle', 'ui-section-title');
-  heading.append(skBar());
-  if (action) {
-    const head = el('div', 'ui-section-head');
-    const actions = el('div', 'ui-section-actions');
-    actions.append(action);
-    head.append(heading, actions);
-    section.append(head);
-  } else section.append(heading);
-  return section;
-}
-
-function skProviderRow() {
-  const row = el('div', 'ui-search-item ui-provider-link');
-  const icon = skBar();
-  icon.classList.add('ui-sk-icon');
-  const copy = el('span', 'ui-search-item-copy');
-  const title = el('span', 'ui-search-item-title');
-  title.append(skBar());
-  const detail = el('span', 'ui-search-item-detail');
-  detail.append(skBar());
-  copy.append(title, detail);
-  const arrow = skBar();
-  row.append(icon, copy, arrow);
-  return row;
-}
-
-function skChatTop() {
-  const topbar = el('header', 'ui-topbar ui-topbar-chat');
-  const start = el('div', 'ui-topbar-start');
-  start.append(skBar(), skBar());
-  const end = el('div', 'ui-topbar-end');
-  end.append(skBar());
-  topbar.append(start, end);
-  return topbar;
-}
-
 function skComposer() {
-  const card = el('div', 'ui-message-field ui-composer');
-  card.setAttribute('data-empty', '');
-  const input = el('span', 'ui-sk sk-home-input');
-  const bar = el('div', 'ui-composer-bar');
-  const left = el('div', 'ui-composer-left');
-  left.append(skBar(), skBar());
-  const right = el('div', 'ui-composer-right');
-  right.append(skBar());
-  bar.append(left, right);
-  card.append(input, bar);
+  const card = el('div', 'sk-composer');
+  card.append(el('span', 'ui-sk sk-home-input'));
   return card;
 }
 
-export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace' | 'search',
-  options: { top?: HTMLElement; foot?: HTMLElement; omitHeader?: boolean } = {}) {
-  const root = el('div', 'ui-placeholder ui-skeleton ' + kind);
+export function createSkeleton(kind: 'home' | 'sidebar' | 'search',
+  options: { omitHeader?: boolean } = {}) {
+  const root = el('div', 'ui-placeholder ' + kind);
   root.setAttribute('role', 'status');
   root.ariaLabel = i18n.chat.loading;
 
@@ -244,7 +166,7 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
     const standalone = !options.omitHeader;
     if (standalone) {
       root.classList.add('sense-chat-pane');
-      root.append(skChatTop());
+      root.append(createTopbar([skBar(), skBar()], [skBar()], 'chat'));
     } else root.classList.add('sense-chat-body', 'empty-mode');
     const body = standalone ? el('div', 'sense-chat-body empty-mode') : root;
     const greeting = el('div', 'sk-greeting');
@@ -256,20 +178,13 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
   }
 
   if (kind === 'sidebar') {
-    const topbar = el('header', 'ui-topbar ui-topbar-sidebar');
-    const start = el('div', 'ui-topbar-start');
-    start.append(skBar());
-    const end = el('div', 'ui-topbar-end');
-    if (options.top) end.append(options.top);
-    else end.append(skBar());
-    topbar.append(start, end);
+    const topbar = createTopbar([skBar()], [skBar()], 'sidebar');
     const create = el('div', 'sense-side-new');
     create.append(skBar());
     const list = el('div', 'sense-side-list');
     const group = typeElement('div', 'secondary', 'sense-side-group');
     group.append(skBar());
     const row = el('div', 'ui-session-row');
-    row.setAttribute('data-sidebar', '');
     const icon = skBar();
     icon.classList.add('ui-sk-icon');
     const main = el('span', 'ui-session-main');
@@ -288,37 +203,8 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
     const user = skBar();
     user.classList.add('sk-user');
     foot.append(avatar, user);
-    if (options.foot) foot.append(options.foot);
     foot.append(skBar());
     root.append(topbar, create, list, foot);
-  }
-
-  if (kind === 'models') {
-    root.classList.add('ui-section-stack');
-    const { root: directory, results } = createProviderDirectory();
-    results.append(createDirectoryGroup(skBar(), [skProviderRow()]));
-    root.append(directory);
-  }
-
-  if (kind === 'workspace') {
-    const info = skSection(skBar());
-    const path = skControl();
-    const copy = skBar();
-    copy.classList.add('sk-copy');
-    path.append(copy);
-    const count = skBar();
-    info.append(
-      skRow(skControl(), 'compact'),
-      skRow(path),
-      skRow(count),
-    );
-    const project = skSection();
-    project.append(
-      skRow(skSegmented(), 'compact'),
-      skRow(skBar()),
-      skRow(skBar()),
-    );
-    root.append(info, project);
   }
 
   if (kind === 'search') {
@@ -330,22 +216,20 @@ export function createSkeleton(kind: 'home' | 'sidebar' | 'models' | 'workspace'
     title.append(skBar());
     copy.append(title);
     const meta = skBar();
-    meta.classList.add('sk-meta');
     row.append(icon, copy, meta);
     root.append(row);
   }
   return root;
 }
 
-export function createException(kind: keyof typeof drawings, recover: () => void, back?: () => void, heading?: string) {
+export function createException(kind: keyof typeof drawings, recover: () => void) {
   const [title, detail] = i18n.recovery[kind];
   const root = el('section', 'ui-exception');
-  const message = typeElement('h2', 'title', '', heading ?? title);
+  const message = typeElement('h2', 'title', '', title);
   message.setAttribute('role', 'alert');
   root.append(Object.assign(el('img'), { src: drawings[kind], alt: '' }), message);
-  if (!heading) root.append(typeElement('p', 'secondary', '', detail));
+  root.append(typeElement('p', 'secondary', '', detail));
   const buttons = el('div');
-  if (back) buttons.append(createButton(i18n.recovery.back, { onClick: back }));
   const action = kind === 'missing' ? i18n.recovery.back : kind === 'expired' ? i18n.recovery.login : i18n.chat.retry;
   buttons.append(createButton(action, { variant: 'primary', onClick: recover }));
   root.append(buttons);
@@ -358,52 +242,10 @@ export function createStatus(message: string, error = false) {
   return status;
 }
 
-interface Avatar { displayName: string; avatar?: string | null }
-export function createAvatar(profile: Avatar, size: 'sidebar' | 'profile' = 'profile') {
-  const root = el('span', `ui-avatar ${typeClass(size === 'profile' ? 'title' : 'label')}`);
-  root.dataset.size = size;
-  root.ariaHidden = 'true';
-  function update({ displayName, avatar }: Avatar) {
-    root.textContent = avatar ? '' : Array.from(displayName)[0]?.toUpperCase() ?? '';
-    root.style.backgroundImage = avatar ? 'url("' + avatar + '")' : '';
-    root.classList.toggle('photo', !!avatar);
-  }
-  update(profile);
-  return { root, update };
-}
-
-function setPopup(button: HTMLButtonElement, popup?: ButtonOptions['popup']) {
-  if (!popup) return;
-  button.setAttribute('aria-haspopup', popup);
-  if (popup !== 'dialog') button.setAttribute('aria-expanded', 'false');
-}
-
 export function iconEl(name: string, className = '', size?: IconSize) {
   const span = el('span', className ? `ui-icon ${className}` : 'ui-icon');
   span.innerHTML = iconMarkup(name, size);
   return span;
-}
-
-const providerIcons = new Set(`amazon-bedrock ant-ling anthropic azure baseten cerebras
-  cloudflare-workers-ai deepseek fireworks github-copilot google google-ai-ultra
-  google-vertex groq huggingface kimi-coding meta minimax
-  mistral moonshotai nvidia openai openai-codex opencode
-  openrouter qwen-token-plan together typesafe vercel-ai-gateway xai
-  xiaomi zai`.split(/\s+/));
-
-export function providerIcon(id: string, className = '', size: IconSize = 'sm') {
-  const name = providerName(id);
-  const classes = `ui-provider-icon ${className}`.trimEnd();
-  if (!providerIcons.has(name)) return iconEl('server', classes, size);
-  const logo = el('span', `ui-icon ${classes}`);
-  const attributes = providerIconAttributes(size, name);
-  const image = el('img', attributes.className);
-  image.dataset.size = attributes['data-size'];
-  if (attributes['data-monochrome']) image.dataset.monochrome = '';
-  image.alt = '';
-  image.src = `/interface/icons/providers/${name}.svg`;
-  logo.append(image);
-  return logo;
 }
 
 export function createButton(label: string, config?: ButtonOptions) {
@@ -416,12 +258,14 @@ export function createAccessSubmit(label: string) {
 }
 
 function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 'variant'>) {
-  const { icon = '', disabled = false, loading = false, type = 'button', onClick, popup } = config;
+  const { icon = '', disabled = false, type = 'button', onClick, popup } = config;
   const btn = el('button', `${classes} ${typeClass('label')}`);
   const caption = el('span', 'ui-btn-label', label);
   btn.type = type;
-  setPopup(btn, popup);
-
+  if (popup) {
+    btn.setAttribute('aria-haspopup', popup);
+    btn.setAttribute('aria-expanded', 'false');
+  }
   if (icon) btn.append(iconEl(icon));
   if (label) btn.append(caption);
   btn.disabled = disabled;
@@ -443,7 +287,6 @@ function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 
     btn.disabled = busy || wasDisabled;
   }
 
-  setLoading(loading);
   if (onClick) btn.onclick = onClick;
   return Object.assign(btn, {
     setLoading,
@@ -452,16 +295,10 @@ function makeButton(label: string, classes: string, config: Omit<ButtonOptions, 
 }
 
 export function createIconButton(icon: string, config?: IconOptions) {
-  return makeIconButton(icon, config?.variant ? `ui-icon-btn ${config.variant}` : 'ui-icon-btn', config);
-}
-
-function makeIconButton(icon: string, classes: string, config?: IconOptions) {
-  const { label = '', disabled = false, onClick, popup, shortcut } = config ?? {};
-  const btn = el('button', classes);
+  const { label = '', disabled = false, onClick, variant } = config ?? {};
+  const btn = el('button', variant ? `ui-icon-btn ${variant}` : 'ui-icon-btn');
   btn.type = 'button';
   btn.disabled = disabled;
-  setPopup(btn, popup);
-  if (shortcut) btn.setAttribute('aria-keyshortcuts', shortcut);
   if (label) btn.title = btn.ariaLabel = label;
   btn.append(iconEl(icon));
   if (onClick) btn.onclick = onClick;
@@ -505,11 +342,10 @@ function announce(message: string, urgent = false) {
   requestAnimationFrame(() => { region.textContent = message; });
 }
 
-export async function copyFeedback(button: HTMLButtonElement, text: string, fallback?: () => void) {
+export async function copyFeedback(button: HTMLButtonElement, text: string) {
   const copied = await copyText(text);
   if (!button.isConnected) return;
   if (!copied) {
-    if (fallback) return fallback();
     const dialog = el('dialog', 'ui-dialog');
     const field = createTextarea();
     field.readOnly = true;
@@ -536,20 +372,8 @@ export async function copyFeedback(button: HTMLButtonElement, text: string, fall
   }, 2000));
 }
 
-export function createInput(options: { commitOnEnter?: boolean; escapeValue?: () => string } = {}) {
-  const input = el('input', `ui-input ${typeClass('body')}`);
-  const { commitOnEnter, escapeValue } = options;
-  if (commitOnEnter || escapeValue) input.onkeydown = event => {
-    if (event.isComposing) return;
-    if (event.key === 'Enter' && commitOnEnter) input.blur();
-    if (event.key === 'Escape' && escapeValue) {
-      const value = escapeValue();
-      if (value !== input.value) event.preventDefault();
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-    }
-  };
-  return input;
+export function createInput() {
+  return el('input', `ui-input ${typeClass('body')}`);
 }
 
 export function createTextarea() {
@@ -565,8 +389,8 @@ function createCheckbox({ label, onChange }: Required<Pick<SwitchOptions, 'label
 }
 
 export function createSwitch(config?: SwitchOptions) {
-  const { checked = false, disabled = false, label = '', onChange, inLabel = false } = config ?? {};
-  const wrap = el(inLabel ? 'span' : 'label', 'ui-switch');
+  const { checked = false, disabled = false, label = '', onChange } = config ?? {};
+  const wrap = el('label', 'ui-switch');
   const input = document.createElement('input');
   input.type = 'checkbox';
   input.checked = checked;
@@ -590,7 +414,6 @@ export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
     btn.type = 'button';
     btn.disabled = opt.disabled ?? false;
     btn.setAttribute('role', 'radio');
-    if (opt.icon) btn.append(iconEl(opt.icon));
     btn.append(el('span', '', opt.label));
     btn.onclick = () => {
       if (current === opt.value) return;
@@ -622,10 +445,7 @@ export function createSegmented<V extends string>(config: ChoiceOptions<V>) {
     next.click();
   };
   sync();
-  return {
-    root: group,
-    setValue(next: V) { current = next; sync(); },
-  };
+  return { root: group };
 }
 
 let fieldSequence = 0;
@@ -670,34 +490,10 @@ export function createField(control: HTMLElement, { label, showLabel = false }: 
   return { root: wrap, setError, fail };
 }
 
-function createReadOnlyText({ label = '', text = '' } = {}) {
-  const root = typeElement('div', 'body', 'ui-readonly-text', text);
-  if (label) {
-    root.setAttribute('role', 'region');
-    root.ariaLabel = label;
-  }
-  return root;
-}
-
-export function createCopyButton(text: () => string, options: {label: string; fallback?: () => void; disabled?: boolean; textButton?: boolean}) {
-  const { label, fallback, disabled, textButton } = options;
-  function onClick() { void copyFeedback(button, text(), fallback); }
-  const button = textButton ? createButton(label, { icon: 'copy', disabled, onClick })
-    : createIconButton('copy', { label, disabled, onClick });
+export function createCopyButton(text: () => string, { label }: { label: string }) {
+  function onClick() { void copyFeedback(button, text()); }
+  const button = createIconButton('copy', { label, onClick });
   return button;
-}
-
-export function createCopyableText({ label, text, copyLabel, fallbackMessage }:
-  {label: string; text: string; copyLabel: string; fallbackMessage: string}) {
-  const root = el('div', 'ui-input-wrap');
-  const content = createReadOnlyText({ label, text });
-  const copy = createCopyButton(() => text, { label: copyLabel, disabled: !text, fallback() {
-    document.getSelection()?.selectAllChildren(content);
-    showToast(fallbackMessage);
-  } });
-  copy.classList.add('ui-input-action');
-  root.append(content, copy);
-  return root;
 }
 
 export function createPageControl(label: string, onClick: () => void) {
@@ -728,7 +524,7 @@ export function createInlineEditor({ label, text, draft = text, onInput, action 
   draft?: string; onInput?(value: string): void;
   label: string; text: string; action?: string; onSave(text: string): void | Promise<void>; onClose(): void;
 }) {
-  const root = createGroup();
+  const root = el('div', 'ui-section');
   const input = createTextarea();
   input.ariaLabel = label;
   input.rows = 3;
@@ -775,12 +571,6 @@ export function createSectionForm(field: HTMLElement, actions: HTMLElement[], on
   return form;
 }
 
-export function createKeyValueRow(key: HTMLElement, value: HTMLElement, remove: HTMLElement) {
-  const row = el('div', 'ui-kv-row');
-  row.append(key, value, remove);
-  return row;
-}
-
 export function attachmentSize(bytes: number) {
   const units = i18n.ui.units;
   let unit = 0;
@@ -791,145 +581,58 @@ export function attachmentSize(bytes: number) {
   return i18n.ui.fileSize(Number(bytes.toFixed(1)), units[unit]);
 }
 
-function openAttachment(file: File) {
-  const dialog = el('dialog', 'ui-attachment-dialog');
-  dialog.ariaLabel = file.name;
-  const image = el('img');
-  image.alt = file.name;
-  image.src = URL.createObjectURL(file);
-  const close = createIconButton('close', { label: i18n.ui.closeImage, onClick: () => dialog.close() });
-  const toolbar = el('div', 'ui-media-tools ui-media-surface');
-  toolbar.append(close);
-  dialog.append(image, toolbar);
-  dialog.onkeydown = event => event.stopPropagation();
-  dialog.onclick = event => {
-    if (event.target === dialog) dialog.close();
-  };
-  dialog.onclose = () => {
-    URL.revokeObjectURL(image.src);
-    dialog.remove();
-  };
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
-export function createAttachmentBar<F extends Attachment = File>(config?: {files?: F[]; above?: boolean; readOnly?: boolean}) {
-  const { files = [], above = false, readOnly = false } = config ?? {};
-  const entries = new Map<HTMLElement, File | F>();
+export function createAttachmentBar(files: Attachment[]) {
   const root = el('div', 'ui-attachments');
   root.setAttribute('role', 'group');
   root.ariaLabel = i18n.ui.attachment;
-  root.toggleAttribute('data-readonly', readOnly);
-  const picker = el('input');
-  picker.type = 'file';
-  picker.multiple = true;
-  picker.onchange = () => {
-    if (picker.files) addFiles(picker.files);
-    picker.value = '';
-  };
-  const addButton = createIconButton('plus', {
-    label: i18n.ui.addAttachment,
-    onClick: () => openPopoverMenu({
-      trigger: addButton,
-      above,
-      groups: [{ items: [
-        { value: 'image', label: i18n.settings.image, icon: 'image' },
-        { value: 'file', label: i18n.ui.file, icon: 'file' },
-      ] }],
-      onSelect({ value }) {
-        picker.accept = value === 'image' ? 'image/*' : '';
-        picker.click();
-      },
-    }),
-  });
-  addButton.setAttribute('aria-haspopup', 'menu');
-
-  function addFiles(items: (File | F)[] | FileList) {
-    for (const file of items) {
-      const item = el('div', 'ui-attachment');
-      entries.set(item, file);
-      const info = el('div', 'ui-attachment-info');
-      info.title = file.name;
-      const name = typeElement('span', 'body', 'ui-attachment-name');
-      const dot = file.name.lastIndexOf('.');
-      const split = dot > 0 ? dot : file.name.length;
-      name.append(el('span', '', file.name.slice(0, split)));
-      if (dot > 0) name.append(el('span', '', file.name.slice(split)));
-      info.append(name, typeElement('span', 'caption', '', attachmentSize(file.size)));
-      const icon = iconEl('fileText', 'ui-attachment-icon');
-      item.append(icon, info);
-      if (file.type?.startsWith('image/')) {
-        const local = file instanceof Blob;
-        const thumb = el(readOnly ? 'span' : 'button', 'ui-attachment-thumb');
-        if (thumb instanceof HTMLButtonElement && file instanceof File) {
-          thumb.type = 'button';
-          thumb.title = thumb.ariaLabel = i18n.ui.zoom(file.name);
-          thumb.onclick = () => openAttachment(file);
-        }
-        const image = el('img');
-        image.alt = '';
-        if (!local) image.loading = 'lazy';
-        image.onload = () => { if (local) URL.revokeObjectURL(image.src); };
-        image.onerror = () => {
-          if (local) URL.revokeObjectURL(image.src);
-          thumb.replaceWith(icon);
-        };
-        thumb.append(image);
-        icon.replaceWith(thumb);
-        image.src = local ? URL.createObjectURL(file) : file.previewUrl;
-      }
-      if (!readOnly) item.append(createIconButton('close', {
-        label: i18n.ui.remove(file.name),
-        onClick() {
-          const next = item.nextElementSibling || item.previousElementSibling;
-          entries.delete(item);
-          item.remove();
-          root.hidden = !root.childElementCount;
-          root.dispatchEvent(new Event('input'));
-          (next?.lastElementChild as HTMLElement || addButton).focus({ preventScroll: true });
-        },
-      }));
-      root.append(item);
+  for (const file of files) {
+    const item = el('div', 'ui-attachment');
+    const info = el('div', 'ui-attachment-info');
+    info.title = file.name;
+    const name = typeElement('span', 'body', 'ui-attachment-name');
+    const dot = file.name.lastIndexOf('.');
+    const split = dot > 0 ? dot : file.name.length;
+    name.append(el('span', '', file.name.slice(0, split)));
+    if (dot > 0) name.append(el('span', '', file.name.slice(split)));
+    info.append(name, typeElement('span', 'caption', '', attachmentSize(file.size)));
+    const icon = iconEl('fileText', 'ui-attachment-icon');
+    item.append(icon, info);
+    if (file.type?.startsWith('image/')) {
+      const local = file instanceof Blob;
+      const thumb = el('span', 'ui-attachment-thumb');
+      const image = el('img');
+      image.alt = '';
+      if (!local) image.loading = 'lazy';
+      image.onload = () => { if (local) URL.revokeObjectURL(image.src); };
+      image.onerror = () => {
+        if (local) URL.revokeObjectURL(image.src);
+        thumb.replaceWith(icon);
+      };
+      thumb.append(image);
+      icon.replaceWith(thumb);
+      image.src = local ? URL.createObjectURL(file) : file.previewUrl;
     }
-    root.hidden = !root.childElementCount;
-    root.scrollTop = root.scrollHeight;
-    if (isMobile()) root.scrollLeft = root.scrollWidth;
-    if (items.length) root.dispatchEvent(new Event('input'));
+    root.append(item);
   }
-
-  function clear() {
-    entries.clear();
-    root.replaceChildren();
-    root.hidden = true;
-  }
-
-  addFiles(files);
-  return { root, addButton, addFiles, clear, get files() { return [...entries.values()]; } };
+  root.scrollTop = root.scrollHeight;
+  if (isMobile()) root.scrollLeft = root.scrollWidth;
+  return root;
 }
 
 interface PasswordOptions {
-  placeholder?: string; showLabel?: string; hideLabel?: string; disabled?: boolean;
+  placeholder?: string; showLabel?: string; hideLabel?: string;
 }
 
-export function createPasswordInput(options?: PasswordOptions) {
-  return makePasswordInput(options, false);
-}
-
-export function createAccessPasswordInput(options?: PasswordOptions) {
-  return makePasswordInput(options, true);
-}
-
-function makePasswordInput(options: PasswordOptions = {}, forAccess: boolean) {
-  const { placeholder = '', showLabel = i18n.ui.showPassword, hideLabel = i18n.ui.hidePassword, disabled = false } = options;
+export function createAccessPasswordInput(options: PasswordOptions = {}) {
+  const { placeholder = '', showLabel = i18n.ui.showPassword, hideLabel = i18n.ui.hidePassword } = options;
   const wrap = el('div', 'ui-input-wrap');
   const input = createInput();
-  if (forAccess) input.classList.add('ui-access-input');
+  input.classList.add('ui-access-input');
   input.type = 'password';
   input.placeholder = placeholder;
-  input.disabled = disabled;
   let visible = false;
   const toggle = createIconButton('eye', {
-    label: showLabel, disabled,
+    label: showLabel,
     onClick() {
       visible = !visible;
       input.type = visible ? 'text' : 'password';
@@ -942,8 +645,8 @@ function makePasswordInput(options: PasswordOptions = {}, forAccess: boolean) {
   return { root: wrap, input };
 }
 
-export function createSearchInput(config?: {placeholder?: string; label?: string; value?: string; clearable?: boolean; filter?: HTMLButtonElement; onChange?: (value: string) => void}) {
-  const { placeholder = i18n.settings.search, label, value = '', clearable = true, onChange } = config ?? {};
+export function createSearchInput(config?: {placeholder?: string; label?: string; value?: string; onChange?: (value: string) => void}) {
+  const { placeholder = i18n.settings.search, label, value = '', onChange } = config ?? {};
   const wrap = el('div', 'ui-search');
   const icon = iconEl('search', 'ui-search-icon');
   const input = createInput();
@@ -951,26 +654,19 @@ export function createSearchInput(config?: {placeholder?: string; label?: string
   input.placeholder = placeholder;
   input.value = value;
   if (label) input.ariaLabel = label;
-  const clear = clearable ? createIconButton('close', {
+  const clear = createIconButton('close', {
     label: i18n.ui.clear,
     onClick() {
       input.value = '';
       input.dispatchEvent(new Event('input'));
       input.focus();
     },
-  }) : null;
-  wrap.append(icon, input);
-  if (clear) {
-    clear.classList.add('ui-search-clear');
-    clear.hidden = !value;
-    wrap.append(clear);
-  }
-  if (config?.filter) {
-    config.filter.classList.add('ui-search-filter');
-    wrap.append(config.filter);
-  }
+  });
+  clear.classList.add('ui-search-clear');
+  clear.hidden = !value;
+  wrap.append(icon, input, clear);
   input.oninput = () => {
-    if (clear) clear.hidden = !input.value;
+    clear.hidden = !input.value;
     onChange?.(input.value);
   };
   return { root: wrap, input };
@@ -994,52 +690,14 @@ export function createSelectionCheckbox({ label, caption, onChange }: {
   };
 }
 
-export function createGroup(...children: HTMLElement[]) {
-  const root = el('div', 'ui-section');
-  root.append(...children);
-  return root;
-}
-
-export function createQuoteBar(text: string, onClear?: () => void) {
+export function createQuoteBar(text: string) {
   const root = el('div', 'ui-alert-bar');
-  const copy = typeElement('span', 'secondary', 'ui-alert-bar-text');
-  root.append(iconEl('quote'), copy);
-  if (onClear) {
-    root.classList.add('ui-quote-draft');
-    root.setAttribute('role', 'group');
-    root.ariaLabel = i18n.chat.quote;
-    copy.setAttribute('aria-live', 'polite');
-    root.append(createIconButton('close', { label: i18n.chat.clearQuote, onClick: onClear }));
-  }
-  function setText(value: string) {
-    copy.textContent = value;
-    if (onClear) {
-      copy.title = value;
-      root.hidden = !value;
-    }
-  }
-  setText(text);
-  return { root, setText };
-}
-
-export function createFieldGroup(title: string, rows: HTMLElement[]) {
-  const group = el('div', 'ui-field-group');
-  group.append(typeElement('h5', 'subtitle', '', title), ...rows);
-  return group;
-}
-
-export function createFieldList() {
-  return el('fieldset', 'ui-field-list');
+  root.append(iconEl('quote'), typeElement('span', 'secondary', 'ui-alert-bar-text', text));
+  return root;
 }
 
 export function createRowList() {
   return el('div', 'ui-list');
-}
-
-export function createSectionStack() {
-  const stack = createRowList();
-  stack.classList.add('ui-section-stack');
-  return stack;
 }
 
 export function pickImage(onSelect: (file: File) => void) {
@@ -1048,162 +706,6 @@ export function pickImage(onSelect: (file: File) => void) {
   picker.accept = 'image/*';
   picker.onchange = () => { if (picker.files?.[0]) onSelect(picker.files[0]); };
   picker.click();
-}
-
-export function createLoginStage(id: string, name: string) {
-  const root = el('div', 'ui-login-stage');
-  const brand = el('div', 'ui-login-brand');
-  brand.append(providerIcon(id, '', 'xl'), typeElement('h3', 'title', '', name));
-  const form = el('div', 'ui-login-form');
-  root.append(brand, form);
-  return { root, form };
-}
-
-export function createLoginChoice(icon: string, label: string, onClick: (event: MouseEvent) => void) {
-  const button = createButton(label, { variant: 'plain', icon, onClick });
-  button.classList.add('ui-login-choice');
-  button.append(iconEl('chevronRight'));
-  return button;
-}
-
-export function createProviderLink(id: string, title: string, detail: string, onClick: () => void) {
-  const item = createSearchItem({ title, detail, onClick });
-  item.classList.add('ui-provider-link');
-  item.dataset.focusKey = `provider:${id}`;
-  item.prepend(providerIcon(id, '', 'lg'));
-  item.append(iconEl('chevronRight', 'ui-search-item-icon'));
-  return item;
-}
-
-type ModelFact = { label: string; value: string; exact?: number; unit?: string };
-
-export function createModelCard(config: {
-  name: string; id: string; controls: HTMLElement[];
-  capabilities: { icon: string; label: string }[]; limits: ModelFact[]; prices: ModelFact[];
-}) {
-  const card = el('article', `ui-model-card ${typeClass('numeric')}`);
-  card.ariaLabel = config.name;
-  const head = el('div', 'ui-model-head');
-  const name = el('div', 'ui-model-name');
-  name.append(typeElement('h4', 'body', '', config.name));
-  function setStates(states: string[]) {
-    name.querySelectorAll('.ui-model-state').forEach(node => node.remove());
-    for (const state of states) name.append(typeElement('span', 'caption', 'ui-model-state', state));
-  }
-  const controls = el('div', 'ui-model-controls');
-  controls.append(...config.controls);
-  const identity = el('div', 'ui-model-identity');
-  identity.append(name);
-  if (config.id !== config.name) identity.append(typeElement('code', 'caption', 'ui-model-id', config.id));
-  head.append(identity, controls);
-  card.append(head);
-  const capabilities = typeElement('div', 'secondary', 'ui-model-capabilities');
-  for (const { icon, label } of config.capabilities) {
-    const item = el('span');
-    item.append(iconEl(icon), label);
-    capabilities.append(item);
-  }
-  function facts(items: ModelFact[], label: string) {
-    const grid = el('dl', 'ui-model-facts');
-    grid.ariaLabel = label;
-    for (const { label, value, exact, unit } of items) {
-      const pair = el('div');
-      const number = typeElement('dd', 'label', '', value);
-      if (unit) number.append(typeElement('span', 'caption', 'ui-model-unit', unit));
-      if (exact !== undefined && String(exact) !== value) {
-        const limit = el('button', 'ui-model-limit', value);
-        limit.type = 'button';
-        limit.title = String(exact);
-        limit.ariaLabel = i18n.ui.withMeta(label, String(exact));
-        limit.ariaPressed = 'false';
-        limit.onclick = () => {
-          const expand = limit.ariaPressed !== 'true';
-          limit.ariaPressed = String(expand);
-          limit.textContent = expand ? String(exact) : value;
-        };
-        number.replaceChildren(limit);
-      }
-      pair.append(typeElement('dt', 'secondary', '', label), number);
-      grid.append(pair);
-    }
-    return grid;
-  }
-  card.append(capabilities, facts(config.limits, i18n.models.capabilities), facts(config.prices, i18n.models.pricing));
-  return { card, setStates };
-}
-
-export function createDirectoryGroup(title: string | HTMLElement, items: HTMLElement[]) {
-  const group = el('section', 'ui-directory-group');
-  const heading = typeElement('h4', 'secondary', 'ui-directory-title');
-  heading.append(title);
-  group.append(heading, createGroup(...items));
-  return group;
-}
-
-export function createRepeatableFields<T extends {root: HTMLElement; focus(): void}>(
-  field: (remove: HTMLButtonElement) => T, labels: {add: string; remove: string; title(index: number, total: number): string},
-) {
-  const rows: T[] = [];
-  const root = el('div', 'ui-repeatable-fields');
-  const list = createSectionStack();
-  function updateTitles() {
-    rows.forEach(({ root }, index) => {
-      const heading = root.querySelector('.ui-section-title');
-      if (heading) heading.textContent = labels.title(index + 1, rows.length);
-    });
-  }
-  const add = createButton(labels.add, { icon: 'plus', onClick: () => append().focus() });
-  function append() {
-    const remove = createButton(labels.remove, { variant: 'destructive', onClick() {
-      rows.splice(rows.indexOf(editor), 1);
-      editor.root.remove();
-      updateTitles();
-      add.focus();
-    } });
-    remove.classList.add('ui-remove-field');
-    const editor = field(remove);
-    rows.push(editor);
-    list.append(editor.root);
-    updateTitles();
-    return editor;
-  }
-  root.append(list, add);
-  append();
-  return { root, rows };
-}
-
-export function createSearchToolbar(...controls: HTMLElement[]) {
-  const toolbar = el('div', 'ui-search-toolbar');
-  toolbar.append(...controls);
-  return toolbar;
-}
-
-export function createSearchDirectory(key: string, toolbar: HTMLElement) {
-  const root = el('section');
-  root.dataset.settingKey = key;
-  const results = createSectionStack();
-  root.append(toolbar, results);
-  return { root, results };
-}
-
-// The loading state masks the real toolbar; its content still determines
-// intrinsic widths, line wrapping and the start of the result list.
-export function createProviderDirectory(config?: {
-  value: string; readOnly: boolean; onChange(value: string): void; onAdd(): void;
-}) {
-  const search = createSearchInput({ placeholder: i18n.providers.searchCatalog,
-    value: config?.value, onChange: config?.onChange });
-  const add = createButton(i18n.custom.addProvider, {
-    icon: 'plus', disabled: !config || config.readOnly, onClick: config?.onAdd,
-  });
-  const toolbar = createSearchToolbar(search.root, add);
-  if (config) add.dataset.focusKey = 'provider-add';
-  else {
-    toolbar.inert = true;
-    toolbar.ariaHidden = 'true';
-    search.input.disabled = true;
-  }
-  return createSearchDirectory('provider', toolbar);
 }
 
 function isMobile() {
@@ -1258,23 +760,16 @@ function bindMenuEvents() {
 
 let menuSequence = 0;
 export function openPopoverMenu<T extends MenuItem>(config: {
-  trigger: HTMLElement; groups: {items: T[]; label?: string; dividerBefore?: boolean}[]; value?: string;
-  // Keep horizontal alignment on the trigger while clearing a larger control vertically.
-  verticalAnchor?: HTMLElement; alignItems?: 'center';
-  searchable?: boolean; searchPlaceholder?: string; above?: boolean; onSelect(item: T): void;
-  prepare?(item: T, button: HTMLButtonElement, select: () => void): boolean;
+  trigger: HTMLElement; items: T[]; value?: string; above?: boolean; onSelect(item: T): void;
 }) {
   const mobile = isMobile();
   bindMenuEvents();
-  const { trigger, groups, value, searchable = false, searchPlaceholder = i18n.ui.search, above = false, onSelect } = config;
+  const { trigger, items, value, above = false, onSelect } = config;
   if (activeMenu?.trigger === trigger) { closeMenu(); return; }
   closeMenu();
   const menu = el('div', 'ui-menu');
   const commands = trigger.getAttribute('aria-haspopup') === 'menu';
-  let searchInput: HTMLInputElement | undefined;
-  if (config.alignItems) menu.dataset.align = config.alignItems;
-  let query = '';
-  let optionBtns: HTMLButtonElement[] = [];
+  const optionBtns: HTMLButtonElement[] = [];
   let activeIndex = -1;
 
   const listEl = el('div', 'ui-menu-list');
@@ -1296,8 +791,7 @@ export function openPopoverMenu<T extends MenuItem>(config: {
     activeIndex = ((index % optionBtns.length) + optionBtns.length) % optionBtns.length;
     optionBtns.forEach((b, i) => b.dataset.active = i === activeIndex ? 'true' : 'false');
     const target = optionBtns[activeIndex];
-    if (searchInput && document.activeElement === searchInput) searchInput.setAttribute('aria-activedescendant', target.id);
-    else if (keyboard) target.focus({ preventScroll: true });
+    if (keyboard) target.focus({ preventScroll: true });
     revealOption();
   }
 
@@ -1323,17 +817,16 @@ export function openPopoverMenu<T extends MenuItem>(config: {
     const centered = rect.left + (rect.width - width) / 2;
     menu.style.left = `${Math.max(start, Math.min(centered, start + available - width))}px`;
 
-    if (mobile || config.verticalAnchor) {
-      const anchor = config.verticalAnchor?.getBoundingClientRect() ?? rect;
+    if (mobile) {
       const top = viewport?.offsetTop ?? 0;
       const height = viewport?.height ?? window.innerHeight;
-      const up = anchor.top - gap - top - margin;
-      const down = top + height - margin - anchor.bottom - gap;
+      const up = rect.top - gap - top - margin;
+      const down = top + height - margin - rect.bottom - gap;
       const space = Math.min(Math.max(up, down, 0), height * 0.55);
-      menu.style.maxHeight = mobile ? `${space}px` : `min(20rem, ${space}px)`;
+      menu.style.maxHeight = `${space}px`;
       const placedHeight = menu.getBoundingClientRect().height;
       const placeUp = above ? up >= placedHeight : down < placedHeight;
-      menu.style.top = `${placeUp ? anchor.top - gap - placedHeight : anchor.bottom + gap}px`;
+      menu.style.top = `${placeUp ? rect.top - gap - placedHeight : rect.bottom + gap}px`;
       return;
     }
     const h = menu.offsetHeight;
@@ -1344,82 +837,34 @@ export function openPopoverMenu<T extends MenuItem>(config: {
     menu.style.top = `${top}px`;
   }
 
-  function renderList() {
-    searchInput?.removeAttribute('aria-activedescendant');
-    listEl.replaceChildren();
-    optionBtns = [];
-    activeIndex = -1;
-    const q = query.trim().toLowerCase();
-    for (const group of groups) {
-      const items = !q ? group.items : group.items.filter(item =>
-        `${group.label || ''} ${item.label} ${item.meta || ''}`.toLowerCase().includes(q));
-      if (!items.length) continue;
-      if (group.dividerBefore && optionBtns.length) listEl.append(createDivider());
-      if (group.label) listEl.append(typeElement('div', 'secondary', 'ui-menu-group', group.label));
-      for (const item of items) {
-        const btn = el('button', `ui-menu-item ui-option ${typeClass('body')}`);
-        if (item.variant) btn.classList.add(item.variant);
-        btn.type = 'button';
-        btn.id = `${listEl.id}-${optionBtns.length}`;
-        btn.tabIndex = -1;
-        btn.setAttribute('role', commands ? 'menuitem' : 'option');
-        const isSelected = item.value === value;
-        if (!commands) btn.setAttribute('aria-selected', String(isSelected));
-        if (item.providerId) btn.append(providerIcon(item.providerId, 'ui-menu-icon'));
-        else if (item.icon) btn.append(iconEl(item.icon, 'ui-menu-icon'));
-        const label = el('span', 'ui-menu-label', item.label);
-        btn.append(label);
-        if (item.meta) btn.append(typeElement('span', 'caption', `ui-menu-meta ${typeClass('numeric')}`, item.meta));
-        btn.title = item.meta ? i18n.ui.withMeta(item.label, item.meta) : item.label;
-        const idx = optionBtns.length;
-        btn.onmouseenter = () => setActive(idx, false);
-        btn.onclick = () => {
-          const select = () => {
-            if (activeMenu?.menu !== menu) return;
-            closeMenu({ restoreFocus: true });
-            onSelect?.(item);
-          };
-          if (!config.prepare?.(item, btn, select)) select();
-        };
-        optionBtns.push(btn);
-        if (isSelected) activeIndex = idx;
-        listEl.append(btn);
-      }
-    }
-    if (!optionBtns.length) listEl.append(typeElement('div', 'secondary', 'ui-menu-group', i18n.ui.noMatches));
+  for (const item of items) {
+    const btn = el('button', `ui-menu-item ui-option ${typeClass('body')}`);
+    btn.type = 'button';
+    btn.tabIndex = -1;
+    btn.setAttribute('role', commands ? 'menuitem' : 'option');
+    const isSelected = item.value === value;
+    if (!commands) btn.setAttribute('aria-selected', String(isSelected));
+    if (item.icon) btn.append(iconEl(item.icon, 'ui-menu-icon'));
+    btn.append(el('span', 'ui-menu-label', item.label));
+    btn.title = item.label;
+    const idx = optionBtns.length;
+    btn.onmouseenter = () => setActive(idx, false);
+    btn.onclick = () => {
+      if (activeMenu?.menu !== menu) return;
+      closeMenu({ restoreFocus: true });
+      onSelect(item);
+    };
+    optionBtns.push(btn);
+    if (isSelected) activeIndex = idx;
+    listEl.append(btn);
   }
-
-  if (searchable) {
-    const search = createSearchInput({
-      placeholder: searchPlaceholder,
-      onChange: next => {
-        query = next;
-        renderList();
-        positionMenu();
-      },
-    });
-    searchInput = search.input;
-    searchInput.setAttribute('role', 'combobox');
-    searchInput.ariaLabel = searchPlaceholder;
-    searchInput.setAttribute('aria-controls', listEl.id);
-    searchInput.setAttribute('aria-expanded', 'true');
-    searchInput.setAttribute('aria-autocomplete', 'list');
-    const wrap = el('div', 'ui-menu-search');
-    wrap.append(search.root);
-    menu.append(wrap);
-    if (!mobile) queueMicrotask(() => search.input.focus());
-  }
-  renderList();
   menu.append(listEl);
   document.body.append(menu);
   const contentWidth = menu.getBoundingClientRect().width;
   positionMenu();
 
-  if (activeIndex >= 0) {
-    searchInput?.setAttribute('aria-activedescendant', optionBtns[activeIndex].id);
-    revealOption();
-  }
-  if (!searchInput) optionBtns[Math.max(0, activeIndex)]?.focus({ preventScroll: true });
+  if (activeIndex >= 0) revealOption();
+  optionBtns[Math.max(0, activeIndex)]?.focus({ preventScroll: true });
 
   trigger.setAttribute('aria-expanded', 'true');
   activeMenu = {
@@ -1428,7 +873,6 @@ export function openPopoverMenu<T extends MenuItem>(config: {
     reposition: mobile ? schedulePosition : null,
     onKeyDown(event) {
       if (!optionBtns.length) return;
-      if (event.target === searchInput && ['Home', 'End'].includes(event.key)) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
         setActive(activeIndex + 1);
@@ -1449,12 +893,11 @@ export function openPopoverMenu<T extends MenuItem>(config: {
   };
 }
 
-export function createSelect<V extends string>(config: ChoiceOptions<V> & {disabled?: boolean; fallbackLabel?: string}) {
-  const { options, value, label = '', onChange, disabled = false } = config;
+export function createSelect<V extends string>(config: ChoiceOptions<V>) {
+  const { options, value, label = '', onChange } = config;
   let current = value;
   const trigger = el('button', `ui-select-trigger ${typeClass('body')}`);
   trigger.type = 'button';
-  trigger.disabled = disabled;
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   if (label) trigger.ariaLabel = label;
@@ -1463,15 +906,13 @@ export function createSelect<V extends string>(config: ChoiceOptions<V> & {disab
   trigger.append(text, caret);
   function sync() {
     const hit = options.find(opt => opt.value === current);
-    text.textContent = hit?.label ?? config.fallbackLabel ?? '';
-    trigger.querySelector('.ui-provider-icon')?.remove();
-    if (hit?.providerId) trigger.prepend(providerIcon(hit.providerId));
+    text.textContent = hit?.label ?? '';
   }
   sync();
   trigger.onclick = () => {
     openPopoverMenu({
       trigger,
-      groups: [{ items: options }],
+      items: options,
       value: current,
       onSelect(item) {
         current = item.value;
@@ -1481,7 +922,7 @@ export function createSelect<V extends string>(config: ChoiceOptions<V> & {disab
       },
     });
   };
-  return { root: trigger, setValue(next: V) { current = next; sync(); } };
+  return { root: trigger };
 }
 
 export function createFormSection(title: string, config?: {subtitle?: string; actions?: Buttons}) {
@@ -1503,38 +944,17 @@ export function createFormSection(title: string, config?: {subtitle?: string; ac
   return sec;
 }
 
-function createDivider() {
-  return el('div', 'ui-divider');
-}
-
 export function createActionRow(content: HTMLElement, action: HTMLElement) {
   const row = el('div', 'ui-row ui-row-actions-inline');
   row.append(content, action);
   return row;
 }
 
-export function createSettingRow(label: string, control: HTMLElement | HTMLElement[], config?: RowOptions) {
-  const { description = '', badges = [], badgesBelow = false, fullWidth = false, providerId, onClick, compact = false } = config ?? {};
-  const row = onClick ? el('button', 'ui-row ui-row-link') : el('div', 'ui-row');
-  if (fullWidth) row.classList.add('ui-row-full');
-  if (compact) row.classList.add('ui-row-compact');
-  if (onClick && row instanceof HTMLButtonElement) {
-    row.type = 'button';
-    row.onclick = onClick;
-  }
+export function createSettingRow(label: string, control: HTMLElement | HTMLElement[], config?: { description?: string }) {
+  const row = el('div', 'ui-row');
   const textWrap = el('div', 'ui-row-text');
-  const labelNode = typeElement('span', 'label', 'ui-row-label', label);
-  if (providerId) labelNode.prepend(providerIcon(providerId, '', 'lg'));
-  const badgeGroup = badges.length ? el('div', 'ui-row-label-wrap') : null;
-  if (badgeGroup && !badgesBelow) {
-    badgeGroup.append(labelNode);
-    textWrap.append(badgeGroup);
-  } else {
-    textWrap.append(labelNode);
-  }
-  if (description) textWrap.append(typeElement('span', 'secondary', 'ui-row-desc', description));
-  if (badgeGroup && badgesBelow) textWrap.append(badgeGroup);
-  for (const badge of badges) badgeGroup!.append(el('span', `ui-badge ${typeClass('badge')}`, badge));
+  textWrap.append(typeElement('span', 'label', 'ui-row-label', label));
+  if (config?.description) textWrap.append(typeElement('span', 'secondary', 'ui-row-desc', config.description));
   row.append(textWrap);
   const right = el('div', 'ui-row-control');
   if (Array.isArray(control)) right.append(...control);
@@ -1574,20 +994,13 @@ export function setSubmitting(body: HTMLElement, busy: boolean) {
 }
 
 export function setFormActions(body: HTMLElement, config: FormActions) {
-  const { submit, left, secondary, isDirty, syncSecondary } = config;
-  const bar = createActionBar(isMobile()
-    ? { right: [left, secondary, submit] }
-    : { left, right: [secondary, submit] });
+  const { submit, secondary, isDirty } = config;
+  const bar = createActionBar({ right: [secondary, submit] });
   bar.classList.add('ui-form-actions');
   body.after(bar);
-  function sync() {
-    syncSecondary?.();
-    if (submit && isDirty) submit.disabled = !isDirty();
-  }
-  if (isDirty && submit) {
-    body.oninput = body.onchange = body.onclick = sync;
-    sync();
-  }
+  function sync() { submit.disabled = !isDirty(); }
+  body.oninput = body.onchange = body.onclick = sync;
+  sync();
   return sync;
 }
 
@@ -1598,18 +1011,6 @@ function renderPane(body: HTMLElement, render: () => void, preserveScroll = true
   body.replaceChildren();
   render();
   body.scrollTop = top;
-}
-
-export function createSwitchRow(label: string, switchOpts: SwitchOptions & {description?: string} = {}) {
-  const row = el('label', 'ui-row ui-row-switch');
-  const sw = createSwitch({ ...switchOpts, label: switchOpts.label || label, inLabel: true });
-  const textWrap = el('div', 'ui-row-text');
-  textWrap.append(typeElement('span', 'label', 'ui-row-label', label));
-  if (switchOpts.description) textWrap.append(typeElement('span', 'secondary', 'ui-row-desc', switchOpts.description));
-  const right = el('div', 'ui-row-control');
-  right.append(sw.root);
-  row.append(textWrap, right);
-  return { root: row, input: sw.input };
 }
 
 function buildSplitPane({ renderContent, onLeave, compact }: Navigation) {
@@ -1715,12 +1116,12 @@ function createOverlay(dialog: HTMLElement, requestClose: () => void, options: {
   return { open, close, isOpen: () => backdrop.isConnected };
 }
 
-function modalHeading(title: string, requestClose: () => void, back?: HTMLButtonElement) {
+function modalHeading(title: string, requestClose: () => void) {
   const titleEl = typeElement('h3', 'subtitle', 'ui-topbar-title', title);
   const close = createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: requestClose });
-  const head = createTopbar(back ? [back, titleEl] : [titleEl], [close]);
+  const head = createTopbar([titleEl], [close]);
   head.classList.add('ui-modal-head');
-  return { head, titleEl, close };
+  return { head, close };
 }
 
 export function openModal({ title, background, canClose, render }: {
@@ -1757,7 +1158,7 @@ export function createNavigationModal(config: Navigation) {
   const rootPane = buildSplitPane(config);
   let nav: SettingsNavigationView | undefined;
   let homeTrigger: HTMLElement | undefined;
-  const stack: (Pick<Page, 'title' | 'providerId' | 'beforeLeave' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; key?: string; setting?: string})[] = [];
+  const stack: (Pick<Page, 'title' | 'beforeLeave' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; setting?: string})[] = [];
   const overlay = createOverlay(modal, requestClose, {
     background, settings: true,
     onEscape() { if (!stack.at(-1)?.onEscape?.()) void goBack(); },
@@ -1784,8 +1185,7 @@ export function createNavigationModal(config: Navigation) {
   function syncHeader() {
     const top = stack.at(-1);
     const category = categories.find(cat => cat.id === rootPane.getActive());
-    const pageTitle = typeof top?.title === 'function' ? top.title() : top?.title;
-    const currentTitle = pageTitle || category?.label || title;
+    const currentTitle = top?.title || category?.label || title;
     modal.setAttribute('aria-label', currentTitle);
     nav?.update(currentTitle, !!top || (compact.matches && !!category), category?.id);
   }
@@ -1814,22 +1214,19 @@ export function createNavigationModal(config: Navigation) {
   }
 
   function pushSubpage(config: Page): PageContext {
-    const { title, providerId, onBack, isDirty, refreshParent = true, onEscape, compact, scroll = true } = config;
+    const { title, onBack, isDirty, refreshParent = true, onEscape, scroll = true } = config;
     const wrap = el('div', 'ui-modal-subpage');
     const body = el('div', 'ui-modal-subpage-body');
-    wrap.toggleAttribute('data-compact', !!compact);
     body.toggleAttribute('data-fixed', !scroll);
     wrap.append(body);
     const focused = document.activeElement;
-    const key = focused instanceof HTMLElement ? focused.dataset.focusKey : undefined;
     const setting = focused?.closest<HTMLElement>('[data-setting-key]')?.dataset.settingKey;
-    const entry = { key, setting, el: wrap, title, providerId, beforeLeave: config.beforeLeave, onBack, isDirty, refreshParent, onEscape,
+    const entry = { setting, el: wrap, title, beforeLeave: config.beforeLeave, onBack, isDirty, refreshParent, onEscape,
       trigger: focused instanceof HTMLElement && modal.contains(focused) ? focused : null };
     const ctx: PageContext = {
       back: () => stack.at(-1) === entry ? popSubpage({ force: true }) : Promise.resolve(false),
-      rerender: () => renderPane(body, () => config.render(body, ctx)),
     };
-    ctx.rerender();
+    config.render(body, ctx);
 
     stack.push(entry);
     modal.append(wrap);
@@ -1871,12 +1268,8 @@ export function createNavigationModal(config: Navigation) {
     syncBodies();
     syncHeader();
     if (!stack.length && popped.refreshParent) rootPane.refresh();
-    const parent = stack.at(-1)?.el ?? rootPane.root;
-    const replacement = popped.key && parent.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(popped.key)}"]`);
     if (popped.trigger?.isConnected) popped.trigger.focus({ preventScroll: true });
-    else if (replacement) focusTarget(replacement);
     else if (popped.setting) reveal(popped.setting);
-    else if (popped.key) focusTarget(parent);
     else modal.focus({ preventScroll: true });
     return true;
   }

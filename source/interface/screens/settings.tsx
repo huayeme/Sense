@@ -6,7 +6,7 @@ import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { setReadingMode } from '../preferences.ts';
 
-export { mountChatSidebar, createMobileComposer, createDraftFiles } from './chat.tsx';
+export { mountChatSidebar, createComposer, createDraftFiles } from './chat.tsx';
 export { mountNavigation, mountTopbarButton, mountSearchTrigger, mountSearchField } from './screen.tsx';
 
 const { settings: s, mobile: m, workspace: w, security, advanced } = i18n;
