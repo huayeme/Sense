@@ -1,7 +1,7 @@
 import { useRef, type ReactNode, type Ref } from 'react';
 import { Button } from '../atoms/button.tsx';
 import { ComposerFrame, ComposerToolbar } from '../atoms/chat.tsx';
-import { Stack } from '../atoms/layout.tsx';
+import { Row, Stack } from '../atoms/layout.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
 import { Status } from '../atoms/status.tsx';
 import { Textarea } from '../atoms/textarea.tsx';
@@ -97,25 +97,27 @@ export function ChatComposer({
             ]} />}
         </FilePicker>}
         <Stack grow align="start">
-          {model.failed || !models.length ? (
-            <Button variant="ghost" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}
-              disabled={busy} onClick={model.onConfigure}>{model.failed ? i18n.recovery.models : chat.configureModel}</Button>
-          ) : (
-            <SearchableMenu side="top" groups={model.groups} value={selected?.value ?? null} onSelect={model.onSelect}
-              searchLabel={chat.searchModels} emptyText={i18n.providers.noMatches}
-              trigger={<Button variant="ghost" picker disabled={busy} loading={model.loading} title={label}
-                aria-label={selected ? ui.withMeta(chat.selectModel, label) : label}>{label}</Button>} />
-          )}
+          <Row gap="xs" wrap>
+            {model.failed || !models.length ? (
+              <Button variant="secondary" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}
+                disabled={busy} onClick={model.onConfigure}>{model.failed ? i18n.recovery.models : chat.configureModel}</Button>
+            ) : (
+              <SearchableMenu side="top" groups={model.groups} value={selected?.value ?? null} onSelect={model.onSelect}
+                searchLabel={chat.searchModels} emptyText={i18n.providers.noMatches}
+                trigger={<Button variant="secondary" picker disabled={busy} loading={model.loading} title={label}
+                  aria-label={selected ? ui.withMeta(chat.selectModel, label) : label}>{label}</Button>} />
+            )}
+            {thinking && thinking.options.length > 1 && (
+              <Menu side="top" trigger={<Button variant="secondary" picker icon="brain" disabled={busy || model.loading}
+                aria-label={level ? ui.withMeta(chat.thinking, level.label) : chat.thinking}>
+                {level?.value === 'auto' ? i18n.settings.shortDefault : level?.label ?? chat.thinking}
+              </Button>} items={thinking.options.map(option => ({
+                id: option.value, label: option.label, disabled: option.disabled,
+                icon: option.value === thinking.value ? 'check' : undefined, onSelect: () => thinking.onSelect(option.value),
+              }))} />
+            )}
+          </Row>
         </Stack>
-        {thinking && thinking.options.length > 1 && (
-          <Menu side="top" trigger={<Button variant="ghost" picker disabled={busy || model.loading}
-            aria-label={level ? ui.withMeta(chat.thinking, level.label) : chat.thinking}>
-            {level?.value === 'auto' ? i18n.settings.shortDefault : level?.label ?? chat.thinking}
-          </Button>} items={thinking.options.map(option => ({
-            id: option.value, label: option.label, disabled: option.disabled,
-            icon: option.value === thinking.value ? 'check' : undefined, onSelect: () => thinking.onSelect(option.value),
-          }))} />
-        )}
         {busy ? <Button variant="dangerGhost" round icon="stop" aria-label={stopLabel} disabled={!onStop} onClick={onStop} />
           : <Button variant="primary" round icon="arrowUp" aria-label={chat.send} disabled={!canSend} onClick={send} />}
       </ComposerToolbar>

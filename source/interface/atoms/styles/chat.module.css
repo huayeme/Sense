@@ -16,7 +16,7 @@
   gap: var(--sense-space-sm);
   box-sizing: border-box;
   min-block-size: var(--sense-height-xl);
-  padding-inline: var(--sense-space-lg) var(--sense-space-sm);
+  padding-inline: var(--sense-space-md) var(--sense-space-sm);
 }
 
 .sideAction {
@@ -31,7 +31,7 @@
 
 .sideList {
   min-block-size: var(--sense-zero);
-  padding-inline: var(--sense-space-sm);
+  padding-inline: calc(var(--sense-space-md) - var(--sense-focus-width) - var(--sense-focus-offset));
 }
 
 .sideFooter {
@@ -43,21 +43,49 @@
 }
 
 .convHeading {
-  padding-inline: var(--sense-space-md);
-  padding-block-end: var(--sense-space-xxs);
+  padding-inline: var(--sense-zero);
+  padding-block-end: var(--sense-space-xs);
 }
 
 .convRow {
   display: flex;
   align-items: center;
-  gap: var(--sense-space-xs);
   min-inline-size: var(--sense-zero);
+  border-radius: var(--sense-radius-control);
+  transition: background-color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+@media (hover: hover) {
+  .convRow:hover {
+    background: var(--sense-surface-hover);
+  }
+}
+
+.convRow:has([aria-current="page"]) {
+  background: var(--sense-surface-selected);
+}
+
+.convRow [role="button"] {
+  padding-inline: var(--sense-space-sm);
+  background: var(--sense-surface-clear);
+}
+
+.convRow [role="button"]:hover,
+.convRow [role="button"]:active,
+.convRow [role="button"][aria-current="page"] {
+  background: var(--sense-surface-clear);
 }
 
 .convMore {
   flex: none;
   display: flex;
   align-items: center;
+  padding-inline-end: var(--sense-space-xs);
+}
+
+.convMore > button {
+  min-inline-size: var(--sense-height-xs);
+  min-block-size: var(--sense-height-xs);
 }
 
 @media (hover: hover) {

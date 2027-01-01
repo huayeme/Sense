@@ -7,12 +7,14 @@ export type { HeadingVariant };
 export interface HeadingProps {
   level: 1 | 2 | 3 | 4 | 5 | 6;
   variant?: HeadingVariant;
+  truncate?: boolean;
   id?: string;
   children: ReactNode;
 }
 
-export function Heading({ level, variant, id, children }: HeadingProps) {
+export function Heading({ level, variant, truncate, id, children }: HeadingProps) {
   const Tag = `h${level}` as const;
   const role = variant ?? (level === 1 ? 'heading' : level === 2 ? 'title' : 'subtitle');
-  return <Tag {...typeAttributes(role)} id={id}>{children}</Tag>;
+  return <Tag {...typeAttributes(role)} data-truncate={truncate || undefined}
+    title={truncate && typeof children === 'string' ? children : undefined} id={id}>{children}</Tag>;
 }

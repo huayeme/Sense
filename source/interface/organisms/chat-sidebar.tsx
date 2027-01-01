@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
 import { SidebarAction, SidebarFooter, SidebarFrame, SidebarHeader, SidebarList } from '../atoms/chat.tsx';
+import { Heading } from '../atoms/heading.tsx';
 import { Stack } from '../atoms/layout.tsx';
 import { ScrollArea } from '../atoms/scroll-area.tsx';
 import { Text } from '../atoms/text.tsx';
@@ -31,7 +32,7 @@ export function ChatSidebar({
   return (
     <SidebarFrame role="navigation" aria-label={ui.sidebar}>
       <SidebarHeader>
-        <Stack grow><Text truncate variant="label">{workspace}</Text></Stack>
+        <Stack grow><Heading level={2} variant="subtitle" truncate>{workspace}</Heading></Stack>
         <Button ref={collapseRef} variant="ghost" icon="sidebar" aria-label={chat.collapseSidebar} onClick={onCollapse} />
       </SidebarHeader>
       <SidebarAction>

@@ -63,7 +63,8 @@ textarea.sense-type-message {
   text-wrap: balance;
 }
 .sense-text[data-preserve] { white-space: pre-wrap; }
-.sense-text[data-truncate] {
+.sense-text[data-truncate],
+.sense-heading[data-truncate] {
   display: block;
   min-inline-size: var(--sense-zero);
   overflow: hidden;
