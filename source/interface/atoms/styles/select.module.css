@@ -33,6 +33,10 @@
   padding: var(--sense-space-xs) var(--sense-space-sm);
 }
 
+.item + .item {
+  margin-block-start: var(--sense-space-xxs);
+}
+
 [data-platform="mobile"] .item {
   min-block-size: var(--sense-height-sm);
 }
@@ -229,6 +233,10 @@
   background: var(--sense-danger-soft);
 }
 
+.action:not([data-destructive]) + .action[data-destructive] {
+  margin-block-start: var(--sense-space-xs);
+}
+
 .action[role="menuitem"][data-selected] {
   background: var(--sense-surface-muted);
   color: var(--sense-text-default);
@@ -240,6 +248,14 @@
 
 .action:is([data-highlighted], [data-popup-open]):not([data-disabled]) {
   background: var(--sense-surface-hover);
+}
+
+.action[data-destructive]:is([data-highlighted], [data-popup-open]):not([data-disabled]) {
+  background: var(--sense-danger-soft-hover);
+}
+
+.action[data-destructive]:not([data-disabled]):active {
+  background: var(--sense-danger-soft-pressed);
 }
 
 .action:focus-visible {

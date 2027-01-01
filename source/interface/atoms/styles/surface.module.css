@@ -98,7 +98,7 @@
   inline-size: min(var(--sense-size-full), var(--sense-width-xl));
   max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top));
   padding: var(--sense-grid-margin) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
-  border-radius: var(--sense-radius-dialog) var(--sense-radius-dialog) var(--sense-radius-none) var(--sense-radius-none);
+  border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xs)) calc(var(--sense-radius-panel) + var(--sense-space-xs)) var(--sense-radius-none) var(--sense-radius-none);
 }
 
 .drawer {
@@ -135,7 +135,7 @@
   composes: floating;
   inline-size: max-content;
   min-inline-size: min(max(var(--anchor-width), var(--sense-width-xs)), var(--available-width));
-  max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-xs)), var(--available-width));
+  max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-sm)), var(--available-width));
   border-radius: var(--sense-radius-control);
 }
 
@@ -152,7 +152,7 @@
   composes: anchored;
   display: flex;
   flex-direction: column;
-  gap: var(--sense-zero);
+  gap: var(--sense-space-xxs);
   min-inline-size: min(var(--sense-width-xs), var(--available-width));
   overflow-y: auto;
   scrollbar-width: thin;
@@ -164,7 +164,7 @@
 .picker {
   composes: menu;
   min-inline-size: min(max(var(--anchor-width), var(--sense-width-xs)), var(--available-width));
-  max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-xs)), var(--available-width));
+  max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-sm)), var(--available-width));
 }
 
 .popover {
@@ -215,6 +215,8 @@
   padding: var(--sense-space-sm);
   max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top) - var(--sense-inset-bottom));
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   pointer-events: auto;
   transition: opacity var(--sense-duration-quick) var(--sense-ease-standard);
 }
@@ -233,6 +235,8 @@
   gap: var(--sense-space-md);
   padding: var(--sense-inset-top) var(--sense-inset-right) var(--sense-space-sm) var(--sense-inset-left);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 
 .title, .subtitle, .label { margin: var(--sense-space-none); }

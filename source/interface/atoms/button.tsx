@@ -60,7 +60,7 @@ function buttonElement({
       onClick={onClick}
       disabled={disabled || loading}
       focusableWhenDisabled={loading || (tooltip && disabled)}
-      title={title ?? (iconOnly ? label : undefined)}
+      title={tooltip ? undefined : (title ?? (iconOnly ? label : undefined))}
       aria-haspopup={popup}
       aria-keyshortcuts={shortcuts}
       aria-pressed={pressed}
@@ -70,7 +70,13 @@ function buttonElement({
     >
       <span {...buttonContent}>
         {icon && <Icon name={icon} tone="inherit" />}
-        {!iconOnly && <span>{children}</span>}
+        {!iconOnly && (
+          <span onMouseEnter={picker && !tooltip && title === undefined ? event => {
+            const el = event.currentTarget;
+            if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
+            else el.removeAttribute('title');
+          } : undefined}>{children}</span>
+        )}
         {picker && <Icon name="chevronDown" size="sm" tone="inherit" />}
       </span>
       {loading && <span {...buttonSpinner}><Spinner decorative /></span>}

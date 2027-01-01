@@ -10,6 +10,8 @@
   gap: var(--sense-space-xs);
   overflow-x: auto;
   overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   border-block-end: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
 }
 

@@ -1,4 +1,4 @@
-import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile, ForkAction } from '../interface/index.ts';
+import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile, ForkAction, Thinking } from '../interface/index.ts';
 import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';

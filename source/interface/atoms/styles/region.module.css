@@ -2,6 +2,8 @@
   display: flex;
   block-size: var(--sense-size-full);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-grid-margin) var(--sense-grid-margin) max(var(--sense-grid-margin), 8dvh);
   background: var(--sense-surface-ambient);
 }
@@ -74,15 +76,6 @@
 }
 [data-platform='mobile'] .inset {
   scrollbar-width: none;
-}
-.inset[data-overscroll] > *,
-.scroll[data-overscroll] > * {
-  transform: translateY(var(--overscroll, 0px));
-  will-change: transform;
-}
-.inset[data-overscroll='spring'] > *,
-.scroll[data-overscroll='spring'] > * {
-  transition: transform var(--sense-duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
 }
 .scroll, .inset { flex: var(--sense-flex-fluid); }
 .scroll[data-centered] { display: flex; }

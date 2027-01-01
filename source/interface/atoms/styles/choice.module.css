@@ -187,6 +187,8 @@
   padding: var(--sense-space-xxs);
   gap: var(--sense-space-xxs);
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   border-radius: var(--sense-radius-lg);
   background: var(--sense-surface-muted);
 }
@@ -246,6 +248,8 @@
   min-inline-size: var(--sense-zero);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   border-radius: var(--sense-radius-panel);
   background: var(--sense-surface-muted);
 }

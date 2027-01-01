@@ -317,6 +317,8 @@
   padding: var(--sense-space-xs);
   margin: calc(var(--sense-space-none) - var(--sense-space-xs));
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 
 .slot {

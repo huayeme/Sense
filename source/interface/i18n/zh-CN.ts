@@ -396,8 +396,6 @@ export default {
     text: '文本',
     image: '图片',
     thinking: '思考',
-    modelDefault: '跟随模型默认',
-    shortDefault: '模型默认',
     emptyName: '请输入用户名',
     maximum: '最高',
     searchSettings: '搜索设置',

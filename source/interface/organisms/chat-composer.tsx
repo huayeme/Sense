@@ -102,7 +102,7 @@ export function ChatComposer({
           ) : (
             <SearchableMenu side="top" groups={model.groups} value={selected?.value ?? null} onSelect={model.onSelect}
               searchLabel={chat.searchModels} emptyText={i18n.providers.noMatches}
-              trigger={<Button variant="ghost" size="sm" picker disabled={busy} loading={model.loading} title={label}
+              trigger={<Button variant="ghost" size="sm" picker disabled={busy} loading={model.loading}
                 aria-label={selected ? ui.withMeta(chat.selectModel, label) : label}>{label}</Button>} />
           )}
           {thinking && thinking.options.length > 1 && (

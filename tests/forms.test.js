@@ -32,7 +32,7 @@ test('theme selection cannot change feature logic or page layout', () => {
     for (const [, declarations] of css.matchAll(/\[data-sense-theme\s*=[^\]]+\][^{]*\{([^}]*)\}/g)) {
       selectors++;
       for (const rule of declarations.split(';').map(line => line.trim()).filter(Boolean)) {
-        assert.match(rule, /^(?:--sense-(?:surface|text|border-color|focus|danger|on-danger|shadow)[\w-]*|color-scheme|filter):/, `${file}: ${rule}`);
+        assert.match(rule, /^(?:--sense-(?:surface|text|border-color|focus|accent|on-accent|danger|on-danger|shadow)[\w-]*|color-scheme|filter):/, `${file}: ${rule}`);
       }
     }
   }

@@ -8,8 +8,23 @@ export function OptionList({ flush, ...props }: BoxProps & { flush?: boolean }) 
   return <div {...props} data-flush={flush || undefined} className={styles.list} />;
 }
 
-export function OptionGroupLabel(props: BoxProps) {
-  return <div {...props} className={styles.groupLabel} />;
+function revealOverflow(el: HTMLElement) {
+  if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
+  else el.removeAttribute('title');
+}
+
+export function OptionGroupLabel({ title, onMouseEnter, ...props }: BoxProps) {
+  return (
+    <div
+      {...props}
+      title={title}
+      className={styles.groupLabel}
+      onMouseEnter={event => {
+        onMouseEnter?.(event);
+        if (title === undefined) revealOverflow(event.currentTarget);
+      }}
+    />
+  );
 }
 
 export function EmptyOption(props: BoxProps) {
@@ -20,8 +35,18 @@ export function OptionRow({ action, compact, grouped, contained, ...props }: Box
   return <div {...props} data-compact={compact || undefined} data-grouped={grouped || undefined} data-contained={contained || undefined} className={action ? styles.action : styles.item} />;
 }
 
-export function OptionLabel(props: ComponentProps<'span'>) {
-  return <span {...props} className={styles.optionLabel} />;
+export function OptionLabel({ title, onMouseEnter, ...props }: ComponentProps<'span'>) {
+  return (
+    <span
+      {...props}
+      title={title}
+      className={styles.optionLabel}
+      onMouseEnter={event => {
+        onMouseEnter?.(event);
+        if (title === undefined) revealOverflow(event.currentTarget);
+      }}
+    />
+  );
 }
 
 export function OptionCheck(props: ComponentProps<'span'>) {
