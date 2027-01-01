@@ -170,23 +170,15 @@ export interface View {
   resume(): void;
 }
 
-export interface SidebarOptions {
-  compact: MediaQueryList; frame: HTMLElement; side: HTMLElement; pane: HTMLElement;
-  expand: HTMLButtonElement; collapse: HTMLButtonElement; collapseTarget?(): HTMLButtonElement | null; onClose?(): void; warmRecent(): void;
-}
-export type Layout = typeof import('./desktop/desktop.ts');
-
 const root = document.documentElement;
 root.lang = i18n.app.locale;
 document.title = i18n.app.name;
-const ua = navigator.userAgent;
-const desktopSafari = navigator.maxTouchPoints > 1 && /Macintosh/.test(ua);
-if (desktopSafari) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=980');
 const compact = matchMedia('(max-width: 53.75em)');
-const phone = !desktopSafari && (compact.matches ||
-  (matchMedia('(width < 61.25em)').matches && /Mobi|iPhone/i.test(ua)));
-root.toggleAttribute('data-mobile', phone);
-root.dataset.platform = phone ? 'mobile' : 'desktop';
+function syncLayout() {
+  root.toggleAttribute('data-mobile', compact.matches);
+  root.dataset.platform = compact.matches ? 'mobile' : 'desktop';
+  fitViewport();
+}
 applyTheme('system');
 function fitViewport() {
   const viewport = window.visualViewport;
@@ -195,17 +187,10 @@ function fitViewport() {
   style.setProperty('--viewport-height', `${viewport.height}px`);
   style.setProperty('--viewport-top', `${viewport.offsetTop}px`);
 }
-if (phone) {
-  window.visualViewport?.addEventListener('resize', fitViewport);
-  window.visualViewport?.addEventListener('scroll', fitViewport);
-  fitViewport();
-  const sheet = document.getElementById('mobileStyles');
-  if (sheet instanceof HTMLLinkElement) await new Promise((resolve, reject) => {
-    sheet.onload = () => resolve(undefined);
-    sheet.onerror = reject;
-    sheet.disabled = false;
-  });
-}
+syncLayout();
+compact.addEventListener('change', syncLayout);
+window.visualViewport?.addEventListener('resize', fitViewport);
+window.visualViewport?.addEventListener('scroll', fitViewport);
 const app = document.getElementById('app')!;
 const { showAccess, showRetry } = await import('./access.ts');
 const shield = document.createElement('div');
@@ -224,7 +209,7 @@ export function showLogin(setup: boolean, authenticate: Authenticate) { showAcce
 export function showStartup() {
   const frame = document.createElement('div');
   frame.className = 'sense-app-frame';
-  if (phone) frame.classList.add('drawer-mode');
+  if (compact.matches) frame.classList.add('drawer-mode');
   else {
     const side = document.createElement('aside');
     side.className = 'sense-side';
@@ -247,15 +232,14 @@ export function showReconnect() {
 export function hideShield() {
   shield.remove();
   root.removeAttribute('data-verifying');
-  if (phone) fitViewport();
+  if (compact.matches) fitViewport();
 }
 export async function mount(state: ViewState, actions: Actions, ready: () => void): Promise<View> {
-  const layout = phone ? await import('./mobile/mobile.ts') : await import('./desktop/desktop.ts');
-  const [{ mountApp }, mobileUI] = await Promise.all([
-    import('./app.ts'), phone ? import('./mobile/assets.ts').then(module => module.loadMobileUI()) : undefined,
+  const [{ mountApp }, ui] = await Promise.all([
+    import('./app.ts'), import('./screens/assets.ts').then(module => module.loadUI()),
   ]);
-  app?.replaceChildren();
-  const view = mountApp(app, layout, compact, state, actions, mobileUI);
+  app.replaceChildren();
+  const view = mountApp(app, compact, state, actions, ui);
   document.fonts.ready.then(ready);
   return view;
 }

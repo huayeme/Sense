@@ -2,7 +2,7 @@ import { createContext, createRef, useContext, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../index.ts';
-import type { MobileNavigationOptions, Modal, openConfirmDialog, pickImage } from '../components/index.ts';
+import type { SettingsNavigationOptions, Modal, openConfirmDialog, pickImage } from '../components/index.ts';
 import type { createWorkspaceView } from '../features/workspace.ts';
 import { i18n } from '../i18n/index.ts';
 import { Button, type ButtonProps, Row, SearchField, NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
@@ -34,14 +34,16 @@ const Context = createContext<Screen | null>(null);
 export function useScreen() { return useContext(Context)!; }
 
 export function themed(view: ReactNode, fill = false) {
-  return <ThemeProvider fill={fill} theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'} platform="mobile">
+  const { theme, platform } = document.documentElement.dataset;
+  return <ThemeProvider fill={fill} theme={theme === 'dark' ? 'dark' : 'light'}
+    platform={platform === 'mobile' ? 'mobile' : 'desktop'}>
     {view}
   </ThemeProvider>;
 }
 
 export function watchTheme(refresh: () => void) {
   const observer = new MutationObserver(refresh);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-platform'] });
   return () => observer.disconnect();
 }
 
@@ -79,7 +81,7 @@ export function mountSearchField(host: HTMLElement, title: string, placeholder: 
   return { input: input!, dispose() { stop(); root.unmount(); } };
 }
 
-export function mountNavigation({ header, home, categories, select, back, close }: MobileNavigationOptions) {
+export function mountNavigation({ header, home, categories, select, back, close }: SettingsNavigationOptions) {
   const groups: SettingsEntry[][] = [];
   for (const category of categories) {
     if (!groups.length || category.startsGroup) groups.push([]);
@@ -87,8 +89,9 @@ export function mountNavigation({ header, home, categories, select, back, close 
   }
   const directory = createRoot(home);
   const bar = createRoot(header);
+  let current: string | undefined;
   const renderHome = () => directory.render(themed(
-    <Surface variant="base"><SettingsNavigation groups={groups} onSelect={select} /></Surface>,
+    <Surface variant="base"><SettingsNavigation groups={groups} current={current} onSelect={select} /></Surface>,
   ));
   let title = i18n.chat.systemSettings, canGoBack = false;
   const renderHeader = () => bar.render(themed(
@@ -98,7 +101,8 @@ export function mountNavigation({ header, home, categories, select, back, close 
   const stopWatching = watchTheme(() => { renderHome(); renderHeader(); });
   flushSync(renderHome);
   return {
-    update(next: string, showBack: boolean) {
+    update(next: string, showBack: boolean, active?: string) {
+      if (current !== active) { current = active; renderHome(); }
       title = next;
       canGoBack = showBack;
       flushSync(renderHeader);

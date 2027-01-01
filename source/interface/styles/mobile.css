@@ -11,7 +11,6 @@ body { overflow: hidden; overscroll-behavior: none; }
 
 .drawer-mode .sense-side {
   width: 80%;
-  padding-bottom: var(--sp-4);
   border: 0;
   border-radius: 0 1.5rem 1.5rem 0;
   touch-action: pan-y pinch-zoom;
@@ -59,13 +58,3 @@ body { overflow: hidden; overscroll-behavior: none; }
   .sense-chat-foot { padding-block: var(--sp-1); }
 }
 .sense-access { height: 100%; }
-
-.drawer-mode .sense-side[data-library] {
-  padding: 0;
-  overflow: hidden;
-}
-.sense-mobile-composer {
-  align-self: stretch;
-  min-width: 0;
-  flex: none;
-}

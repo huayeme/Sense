@@ -1,25 +1,26 @@
-import type { Actions, SearchMatch, Prompt, Conversation, Layout } from '../index.ts';
+import type { Actions, SearchMatch, Prompt, Conversation } from '../index.ts';
 import type { SearchOptions, SearchItem } from '../components/index.ts';
 import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from './workspace.ts';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
-import { loadMobileUI } from '../mobile/assets.ts';
-import { beginEntry, createIconButton, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
-import { searchableSettings, categories, mobileCategories, mobileSettings } from './settings-index.ts';
+import type { mountSidebar } from '../sidebar.ts';
+import { beginEntry, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
+import { searchableSettings, categories } from './settings-index.ts';
 
 type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setting'; prompt?: Prompt} & Setting |
   {type: 'message'; target: Conversation; role: string; turn?: string; query: string; open?: () => void});
 
 export function mountSearch({
-  trigger, mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
+  trigger, ui, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
 }: {
-  trigger?: HTMLElement; mobile: Layout | null; side: HTMLElement; sidebar: ReturnType<Layout['mountSidebar']>; chatBody: HTMLElement;
+  trigger: HTMLElement; ui: typeof import('../screens/settings.js'); sidebar: ReturnType<typeof mountSidebar>; chatBody: HTMLElement;
   workspaces: ReturnType<typeof createWorkspaceView>; sessionMeta(item: Conversation): string | undefined;
   actions: Pick<Actions, 'searchMessages' | 'locate' | 'retryWorkspace'>;
   selectSession: Actions['selectSession']; settings: ReturnType<typeof createSettings>;
 }) {
   function runGlobalSearch(rawQuery: string): ReturnType<SearchOptions<Hit>['search']> {
+    const mobile = document.documentElement.hasAttribute('data-mobile');
     const q = rawQuery.trim().toLowerCase();
     updateHistory(q);
     const workspace = workspaces.current;
@@ -64,10 +65,10 @@ export function mountSearch({
       }
     }
 
-    const settingHits = (mobile ? mobileSettings : searchableSettings)
+    const settingHits = searchableSettings
       .filter(s => matchText(s.title))
       .slice(0, 6)
-      .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: (mobile ? mobileCategories : categories).find(category => category.id === s.catId)?.icon }));
+      .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
 
     return [
       { label: i18n.chat.conversation, icon: 'chat', items: titleHits, ...listState },
@@ -148,26 +149,9 @@ export function mountSearch({
       refresh?.();
     }, 160);
   }
-  let ui: Awaited<ReturnType<typeof loadMobileUI>> | undefined;
-  let preparing: Promise<void> | undefined;
-  function prepareTrigger(): Promise<void> {
-    return preparing ??= loadMobileUI().then(module => {
-      if (trigger?.isConnected) module.mountSearchTrigger(trigger, triggerGlobalSearch);
-      ui = module;
-    }).catch(() => {
-      preparing = undefined;
-      trigger?.replaceChildren(createIconButton('refresh', { label: i18n.chat.retry, onClick: prepareTrigger }));
-    });
-  }
   const triggerGlobalSearch = () => {
-    if (mobile && !ui) {
-      void prepareTrigger().then(() => {
-        if (ui && (!trigger || trigger.isConnected) && !hasOpenModal() && side.hidden) triggerGlobalSearch();
-      });
-      return;
-    }
     refresh = openGlobalSearchDialog<Hit>({
-      mountField: ui?.mountSearchField,
+      mountField: ui.mountSearchField,
       onClose() { reset(); refresh = undefined; },
       prepare(item, button, select) {
         if (item.type === 'message' && item.turn) {
@@ -193,13 +177,12 @@ export function mountSearch({
     });
   };
 
-  if (mobile) void prepareTrigger();
+  ui.mountSearchTrigger(trigger, triggerGlobalSearch);
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
     if (event.key.toLowerCase() !== 'k') return;
-    if (hasOpenModal() || (mobile && !side.hidden)) return;
-    if (!mobile) sidebar.close();
+    if (hasOpenModal() || sidebar.open) return;
     event.preventDefault();
     triggerGlobalSearch();
   });

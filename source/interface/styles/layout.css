@@ -221,3 +221,14 @@ html:root .drawer-mode .sense-side { box-shadow: var(--shadow-md); }
   & > button { flex: none; justify-content: start; min-width: 0; }
   & > button .ui-template-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+
+.sense-side[data-library] {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.sense-chat-composer {
+  align-self: stretch;
+  min-width: 0;
+  flex: none;
+}

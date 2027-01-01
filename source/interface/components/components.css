@@ -1226,7 +1226,8 @@ html:root .ui-backdrop:has(> .ui-search-modal) {
   padding: var(--sp-3);
 }
 .ui-topbar-trigger { display: flex; flex: none; }
-html[data-mobile] .ui-search-modal-field { display: block; }
+.ui-topbar-trigger:has(> [hidden]) { display: none; }
+.ui-search-modal-field > [data-sense-theme] { flex: 1; min-width: 0; }
 .ui-search-modal-field .ui-search { min-width: 0; }
 .ui-search-modal-field > .ui-btn { flex: none; }
 .ui-search-modal-field.has-results { border-bottom: 1px solid var(--border); }
@@ -1649,7 +1650,7 @@ html[data-mobile] .ui-backdrop:has(> :is(.ui-dialog, .ui-search-modal)) { paddin
 html[data-mobile] .ui-dialog { padding: var(--sp-4); border: 0; }
 html[data-mobile] .ui-backdrop:has(> .ui-search-modal) { grid-template-rows: min(100%, 34rem); align-content: start; }
 
-html[data-mobile][data-theme="light"] .ui-settings {
+html[data-theme="light"] .ui-settings {
   --bg-recessed: #f4f4f4;
   --bg-panel: #fff;
   --settings-search: #e7e7e7;
@@ -1673,7 +1674,7 @@ html[data-mobile] .ui-settings .ui-modal-body { display: flex; flex-direction: c
 html[data-mobile] .ui-settings :is(.ui-modal-main, .ui-modal-subpage) {
   flex: 1; background: transparent; border: none;
 }
-.ui-mobile-header {
+.ui-settings-header {
   flex: none;
   min-height: 56px;
   display: grid;
@@ -1681,6 +1682,12 @@ html[data-mobile] .ui-settings :is(.ui-modal-main, .ui-modal-subpage) {
   padding-inline: var(--sp-2);
 }
 .ui-settings-home { flex: 1; min-height: 0; overflow-y: auto; }
+html:not([data-mobile]) .ui-settings {
+  & .ui-settings-home { padding: var(--sp-4); background: var(--bg-recessed); }
+  & .ui-modal-main, & .ui-modal-subpage-body, & .ui-settings-header { background: var(--bg-recessed); }
+  & .ui-modal-body { grid-template-rows: minmax(0, 1fr); }
+  & .ui-modal-subpage-body { padding-inline: max(var(--pad-panel-x), (100% - 44rem) / 2); }
+}
 html[data-mobile] .ui-settings :is(.ui-settings-home, .ui-settings-content, .ui-modal-subpage-body) {
   padding: var(--sp-4); padding-bottom: max(var(--sp-6), env(safe-area-inset-bottom)); overscroll-behavior: contain; background: transparent;
 }

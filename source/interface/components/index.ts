@@ -38,6 +38,7 @@ interface FormActions {
   submit?: HTMLButtonElement; left?: HTMLElement | null; secondary?: HTMLElement; isDirty?: () => boolean; syncSecondary?: () => void;
 }
 export interface SearchOptions<T extends SearchItem = SearchItem> {
+  mountField: typeof import('../screens/settings.js').mountSearchField;
   title?: string; placeholder?: string; initialQuery?: string;
   search: (query: string) => {
     label: string; icon?: string; items: T[]; loading?: boolean; failure?: { label: string; retry(): void };
@@ -65,23 +66,20 @@ interface Category extends SettingsEntry {
   startsGroup?: boolean;
   onSearch?(query: string): void;
 }
-interface SplitPane {
-  categories: Category[]; active?: string; searchPlaceholder?: string;
-  onLeave?(): void;
-  renderContent(content: HTMLElement, id: string): void; onNavigate(id: string): Promise<boolean>;
-}
-export interface MobileNavigationOptions {
+export interface SettingsNavigationOptions {
   header: HTMLElement; home: HTMLElement; categories: Category[];
   select(id: string, query: string): void;
   back(): void; close(): void;
 }
-interface MobileNavigation {
-  update(title: string, canGoBack: boolean): void;
+interface SettingsNavigationView {
+  update(title: string, canGoBack: boolean, active?: string): void;
   dispose(): void;
 }
-interface Navigation extends Omit<SplitPane, 'onNavigate'> {
-  loadNavigation?(): Promise<(options: MobileNavigationOptions) => MobileNavigation>;
-  title: string; background: HTMLElement; isDirty(): boolean; confirmDiscard(): Promise<boolean>;
+interface Navigation {
+  title: string; background: HTMLElement; compact: MediaQueryList; categories: Category[];
+  mountNavigation(options: SettingsNavigationOptions): SettingsNavigationView;
+  onLeave(): void; confirmDiscard(): Promise<boolean>;
+  renderContent(content: HTMLElement, id: string): void;
 }
 export type Modal = ReturnType<typeof createNavigationModal>;
 
@@ -1614,113 +1612,30 @@ export function createSwitchRow(label: string, switchOpts: SwitchOptions & {desc
   return { root: row, input: sw.input };
 }
 
-function buildDesktopRail(rail: HTMLElement, { categories, searchPlaceholder, onNavigate }: SplitPane) {
-  const nav = el('nav', 'ui-settings-nav');
+function buildSplitPane({ renderContent, onLeave, compact }: Navigation) {
   let activeId: string | null = null;
-  const navItems: {cat: Category; btn: HTMLButtonElement}[] = [];
-  function renderNav(filter = '') {
-    nav.replaceChildren();
-    navItems.length = 0;
-    const q = filter.trim().toLowerCase();
-    let visibleCount = 0;
-    for (const cat of categories) {
-      const hit = !q || cat.label.toLowerCase().includes(q) || cat.keywords?.some(word => word.toLowerCase().includes(q));
-      if (!hit) continue;
-      const btn = el('button', `ui-nav-item ui-option ${typeClass('body')}`);
-      if (cat.startsGroup && !q) btn.dataset.groupStart = '';
-      btn.type = 'button';
-      btn.append(iconEl(cat.icon), el('span', '', cat.label));
-      btn.setAttribute('aria-current', cat.id === activeId ? 'page' : 'false');
-      btn.onclick = async () => {
-        if (cat.id !== activeId && await onNavigate(cat.id) === false) return;
-        if (q) cat.onSearch?.(q);
-      };
-      nav.append(btn);
-      navItems.push({ cat, btn });
-      visibleCount++;
-    }
-    if (!visibleCount) {
-      nav.append(typeElement('div', 'secondary', 'ui-menu-group', i18n.ui.noSettings));
-    }
-  }
-
-  const search = createSearchInput({ placeholder: searchPlaceholder, onChange: q => renderNav(q) });
-  rail.append(search.root, nav);
-
-  function revealSelection() {
-    if (nav.scrollWidth <= nav.clientWidth) return;
-    const current = navItems.find(item => item.cat.id === activeId);
-    if (!current) return;
-    const tab = current.btn.getBoundingClientRect();
-    const area = nav.getBoundingClientRect();
-    if (tab.left < area.left) nav.scrollLeft += tab.left - area.left;
-    else if (tab.right > area.right) nav.scrollLeft += tab.right - area.right;
-  }
-  new ResizeObserver(revealSelection).observe(nav);
-
-  renderNav();
-  return (id: string | null, preserveScroll: boolean) => {
-    activeId = id;
-    if (search.input.value && !preserveScroll && !navItems.some(item => item.cat.id === id)) {
-      search.input.value = '';
-      search.input.dispatchEvent(new Event('input'));
-    }
-    for (const item of navItems) {
-      item.btn.setAttribute('aria-current', item.cat.id === activeId ? 'page' : 'false');
-    }
-    revealSelection();
-  };
-}
-
-function buildSplitPane(config: SplitPane, mobile: boolean) {
-  const { categories, active, renderContent } = config;
-  let activeId = mobile ? null : active || categories[0]?.id;
   const body = el('div', 'ui-modal-body');
-  const rail = el('div', mobile ? 'ui-settings-home' : 'ui-modal-rail');
+  const rail = el('div', 'ui-settings-home');
   const main = el('div', 'ui-modal-main');
   const content = el('div', 'ui-settings-content');
-  const syncRail = mobile ? undefined : buildDesktopRail(rail, config);
-
-  function select(id: string | null, { preserveScroll = false } = {}) {
-    if (activeId !== id) config.onLeave?.();
-    activeId = id;
-    if (mobile) {
-      rail.hidden = !!id;
-      main.hidden = !id;
-      if (!id) {
-        renderPane(content, () => {}, false);
-        return;
-      }
-    }
-    syncRail?.(id, preserveScroll);
-    const hit = categories.find(c => c.id === id) || categories[0];
-    renderPane(content, () => renderContent(content, hit.id), preserveScroll);
-  }
-
-  // Park the original form rather than rebuilding it on a failed refresh.
-  function showPlaceholder(skeleton: HTMLElement) {
-    const saved = [...content.childNodes];
-    const top = content.scrollTop;
-    const focus = document.activeElement;
-    content.replaceChildren(skeleton);
-    return () => {
-      if (skeleton.parentElement !== content) return;
-      content.replaceChildren(...saved);
-      content.scrollTop = top;
-      if (focus instanceof HTMLElement && content.contains(focus)) focus.focus({ preventScroll: true });
-    };
-  }
-
   main.append(content);
   body.append(rail, main);
-  select(activeId);
 
-  return {
-    root: body, rail,
-    select, showPlaceholder,
-    refresh: () => select(activeId, { preserveScroll: true }),
-    getActive: () => activeId,
-  };
+  function layout() {
+    rail.hidden = compact.matches && !!activeId;
+    main.hidden = !activeId;
+  }
+  function select(id: string | null) {
+    if (activeId !== id) onLeave();
+    activeId = id;
+    layout();
+    renderPane(content, () => { if (id) renderContent(content, id); }, false);
+  }
+  function refresh() {
+    const id = activeId;
+    if (id) renderPane(content, () => renderContent(content, id));
+  }
+  return { root: body, rail, layout, select, refresh, getActive: () => activeId };
 }
 
 function trapModalTab(event: KeyboardEvent, modal: HTMLElement) {
@@ -1832,23 +1747,17 @@ export function openModal({ title, background, canClose, render }: {
   render(body, overlay.close, createButton(i18n.chat.cancel, { onClick: requestClose }));
 }
 
-export function createNavigationModal({ title, categories, active, searchPlaceholder = i18n.settings.searchSettings,
-  renderContent, onLeave, background, isDirty, confirmDiscard, loadNavigation }: Navigation) {
-  const mobile = !!loadNavigation;
+export function createNavigationModal(config: Navigation) {
+  const { title, categories, background, compact, confirmDiscard, mountNavigation } = config;
   const modal = el('div', 'ui-modal');
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-label', title);
-
   modal.tabIndex = -1;
-  const backBtn = createIconButton('arrowLeft', { label: i18n.ui.back, onClick: () => { void goBack(); } });
-  const { head, titleEl } = modalHeading(title, requestClose, backBtn);
-  const header = el('header', 'ui-mobile-header');
-  let mobileNav: MobileNavigation | undefined;
-  let loading: HTMLElement | undefined;
+  const header = el('header', 'ui-settings-header');
+  const rootPane = buildSplitPane(config);
+  let nav: SettingsNavigationView | undefined;
   let homeTrigger: HTMLElement | undefined;
-  const sectionTitle = typeElement('h3', 'title', 'ui-nav-title');
-  if (!mobile) head.insertBefore(sectionTitle, head.lastElementChild);
+  const stack: (Pick<Page, 'title' | 'providerId' | 'beforeLeave' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; key?: string; setting?: string})[] = [];
   const overlay = createOverlay(modal, requestClose, {
     background, settings: true,
     onEscape() { if (!stack.at(-1)?.onEscape?.()) void goBack(); },
@@ -1856,69 +1765,29 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   async function requestClose() {
     if (!await canLeave()) return;
     navigation++;
+    compact.removeEventListener('change', layout);
     clearSubpages();
-    if (mobile) {
-      loading = homeTrigger = undefined;
-      mobileNav?.dispose();
-      mobileNav = undefined;
-      header.replaceWith(head);
-      rootPane.rail.replaceChildren();
-      rootPane.rail.scrollTop = 0;
-      rootPane.select(null);
-      syncHeader();
-    } else rootPane.refresh();
+    nav?.dispose();
+    nav = undefined;
+    homeTrigger = undefined;
+    rootPane.rail.scrollTop = 0;
+    rootPane.select(null);
     overlay.close();
   }
 
-  const rootPane = buildSplitPane({
-    categories,
-    active,
-    searchPlaceholder,
-    renderContent, onLeave,
-    onNavigate: select,
-  }, mobile);
-
-  // Keep the home mounted behind detail pages so search and scroll survive Back.
-  async function loadHome() {
-    if (!loadNavigation) return;
-    const home = rootPane.rail;
-    const spinner = loading = createSpinner(i18n.chat.loading);
-    home.replaceChildren(spinner);
-    try {
-      const mount = await loadNavigation();
-      if (loading !== spinner) return;
-      home.replaceChildren();
-      mobileNav = mount({
-        header, home, categories, back: goBack, close: requestClose,
-        async select(id, query) {
-          if (await select(id) && query) categories.find(cat => cat.id === id)?.onSearch?.(query);
-        },
-      });
-      head.replaceWith(header);
-      syncHeader();
-    } catch {
-      if (loading === spinner) home.replaceChildren(createButton(i18n.mobile.settingsFailed + i18n.ui.separator + i18n.chat.retry,
-        { onClick: loadHome }));
-    } finally { if (loading === spinner) loading = undefined; }
+  // Resize in place: never remount an open form or lose its navigation history.
+  function layout() {
+    if (!compact.matches && !rootPane.getActive()) rootPane.select(categories[0].id);
+    else rootPane.layout();
+    syncHeader();
   }
-
-  const stack: (Pick<Page, 'title' | 'providerId' | 'beforeLeave' | 'onBack' | 'isDirty' | 'refreshParent' | 'onEscape'> & {el: HTMLElement; trigger: HTMLElement | null; key?: string; setting?: string})[] = [];
-
   function syncHeader() {
-    const top = stack[stack.length - 1];
-    const hasSubpage = Boolean(top);
-    const canGoBack = hasSubpage || !!(mobile && rootPane.getActive());
+    const top = stack.at(-1);
     const category = categories.find(cat => cat.id === rootPane.getActive());
-    sectionTitle.textContent = category?.label ?? '';
     const pageTitle = typeof top?.title === 'function' ? top.title() : top?.title;
-    const currentTitle = pageTitle || (mobile && category?.label) || title;
+    const currentTitle = pageTitle || category?.label || title;
     modal.setAttribute('aria-label', currentTitle);
-    if (mobileNav) return mobileNav.update(currentTitle, canGoBack);
-    head.classList.toggle('has-back', mobile || hasSubpage);
-    backBtn.hidden = !canGoBack;
-    titleEl.textContent = currentTitle;
-    if (titleEl.previousElementSibling?.matches('.ui-provider-icon')) titleEl.previousElementSibling.remove();
-    if (top?.providerId) titleEl.before(providerIcon(top.providerId, '', 'lg'));
+    nav?.update(currentTitle, !!top || (compact.matches && !!category), category?.id);
   }
 
   // A route name can be revisited. Only the originating visit may continue navigation.
@@ -1974,7 +1843,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   async function canLeave(topOnly = false) {
     if (modal.querySelector('[data-submitting]') || leaving) return false;
     const top = stack.at(-1);
-    if (mobile && document.activeElement instanceof HTMLInputElement && modal.contains(document.activeElement)) {
+    if (document.activeElement instanceof HTMLInputElement && modal.contains(document.activeElement)) {
       document.activeElement.blur();
     }
     if (top?.beforeLeave) {
@@ -1982,7 +1851,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
       try { if (!await top.beforeLeave() || stack.at(-1) !== top) return false; }
       finally { leaving = false; }
     }
-    const dirty = topOnly ? top?.isDirty?.() : (rootPane.getActive() && isDirty?.()) || stack.some(page => page.isDirty?.());
+    const dirty = topOnly ? top?.isDirty?.() : stack.some(page => page.isDirty?.());
     if (!dirty) return true;
     leaving = true;
     try {
@@ -2026,7 +1895,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
   async function select(id: string | null) {
     if (!stack.length && id === rootPane.getActive()) return true;
     if (!await canLeave()) return false;
-    if (mobile && id && !rootPane.getActive()) {
+    if (id && !rootPane.getActive()) {
       const target = document.activeElement;
       homeTrigger = target instanceof HTMLElement && rootPane.rail.contains(target) && target.matches('[role=button]')
         ? target : undefined;
@@ -2035,7 +1904,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     clearSubpages();
     rootPane.select(id);
     syncHeader();
-    if (mobile) {
+    if (compact.matches || !rootPane.rail.contains(document.activeElement)) {
       const focus = !id && homeTrigger?.isConnected ? homeTrigger : modal;
       focus.focus({ preventScroll: true });
     }
@@ -2044,7 +1913,7 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
 
   function goBack() {
     if (stack.length) return popSubpage();
-    if (mobile && rootPane.getActive()) return select(null);
+    if (compact.matches && rootPane.getActive()) return select(null);
     return requestClose();
   }
 
@@ -2054,17 +1923,24 @@ export function createNavigationModal({ title, categories, active, searchPlaceho
     if (target) focusTarget(target);
   }
 
-  modal.append(head, rootPane.root);
+  modal.append(header, rootPane.root);
   syncHeader();
 
   return {
     open() {
       if (overlay.isOpen()) return;
       overlay.open();
-      if (mobile) void loadHome();
+      nav = mountNavigation({
+        header, home: rootPane.rail, categories, back: goBack, close: requestClose,
+        async select(id, query) {
+          if (await select(id) && query) categories.find(cat => cat.id === id)?.onSearch?.(query);
+        },
+      });
+      compact.addEventListener('change', layout);
+      layout();
     },
     isOpen: overlay.isOpen, requestClose, reveal, select, pushSubpage, captureNavigation,
-    refresh: rootPane.refresh, getActive: rootPane.getActive, showPlaceholder: rootPane.showPlaceholder,
+    refresh: rootPane.refresh, getActive: rootPane.getActive,
   };
 }
 
@@ -2292,11 +2168,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     else if (!mobile) setActive(Math.max(0, firstResult), { scroll: false });
   }
 
-  const mounted = config.mountField?.(fieldWrap, title, placeholder, initialQuery, renderResults, () => onClose?.());
-  const searchField = mounted ?? createSearchInput({ placeholder, value: initialQuery, clearable: false, onChange: renderResults });
-  if ('root' in searchField) {
-    fieldWrap.append(searchField.root, createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: onClose }));
-  }
+  const searchField = config.mountField(fieldWrap, title, placeholder, initialQuery, renderResults, () => onClose?.());
   resultsWrap.id = `search-results-${++searchListId}`;
   if (mobile) searchField.input.enterKeyHint = 'search';
   searchField.input.ariaLabel = title;
@@ -2327,7 +2199,7 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
   return {
     root: modal,
     input: searchField.input,
-    dispose: mounted?.dispose,
+    dispose: searchField.dispose,
     refresh: () => renderResults(searchField.input.value),
   };
 }
@@ -2344,7 +2216,7 @@ export function openGlobalSearchDialog<T extends SearchItem>(config: SearchOptio
   const overlay = createOverlay(dialog.root, close);
   function close() {
     overlay.close();
-    dialog.dispose?.();
+    dialog.dispose();
     config.onClose?.();
   }
   overlay.open(dialog.input);

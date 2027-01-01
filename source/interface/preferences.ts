@@ -14,14 +14,12 @@ export function setReadingMode(appearance: Appearance, key: 'thinking' | 'tools'
 }
 
 export function watchTheme(appearance: Appearance) {
-  if (document.documentElement.hasAttribute('data-mobile')) {
-    const reading = appearance.reading = { thinking: 'expanded', tools: 'expanded' } as NonNullable<Appearance['reading']>;
-    for (const key of ['thinking', 'tools'] as const) {
-      try {
-        const mode = localStorage.getItem(`sense.reading.${key}`);
-        if (mode === 'collapsed' || mode === 'off') reading[key] = mode;
-      } catch { /* Use defaults. */ }
-    }
+  const reading = appearance.reading = { thinking: 'expanded', tools: 'expanded' } as NonNullable<Appearance['reading']>;
+  for (const key of ['thinking', 'tools'] as const) {
+    try {
+      const mode = localStorage.getItem(`sense.reading.${key}`);
+      if (mode === 'collapsed' || mode === 'off') reading[key] = mode;
+    } catch { /* Use defaults. */ }
   }
   applyTheme(appearance.theme);
   systemDark.addEventListener('change', () => applyTheme(appearance.theme));

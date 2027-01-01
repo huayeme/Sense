@@ -79,7 +79,7 @@ function createEditor(actions: Actions, scope: PromptScope, original: Prompt, it
 }
 
 export function openPromptPage(modal: Modal, scope: PromptScope, actions: Actions, prompt: Prompt) {
-  if (scope === 'project' && document.documentElement.hasAttribute('data-mobile')) {
+  if (scope === 'project') {
     const input = createTextarea();
     input.ariaLabel = text.project;
     input.rows = 16;

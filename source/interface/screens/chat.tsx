@@ -49,7 +49,7 @@ export function createMobileComposer<M extends Choice, T extends Choice>(options
   type Composer = ReturnType<typeof createComposer<M, T>>;
   const { attachments, dropTarget, empty, sizeLabel } = options;
   const root = document.createElement('div');
-  root.className = 'sense-mobile-composer';
+  root.className = 'sense-chat-composer';
   const view = createRoot(root);
   const input = createRef<HTMLTextAreaElement>();
   const picker = document.createElement('input');

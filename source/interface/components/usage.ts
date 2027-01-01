@@ -1,30 +1,22 @@
 import { typeClass, typeElement } from '../atoms/typography.ts';
 import type { SessionUsage } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { createButton, el } from './index.ts';
+import { el } from './index.ts';
 
 const number = new Intl.NumberFormat(i18n.app.locale);
 const dollars = new Intl.NumberFormat(i18n.app.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
 const percent = new Intl.NumberFormat(i18n.app.locale, { maximumFractionDigits: 2 });
 
-function usageTrigger(mount?: typeof import('../mobile/settings.js').mountTopbarButton) {
+function usageTrigger(mount: typeof import('../screens/settings.js').mountTopbarButton) {
   const { title } = i18n.usage;
-  if (mount) {
-    const host = el('div', 'ui-topbar-trigger');
-    const { button, render } = mount(host, { icon: 'cpu', title, children: title });
-    return { host, button, update(label: string, name: string) {
-      render({ icon: 'cpu', title, children: label, 'aria-label': name });
-    } };
-  }
-  const button = createButton(title, { variant: 'ghost', icon: 'cpu' });
-  button.title = title;
-  return { host: button, button, update(label: string, name: string) {
-    button.setLabel(label);
-    button.ariaLabel = name;
+  const host = el('div', 'ui-topbar-trigger');
+  const { button, render } = mount(host, { icon: 'cpu', title, children: title });
+  return { host, button, update(label: string, name: string) {
+    render({ icon: 'cpu', title, children: label, 'aria-label': name });
   } };
 }
 
-export function createUsage(mount?: typeof import('../mobile/settings.js').mountTopbarButton) {
+export function createUsage(mount: typeof import('../screens/settings.js').mountTopbarButton) {
   const labels = i18n.usage;
   const root = el('div');
   const trigger = usageTrigger(mount);
