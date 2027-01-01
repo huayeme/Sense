@@ -9,7 +9,8 @@
   block-size: var(--avatar-size);
   overflow: hidden;
   border-radius: var(--sense-radius-circle);
-  background-color: var(--sense-surface-muted);
+  background-color: var(--sense-surface-hover);
+  box-shadow: inset 0 0 0 var(--sense-border-width-thin) var(--sense-border-color-subtle);
   color: var(--sense-text-default);
 }
 

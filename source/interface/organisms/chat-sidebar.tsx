@@ -48,7 +48,7 @@ export function ChatSidebar({
         </ScrollArea>
       </SidebarList>
       <SidebarFooter>
-        <Avatar name={name} src={profile.avatar ?? undefined} size="sm" decorative />
+        <Avatar name={name} src={profile.avatar ?? undefined} size="md" decorative />
         <Stack grow><Text truncate>{name}</Text></Stack>
         <Button variant="ghost" icon="settings" aria-label={chat.systemSettings} onClick={onSettings} />
         <Button variant="ghostDanger" icon="logout" aria-label={security.logout} onClick={onLogout} />
