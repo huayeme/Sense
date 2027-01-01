@@ -35,7 +35,7 @@ export function ChatSidebar({
         <Button ref={collapseRef} variant="ghost" icon="sidebar" aria-label={chat.collapseSidebar} onClick={onCollapse} />
       </SidebarHeader>
       <SidebarAction>
-        <Button variant="surface" icon="newChat" onClick={onCreate}>{chat.create}</Button>
+        <Button variant="surface" size="md" icon="newChat" onClick={onCreate}>{chat.create}</Button>
       </SidebarAction>
       <SidebarList>
         <ScrollArea aria-label={chat.conversation}>

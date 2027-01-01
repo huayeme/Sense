@@ -45,6 +45,7 @@
 
 /* Shared semantic roles for Text, Heading, native controls and rendered prose. */
 .sense-type-body { font: var(--sense-type-body); }
+.sense-type-reading { font: var(--sense-type-reading); }
 .sense-type-label { font: var(--sense-type-label); }
 .sense-type-secondary { font: var(--sense-type-secondary); }
 .sense-type-caption,
@@ -82,7 +83,7 @@ textarea.sense-type-message {
   margin: var(--sense-space-none);
   overflow-wrap: anywhere;
 }
-:where(.sense-text.sense-type-body) { color: var(--sense-text-default); }
+:where(.sense-text.sense-type-body, .sense-text.sense-type-reading) { color: var(--sense-text-default); }
 :where(.sense-text.sense-type-label) { color: var(--sense-text-strong); }
 :where(.sense-text.sense-type-secondary) { color: var(--sense-text-secondary); }
 :where(.sense-text.sense-type-caption) { color: var(--sense-text-muted); }

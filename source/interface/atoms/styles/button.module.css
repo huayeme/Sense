@@ -182,13 +182,34 @@
   min-inline-size: var(--sense-height-xs);
 }
 
+[data-platform="mobile"] .button[data-size="sm"] {
+  min-block-size: var(--sense-height-sm);
+  min-inline-size: var(--sense-height-sm);
+}
+
 .button[data-variant="ghost"][data-size="sm"] {
+  --button-ink: var(--sense-icon-muted);
   --button-hover: var(--sense-surface-action-hover);
   --button-pressed: var(--sense-surface-action-pressed);
 }
 
+@media (hover: hover) {
+  .button[data-variant="ghost"][data-size="sm"]:where(:not(:disabled, [data-disabled])):hover {
+    color: var(--sense-icon-default);
+  }
+}
+
+.button[data-variant="ghost"][data-size="sm"]:where(:not(:disabled, [data-disabled])):active {
+  color: var(--sense-icon-default);
+}
+
 .button[data-size="md"] {
   min-block-size: var(--sense-height-md);
+}
+
+[data-platform="mobile"] .button[data-size="md"] {
+  font: var(--sense-type-body);
+  font-weight: var(--sense-weight-medium);
 }
 
 .button[data-large] {

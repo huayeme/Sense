@@ -51,7 +51,7 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
       <Region kind="column" ref={pane}>
         <Region kind="bar"><Row>
           <Button ref={expand} variant="ghost" icon="sidebar" title={chat.expandSidebar} aria-label={chat.expandSidebar} />
-          <Stack grow>{!waiting && !empty && <Row gap="none"><Text variant="label" truncate>{base}</Text>
+          <Stack grow>{!waiting && !empty && <Row gap="none"><Heading level={2} variant="subtitle" truncate>{base}</Heading>
             {base !== title && <Text variant="secondary">{title.slice(base.length)}</Text>}</Row>}</Stack>
           {usage && <Usage usage={usage} />}
           <Button variant="ghost" icon="search" title={i18n.search.global} aria-label={i18n.search.global}

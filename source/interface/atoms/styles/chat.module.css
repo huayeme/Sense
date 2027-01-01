@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   gap: var(--sense-space-sm);
-  padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-sm) var(--sense-space-xl);
+  padding: var(--sense-space-md) var(--sense-space-md) var(--sense-space-md) var(--sense-space-xl);
   border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
 }
 
@@ -68,7 +68,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  padding-inline-end: var(--sense-space-xs);
+  padding-inline-end: var(--sense-space-none);
 }
 
 @media (hover: hover) {

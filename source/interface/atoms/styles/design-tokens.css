@@ -298,8 +298,8 @@
   --sense-line-height-sm: 1.25rem;
   --sense-font-size-md: 1rem;
   --sense-line-height-md: 1.5rem;
-  --sense-font-size-reading: var(--sense-font-size-md);
-  --sense-line-height-reading: var(--sense-line-height-md);
+  --sense-font-size-reading: 1.0625rem;
+  --sense-line-height-reading: 1.625rem;
   --sense-font-size-lg: 1.375rem;
   --sense-line-height-lg: 1.75rem;
   --sense-font-size-xl: 1.5rem;
@@ -348,6 +348,7 @@
   --sense-width-lg: 360px;
   --sense-width-xl: 560px;
   --sense-width-xxl: 640px;
+  --sense-height-md: 44px;
   --sense-height-lg: 48px;
   --sense-height-xl: 56px;
   --sense-height-xxl: 72px;

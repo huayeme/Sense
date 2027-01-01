@@ -1,4 +1,4 @@
-export type TextVariant = 'body' | 'label' | 'secondary' | 'caption';
+export type TextVariant = 'body' | 'reading' | 'label' | 'secondary' | 'caption';
 export type HeadingVariant = 'body' | 'display' | 'heading' | 'title' | 'subtitle';
 type TypeRole = TextVariant | HeadingVariant | 'code' | 'keyboard' | 'message' | 'badge' | 'numeric' | 'selected';
 
