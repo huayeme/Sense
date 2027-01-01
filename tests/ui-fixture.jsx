@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState } from 'react';
 import {
-  Button, CopyButton, Grid, InlineEditor, ModelList, NavigationBar, Row, Stack, ThemeProvider,
+  Button, CopyButton, Grid, InlineEditor, ModelList, NavigationBar, Row, SettingsPanel, Stack, ThemeProvider,
 } from '../source/interface/ui.ts';
 import { i18n } from '../source/interface/i18n/index.ts';
 
@@ -29,14 +29,19 @@ function Layout({ back }) {
   </Stack>;
 }
 
-export function render(view, { text, back, enabled = ['A', 'B', 'C'] } = {}) {
+export function render(view, { text, back, platform = 'mobile', current, child, enabled = ['A', 'B', 'C'] } = {}) {
   const models = ['A', 'B', 'C'].map(id => ({ id, name: id, enabled: enabled.includes(id),
     contextWindow: 8192, maxTokens: 1024, image: false, thinking: false }));
-  flushSync(() => root.render(<ThemeProvider platform="mobile" theme="light">
+  flushSync(() => root.render(<ThemeProvider platform={platform} theme="light">
     {view === 'editor' && <Editor />}
     {view === 'copy' && <CopyButton text={text} copyLabel="Copy" copiedLabel="Copied" failedLabel="Failed"
       onError={() => { window.errors++; }} />}
     {view === 'layout' && <Layout back={back} />}
+    {view === 'settings' && <SettingsPanel title="Settings" back={{ label: 'Back' }} close={{ label: 'Close' }}
+      navigation={{ groups: [[{ id: 'user', label: 'User', icon: 'user' }]], current, onSelect() {} }}
+      pages={child ? [{ key: 'child', children: 'Child page' }] : []}>
+      <input aria-label="Draft" />
+    </SettingsPanel>}
     {view === 'models' && <ModelList models={models} onEnabledChange={id => { window.toggled = id; }} />}
   </ThemeProvider>));
 }

@@ -82,6 +82,26 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     }
   });
 
+  await t.test('settings keep the same draft across narrow, split and nested views', async () => {
+    const show = options => page.evaluate(options => fixture.render('settings', options), options);
+    const back = page.getByRole('button', { name: 'Back' });
+    const directory = page.locator('nav');
+    const draft = page.getByLabel('Draft');
+    await show({});
+    assert.ok(await directory.isVisible() && await draft.isHidden() && await back.isHidden());
+    await show({ current: 'user' });
+    assert.ok(await directory.isHidden() && await back.isVisible());
+    await draft.fill('unsubmitted');
+    const wide = { platform: 'desktop', current: 'user' };
+    await show(wide);
+    assert.ok(await directory.isVisible() && await draft.isVisible() && await back.isHidden());
+    await show({ ...wide, child: true });
+    assert.ok(await directory.isHidden() && await draft.isHidden() && await back.isVisible());
+    assert.ok(await page.getByText('Child page').isVisible());
+    await show(wide);
+    assert.equal(await draft.inputValue(), 'unsubmitted');
+  });
+
   await t.test('model cards expose only the enable switch', async () => {
     await page.setViewportSize({ width: 320, height: 480 });
     await page.evaluate(() => fixture.render('models'));

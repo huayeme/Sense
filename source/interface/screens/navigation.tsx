@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { createRef, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { Backdrop, NavigationBar, Region, SettingsNavigation, Surface, type SettingsEntry } from '../ui.ts';
+import { Backdrop, SettingsPanel, Surface, type SettingsEntry } from '../ui.ts';
 import { mountOverlay } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 
@@ -49,18 +49,12 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
       <Dialog.Portal>
         <Dialog.Backdrop render={<Backdrop />} forceRender />
         <Dialog.Popup ref={popup} initialFocus={popup} render={<Surface variant="workspace" />} aria-label={label}>
-          <Region kind="bar"><NavigationBar title={label}
-            back={top || (compact.matches && active) ? { label: i18n.ui.back, onClick: goBack } : undefined}
-            close={{ label: i18n.ui.closeTitle(title), onClick: requestClose }} /></Region>
-          <Region kind="split" hidden={!!top}>
-            <Region ref={rail} kind="inset" narrow hidden={compact.matches && !!active}>
-              <Surface variant="base"><SettingsNavigation groups={groups} current={active ?? undefined} onSelect={async (id, query) => {
-                if (await select(id) && query) categories.find(item => item.id === id)?.onSearch?.(query);
-              }} /></Surface>
-            </Region>
-            <Region ref={content} kind="inset" hidden={!active} />
-          </Region>
-          {stack.map(page => <Region kind="inset" key={page.key} ref={page.ref} hidden={page !== top} />)}
+          <SettingsPanel title={label} navigationRef={rail} contentRef={content} pages={stack}
+            back={{ label: i18n.ui.back, onClick: goBack }}
+            close={{ label: i18n.ui.closeTitle(title), onClick: requestClose }}
+            navigation={{ groups, current: active ?? undefined, async onSelect(id, query) {
+              if (await select(id) && query) categories.find(item => item.id === id)?.onSearch?.(query);
+            } }} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>;
