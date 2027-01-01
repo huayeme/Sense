@@ -27,8 +27,7 @@ export function ChatSidebar({
   workspace, profile, collapseRef, onCollapse, onCreate, onSettings, onLogout, loading, error, ...list
 }: ChatSidebarProps) {
   const { chat, security, ui } = i18n;
-  const raw = profile.displayName.trim();
-  const name = !raw || raw === 'User' ? chat.user : raw;
+  const name = profile.displayName.trim() || chat.user;
   return (
     <SidebarFrame role="navigation" aria-label={ui.sidebar}>
       <SidebarHeader>
@@ -36,7 +35,7 @@ export function ChatSidebar({
         <Button ref={collapseRef} variant="ghost" icon="sidebar" aria-label={chat.collapseSidebar} onClick={onCollapse} />
       </SidebarHeader>
       <SidebarAction>
-        <Button icon="newChat" onClick={onCreate}>{chat.create}</Button>
+        <Button variant="surface" icon="newChat" onClick={onCreate}>{chat.create}</Button>
       </SidebarAction>
       <SidebarList>
         <ScrollArea aria-label={chat.conversation}>

@@ -38,3 +38,8 @@
   block-size: var(--sense-size-full);
   object-fit: cover;
 }
+
+.avatar svg {
+  inline-size: 56%;
+  block-size: 56%;
+}

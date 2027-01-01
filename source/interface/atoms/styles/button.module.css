@@ -55,6 +55,22 @@
   --button-ink: var(--sense-on-accent);
 }
 
+.button[data-variant="surface"] {
+  --button-fill: var(--sense-surface-default);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  box-shadow: var(--sense-shadow-input);
+  transition:
+    background-color var(--sense-duration-fast) var(--sense-ease-standard),
+    border-color var(--sense-duration-fast) var(--sense-ease-standard),
+    color var(--sense-duration-fast) var(--sense-ease-standard);
+}
+
+@media (hover: hover) {
+  .button[data-variant="surface"]:where(:not(:disabled, [data-disabled])):hover {
+    border-color: var(--sense-border-color-input-hover);
+  }
+}
+
 .button[data-variant="ghost"] {
   --button-fill: var(--sense-surface-clear);
 }
@@ -134,6 +150,16 @@
   }
 }
 
+.button[data-size="sm"] {
+  min-block-size: var(--sense-height-xs);
+  min-inline-size: var(--sense-height-xs);
+}
+
+.button[data-variant="ghost"][data-size="sm"] {
+  --button-hover: var(--sense-surface-action-hover);
+  --button-pressed: var(--sense-surface-action-pressed);
+}
+
 .button[data-size="md"] {
   min-block-size: var(--sense-height-md);
 }
@@ -148,20 +174,8 @@
 }
 
 .button[data-picker] {
-  --button-fill: var(--sense-surface-muted);
-  min-inline-size: var(--sense-height-xs);
-  min-block-size: var(--sense-height-xs);
+  min-inline-size: var(--sense-height-sm);
   padding-inline: var(--sense-space-md-nudge) var(--sense-space-sm);
-  border: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
-  transition:
-    background-color var(--sense-duration-fast) var(--sense-ease-standard),
-    border-color var(--sense-duration-fast) var(--sense-ease-standard),
-    color var(--sense-duration-fast) var(--sense-ease-standard);
-}
-@media (hover: hover) {
-  .button[data-picker]:where(:not(:disabled, [data-disabled])):hover {
-    border-color: var(--sense-border-color-input-hover);
-  }
 }
 .button[data-picker] .content { gap: var(--sense-space-xs); }
 .button[data-picker] .content > span {

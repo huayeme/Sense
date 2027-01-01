@@ -95,7 +95,7 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
       </Stack>
       {item.busyLabel ? <Spinner aria-label={item.busyLabel} /> : actions.length > 0 && (
         <ConversationMoreSlot>
-          <Menu items={actions} trigger={<Button variant="ghost" icon="moreHorizontal"
+          <Menu items={actions} trigger={<Button variant="ghost" size="sm" icon="moreHorizontal"
             aria-label={ui.withMeta(item.unread ? chat.unreadMore : chat.more, title)} />} />
         </ConversationMoreSlot>
       )}

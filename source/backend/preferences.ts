@@ -121,7 +121,13 @@ async function openSettings(database: DatabaseSync, dataDir: string) {
       if (values(initial).some((value, index) => stored[index] !== value)) throw new Error(i18n.settings.invalidData);
       await rm(path);
     }
-  } else if (!merge(defaults, read(), false)) throw new Error(i18n.settings.invalidData);
+  } else {
+    const existing = read();
+    if (!merge(defaults, existing, false)) throw new Error(i18n.settings.invalidData);
+    if (existing.profile.displayName === 'User') {
+      update.run(...values({ ...existing, profile: { displayName: i18n.chat.user } }));
+    }
+  }
   return {
     read,
     patch(data: unknown) {

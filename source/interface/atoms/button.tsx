@@ -11,7 +11,7 @@ export type ButtonProps = {
   type?: 'button' | 'submit' | 'reset';
   form?: string;
   large?: boolean;
-  size?: 'md';
+  size?: 'sm' | 'md';
   round?: boolean;
   picker?: boolean;
   disabled?: boolean;

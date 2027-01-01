@@ -12,7 +12,7 @@
 .control[data-variant="message"] {
   min-block-size: var(--sense-height-xxs);
   max-block-size: min(calc(var(--sense-height-xxs) * 10), calc(var(--sense-viewport-height) / 3));
-  padding: var(--sense-space-xxs) var(--sense-space-none);
+  padding: var(--sense-space-xxs) var(--sense-space-sm);
   border: none;
   background: var(--sense-surface-clear);
   box-shadow: var(--sense-shadow-none);

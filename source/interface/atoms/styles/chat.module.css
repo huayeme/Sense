@@ -24,11 +24,6 @@
   padding: var(--sense-space-none) var(--sense-space-md) var(--sense-space-md);
 }
 
-.sideAction > button {
-  border: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
-  box-shadow: var(--sense-shadow-input);
-}
-
 .sideList {
   min-block-size: var(--sense-zero);
   padding-inline: calc(var(--sense-space-md) - var(--sense-focus-width) - var(--sense-focus-offset));
@@ -61,6 +56,10 @@
   }
 }
 
+.convRow:has([role="button"]:not([data-disabled]):active) {
+  background: var(--sense-surface-pressed);
+}
+
 .convRow:has([aria-current="page"]) {
   background: var(--sense-surface-selected);
 }
@@ -72,21 +71,17 @@
   padding-inline-end: var(--sense-space-xs);
 }
 
-.convMore > button {
-  --button-hover: var(--sense-surface-action-hover);
-  --button-pressed: var(--sense-surface-action-pressed);
-  min-inline-size: var(--sense-height-xs);
-  min-block-size: var(--sense-height-xs);
-}
-
 @media (hover: hover) {
   .convMore {
-    display: none;
+    opacity: var(--sense-opacity-hidden);
+    pointer-events: none;
+    transition: opacity var(--sense-duration-fast) var(--sense-ease-standard);
   }
 
   .convRow:is(:hover, :focus-within) .convMore,
   .convMore:has([data-popup-open]) {
-    display: flex;
+    opacity: var(--sense-opacity-full);
+    pointer-events: auto;
   }
 }
 
@@ -99,7 +94,7 @@
   outline: none;
   border-radius: var(--sense-radius-dialog);
   box-shadow: var(--sense-shadow-composer);
-  padding: var(--sense-space-md) var(--sense-space-lg) var(--sense-space-sm-nudge);
+  padding: var(--sense-space-md) var(--sense-space-md) var(--sense-space-sm-nudge);
   gap: var(--sense-space-sm);
   transition:
     border-color var(--sense-duration-fast) var(--sense-ease-standard),
@@ -115,7 +110,6 @@
   display: flex;
   align-items: center;
   gap: var(--sense-space-xs);
-  margin-inline-start: calc(var(--sense-space-none) - var(--sense-space-sm));
 }
 
 [data-platform="mobile"] .composer {

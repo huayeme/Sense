@@ -49,6 +49,11 @@ textarea.sense-type-message {
   font: var(--sense-type-body);
   line-height: var(--sense-height-xxs);
 }
+@media (any-pointer: coarse) {
+  textarea.sense-type-message {
+    font-size: max(1rem, var(--sense-font-size-md));
+  }
+}
 
 :where(.sense-text, .sense-heading) {
   margin: var(--sense-space-none);

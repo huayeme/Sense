@@ -99,16 +99,16 @@ export function ChatComposer({
         <Stack grow align="start">
           <Row gap="xs" wrap>
             {model.failed || !models.length ? (
-              <Button variant="secondary" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}
+              <Button variant="surface" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}
                 disabled={busy} onClick={model.onConfigure}>{model.failed ? i18n.recovery.models : chat.configureModel}</Button>
             ) : (
               <SearchableMenu side="top" groups={model.groups} value={selected?.value ?? null} onSelect={model.onSelect}
                 searchLabel={chat.searchModels} emptyText={i18n.providers.noMatches}
-                trigger={<Button variant="secondary" picker disabled={busy} loading={model.loading} title={label}
+                trigger={<Button variant="surface" picker disabled={busy} loading={model.loading} title={label}
                   aria-label={selected ? ui.withMeta(chat.selectModel, label) : label}>{label}</Button>} />
             )}
             {thinking && thinking.options.length > 1 && (
-              <Menu side="top" trigger={<Button variant="secondary" picker icon="brain" disabled={busy || model.loading}
+              <Menu side="top" trigger={<Button variant="surface" picker icon="brain" disabled={busy || model.loading}
                 aria-label={level ? ui.withMeta(chat.thinking, level.label) : chat.thinking}>
                 {level?.value === 'auto' ? i18n.settings.shortDefault : level?.label ?? chat.thinking}
               </Button>} items={thinking.options.map(option => ({
