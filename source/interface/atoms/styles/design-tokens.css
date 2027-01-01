@@ -243,7 +243,7 @@
   --sense-font-size-label: var(--sense-font-size-md);
   --sense-line-height-label: var(--sense-line-height-md);
   --sense-weight-label: var(--sense-weight-semibold);
-  --sense-weight-subtitle: var(--sense-weight-semibold);
+  --sense-weight-subtitle: var(--sense-weight-medium);
   --sense-weight-title: var(--sense-weight-semibold);
   --sense-tracking-caption: var(--sense-tracking-normal);
 
@@ -302,8 +302,8 @@
   --sense-line-height-md: 1.5rem;
   --sense-font-size-reading: 1.0625rem;
   --sense-line-height-reading: 1.625rem;
-  --sense-font-size-lg: 1.375rem;
-  --sense-line-height-lg: 1.75rem;
+  --sense-font-size-lg: 1.0625rem;
+  --sense-line-height-lg: 1.5rem;
   --sense-font-size-xl: 1.5rem;
   --sense-line-height-xl: 2rem;
   --sense-font-size-xxl: 1.75rem;
@@ -313,7 +313,7 @@
   --sense-font-size-label: var(--sense-font-size-sm);
   --sense-line-height-label: var(--sense-line-height-sm);
   --sense-weight-label: var(--sense-weight-medium);
-  --sense-weight-subtitle: var(--sense-weight-semibold);
+  --sense-weight-subtitle: var(--sense-weight-medium);
   --sense-weight-title: var(--sense-weight-semibold);
   --sense-tracking-caption: 0.00625rem;
 
@@ -330,11 +330,11 @@
   --sense-stroke-heavy: 6;
   --sense-focus-width: 3px;
 
-  --sense-icon-size-xs: 16px;
-  --sense-icon-size-sm: 20px;
-  --sense-icon-size-md: 24px;
-  --sense-icon-size-lg: 40px;
-  --sense-icon-size-xl: 48px;
+  --sense-icon-size-xs: 14px;
+  --sense-icon-size-sm: 16px;
+  --sense-icon-size-md: 20px;
+  --sense-icon-size-lg: 32px;
+  --sense-icon-size-xl: 40px;
   --sense-size-xxs: 18px;
   --sense-size-xs: 24px;
   --sense-size-sm: 32px;

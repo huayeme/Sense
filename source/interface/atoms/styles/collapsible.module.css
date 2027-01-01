@@ -8,7 +8,7 @@
 .card {
   composes: root;
   border: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
-  border-radius: var(--sense-radius-panel);
+  border-radius: var(--sense-radius-control);
   background: var(--sense-surface-default);
   overflow: hidden;
   transition: border-color var(--sense-duration-fast) var(--sense-ease-standard);
@@ -128,9 +128,9 @@
 .content { padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-lg); }
 
 .cardContent {
-  padding: var(--sense-space-md);
+  padding: var(--sense-space-sm-nudge) var(--sense-space-md) var(--sense-space-md);
   border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
-  background: var(--sense-surface-code);
+  background: color-mix(in srgb, var(--sense-surface-code), var(--sense-surface-default) 55%);
   max-block-size: min(14rem, 40dvh);
   overflow: auto;
   overscroll-behavior: contain;
@@ -138,7 +138,7 @@
   scrollbar-color: var(--sense-border-color-default) var(--sense-surface-clear);
   font: var(--sense-type-secondary);
   line-height: var(--sense-line-height-md);
-  color: var(--sense-text-secondary);
+  color: var(--sense-text-muted);
 }
 
 .cardContent pre {

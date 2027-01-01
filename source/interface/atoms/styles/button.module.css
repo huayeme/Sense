@@ -84,6 +84,11 @@
   --button-ink: var(--sense-icon-secondary);
 }
 
+.button[data-variant="plain"] {
+  --button-fill: var(--sense-surface-clear);
+  --button-ink: var(--sense-text-default);
+}
+
 @media (hover: hover) {
   .button[data-variant="ghost"]:where(:not(:disabled, [data-disabled])):hover {
     color: var(--sense-text-default);
@@ -186,6 +191,11 @@
   --button-pressed: var(--sense-surface-action-pressed);
 }
 
+.button[data-variant="ghost"][data-size="xs"][aria-pressed="true"] {
+  background-color: var(--sense-surface-action-hover);
+  color: var(--sense-icon-default);
+}
+
 @media (hover: hover) {
   .button[data-variant="ghost"][data-size="xs"]:where(:not(:disabled, [data-disabled])):hover {
     color: var(--sense-icon-default);
@@ -199,6 +209,11 @@
 .button[data-size="sm"] {
   min-block-size: var(--sense-height-xs);
   min-inline-size: var(--sense-height-xs);
+}
+
+.button[data-size="sm"] .content > svg {
+  inline-size: calc(var(--sense-icon-size-md) - var(--sense-space-xxs));
+  block-size: calc(var(--sense-icon-size-md) - var(--sense-space-xxs));
 }
 
 [data-platform="mobile"] .button[data-size="sm"] {
@@ -241,20 +256,28 @@
 }
 
 .button[data-picker] {
-  min-inline-size: var(--sense-height-sm);
-  padding-inline: var(--sense-space-md-nudge) var(--sense-space-sm);
+  min-inline-size: var(--sense-zero);
+  max-inline-size: var(--sense-size-full);
+  padding-inline: var(--sense-space-sm);
+  font: var(--sense-type-secondary);
+  font-weight: var(--sense-weight-medium);
 }
 .button[data-picker] .content { gap: var(--sense-space-xs); }
 .button[data-picker] .content > span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: var(--sense-leading-solid);
+}
+[data-platform="mobile"] .button[data-picker] .content > svg:last-child {
+  display: none;
 }
 .button[data-variant="dangerGhost"] {
   --button-fill: var(--sense-surface-clear);
   --button-ink: var(--sense-danger);
 }
 .button[data-variant="ghost"][data-icon-only]:is(:disabled, [data-disabled]),
+.button[data-variant="plain"][data-icon-only]:is(:disabled, [data-disabled]),
 .button[data-variant="dangerGhost"]:is(:disabled, [data-disabled]) {
   background-color: var(--sense-surface-clear);
 }

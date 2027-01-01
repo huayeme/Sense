@@ -21,6 +21,7 @@ export type ButtonProps = {
   'aria-describedby'?: string;
   'aria-haspopup'?: 'dialog' | 'menu' | 'listbox';
   'aria-keyshortcuts'?: string;
+  'aria-pressed'?: boolean;
   title?: string;
 } & (
   | { children: string; icon?: IconName; 'aria-label'?: string }
@@ -40,7 +41,7 @@ export function triggerElement(trigger: ButtonTrigger, mode: 'button' | 'tooltip
 }
 
 function buttonElement({
-  children, icon, large, size, round, picker, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, variant = 'secondary', type = 'button', form, disabled = false,
+  children, icon, large, size, round, picker, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, 'aria-pressed': pressed, variant = 'secondary', type = 'button', form, disabled = false,
   loading = false, onClick, ref, 'aria-label': label, 'aria-describedby': description,
 }: ButtonProps, tooltip = false) {
   const iconOnly = !children?.trim();
@@ -62,6 +63,7 @@ function buttonElement({
       title={title}
       aria-haspopup={popup}
       aria-keyshortcuts={shortcuts}
+      aria-pressed={pressed}
       aria-label={label}
       {...(description && { 'aria-describedby': description })}
       aria-busy={loading || undefined}

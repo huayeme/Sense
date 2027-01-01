@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { DraftFile, Turn, Direction, Appearance, Conversation } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -114,9 +114,16 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
   load: (direction: Direction) => void, retry: () => void, rowFor: (turn: Turn) => MessageRow) {
   let item: Conversation | undefined, running = false, paging: Direction | null | undefined;
   let editor: EditorProps | undefined;
+  let revealed: string | undefined;
   const streams = new Map<Turn, () => void>();
   const ids = new WeakMap<Turn, number>();
   let serial = 0;
+  function toggleReveal(key: string, event: MouseEvent<HTMLDivElement>) {
+    if (window.getSelection()?.toString()) return;
+    if ((event.target as HTMLElement).closest('a, button, input, textarea, summary, [role="button"], pre')) return;
+    revealed = revealed === key ? undefined : key;
+    refresh();
+  }
   function page(direction: Direction) {
     return <Row justify="center"><Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
       {i18n.history[direction]}</Button></Row>;
@@ -127,11 +134,14 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
       : <RetryState message={chat.loadFailed} retryLabel={chat.retry} onRetry={retry} />)}
     {item.turns?.map((turn, index, list) => {
       if (!ids.has(turn)) ids.set(turn, ++serial);
+      const tid = ids.get(turn)!;
+      const userKey = `${tid}:user`, replyKey = `${tid}:reply`;
       const props = { row: rowFor(turn), running, archived: !!item!.archived, quote };
       const latest = index === list.length - 1;
-      return <TurnGroup key={ids.get(turn)}>
+      return <TurnGroup key={tid}>
         {(turn.question || !!turn.attachments?.length) && <div data-message="user" data-anchor={turn.id && turn.id + ':user'}>
-          <OutgoingMessage hidden={editor?.turn === turn}><MessageGroup align="end">
+          <OutgoingMessage hidden={editor?.turn === turn}><MessageGroup align="end" revealed={revealed === userKey}
+            onClick={event => toggleReveal(userKey, event)}>
             {turn.quote && <QuoteBar label={chat.quote} text={turn.quote} />}
             {!!turn.attachments?.length && <Files files={turn.attachments} />}
             {turn.question && <MessageBubble data-searchable="">{turn.question}</MessageBubble>}
@@ -140,7 +150,8 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
           {editor?.turn === turn && <Editor {...editor} />}
         </div>}
         <div data-message="reply" data-anchor={turn.id && turn.id + ':reply'}>
-          <MessageGroup persistent={latest}>
+          <MessageGroup persistent={latest} revealed={revealed === replyKey}
+            onClick={!latest ? event => toggleReveal(replyKey, event) : undefined}>
             <Answer turn={turn} appearance={appearance} streams={streams} />
             {!turn.pending && !!turn.answer && <Actions {...props} reply />}
           </MessageGroup>
@@ -152,6 +163,7 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
   const refresh = () => flushSync(view.refresh);
   return {
     update(next?: Conversation) {
+      if (next !== item) revealed = undefined;
       item = next; paging = item?.paging; running = item?.generation === 'running' || !!item?.compaction;
       refresh();
     },

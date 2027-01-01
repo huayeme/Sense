@@ -43,12 +43,20 @@ export function ComposerToolbar(props: BoxProps) {
   return <div {...props} className={styles.composerTools} />;
 }
 
+export function ComposerControls(props: BoxProps) {
+  return <div {...props} className={styles.composerControls} />;
+}
+
+export function ComposerDivider() {
+  return <span aria-hidden="true" className={styles.composerDivider} />;
+}
+
 export function TurnGroup(props: BoxProps) {
   return <div {...props} className={styles.turn} />;
 }
 
-export function MessageGroup({ align, persistent, ...props }: BoxProps & { align?: 'start' | 'end'; persistent?: boolean }) {
-  return <div {...props} data-align={align} data-persistent={persistent || undefined} className={styles.messageBlock} />;
+export function MessageGroup({ align, persistent, revealed, ...props }: BoxProps & { align?: 'start' | 'end'; persistent?: boolean; revealed?: boolean }) {
+  return <div {...props} data-align={align} data-persistent={persistent || undefined} data-revealed={revealed || undefined} className={styles.messageBlock} />;
 }
 
 export function MessageActions(props: BoxProps) {

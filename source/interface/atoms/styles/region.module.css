@@ -70,6 +70,10 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
+}
+[data-platform='mobile'] .inset {
+  scrollbar-width: none;
 }
 .scroll, .inset { flex: var(--sense-flex-fluid); }
 .scroll[data-centered] { display: flex; }

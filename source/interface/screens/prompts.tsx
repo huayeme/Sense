@@ -1,12 +1,40 @@
 import { useState, type ReactNode } from 'react';
-import type { Actions, Conversation, Prompt, PromptScope } from '../index.ts';
+import type { Actions, Conversation, Prompt, PromptScope, SessionUsage } from '../index.ts';
 import type { Modal } from './navigation.tsx';
 import type { showToast } from './feedback.tsx';
 import { i18n } from '../i18n/index.ts';
-import { Button, Dialog, FormActions, Panel, Stack, Status, Surface, Switch, Textarea } from '../ui.ts';
+import { Button, Dialog, FormActions, Heading, Panel, Row, Stack, Status, Surface, Switch, Text, Textarea } from '../ui.ts';
 import { mountOverlay, mountView } from './screen.tsx';
 
 const { prompts: text, chat } = i18n;
+const number = new Intl.NumberFormat(i18n.app.locale);
+const dollars = new Intl.NumberFormat(i18n.app.locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
+const percent = new Intl.NumberFormat(i18n.app.locale, { maximumFractionDigits: 2 });
+
+function UsageSection({ usage }: { usage: SessionUsage }) {
+  const labels = i18n.usage;
+  const { contextUsage: context, tokens, cost } = usage;
+  const ratio = context?.percent == null ? '' : ` (${percent.format(context.percent)}%)`;
+  const used = context?.tokens == null ? labels.unknown : number.format(context.tokens);
+  const rows = [
+    [labels.context, context ? `${used} / ${number.format(context.contextWindow)}${ratio}` : used],
+    [labels.input, number.format(tokens.input)],
+    [i18n.models.cacheRead, number.format(tokens.cacheRead)],
+    [i18n.models.cacheWrite, number.format(tokens.cacheWrite)],
+    [i18n.models.outputPrice, number.format(tokens.output)],
+    [labels.total, number.format(tokens.total)],
+    [labels.cost, dollars.format(cost)],
+  ];
+  return <Stack gap="sm">
+    <Heading level={3} variant="subtitle">{labels.title}</Heading>
+    <Surface variant="group">
+      {rows.map(([label, value]) => <Row key={label} justify="between">
+        <Text variant="secondary">{label}</Text><Text>{value}</Text>
+      </Row>)}
+    </Surface>
+    <Text variant="caption">{labels.note}</Text>
+  </Stack>;
+}
 
 function createEditor(scope: PromptScope, actions: Actions, initial: Prompt, notify: typeof showToast, item?: Conversation) {
   const auto = scope === 'project';
@@ -80,7 +108,10 @@ export function openSessionSettings(item: Conversation, actions: Actions, prompt
       else close();
     }
     return <Panel title={chat.settings} open closeLabel={i18n.ui.closeTitle(chat.settings)} onClose={cancel}>
-      <Editor close={close} cancel={cancel} />
+      <Stack gap="xl">
+        <Editor close={close} cancel={cancel} />
+        {item.usage && <UsageSection usage={item.usage} />}
+      </Stack>
       <Dialog open={confirm} onOpenChange={ask} title={chat.discardTitle} closeLabel={chat.cancel}
         confirm={{ label: chat.discard, onConfirm: close }} />
     </Panel>;

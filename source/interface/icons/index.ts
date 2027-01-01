@@ -1,8 +1,8 @@
 const geometry = Object.freeze({
   layers: '<path d="M2.5 7 10 3l7.5 4-7.5 4ZM2.5 10 10 14l7.5-4M2.5 13 10 17l7.5-4"/>',
 
-  sidebar: '<rect x="2.75" y="3.5" width="14.5" height="13" rx="3"/><line x1="7.5" y1="3.5" x2="7.5" y2="16.5"/>',
-  panelRight: '<rect x="2.75" y="3.5" width="14.5" height="13" rx="3"/><line x1="12.5" y1="3.5" x2="12.5" y2="16.5"/>',
+  sidebar: '<rect x="3.25" y="3.25" width="13.5" height="13.5" rx="2.75"/><line x1="7.5" y1="3.25" x2="7.5" y2="16.75"/>',
+  panelRight: '<rect x="3.25" y="3.25" width="13.5" height="13.5" rx="2.75"/><line x1="12.5" y1="3.25" x2="12.5" y2="16.75"/>',
   menu: '<path d="M3 5h14M3 10h14M3 15h14"/>',
   moreHorizontal: '<circle cx="4" cy="10" r="1.4" data-solid=""/><circle cx="10" cy="10" r="1.4" data-solid=""/><circle cx="16" cy="10" r="1.4" data-solid=""/>',
   moreVertical: '<circle cx="10" cy="4" r="1.4" data-solid=""/><circle cx="10" cy="10" r="1.4" data-solid=""/><circle cx="10" cy="16" r="1.4" data-solid=""/>',

@@ -58,5 +58,5 @@ export { DisclosureList, DisclosureItem, DisclosureHeading, DisclosureButton, Di
 export { IllustratedHeader, Stack, type StackProps, Row, type RowProps, Grid, type GridProps, FieldLayout, type FieldLayoutProps } from './layout.tsx';
 export { SidebarFrame, ComposerFrame, TurnGroup, MessageGroup, MessageActions, OutgoingMessage, MessageBubble } from './chat.tsx';
 export { Region } from './region.tsx';
-export { Prose, CodeCard, CodeBlock } from './prose.tsx';
+export { Prose, CodeCard, CodeBlock, TableCard } from './prose.tsx';
 export { Picture } from './picture.tsx';

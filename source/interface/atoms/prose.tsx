@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import './typography.css';
 import './prose.css';
 
@@ -27,19 +27,15 @@ export function CodeCard({ header, children }: { header: ReactNode; children: Re
   );
 }
 
-export function CodeBlock({ markup, wrap, folded, onMeasure }: {
-  markup: string; wrap: boolean; folded: boolean; onMeasure(lines: number): void;
-}) {
-  const code = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const element = code.current!;
-    const update = () => {
-      const height = element.getBoundingClientRect().height;
-      if (height) onMeasure(Math.round(height / parseFloat(getComputedStyle(element).lineHeight)));
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(element); update();
-    return () => observer.disconnect();
-  }, [onMeasure]);
-  return <pre data-wrap={wrap} data-folded={folded}><code ref={code} dangerouslySetInnerHTML={{ __html: markup }} /></pre>;
+export function TableCard({ action, children }: { action: ReactNode; children: ReactNode }) {
+  return (
+    <div className="sense-table-card">
+      <div className="sense-table-action">{action}</div>
+      <div className="sense-table-scroll">{children}</div>
+    </div>
+  );
+}
+
+export function CodeBlock({ markup, wrap }: { markup: string; wrap: boolean }) {
+  return <pre data-wrap={wrap}><code dangerouslySetInnerHTML={{ __html: markup }} /></pre>;
 }

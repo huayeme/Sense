@@ -92,10 +92,10 @@
   min-inline-size: var(--sense-zero);
   border: var(--sense-border-width-thin) solid var(--sense-border-color-input);
   outline: none;
-  border-radius: var(--sense-radius-dialog);
+  border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xs));
   box-shadow: var(--sense-shadow-composer);
-  padding: var(--sense-space-md) var(--sense-space-md) var(--sense-space-sm-nudge);
-  gap: var(--sense-space-sm);
+  padding: var(--sense-space-md) var(--sense-space-md) var(--sense-space-sm);
+  gap: var(--sense-space-md-nudge);
   transition:
     border-color var(--sense-duration-fast) var(--sense-ease-standard),
     box-shadow var(--sense-duration-fast) var(--sense-ease-standard);
@@ -110,11 +110,37 @@
   display: flex;
   align-items: center;
   gap: var(--sense-space-xs);
+  min-inline-size: var(--sense-zero);
+}
+
+.composerControls {
+  display: flex;
+  align-items: center;
+  gap: var(--sense-space-xxs);
+  flex: var(--sense-flex-fluid) var(--sense-flex-fluid) var(--sense-zero);
+  min-inline-size: var(--sense-zero);
+}
+
+.composerControls > :first-child {
+  flex: var(--sense-flex-fixed) var(--sense-flex-fluid) auto;
+  min-inline-size: var(--sense-zero);
+}
+
+.composerControls > :not(:first-child) {
+  flex: none;
+}
+
+.composerDivider {
+  display: inline-block;
+  inline-size: var(--sense-border-width-thin);
+  block-size: var(--sense-space-lg-nudge);
+  margin-inline: var(--sense-space-xxs);
+  background: var(--sense-border-color-subtle);
 }
 
 [data-platform="mobile"] .composer {
-  padding-block: var(--sense-space-md) var(--sense-space-sm-nudge);
-  gap: var(--sense-space-sm);
+  padding: var(--sense-space-md) var(--sense-space-md) var(--sense-space-sm);
+  gap: var(--sense-space-md-nudge);
 }
 
 .turn {
@@ -153,6 +179,16 @@
   }
 }
 
+@media (hover: none) {
+  .messageBlock:not([data-persistent], [data-revealed]) .messageActions {
+    display: none;
+  }
+
+  .messageBlock[data-persistent] .messageActions {
+    opacity: 0.72;
+  }
+}
+
 .outgoing { max-inline-size: 85%; margin-inline-start: auto; }
 .bubble {
   font: var(--sense-type-reading);
@@ -160,6 +196,10 @@
   overflow-wrap: anywhere;
   background: var(--sense-surface-muted);
   padding: var(--sense-space-md-nudge) var(--sense-space-lg-nudge);
-  border-radius: var(--sense-radius-dialog);
+  border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xxs));
   border-end-end-radius: var(--sense-radius-sm);
+}
+
+[data-platform="mobile"] .bubble {
+  border-end-end-radius: var(--sense-radius-xs);
 }
