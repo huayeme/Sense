@@ -32,11 +32,11 @@ test(fixture.access, { timeout: 30000 }, async t => {
     assert.doesNotMatch(await response.text(), /<script defer/);
   }
   for (const path of ['/frontend/access.js', '/frontend/session.js', '/frontend/main.js', '/interface/index.js',
-    '/interface/access.js', '/interface/preferences.js', '/interface/components/index.js']) {
+    '/interface/access.js', '/interface/preferences.js', '/interface/access.css']) {
     assert.equal((await client.request(path)).status, 200);
   }
   for (const path of ['/frontend/app.js', '/frontend/chat.js', '/interface/app.js', '/interface/features/settings.js',
-    '/interface/components/diagram.html', '/frontend/marked.js', '/api/chats', '/api/chat', '/api/models']) {
+    '/interface/markdown/diagram.html', '/frontend/marked.js', '/api/chats', '/api/chat', '/api/models']) {
     assert.equal((await client.request(path)).status, 401);
   }
   for (const path of ['send', 'stop', 'provider-login', 'provider-answer', 'provider-key', 'provider-logout', 'default-model']) {

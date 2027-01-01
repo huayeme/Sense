@@ -1,20 +1,21 @@
 import type { Actions, SearchMatch, Prompt, Conversation } from '../index.ts';
-import type { SearchOptions, SearchItem } from '../components/index.ts';
+import type { SearchOptions, SearchItem } from '../screens/search.tsx';
 import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from '../screens/workspace.tsx';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
 import type { mountSidebar } from '../sidebar.ts';
-import { beginEntry, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
+import { openGlobalSearchDialog } from '../screens/search.tsx';
+import { hasOpenModal } from '../screens/feedback.tsx';
 import { searchableSettings, categories } from './settings-index.ts';
 
 type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setting'; prompt?: Prompt} & Setting |
   {type: 'message'; target: Conversation; role: string; turn?: string; query: string; open?: () => void});
 
 export function mountSearch({
-  trigger, ui, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
+  sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
 }: {
-  trigger: HTMLElement; ui: typeof import('../screens/settings.js'); sidebar: ReturnType<typeof mountSidebar>; chatBody: HTMLElement;
+  sidebar: ReturnType<typeof mountSidebar>; chatBody: HTMLElement;
   workspaces: ReturnType<typeof createWorkspaceView>; sessionMeta(item: Conversation): string | undefined;
   actions: Pick<Actions, 'searchMessages' | 'locate' | 'retryWorkspace'>;
   selectSession: Actions['selectSession']; settings: ReturnType<typeof createSettings>;
@@ -86,11 +87,11 @@ export function mountSearch({
       if (item.type === 'message') {
         const role = item.role === 'assistant' ? 'reply' : 'user';
         const message = item.turn ? chatBody.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(item.turn)}:${role}"]`)
-          : Array.from(chatBody.querySelectorAll<HTMLElement>(role === 'reply' ? '.sense-msg-ai' : '.sense-msg-user')).at(-1);
+          : Array.from(chatBody.querySelectorAll<HTMLElement>(role === 'reply' ? '[data-message=reply]' : '[data-message=user]')).at(-1);
         if (!message) return;
         const words = item.query.split(/\s+/);
         const ranges: Range[] = [];
-        for (const block of message.querySelectorAll(':scope > span, :scope > .markdown')) {
+        for (const block of message.querySelectorAll('[data-searchable]')) {
           const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             const value = node.textContent?.toLowerCase() ?? '';
@@ -151,25 +152,14 @@ export function mountSearch({
   }
   const triggerGlobalSearch = () => {
     refresh = openGlobalSearchDialog<Hit>({
-      mountField: ui.mountSearchField,
       onClose() { reset(); refresh = undefined; },
-      prepare(item, button, select) {
+      async prepare(item, signal) {
         if (item.type === 'message' && item.turn) {
-          const request = new AbortController();
-          const done = beginEntry(button, request);
-          if (done) void actions.locate(item.target, item.turn, request.signal).then(open => {
-            done();
-            if (request.signal.aborted || !button.isConnected) return;
-            item.open = open;
-            select();
-          }, () => done(request.signal.aborted ? undefined : i18n.chat.loadFailed));
-          return true;
+          item.open = await actions.locate(item.target, item.turn, signal);
+        } else if (item.type === 'setting' && item.page) {
+          try { item.prompt = await settings.preparePrompt(item.page, signal); }
+          catch { return i18n.prompts.loadFailed; }
         }
-        if (item.type !== 'setting' || !item.page) return false;
-        const pending = settings.preparePrompt(item.page, button);
-        if (!pending) return false;
-        void pending.then(prompt => { if (prompt) { item.prompt = prompt; select(); } });
-        return true;
       },
       title: i18n.search.global,
       search: runGlobalSearch,
@@ -177,7 +167,6 @@ export function mountSearch({
     });
   };
 
-  ui.mountSearchTrigger(trigger, triggerGlobalSearch);
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;

@@ -12,17 +12,19 @@ export interface DirectoryRowProps {
   meta?: string;
   trailing?: ReactNode;
   current?: boolean;
+  highlighted?: boolean;
   disabled?: boolean;
   onClick: () => void;
   ref?: Ref<HTMLElement>;
 }
 
 export function DirectoryRow({
-  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, current, disabled, onClick, ref,
+  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, current, highlighted, disabled, onClick, ref,
 }: DirectoryRowProps) {
   return (
     <BaseButton
       nativeButton={false}
+      data-highlighted={highlighted || undefined}
       data-setting-key={settingKey}
       render={<OptionRow action />}
       aria-current={current ? 'page' : undefined}

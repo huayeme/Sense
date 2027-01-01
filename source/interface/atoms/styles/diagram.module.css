@@ -1,0 +1,9 @@
+.frame {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  inset: var(--sense-zero) auto auto var(--sense-zero);
+  inline-size: var(--sense-width-xxl);
+  block-size: var(--sense-width-xl);
+  border: none;
+}

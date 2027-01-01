@@ -1,5 +1,5 @@
-/** @param {{fontFamily: string, fontSize: string}} font */
-function initialize(font) {
+/** @param {Record<string, string>} themeVariables */
+function initialize(themeVariables) {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
@@ -7,24 +7,14 @@ function initialize(font) {
     htmlLabels: false,
     flowchart: { htmlLabels: false, useMaxWidth: false, curve: 'basis', nodeSpacing: 24, rankSpacing: 36 },
     theme: 'base',
-    themeVariables: {
-      fontFamily: font.fontFamily,
-      fontSize: font.fontSize,
-      primaryColor: '#f3f6f3',
-      primaryTextColor: '#2c3932',
-      primaryBorderColor: '#a4baaf',
-      lineColor: '#698277',
-      secondaryColor: '#f4f4f2',
-      tertiaryColor: '#ffffff',
-      edgeLabelBackground: '#ffffff',
-    },
+    themeVariables,
   });
 }
 
 let serial = 0;
 addEventListener('message', async ({ source, data, ports }) => {
   if (source !== parent || typeof data?.text !== 'string' || !ports[0]) return;
-  if (!serial) initialize(data);
+  if (!serial) initialize(data.theme);
   const slot = document.createElement('div');
   document.body.append(slot);
   try {

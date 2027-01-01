@@ -7,3 +7,20 @@
   font: var(--sense-type-secondary);
   overflow-wrap: anywhere;
 }
+.image[data-size="mark"] { inline-size: var(--sense-size-xl); block-size: var(--sense-size-xl); }
+.picture {
+  background: none;
+  display: block;
+  border: none;
+  padding: var(--sense-zero);
+  max-inline-size: var(--sense-size-full);
+  margin: auto;
+  cursor: zoom-in;
+}
+.picture img { display: block; max-inline-size: var(--sense-size-full); max-block-size: 65dvh; object-fit: contain; }
+.picture[data-diagram] { background: var(--sense-palette-white); }
+.picture[data-zoomed=true] { cursor: zoom-out; }
+.picture:is([data-zoomed],[data-diagram]), .picture:is([data-zoomed],[data-diagram]) img {
+  max-inline-size: none;
+  max-block-size: none;
+}

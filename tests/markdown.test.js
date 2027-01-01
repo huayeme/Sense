@@ -20,7 +20,7 @@ test('Markdown renders GFM, CJK, formulas, highlighted code and footnotes, not a
   for (const key of ['hljs', 'marked', 'markedCjkFriendly', 'markedFootnote', 'katex'])
     globalThis[key] = globals[key];
   globalThis.ResizeObserver = class {};
-  const { renderMarkdown } = await import('../source/interface/components/markdown.ts');
+  const { renderMarkdown } = await import('../source/interface/markdown/parse.ts');
   const emphasis = i18n.chat.favorite;
   const output = renderMarkdown(
     i18n.chat.message + '**' + emphasis + '**' + i18n.chat.send + '[^n]\n\n| a | b |\n|---|---|\n|1|2|\n\n$x^2$\n\n```js\nconst a=42;\n```\n\n[^n]: note',

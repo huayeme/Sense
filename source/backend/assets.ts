@@ -16,17 +16,15 @@ const publicFiles = new Set([
   '/sense.svg',
   '/frontend/main.js', '/frontend/access.js', '/frontend/session.js',
   '/interface/index.js', '/interface/access.js', '/interface/preferences.js',
-  '/interface/atoms/icon-shape.js', '/interface/atoms/icons.css',
-  '/interface/atoms/typography.js', '/interface/atoms/typography.css',
-  '/interface/components/index.js', '/interface/icons/index.js', '/interface/icons/desk.js',
+  '/interface/access.css',
   '/interface/i18n/index.js', '/interface/i18n/zh-CN.js',
 ]);
 
 const uiPath = /^\/(?:interface|frontend)\/(?:[\w-]+\/)*[\w-]+\.(?:js|css|woff2)$/;
 const providerIcon = /^\/interface\/icons\/providers\/[a-z0-9-]+\.svg$/;
 const katex = new URL('../../vendor/katex/dist/', import.meta.url);
-const diagramPage = '/interface/components/diagram.html';
-const diagramScript = '/interface/components/diagram.js';
+const diagramPage = '/interface/markdown/diagram.html';
+const diagramScript = '/interface/markdown/sandbox.js';
 
 async function readUiAsset(path: string) {
   const requested = fileURLToPath(new URL('..' + path, import.meta.url));
@@ -41,29 +39,32 @@ async function readUiAsset(path: string) {
   }
 }
 
-// The authenticated site serves TypeScript directly. Bundle the React entry and its
-// CSS modules together once, without running a dev server or writing public files.
-async function buildSettings() {
+// Separate entry graphs: the public login must never serve the signed-in application.
+type Entry = 'app' | 'access';
+async function buildEntry(entry: Entry) {
   const { build } = await import('vite');
   const built = await build({
     configFile: false, logLevel: 'error', publicDir: false, envFile: false,
     root: fileURLToPath(new URL('../interface/', import.meta.url)),
     define: { 'process.env.NODE_ENV': '"production"' },
-    build: { write: false, lib: { entry: 'mobile/settings.tsx', formats: ['es'] } },
+    build: { write: false, lib: { entry: `${entry}.tsx`, formats: ['es'] } },
   });
   const bundle = Array.isArray(built) ? built[0] : built;
-  if (!('output' in bundle)) throw new Error('Unexpected settings watcher');
+  if (!('output' in bundle)) throw new Error('Unexpected UI watcher');
   const js = bundle.output.find(file => file.type === 'chunk' && file.isEntry);
   const css = bundle.output.find(file => file.fileName.endsWith('.css'));
-  if (js?.type !== 'chunk' || css?.type !== 'asset') throw new Error('Incomplete settings bundle');
+  if (js?.type !== 'chunk' || css?.type !== 'asset') throw new Error('Incomplete UI bundle');
   return { js: js.code, css: css.source };
 }
-let settings: ReturnType<typeof buildSettings> | undefined;
+const bundles = new Map<Entry, ReturnType<typeof buildEntry>>();
 
 async function readAsset(path: string) {
-  if (path === '/interface/mobile/settings.js' || path === '/interface/mobile/settings.css') {
-    settings ??= buildSettings().catch(error => { settings = undefined; throw error; });
-    return (await settings)[path.endsWith('.js') ? 'js' : 'css'];
+  const match = /^\/interface\/(access|app)\.(js|css)$/.exec(path);
+  if (match) {
+    const entry = match[1] as Entry;
+    const pending = bundles.get(entry) ?? buildEntry(entry).catch(error => { bundles.delete(entry); throw error; });
+    bundles.set(entry, pending);
+    return (await pending)[match[2] === 'js' ? 'js' : 'css'];
   }
   if (path === diagramScript || (!uiPath.test(path) && !providerIcon.test(path))) return null;
   const file = await readUiAsset(path);
@@ -73,7 +74,7 @@ async function readAsset(path: string) {
   if (!bytes) return null;
   return ts.transpileModule(bytes.toString(), {
     fileName: source,
-    compilerOptions: { target: ts.ScriptTarget.ES2024, module: ts.ModuleKind.ESNext, rewriteRelativeImportExtensions: true },
+    compilerOptions: { target: ts.ScriptTarget.ES2024, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, rewriteRelativeImportExtensions: true },
   }).outputText;
 }
 
@@ -101,10 +102,10 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
   ]);
   const vendors = new Map(scripts);
   vendors.set('/sense.svg', new URL('../../sense.svg', import.meta.url));
-  vendors.set('/interface/styles/katex.css', new URL('katex.min.css', katex));
+  vendors.set('/interface/markdown/katex.css', new URL('katex.min.css', katex));
 
   function isPublic(path: string) {
-    return path === '/interface/login' || publicFiles.has(path) || /^\/interface\/(?:styles|components|icons|fonts|atoms\/styles)\/[\w-]+\.(css|woff2)$/.test(path);
+    return path === '/interface/login' || publicFiles.has(path);
   }
 
   async function serve(path: string, res: ServerResponse, navigation = false) {
@@ -116,14 +117,17 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
       let html = await readFile(new URL('../interface/index.html', import.meta.url), 'utf8');
       if (path !== '/interface/login') {
         const tags = [...scripts.keys()].map(src => '  <script defer src="' + src + '"></script>');
-        html = html.replace('</head>', [...tags, '</head>'].join('\n'));
+        tags.unshift('  <link rel="stylesheet" href="/interface/markdown/katex.css">');
+        html = html.replace('/interface/access.css', '/interface/app.css')
+          .replace('id="app"', 'id="app" data-site')
+          .replace('</head>', [...tags, '</head>'].join('\n'));
         res.setHeader('Content-Security-Policy', contentPolicy(true));
       }
       res.writeHead(200, { 'Content-Type': types.html });
       return res.end(html);
     }
     if (path === diagramPage) return serveDiagram(res);
-    const font = path.match(/^\/interface\/styles\/fonts\/(KaTeX_[\w-]+\.woff2)$/)?.[1];
+    const font = path.match(/^\/interface\/markdown\/fonts\/(KaTeX_[\w-]+\.woff2)$/)?.[1];
     const vendor = font ? new URL('fonts/' + font, katex) : vendors.get(path);
     const file = vendor ? await readFile(vendor).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;

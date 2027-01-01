@@ -1,4 +1,5 @@
-:where(body.sense-type-body) {
+:where(body[data-sense-root]) {
+  font: var(--sense-type-body);
   color: var(--sense-text-default);
   -webkit-font-smoothing: antialiased;
 }

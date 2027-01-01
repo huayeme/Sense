@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import type { Actions, Conversation, Prompt, PromptScope } from '../index.ts';
-import type { Modal, showToast } from '../components/index.ts';
+import type { Modal } from './navigation.tsx';
+import type { showToast } from './feedback.tsx';
 import { i18n } from '../i18n/index.ts';
 import { Button, Dialog, FormActions, Panel, Stack, Status, Surface, Switch, Textarea } from '../ui.ts';
-import { mountView } from './screen.tsx';
+import { mountOverlay, mountView } from './screen.tsx';
 
 const { prompts: text, chat } = i18n;
 
@@ -70,9 +71,7 @@ export function openPromptPage(modal: Modal, scope: 'project' | 'system', action
 
 export function openSessionSettings(item: Conversation, actions: Actions, prompt: Prompt, notify: typeof showToast) {
   const { Editor, dirty, busy } = createEditor('session', actions, prompt, notify, item);
-  const host = document.createElement('div');
-  document.body.append(host);
-  function close() { view.dispose(); host.remove(); }
+  function close() { view.dispose(); }
   function SessionSettings(): ReactNode {
     const [confirm, ask] = useState(false);
     function cancel() {
@@ -86,5 +85,5 @@ export function openSessionSettings(item: Conversation, actions: Actions, prompt
         confirm={{ label: chat.discard, onConfirm: close }} />
     </Panel>;
   }
-  const view = mountView(host, () => <SessionSettings />);
+  const view = mountOverlay(() => <SessionSettings />);
 }

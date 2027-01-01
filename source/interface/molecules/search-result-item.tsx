@@ -3,7 +3,7 @@ import { OptionCheck } from '../atoms/option.tsx';
 import { DirectoryRow, type DirectoryRowProps } from './directory-row.tsx';
 import { KeywordHighlight } from './keyword-highlight.tsx';
 
-export type SearchResultItemProps = Pick<DirectoryRowProps, 'meta' | 'current' | 'disabled' | 'onClick' | 'ref'> & {
+export type SearchResultItemProps = Pick<DirectoryRowProps, 'meta' | 'highlighted' | 'current' | 'disabled' | 'onClick' | 'ref'> & {
   title: string;
   detail?: string;
   icon?: IconName;

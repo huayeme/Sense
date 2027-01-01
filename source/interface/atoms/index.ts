@@ -56,3 +56,6 @@ export { Radio, type RadioProps, Segment, type SegmentProps, ChoiceSet, type Cho
 export { TabLayout, TabStrip, TabButton, TabPanel } from './tab.tsx';
 export { DisclosureList, DisclosureItem, DisclosureHeading, DisclosureButton, DisclosurePanel } from './disclosure.tsx';
 export { Stack, type StackProps, Row, type RowProps, Grid, type GridProps, FieldLayout, type FieldLayoutProps } from './layout.tsx';
+export { Region } from './region.tsx';
+export { Prose, CodeBlock } from './prose.tsx';
+export { Picture } from './picture.tsx';

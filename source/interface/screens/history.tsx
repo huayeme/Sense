@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Conversation, ViewState } from '../index.ts';
-import type { Modal } from '../components/index.ts';
+import type { Modal } from './navigation.tsx';
 import { i18n } from '../i18n/index.ts';
-import { BatchActionBar, Button, DirectoryRow, EmptyState, KeywordHighlight, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
+import { BatchActionBar, Button, DirectoryRow, EmptyState, KeywordHighlight, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
 import { mountView } from './screen.tsx';
 
 interface HistoryOptions {
@@ -36,7 +36,7 @@ function History({ options, open, escape }: {
     }
     select(next);
   }
-  return <div className="sense-history">
+  return <Region kind="fill">
     <Row>
       <Stack grow><SearchField ref={input} aria-label={h.searchArchived} placeholder={h.search} clearLabel={i18n.ui.clear}
         value={query} onValueChange={value => { search(value); if (list.current) list.current.scrollTop = 0; }} /></Stack>
@@ -54,7 +54,7 @@ function History({ options, open, escape }: {
         { id: 'restore', label: h.unarchive, onClick() { options.onRestore(); select(undefined); } },
         { id: 'delete', label: chat.delete, destructive: true, onClick: () => options.onDelete(selected) },
       ]} />}
-    <div ref={list} className="sense-history-list">
+    <Region ref={list} kind="scroll">
       {!visible.length ? <EmptyState title={archived.length ? h.noResults : h.empty} /> : <Surface variant="group">
         {visible.map((item, i) => {
           const label = item.title || chat.newTitle;
@@ -64,8 +64,8 @@ function History({ options, open, escape }: {
             title={<KeywordHighlight text={label} query={query.trim()} />} current={options.state.active === item} onClick={() => open(item)} />;
         })}
       </Surface>}
-    </div>
-  </div>;
+    </Region>
+  </Region>;
 }
 
 export function openHistory(modal: Modal, options: HistoryOptions) {

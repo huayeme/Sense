@@ -20,7 +20,7 @@
 }
 
 .stack[data-measure="reading"] {
-  inline-size: min(var(--sense-size-full), var(--w-chat, var(--sense-measure-reading)));
+  inline-size: min(var(--sense-size-full), var(--sense-measure-reading));
   margin-inline: auto;
 }
 
@@ -106,3 +106,7 @@
 
 .field[data-size="number"] .fieldValue { max-inline-size: var(--sense-width-xs); }
 .field[data-size="choice"] .fieldValue { max-inline-size: none; }
+.stack[data-measure="content"] {
+  inline-size: min(var(--sense-size-full), var(--sense-measure-content));
+  margin-inline: auto;
+}

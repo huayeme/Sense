@@ -9,7 +9,6 @@ export interface IconProps {
   tone?: IconTone;
 }
 
-// JSX and static Markdown/DOM share one set of SVG attributes and geometry.
 export function iconShape({ name, size = 'md', tone = 'default' }: IconProps) {
   if (!Object.hasOwn(ICONS, name)) throw new TypeError(`Unknown icon: ${name}`);
   return {
@@ -17,19 +16,6 @@ export function iconShape({ name, size = 'md', tone = 'default' }: IconProps) {
     className: 'sense-icon',
     paths: ICONS[name],
   };
-}
-
-const markup = new Map<string, string>();
-export function iconMarkup(name: string, size: IconSize = 'md') {
-  if (!Object.hasOwn(ICONS, name)) return '';
-  const key = `${size}:${name}`;
-  const cached = markup.get(key);
-  if (cached) return cached;
-  const { attributes, className, paths } = iconShape({ name: name as IconName, size, tone: 'inherit' });
-  const attrs = Object.entries(attributes).map(([key, value]) => `${key}="${value}"`).join(' ');
-  const svg = `<svg class="${className}" ${attrs}>${paths}</svg>`;
-  markup.set(key, svg);
-  return svg;
 }
 
 const monochrome = new Set([

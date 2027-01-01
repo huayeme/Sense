@@ -19,7 +19,7 @@ test(fixture.http, { timeout: 30000 }, async t => {
   const scripts = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
   assert.ok(scripts.includes('/frontend/marked.js'));
   for (const path of [...scripts, '/frontend/main.js', '/frontend/app.js',
-    '/interface/styles/fonts/KaTeX_Main-Regular.woff2',
+    '/interface/markdown/fonts/KaTeX_Main-Regular.woff2',
     '/interface/icons/providers/openai.svg']) {
     const response = await get(path);
     assert.equal(response.status, 200);
@@ -28,8 +28,8 @@ test(fixture.http, { timeout: 30000 }, async t => {
     if (!path.endsWith('.woff2')) assert.doesNotMatch(await response.text(), /HarmonyOS_Sans_SC/);
   }
   const name = 'refresh-' + randomUUID() + '.css';
-  const stylesheet = new URL('../interface/styles/' + name, import.meta.url);
-  const cssPath = '/interface/styles/' + name;
+  const stylesheet = new URL('../interface/markdown/' + name, import.meta.url);
+  const cssPath = '/interface/markdown/' + name;
   t.after(() => rm(stylesheet, { force: true }));
   for (const radius of [6, 8]) {
     const css = ':root { --r-control: ' + radius + 'px; }';
@@ -41,7 +41,7 @@ test(fixture.http, { timeout: 30000 }, async t => {
   }
   await rm(stylesheet);
   assert.equal((await get(cssPath)).status, 404);
-  const diagram = await get('/interface/components/diagram.html');
+  const diagram = await get('/interface/markdown/diagram.html');
   assert.equal(diagram.status, 200);
   assert.match(diagram.headers.get('content-security-policy'), /sandbox allow-scripts$/);
   assert.doesNotMatch(await diagram.text(), /<script src=/);

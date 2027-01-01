@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Actions, LoginEvent, McpChange, McpCommand, McpList } from '../index.ts';
-import type { openConfirmDialog } from '../components/index.ts';
+import type { openConfirmDialog } from './feedback.tsx';
 import { i18n } from '../i18n/index.ts';
 import { Button, Code, EmptyState, FormActions, FormSection, Input, Link, Row, SegmentedControl, Select,
   SettingRow, Stack, Status, Surface, Switch, Textarea } from '../ui.ts';

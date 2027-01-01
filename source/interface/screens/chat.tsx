@@ -9,7 +9,6 @@ import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type Attachmen
 import { themed, watchTheme } from './screen.tsx';
 
 export function mountChatSidebar(host: HTMLElement) {
-  host.dataset.library = '';
   const root = createRoot(host);
   const collapse = createRef<HTMLButtonElement>();
   let props: ChatSidebarProps;
@@ -38,6 +37,7 @@ export function createDraftFiles() {
 
 type Choice = { value: string; label: string };
 interface ComposerOptions extends TemplateActions {
+  host: HTMLElement;
   dropTarget: HTMLElement;
   empty: boolean;
   attachments: ReturnType<typeof createDraftFiles>;
@@ -52,9 +52,7 @@ interface ComposerOptions extends TemplateActions {
 
 export function createComposer<M extends Choice, T extends Choice>(options: ComposerOptions) {
   const { attachments, dropTarget, empty } = options;
-  const root = document.createElement('div');
-  root.className = 'sense-chat-composer';
-  const view = createRoot(root);
+  const view = createRoot(options.host);
   const input = createRef<HTMLTextAreaElement>();
   const picker = document.createElement('input');
   picker.type = 'file';
@@ -109,7 +107,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     const groups = (model.groups ?? []).map((group, index) => ({ ...group, id: String(index) }));
     const quote = options.quote();
     view.render(themed(
-      <Stack measure="reading" gap="none">
+      <Stack measure="content" gap="none">
         <ChatComposer inputRef={input} value={state.draft} onValueChange={change}
           suggestions={/^\/\S*$/.test(state.draft) && <Templates actions={options} existing={!empty} query={state.draft.slice(1)}
             select={text => { change(text); focus(); }} />}
@@ -148,7 +146,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   dropTarget.addEventListener('dragover', drag);
   dropTarget.addEventListener('drop', drag);
   return {
-    root, focus,
+    focus,
     setModel(next: typeof model) { model = next; },
     setThinking(next: typeof thinking) { thinking = next; },
     update(next: typeof state) {

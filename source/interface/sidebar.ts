@@ -1,5 +1,5 @@
 import { i18n } from './i18n/index.ts';
-import { el, hasOpenLayer } from './components/index.ts';
+import { hasOpenLayer } from './screens/feedback.tsx';
 
 function swipe(node: HTMLElement, direction: number, run: () => void) {
   let start: Touch | null;
@@ -21,14 +21,12 @@ function swipe(node: HTMLElement, direction: number, run: () => void) {
 
 interface SidebarOptions {
   compact: MediaQueryList;
-  frame: HTMLElement; side: HTMLElement; pane: HTMLElement;
+  body: HTMLElement; shade: HTMLElement; side: HTMLElement; pane: HTMLElement;
   expand: HTMLButtonElement; collapseTarget(): HTMLButtonElement | null;
   onClose(): void; warmRecent(): void;
 }
 
-export function mountSidebar({ compact, frame, side, pane, expand, collapseTarget, onClose, warmRecent }: SidebarOptions) {
-  const shade = el('div', 'sense-side-shade');
-  frame.append(shade);
+export function mountSidebar({ compact, body, shade, side, pane, expand, collapseTarget, onClose, warmRecent }: SidebarOptions) {
   side.id = 'sessionDrawer';
   side.ariaLabel = i18n.ui.sidebar;
   expand.setAttribute('aria-controls', side.id);
@@ -38,11 +36,9 @@ export function mountSidebar({ compact, frame, side, pane, expand, collapseTarge
   function sync() {
     const narrow = compact.matches;
     const visible = narrow ? drawerOpen : !collapsed;
-    frame.classList.toggle('drawer-mode', narrow);
-    frame.classList.toggle('side-collapsed', !narrow && collapsed);
     shade.hidden = !drawerOpen;
     pane.inert = drawerOpen;
-    side.hidden = narrow && !visible;
+    side.hidden = !visible;
     side.inert = !visible;
     expand.hidden = !narrow && visible;
     expand.setAttribute('aria-expanded', String(visible));
@@ -74,9 +70,9 @@ export function mountSidebar({ compact, frame, side, pane, expand, collapseTarge
       if (focused) expand.focus({ preventScroll: true });
     }
   });
-  expand.onclick = open;
-  shade.onclick = close;
-  swipe(pane.querySelector<HTMLElement>('.sense-chat-body')!, 1, () => { if (compact.matches) open(); });
+  expand.addEventListener('click', open);
+  shade.addEventListener('click', close);
+  swipe(body, 1, () => { if (compact.matches) open(); });
   swipe(side, -1, close);
   document.addEventListener('keydown', event => {
     if (!drawerOpen || event.key !== 'Escape' || event.isComposing || event.defaultPrevented ||

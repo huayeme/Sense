@@ -177,69 +177,31 @@ const compact = matchMedia('(max-width: 53.75em)');
 function syncLayout() {
   root.toggleAttribute('data-mobile', compact.matches);
   root.dataset.platform = compact.matches ? 'mobile' : 'desktop';
-  fitViewport();
 }
 applyTheme('system');
-function fitViewport() {
-  const viewport = window.visualViewport;
-  if (!viewport || viewport.scale !== 1) return;
-  const style = document.documentElement.style;
-  style.setProperty('--viewport-height', `${viewport.height}px`);
-  style.setProperty('--viewport-top', `${viewport.offsetTop}px`);
-}
 syncLayout();
 compact.addEventListener('change', syncLayout);
-window.visualViewport?.addEventListener('resize', fitViewport);
-window.visualViewport?.addEventListener('scroll', fitViewport);
 const app = document.getElementById('app')!;
-const { showAccess, showRetry } = await import('./access.ts');
-const shield = document.createElement('div');
-shield.className = 'sense-session-shield';
-shield.setAttribute('role', 'status');
-const { createSpinner, createSkeleton, createException } = await import('./components/index.ts');
-const spinner = createSpinner();
-if (app?.hasAttribute('data-missing')) app.replaceChildren(createException('missing', () => location.replace('/interface/')));
+const entry = app.hasAttribute('data-site') ? await import('./app.js') : await import('./access.js');
+const access = entry.createAccess(app);
+if (app.hasAttribute('data-missing')) access.exception('missing', () => location.replace('/interface/'));
 
 export { watchTheme } from './preferences.ts';
 export const titles = { app: i18n.app.name, newTitle: i18n.chat.newTitle, justNow: i18n.chat.justNow };
 export function preloadAvatar(url: string) { new Image().src = url; }
 export function clearView() { document.body.replaceChildren(); }
 export function isHidden() { return document.hidden; }
-export function showLogin(setup: boolean, authenticate: Authenticate) { showAccess(app, setup, authenticate); }
-export function showStartup() {
-  const frame = document.createElement('div');
-  frame.className = 'sense-app-frame';
-  if (compact.matches) frame.classList.add('drawer-mode');
-  else {
-    const side = document.createElement('aside');
-    side.className = 'sense-side';
-    side.append(createSkeleton('sidebar'));
-    frame.append(side);
-  }
-  frame.append(createSkeleton('home'));
-  app.replaceChildren(frame);
-}
-export function showExpired(login: () => void) { app.replaceChildren(createException('expired', login)); }
-export function showFailure() { showRetry(app); }
-export function showShield() {
-  root.setAttribute('data-verifying', '');
-  shield.replaceChildren(spinner);
-  document.body.append(shield);
-}
-export function showReconnect() {
-  shield.replaceChildren(spinner, i18n.access.reconnecting);
-}
-export function hideShield() {
-  shield.remove();
-  root.removeAttribute('data-verifying');
-  if (compact.matches) fitViewport();
-}
+export const showLogin = access.login;
+export const showStartup = access.startup;
+export function showExpired(login: () => void) { access.exception('expired', login); }
+export function showFailure() { access.exception('home', () => location.reload()); }
+export function showShield() { access.shield(true); }
+export function showReconnect() { access.shield(true, true); }
+export function hideShield() { access.shield(false); }
 export async function mount(state: ViewState, actions: Actions, ready: () => void): Promise<View> {
-  const [{ mountApp }, ui] = await Promise.all([
-    import('./app.ts'), import('./screens/assets.ts').then(module => module.loadUI()),
-  ]);
-  app.replaceChildren();
-  const view = mountApp(app, compact, state, actions, ui);
+  const { mountApp } = await import('./app.js');
+  access.release();
+  const view = mountApp(app, compact, state, actions);
   document.fonts.ready.then(ready);
   return view;
 }

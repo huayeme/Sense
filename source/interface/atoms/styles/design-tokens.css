@@ -105,6 +105,7 @@
   --sense-ratio-portrait: 3 / 4;
   --sense-ratio-wide: 16 / 9;
   --sense-measure-reading: 60ch;
+  --sense-measure-content: clamp(var(--sense-width-xl), 68cqi, 48rem);
   --sense-track-fluid: minmax(0, 1fr);
   --sense-grid-single: var(--sense-track-fluid);
   --sense-grid-pair: repeat(2, var(--sense-track-fluid));

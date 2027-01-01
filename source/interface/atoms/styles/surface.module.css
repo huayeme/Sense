@@ -318,3 +318,31 @@
 .composer button[data-variant="ghost"][data-icon-only]:is(:disabled, [data-disabled]) {
   background-color: var(--sense-surface-clear);
 }
+
+.workspace {
+  composes: dialog;
+  background: var(--sense-surface-canvas);
+  inline-size: min(var(--sense-width-xxl), calc(var(--sense-viewport-width) - var(--sense-inset-left) - var(--sense-inset-right)));
+  block-size: min(80dvh, var(--sense-width-xxl));
+  overflow: hidden;
+  padding: var(--sense-zero);
+  gap: var(--sense-zero);
+}
+[data-platform='mobile'] .workspace {
+  inset: var(--visible-top, 0px) 0 auto;
+  inline-size: var(--sense-size-full);
+  block-size: var(--visible-height, var(--sense-viewport-height));
+  max-block-size: none;
+  padding: var(--sense-safe-top) var(--sense-safe-right) var(--sense-safe-bottom) var(--sense-safe-left);
+  border-radius: var(--sense-radius-none);
+}
+.viewer {
+  composes: workspace;
+  inset: var(--sense-zero);
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-size-full);
+  max-block-size: none;
+  border-radius: var(--sense-radius-none);
+  padding: var(--sense-inset-top) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
+  gap: var(--sense-space-sm);
+}

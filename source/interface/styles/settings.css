@@ -1,3 +1,0 @@
-@media (width > 47.5em) {
-  html:root:not([data-mobile]) body:has(> .ui-settings) .sense-app-frame { filter: blur(4px); }
-}

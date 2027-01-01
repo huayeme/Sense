@@ -1,13 +1,15 @@
 import type { Actions, Prompt, Appearance, ModelRef, Preferences, Thinking, ViewState } from '../index.ts';
+import { mountSettings } from '../screens/settings.tsx';
+import { openPromptPage } from '../screens/prompts.tsx';
 import type { createWorkspaceView } from '../screens/workspace.tsx';
 import { i18n } from '../i18n/index.ts';
 import { applyTheme, encodeAvatar } from '../preferences.ts';
-import { createNavigationModal, el, openConfirmDialog, pickImage, showToast } from '../components/index.ts';
-import { loadPrompt } from './prompts.ts';
+import { createNavigationModal } from '../screens/navigation.tsx';
+import { openConfirmDialog, showToast } from '../screens/feedback.tsx';
 import { categories, searchableSettings, archiveEntry, systemPromptEntry, type Setting } from './settings-index.ts';
 
 interface SettingsOptions {
-  app: HTMLElement; ui: typeof import('../screens/settings.js'); compact: MediaQueryList;
+  compact: MediaQueryList;
   workspaces: ReturnType<typeof createWorkspaceView>;
   preferences: Preferences; actions: Actions; catalog: ViewState['catalog'];
   syncModel(): void; syncProfile(): void; syncAppearance(): void;
@@ -16,13 +18,13 @@ interface SettingsOptions {
 }
 
 export function createSettings({
-  app, ui, compact, workspaces, syncModel, preferences, actions, catalog,
+  compact, workspaces, syncModel, preferences, actions, catalog,
   syncProfile, syncAppearance, confirmDiscardChanges, showHistory, confirmLogout,
 }: SettingsOptions) {
   const { enabledModels: availableModels } = actions;
   const { appearance } = preferences;
   let avatarBusy = false;
-  let view: ReturnType<typeof ui.mountSettings> | undefined;
+  let view: ReturnType<typeof mountSettings> | undefined;
 
   async function changeAppearance(key: 'theme', value: Appearance['theme']) {
     const saving = preferences.update('appearance', key, value);
@@ -114,8 +116,7 @@ export function createSettings({
   const advancedState = advancedDefaults();
 
   const settingsModal = createNavigationModal({
-    title: i18n.chat.systemSettings, background: app, compact,
-    mountNavigation: ui.mountNavigation,
+    title: i18n.chat.systemSettings, compact,
     onLeave() { view?.dispose(); view = undefined; },
     categories: categories.map(category => {
       const matches = searchableSettings.filter(item => item.catId === category.id);
@@ -132,18 +133,20 @@ export function createSettings({
     confirmDiscard: confirmDiscardChanges,
     renderContent(content, id) {
       if (view) {
-        content.append(view.host);
         view.refresh();
         return;
       }
       if (['general', 'voice', 'about'].includes(id)) return;
-      const host = el('div');
-      content.append(host);
-      view = ui.mountSettings(host, id, {
+      view = mountSettings(content, id, {
         modal: settingsModal, preferences, actions, catalog, workspaces,
         syncCatalog: syncModel, syncAppearance, syncProfile, loadCatalog, changeAppearance, changeAvatar,
-        pickImage, confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
-        openProjectPrompt: prompt => ui.openPromptPage(settingsModal, 'project', actions, prompt, showToast),
+        pickImage(onSelect) {
+          const picker = document.createElement('input');
+          picker.type = 'file'; picker.accept = 'image/*';
+          picker.onchange = () => { if (picker.files?.[0]) onSelect(picker.files[0]); };
+          picker.click();
+        }, confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
+        openProjectPrompt: prompt => openPromptPage(settingsModal, 'project', actions, prompt, showToast),
         notify: message => showToast(message, 'error'),
       });
     },
@@ -153,15 +156,15 @@ export function createSettings({
     if (id && !await settingsModal.select(id)) return false;
     settingsModal.open();
     if (page === archiveEntry.page) showHistory();
-    else if (prompt) ui.openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt, showToast);
+    else if (prompt) openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt, showToast);
     else if (page) workspaces.open(page, settingsModal);
     return true;
   };
 
   return {
-    preparePrompt(page: string, button: HTMLButtonElement) {
-      if (page === systemPromptEntry.page) return loadPrompt(button, actions, 'system');
-      if (page === 'prompt') return loadPrompt(button, actions, 'project');
+    preparePrompt(page: string, signal: AbortSignal) {
+      if (page === systemPromptEntry.page) return actions.readPrompt('system', undefined, signal);
+      if (page === 'prompt') return actions.readPrompt('project', undefined, signal);
     },
     settingsModal, openSettingsCategory, composerModel, loadCatalog, revealSetting,
   };

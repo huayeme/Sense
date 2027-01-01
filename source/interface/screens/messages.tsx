@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
-import type { DraftFile, Turn } from '../index.ts';
+import { useEffect, useLayoutEffect, useReducer, useState, Fragment } from 'react';
+import { flushSync } from 'react-dom';
+import type { DraftFile, Turn, Direction, Appearance, Conversation } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { AttachmentBar, Button, CopyButton, InlineEditor, QuoteBar, Row, Stack } from '../ui.ts';
+import { AttachmentBar, Button, CopyButton, InlineEditor, QuoteBar, Row, Stack, Collapsible, Pre, Region, RetryState, SkeletonGroup, Spinner, Text } from '../ui.ts';
+import { Markdown } from './markdown.tsx';
 import { mountView } from './screen.tsx';
 
 const { chat, ui } = i18n;
@@ -31,7 +32,7 @@ function Files({ files }: { files: DraftFile[] }) {
 
 type Action = 'question' | 'reply' | 'regenerate';
 export interface MessageRow {
-  key: string; turn: Turn; user: HTMLElement; tools: HTMLElement;
+  turn: Turn;
   edit(button: HTMLButtonElement): void;
   fork(action: Action, button: HTMLButtonElement): Promise<void>;
 }
@@ -61,49 +62,98 @@ function Actions({ row, reply, running, archived, quote }: {
   </Row>;
 }
 
-// One React tree for the active timeline; streamed Markdown keeps its own DOM.
-export function mountMessages(host: HTMLElement, quote: (text: string) => void) {
-  let rows: MessageRow[] = [], running = false, archived = false;
-  const view = mountView(host, () => rows.flatMap(row => {
-    const { turn, user, tools, key } = row;
-    const props = { row, running, archived, quote };
-    return [
-      !user.hidden && createPortal(<>
-        {turn.quote && <QuoteBar label={chat.quote} text={turn.quote} />}
-        {!!turn.attachments?.length && <Files files={turn.attachments} />}
-        {turn.question && <span className="sense-question">{turn.question}</span>}
-        <Actions {...props} />
-      </>, user, key + ':question'),
-      !turn.pending && !!turn.answer && createPortal(<Actions {...props} reply />, tools, key + ':reply'),
-    ];
-  }));
-  return {
-    update(next: MessageRow[], readOnly: boolean, busy: boolean) {
-      rows = next; archived = readOnly; running = busy;
-      flushSync(view.refresh);
-    },
-    setRunning(busy: boolean) {
-      if (busy === running) return;
-      running = busy;
-      flushSync(view.refresh);
-    },
-  };
+function Answer({ turn, appearance, streams }: { turn: Turn; appearance: Appearance; streams: Map<Turn, () => void> }) {
+  const [, update] = useReducer(n => n + 1, 0);
+  useLayoutEffect(() => {
+    if (!turn.pending) return;
+    streams.set(turn, update);
+    return () => { streams.delete(turn); };
+  }, [turn, turn.pending, streams]);
+  return <Stack gap="sm">
+    {turn.parts.map((part, index) => {
+      if (part.role === 'assistant') return <Markdown key={index} text={part.text} partial={!!turn.pending} />;
+      const think = part.role === 'thinking';
+      const mode = think ? appearance.reading?.thinking ?? (appearance.thinking ? 'expanded' : 'off')
+        : appearance.reading?.tools ?? appearance.tools;
+      if (mode === 'off') return null;
+      return <Collapsible key={`${index}:${mode}`} defaultOpen={mode === 'expanded'}
+        label={think ? i18n.settings.thinking : ui.withMeta(part.name, chat.toolStatus[part.status])}>
+        {think ? <Region kind="preserve"><Text variant="secondary">{part.text}</Text></Region> : <Stack>
+          <Text variant="secondary">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre>
+          <Text variant="secondary">{chat.toolOutput}</Text><Pre>{part.text}</Pre>
+        </Stack>}
+      </Collapsible>;
+    })}
+    {turn.pending && <Spinner aria-label={chat.generating} />}
+  </Stack>;
 }
 
-export function mountQuestionEditor(host: HTMLElement, turn: Turn, draft: { text: string }, restore: boolean,
-  onSave: (value: string) => Promise<void>, onCancel: () => void) {
-  function Editor() {
-    const [text, change] = useState(draft.text);
-    const [busy, wait] = useState(false);
-    return <Stack>
-      {!!turn.attachments?.length && <Files files={turn.attachments} />}
-      <InlineEditor label={chat.editQuestion} originalValue={turn.question!} value={text} loading={busy} autoFocus={!restore}
-        onValueChange={value => { draft.text = value; change(value); }} saveLabel={ui.confirm} cancelLabel={chat.cancel}
-        onCancel={onCancel} onSave={async value => {
-          wait(true);
-          try { await onSave(value.trim()); } finally { wait(false); }
-        }} />
-    </Stack>;
+interface EditorProps {
+  turn: Turn; draft: { text: string }; restore: boolean;
+  onSave(value: string): Promise<void>; onCancel(): void;
+}
+function Editor({ turn, draft, restore, onSave, onCancel }: EditorProps) {
+  const [text, change] = useState(draft.text);
+  const [busy, wait] = useState(false);
+  return <Stack>
+    {!!turn.attachments?.length && <Files files={turn.attachments} />}
+    <InlineEditor label={chat.editQuestion} originalValue={turn.question!} value={text} loading={busy} autoFocus={!restore}
+      onValueChange={value => { draft.text = value; change(value); }} saveLabel={ui.confirm} cancelLabel={chat.cancel}
+      onCancel={onCancel} onSave={async value => {
+        wait(true);
+        try { await onSave(value.trim()); } finally { wait(false); }
+      }} />
+  </Stack>;
+}
+
+export function mountMessages(host: HTMLElement, appearance: Appearance, quote: (text: string) => void,
+  load: (direction: Direction) => void, retry: () => void, rowFor: (turn: Turn) => MessageRow) {
+  let item: Conversation | undefined, running = false, paging: Direction | null | undefined;
+  let editor: EditorProps | undefined;
+  const streams = new Map<Turn, () => void>();
+  const ids = new WeakMap<Turn, number>();
+  let serial = 0;
+  function page(direction: Direction) {
+    return <Row justify="center"><Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
+      {i18n.history[direction]}</Button></Row>;
   }
-  return mountView(host, () => <Editor />);
+  const view = mountView(host, () => !item ? null : <Stack measure="content" gap="lg">
+    {item.before && page('before')}
+    {!item.turns && (item.loading ? <SkeletonGroup label={chat.loading} rows={['control', 'text', 'text', 'control', 'text']} />
+      : <RetryState message={chat.loadFailed} retryLabel={chat.retry} onRetry={retry} />)}
+    {item.turns?.map(turn => {
+      if (!ids.has(turn)) ids.set(turn, ++serial);
+      const props = { row: rowFor(turn), running, archived: !!item!.archived, quote };
+      return <Fragment key={ids.get(turn)}>
+        {(turn.question || !!turn.attachments?.length) && <div data-message="user" data-anchor={turn.id && turn.id + ':user'}>
+          <Region kind="outgoing" hidden={editor?.turn === turn}><Stack align="end" gap="xs">
+            {turn.quote && <QuoteBar label={chat.quote} text={turn.quote} />}
+            {!!turn.attachments?.length && <Files files={turn.attachments} />}
+            {turn.question && <Region kind="bubble" data-searchable="">{turn.question}</Region>}
+            <Actions {...props} />
+          </Stack></Region>
+          {editor?.turn === turn && <Editor {...editor} />}
+        </div>}
+        <div data-message="reply" data-anchor={turn.id && turn.id + ':reply'}>
+          <Answer turn={turn} appearance={appearance} streams={streams} />
+          {!turn.pending && !!turn.answer && <Actions {...props} reply />}
+        </div>
+      </Fragment>;
+    })}
+    {item.after && !item.sending && page('after')}
+  </Stack>);
+  const refresh = () => flushSync(view.refresh);
+  return {
+    update(next?: Conversation) {
+      item = next; paging = item?.paging; running = item?.generation === 'running' || !!item?.compaction;
+      refresh();
+    },
+    refresh,
+    stream(turn: Turn) { const update = streams.get(turn); if (update) flushSync(update); },
+    edit(next?: EditorProps) { editor = next; refresh(); },
+    loading(target: Conversation, direction: Direction, value: boolean) {
+      if (target === item) { paging = value ? direction : null; refresh(); }
+    },
+    setRunning(busy: boolean) { if (busy !== running) { running = busy; refresh(); } },
+  };
 }

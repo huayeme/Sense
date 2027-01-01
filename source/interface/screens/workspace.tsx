@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Actions, ViewState } from '../index.ts';
-import type { Modal, openConfirmDialog } from '../components/index.ts';
+import type { Modal } from './navigation.tsx';
+import type { openConfirmDialog } from './feedback.tsx';
 import { i18n } from '../i18n/index.ts';
 import { Button, EmptyState, FormSection, Input, Row, SettingRow, Stack, Surface } from '../ui.ts';
 import { mountView } from './screen.tsx';

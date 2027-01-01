@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Actions, PromptTemplate } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { Button, DirectoryRow, FormActions, Input, Panel, Row, Spinner, Stack, Status, Text, Textarea } from '../ui.ts';
+import { Button, DirectoryRow, FormActions, Input, Panel, Region, Row, Spinner, Stack, Status, Text, Textarea } from '../ui.ts';
 
 const text = i18n.templates;
 export interface TemplateActions {
@@ -59,7 +59,7 @@ export function Templates({ actions, existing, query, select }: {
   useEffect(() => { void load(false); }, []);
   const matches = commands.filter(item => item.name.startsWith(query));
   if (query && !matches.length && !error && !loading && !creating) return null;
-  return <div className="sense-templates"><Stack>
+  return <Region kind="bounded"><Stack>
     <Row justify="between">
       <Button variant="ghost" icon="plus" disabled={loading} onClick={() => create(true)}>{text.create}</Button>
       {loading ? <Spinner aria-label={i18n.chat.loading} /> : existing && <Button variant="ghost" icon="refresh" aria-label={text.reload} onClick={() => load(true)} />}
@@ -70,5 +70,5 @@ export function Templates({ actions, existing, query, select }: {
     {creating && <NewTemplate existing={existing} createTemplate={actions.createTemplate} done={created => {
       create(false); if (created) void load(existing);
     }} />}
-  </Stack></div>;
+  </Stack></Region>;
 }

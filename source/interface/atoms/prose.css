@@ -1,0 +1,60 @@
+.sense-prose {
+  overflow-wrap: anywhere;
+  font: var(--sense-type-body);
+  color: var(--sense-text-default);
+  min-inline-size: var(--sense-zero);
+}
+.sense-prose :is(h1,h2,h3,h4,h5,h6,p,ul,ol,pre,blockquote) { margin: var(--sense-space-none); }
+.sense-prose > * + *, .sense-prose :is(li,blockquote) > * + * { margin-block-start: var(--sense-space-md); }
+.sense-prose :is(ul,ol) { padding-inline-start: var(--sense-space-xxl); }
+.sense-prose li + li { margin-block-start: var(--sense-space-xs); }
+.sense-prose :is(blockquote,.footnotes) { color: var(--sense-text-secondary); }
+.sense-prose blockquote {
+  padding-inline-start: var(--sense-space-lg);
+  border-inline-start: var(--sense-border-width-strong) solid var(--sense-border-color-default);
+}
+.sense-prose :is(hr,.footnotes) {
+  border: none;
+  border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  padding-block-start: var(--sense-space-sm);
+}
+.sense-prose a { color: var(--sense-text-link); text-underline-offset: var(--sense-underline-offset); }
+.sense-prose a:hover { color: var(--sense-text-link-hover); }
+.sense-prose [data-highlighted] { animation: locate-note var(--sense-duration-long) var(--sense-ease-exit); }
+@keyframes locate-note { from { background-color: var(--sense-surface-selected); } }
+.sense-prose :not(pre) > code {
+  white-space: break-spaces;
+  padding-inline: var(--sense-space-xs);
+  border-radius: var(--sense-radius-xs);
+  background: var(--sense-surface-muted);
+}
+.sense-prose pre {
+  overflow: auto;
+  padding: var(--sense-space-md);
+  background: var(--sense-surface-muted);
+  border-radius: var(--sense-radius-md);
+}
+.sense-prose pre > code { display: block; }
+.sense-prose pre[data-wrap=true] { white-space: pre-wrap; }
+.sense-prose pre[data-folded=true] { max-block-size: calc(12lh + var(--sense-space-md)); overflow-y: clip; }
+.sense-prose :is(.hljs-comment,.hljs-quote) { color: var(--sense-text-muted); font-style: italic; }
+.sense-prose :is(.hljs-keyword,.hljs-tag,.hljs-selector-tag,.hljs-deletion,.hljs-literal) { color: var(--sense-danger); }
+.sense-prose :is(.hljs-string,.hljs-regexp,.hljs-addition,.hljs-attribute) { color: color-mix(in srgb, var(--sense-success), currentColor 40%); }
+.sense-prose :is(.hljs-title,.hljs-number,.hljs-built_in,.hljs-attr,.hljs-type) { color: color-mix(in srgb, var(--sense-info), currentColor 50%); }
+.sense-prose table { border-collapse: collapse; inline-size: var(--sense-size-full); }
+.sense-prose :is(th,td) {
+  border-block-end: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  padding: var(--sense-space-sm) var(--sense-space-md);
+  overflow-wrap: normal;
+  vertical-align: top;
+}
+.sense-prose :is(th,td):not([align]) { text-align: start; }
+.sense-prose th { background: var(--sense-surface-muted); }
+.sense-prose .katex { white-space: nowrap; overflow-wrap: normal; }
+.sense-prose :not(.katex-display) > .katex, .sense-prose .katex-display {
+  max-inline-size: var(--sense-size-full);
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.sense-prose :not(.katex-display) > .katex { display: inline-block; vertical-align: middle; }
+.sense-prose .katex svg { stroke: none; fill: currentColor; }

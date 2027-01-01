@@ -1,14 +1,13 @@
 import type { ChatEvent, createSite } from '../source/backend/server.ts';
 import type { startApp } from '../source/frontend/app.ts';
 import type { createState, conversationActions } from '../source/frontend/state.ts';
-import type { createButton } from '../source/interface/components/index.ts';
 import type * as Adapter from '../source/adapter/index.ts';
 import type { Activity, End, History, Routes } from '../source/frontend/api.d.ts';
 import type { Actions, Authenticate, Catalog, Conversation, LoginEvent, Preferences, View, ViewState } from '../source/interface/index.ts';
 import { authenticate } from '../source/frontend/access.ts';
 import { loadPreferences } from '../source/frontend/preferences.ts';
 import { modelActions } from '../source/frontend/models.ts';
-import { mountApp } from '../source/interface/app.ts';
+import { mountApp } from '../source/interface/app.tsx';
 import { requestJson } from '../source/frontend/session.ts';
 import { send } from '../source/frontend/chat.ts';
 
@@ -43,7 +42,7 @@ type ParametersTyped<T extends unknown[]> = false extends { [K in keyof T]: NoAn
 type EntryParameters = Check<ParametersTyped<[
   ...Parameters<typeof mountApp>, ...Parameters<typeof startApp>, ...Parameters<typeof createSite>,
   ...Parameters<typeof Adapter.createChat>, ...Parameters<typeof requestJson>, ...Parameters<typeof send>,
-  ...Parameters<typeof createButton>, ...Parameters<typeof createState>
+  ...Parameters<typeof createState>
 ]>>;
 type State = Check<Matches<ReturnType<typeof createState>, ViewState>>;
 type Draft = Check<Matches<ReturnType<typeof conversationActions>['draft'], Actions['draft']>>;
@@ -52,4 +51,3 @@ type Session = Check<Matches<ReturnType<typeof requestJson<'models'>>, Promise<C
 type BadSetup = Check<Reject<{password: string}, Parameters<typeof requestJson<'setup'>>[1]>>;
 type BadWorkspace = Check<Reject<{dataDir: string}, Parameters<typeof createSite>[0]>>;
 type BadChat = Check<Reject<[number], Parameters<typeof Adapter.createChat>>>;
-type BadButton = Check<Reject<['', {disabled: string}], Parameters<typeof createButton>>>;
