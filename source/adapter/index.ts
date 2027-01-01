@@ -35,7 +35,7 @@ export interface HistoryPage {
   messages: ChatMessage[];
   paging: { ids: string[]; before: string | null; after: string | null };
 }
-export type HistoryQuery = { limit?: number; before?: string; after?: string; around?: string };
+export type HistoryQuery = { limit?: number; before?: string; after?: string; around?: string; since?: string };
 
 export interface Chat {
   readonly id: string;

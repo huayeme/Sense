@@ -25,6 +25,15 @@ test('history pages preserve turn boundaries and attachment metadata in both dir
   assert.equal(next.paging.ids[0], 'q15');
 });
 
+test('live recovery includes the changing turn and new replies but not a whole cached page', () => {
+  const latest = page({ since: 'q94' });
+  assert.deepEqual(latest.paging.ids, ['q94']);
+  assert.equal(latest.messages[0].id, 'meta94');
+  assert.deepEqual(page({ since: 'q92' }).paging.ids, ['q92', 'q93', 'q94']);
+  assert.deepEqual(page({ since: 'q1' }), page({}));
+  assert.deepEqual(page({ since: 'gone' }), page({}));
+});
+
 test('history restores around a stable entry or falls back to the latest page', () => {
   assert.equal(page({ around: 'q40' }).paging.ids[10], 'q40');
   assert.deepEqual(page({ around: 'gone' }), page({}));

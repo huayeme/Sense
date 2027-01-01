@@ -1,7 +1,7 @@
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { ChatMessage, HistoryQuery, HistoryPage } from './index.ts';
 
-export function historyPage(branch: SessionEntry[], { limit = 20, before, after, around }: HistoryQuery,
+export function historyPage(branch: SessionEntry[], { limit = 20, before, after, around, since }: HistoryQuery,
   convert: (entries: SessionEntry[]) => ChatMessage[]): HistoryPage | null {
   const starts: { id: string; index: number }[] = [];
   for (let index = 0; index < branch.length; index++) {
@@ -14,12 +14,14 @@ export function historyPage(branch: SessionEntry[], { limit = 20, before, after,
       starts.push({ id: entry.id, index });
     }
   }
-  const cursor = before || after || around;
+  const cursor = before || after || around || since;
   const at = cursor ? starts.findIndex(turn => turn.id === cursor) : -1;
   if ((before || after) && at < 0) return null;
   let end = before ? at : starts.length;
   let start = Math.max(0, end - limit);
   if (after) start = at + 1;
+  // Include the last cached turn: its tool results or reply may have changed.
+  if (since && at >= 0) start = Math.max(start, at);
   if (around && at >= 0) start = Math.min(start, Math.max(0, at - Math.floor(limit / 2)));
   end = Math.min(end, start + limit);
   const ids = starts.slice(start, end).map(turn => turn.id);

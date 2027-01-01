@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { i18n } from './i18n.ts';
 import { readJson, isRecord, json } from './http.ts';
 
-const routes = new Set('me setup login logout settings avatar default-thinking rename branch search prompt mcp mcp/reload mcp/command extensions extensions/reload skill skills skills/reload templates templates/reload models chats chat compact upload preview send stop provider-login provider-answer provider-key provider-logout provider-catalog default-model'.split(' '));
+const routes = new Set('me setup login logout settings avatar default-thinking rename branch search prompt mcp mcp/reload mcp/command extensions extensions/reload skill skills skills/reload templates templates/reload models chats chat events changes compact upload preview send stop provider-login provider-answer provider-key provider-logout provider-catalog default-model'.split(' '));
 const outcomes = new Set('ok slow timeout abort network http parse render stream empty startup'.split(' '));
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 const duration = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 86400000 ? Math.round(value) : undefined;
@@ -78,8 +78,7 @@ export async function diagnostics(dataDir: string) {
     const start = performance.now();
     const elapsed = () => Math.round(performance.now() - start);
     const info: Record<string, unknown> = { source: 'server', id, route: routes.has(route) ? route : 'font', method: req.method };
-    const timer = setTimeout(() => write({ ...info, outcome: 'pending', ms: elapsed() }), 5000);
-    timer.unref();
+    const timer = route === 'events' ? undefined : setTimeout(() => write({ ...info, outcome: 'pending', ms: elapsed() }), 5000).unref();
     res.once('close', () => {
       clearTimeout(timer);
       const outcome = !res.writableFinished ? 'disconnected' : info.code || res.statusCode >= 400 ? 'error' : 'ok';

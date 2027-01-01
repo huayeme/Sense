@@ -168,7 +168,7 @@ export function createAccess(db: DatabaseSync) {
       json(res, 200, { ok: true });
       return true;
     }
-    if (post && (path === '/api/send' || path === '/api/provider-login')) {
+    if ((req.method === 'GET' && path === '/api/events') || (post && (path === '/api/send' || path === '/api/provider-login'))) {
       track(res, digest(sid!), active!.expires);
     }
     return false;

@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Chat, ChatSummary, Activity, HistoryPage } from '../adapter/index.ts';
+import { randomUUID } from 'node:crypto';
+import { createEvents } from './events.ts';
+import type { Chat, Activity, HistoryPage } from '../adapter/index.ts';
 import { i18n } from './i18n.ts';
 import { createServer } from 'node:http';
 import { contentPolicy, createAssets } from './assets.ts';
@@ -60,7 +62,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   type Receipt = { id: string; status: 'running' | 'failed' | Awaited<ReturnType<Chat['send']>> };
   const activeSends = new Map<string, Receipt>();
   const recentSends = new Map<string, Receipt>();
-  const running = new Map<string, ChatSummary>();
+  const events = createEvents();
   const idle = new Map<Chat, NodeJS.Timeout>();
   function releaseLater(chat: Chat) {
     clearTimeout(idle.get(chat));
@@ -230,15 +232,20 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
         return json(res, 200, { title: title.trim() });
       } finally { releaseLater(chat); }
     }
+    if (req.method === 'GET' && pathname === '/api/events') return events.subscribe(res, searchParams);
+    if (req.method === 'GET' && pathname === '/api/changes') return json(res, 200, events.sync(searchParams));
     if (req.method === 'GET' && pathname === '/api/chats') {
+      const cursor = events.cursor();
       const chats = new Map((await listChats(workspace)).map(row => [row.id, row]));
-      for (const [id, row] of running) chats.set(id, { ...row, title: chats.get(id)?.title || row.title, busy: true });
-      return json(res, 200, { workspace, name: basename(workspace) || workspace,
+      for (const [id, { summary }] of events.active) chats.set(id, {
+        id, updatedAt: summary.updatedAt, title: chats.get(id)?.title || summary.title || '', busy: true,
+      });
+      return json(res, 200, { cursor, workspace, name: basename(workspace) || workspace,
         chats: [...chats.values()].sort((a, b) => b.updatedAt - a.updatedAt) });
     }
     if (req.method === 'GET' && pathname === '/api/chat') {
       const limit = Number(searchParams.get('limit') ?? 20);
-      const cursors = ['before', 'after', 'around'].filter(key => searchParams.has(key));
+      const cursors = ['before', 'after', 'around', 'since'].filter(key => searchParams.has(key));
       const cursor = cursors[0];
       if (!Number.isInteger(limit) || limit < 1 || limit > 50 || cursors.length > 1 ||
           (cursor && !/^[\w-]{1,128}$/.test(searchParams.get(cursor) ?? ''))) return json(res, 400, { code: 'INVALID_INPUT' });
@@ -246,7 +253,8 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       try {
         const page = chat.history(cursor ? { limit, [cursor]: searchParams.get(cursor) } : { limit });
         if (!page) return json(res, 404, { code: 'NOT_FOUND' });
-        return json(res, 200, { busy: chat.busy, compaction: chat.compaction, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...page });
+        const live = cursor === 'before' ? undefined : events.snapshot(chat.id, page);
+        return json(res, 200, { busy: chat.busy, compaction: chat.compaction, model: chat.model, thinking: chat.thinking, usage: chat.usage, live, ...page });
       } finally { releaseLater(chat); }
     }
     if (req.method === 'POST' && pathname === '/api/compact') {
@@ -254,8 +262,13 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       if (typeof id !== 'string' || !id || (focus !== undefined && typeof focus !== 'string')) return json(res, 400, { code: 'INVALID_INPUT' });
       const chat = await openChat(workspace, id);
       try {
-        const status = await chat.compact(focus);
-        return json(res, 200, { status, usage: chat.usage });
+        if (chat.busy) throw new ChatError('BUSY', 'compact');
+        const run = events.begin(chat, randomUUID());
+        try {
+          const status = await chat.compact(focus);
+          run.finish(status);
+          return json(res, 200, { status, usage: chat.usage });
+        } catch (error) { run.finish('failed'); throw error; }
       } finally { releaseLater(chat); }
     }
     if (req.method === 'GET' && pathname === '/api/send') {
@@ -265,7 +278,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     if (req.method !== 'POST' || !['/api/send', '/api/stop'].includes(pathname)) {
       return json(res, 404, { code: 'NOT_FOUND' });
     }
-    const { id, key, text, model, thinking, initialPrompt, attachments = [] } = await body(req) ?? {};
+    const { id, key, text, model, thinking, initialPrompt, attachments = [], detached } = await body(req) ?? {};
     const send = pathname === '/api/send';
     if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) {
       return json(res, 400, { code: 'INVALID_INPUT' });
@@ -300,20 +313,29 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       }
       if (chat.busy || (key && (activeSends.has(key) || recentSends.has(key)))) return json(res, 409, { code: 'BUSY' });
       const instructions = prompts.forSend(chat.id, initialPrompt);
-      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
-      const push = (event: ChatEvent) => {
-        if (!res.destroyed) res.write(JSON.stringify(event) + '\n');
-      };
+      const cursor = events.cursor();
+      const run = events.begin(chat, key ?? randomUUID(), { text: message, files: batch.files });
       const receipt: Receipt = { id: chat.id, status: 'running' };
       if (key) activeSends.set(key, receipt);
-      push({ type: 'chat', id: chat.id });
-      running.set(chat.id, { id: chat.id, title: (message.trim() || batch.files[0].name).slice(0, 64), updatedAt: Date.now() });
+      // Older clients consume this request as NDJSON. New views follow /events independently.
+      const push = (event: ChatEvent) => {
+        if (event.type !== 'chat' && event.type !== 'end') run.progress(event);
+        if (detached !== true && !res.destroyed) res.write(JSON.stringify(event) + '\n');
+      };
       try {
+        if (detached === true) json(res, 202, { ...receipt, cursor });
+        else {
+          res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+          push({ type: 'chat', id: chat.id });
+        }
         const status = await chat.send(message, delta => push({ type: 'delta', text: delta }), selection, instructions, batch.files, thinking, push);
         receipt.status = status;
-        push({ type: 'end', status, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...chat.history({})! });
+        run.finish(status);
+        if (detached !== true) push({ type: 'end', status, model: chat.model, thinking: chat.thinking, usage: chat.usage, ...chat.history({})! });
+      } catch (error) {
+        run.finish('failed', error instanceof ChatError ? error.code : 'SERVER_ERROR');
+        if (detached !== true) throw error;
       } finally {
-        running.delete(chat.id);
         if (key) {
           activeSends.delete(key);
           if (receipt.status === 'running') receipt.status = 'failed';
@@ -321,7 +343,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
           if (recentSends.size > 128) recentSends.delete(recentSends.keys().next().value!);
         }
       }
-      res.end();
+      if (detached !== true) res.end();
     } finally { releaseLater(chat); }
   }
 
@@ -347,7 +369,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     preferences = await openPreferences(dataDir, database, validThinking);
     try { access = createAccess(database); }
     catch (error) { throw new Error(i18n.access.storage, { cause: error }); }
-    const hasChat = async (id: string) => running.has(id) || (await listChats(workspace)).some(chat => chat.id === id);
+    const hasChat = async (id: string) => events.active.has(id) || (await listChats(workspace)).some(chat => chat.id === id);
     prompts = createPrompts(database, workspace, hasChat);
     uploads = await createUploads(database, dataDir, workspace, hasChat);
   } catch (error) {
