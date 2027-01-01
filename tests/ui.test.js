@@ -130,11 +130,73 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     }
   });
 
-  await t.test('nested Markdown tasks and links use library controls and preserve footnotes', async () => {
-    const vendor = 'node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor/';
-    for (const path of [vendor + 'marked.min.js', vendor + 'marked-cjk-friendly.min.js', 'vendor/marked-footnote/dist/index.umd.js']) {
-      await page.addScriptTag({ path });
+  await t.test('field labels agree, group titles stand out and composer text stays legible', async () => {
+    const style = text => page.getByText(text, { exact: true }).evaluate(el => {
+      const { fontSize, lineHeight, fontWeight, color } = getComputedStyle(el);
+      return { fontSize, lineHeight, fontWeight, color };
+    });
+    for (const platform of ['desktop', 'mobile']) for (const theme of ['light', 'dark']) {
+      await page.evaluate(props => fixture.render('typography', props), { platform, theme, text: 'High' });
+      const field = await style('Field');
+      assert.deepEqual(await style('Setting'), field);
+      assert.deepEqual(await style('Mode'), field);
+      const group = i18n.providers.group(i18n.providers.statusOnline, 1);
+      await page.getByRole('heading', { name: group, exact: true }).waitFor();
+      assert.ok(+(await style(group)).fontWeight > +(await style('Hint')).fontWeight);
+      const ratios = await page.getByRole('group', { name: i18n.chat.message, exact: true }).evaluate(frame => {
+        const luminance = rgb => {
+          const [r, g, b] = rgb.match(/\d+/g).map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const background = luminance(getComputedStyle(frame).backgroundColor);
+        const colors = [getComputedStyle(frame.querySelector('textarea'), '::placeholder').color,
+          ...Array.from(frame.querySelectorAll('[data-picker]'), el => getComputedStyle(el).color)];
+        return colors.map(color => {
+          const text = luminance(color);
+          return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+        });
+      });
+      assert.equal(ratios.length, 3);
+      assert.ok(ratios.every(ratio => ratio >= 4.5), `${platform} ${theme}: ${ratios}`);
     }
+  });
+
+  await t.test('compact settings reserve room for the action when text is enlarged', async () => {
+    await page.evaluate(() => fixture.render('typography', { text: 'High' }));
+    const button = page.getByRole('button', { name: 'Change', exact: true });
+    const style = await page.addStyleTag({ content: 'html { font-size: 150% } main { width: 254px }' });
+    try {
+      assert.ok(await button.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode());
+        return text.getClientRects().length === 1 && rect.right <= el.parentElement.getBoundingClientRect().right + 1;
+      }));
+    } finally { await style.evaluate(el => el.remove()); }
+  });
+
+  const vendor = 'node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor/';
+  for (const path of [vendor + 'marked.min.js', vendor + 'marked-cjk-friendly.min.js', 'vendor/marked-footnote/dist/index.umd.js']) {
+    await page.addScriptTag({ path });
+  }
+  await t.test('Markdown heading levels remain distinct without shrinking body text', async () => {
+    const text = Array.from({ length: 6 }, (_, i) => `${'#'.repeat(i + 1)} **Title**\n\nBody`).join('\n\n');
+    for (const platform of ['desktop', 'mobile']) {
+      await page.evaluate(props => fixture.render('markdown', props), { platform, text });
+      const sizes = await page.getByRole('heading').evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node.querySelector('strong'));
+        return [parseFloat(style.fontSize), style.fontWeight, style.color];
+      }));
+      assert.equal(sizes.length, 6);
+      assert.equal(new Set(sizes.map(s => s.join(':'))).size, 6);
+      const body = await page.getByText('Body').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      assert.equal(body, platform === 'desktop' ? 15 : 17);
+      assert.ok(sizes.slice(0, 4).every(([size], i) => size > sizes[i + 1][0]));
+      assert.ok(sizes.every(([size]) => size >= body));
+    }
+  });
+
+  await t.test('nested Markdown tasks and links use library controls and preserve footnotes', async () => {
     const text = '- [x] Done\n- [ ] [**Later**](https://example.org)\n\nNote[^1]\n\n[^1]: Details';
     await page.evaluate(text => fixture.render('markdown', { text }), text);
     const tasks = page.locator('li [role=checkbox]');

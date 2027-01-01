@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, CopyInput, Dialog, DirectoryRow, FilePicker, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
+import { Avatar, Button, CopyInput, Dialog, DirectoryRow, FilePicker, Heading, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
   SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
@@ -105,7 +105,7 @@ function Workspace() {
     finally { setPending(false); }
   }
   return <>
-    <Stack><Text variant="secondary">{w.details}</Text>
+    <Stack><Heading level={3} variant="group">{w.details}</Heading>
       <Surface variant="group">
         <div data-setting-key="name"><CommitInput label={w.name} limit={80} value={draft.name ?? ws.name}
           required={w.nameRequired} commit={name => update({ name })} /></div>
@@ -116,7 +116,7 @@ function Workspace() {
         <div data-setting-key="chats"><SettingRow compact label={w.chats}><Text>{ws.sessions.length}</Text></SettingRow></div>
       </Surface>
     </Stack>
-    <Stack><Text variant="secondary">{w.config}</Text>
+    <Stack><Heading level={3} variant="group">{w.config}</Heading>
       <Surface variant="group">
         <div data-setting-key="trustPolicy"><SegmentedControl label={w.trustPolicy} value={draft.policy ?? ws.policy}
           options={[{ value: 'trust', label: w.trusted }, { value: 'block', label: w.blocked }]}
@@ -128,7 +128,7 @@ function Workspace() {
         <NavigationRow grouped settingKey="mcp" label={i18n.mcp.title} onClick={() => workspaces.open('mcp', modal)} />
       </Surface>
     </Stack>
-    <Stack><Text variant="secondary">{w.manage}</Text>
+    <Stack><Heading level={3} variant="group">{w.manage}</Heading>
       <Surface variant="group"><NavigationRow grouped destructive settingKey="switch" label={w.switchWorkspace} onClick={() => workspaces.open('switch', modal)} /></Surface>
     </Stack>
   </>;
@@ -152,14 +152,14 @@ function Security() {
     );
   }
   return <>
-    <Stack data-setting-key="change"><Text variant="secondary">{security.passwordSection}</Text>
+    <Stack data-setting-key="change"><Heading level={3} variant="group">{security.passwordSection}</Heading>
       <Surface variant="group">
         <SettingRow compact label={security.password} description={security.passwordHint}>
           <Button variant="surface" onClick={() => setChanging(true)}>{security.change}</Button>
         </SettingRow>
       </Surface>
     </Stack>
-    <Stack><Text variant="secondary">{security.sessions}</Text>
+    <Stack><Heading level={3} variant="group">{security.sessions}</Heading>
       <Surface variant="group">
         <div data-setting-key="duration"><SettingRow compact label={security.duration}>
           <Select aria-label={security.duration} value={duration} onValueChange={v => v && setDuration(v)}
@@ -192,12 +192,12 @@ function Advanced() {
   const budgets = { minimal: s.minimal, low: i18n.chat.low, medium: i18n.chat.medium, high: i18n.chat.high };
   const retries = { maxRetries: s.retries, baseDelayMs: s.retryDelay, httpIdleTimeoutMs: s.idleTimeout };
   return <Stack key={generation} gap="section">
-    <Stack data-setting-key="thinkingBudget"><Text variant="secondary">{s.thinkingBudget}</Text>
+    <Stack data-setting-key="thinkingBudget"><Heading level={3} variant="group">{s.thinkingBudget}</Heading>
       <Surface variant="group">{(Object.keys(budgets) as (keyof typeof budgets)[]).map(key =>
         <div data-setting-key={key} key={key}><CommitInput label={budgets[key]} value={String(state.budgets[key])} min={1}
           commit={v => { state.budgets[key] = +v; refresh(); }} /></div>)}</Surface>
     </Stack>
-    <Stack data-setting-key="connection"><Text variant="secondary">{s.connection}</Text>
+    <Stack data-setting-key="connection"><Heading level={3} variant="group">{s.connection}</Heading>
       <Surface variant="group">
         <div data-setting-key="transport"><SegmentedControl label={s.transport} value={state.transport}
           options={[{ value: 'auto', label: i18n.chat.auto }, { value: 'sse', label: advanced.sse }, { value: 'websocket', label: advanced.webSocket }]}
@@ -207,7 +207,7 @@ function Advanced() {
           onValueChange={value => { state.cacheWarming = value; refresh(); }} /></div>
       </Surface>
     </Stack>
-    <Stack data-setting-key="retryTimeout"><Text variant="secondary">{s.retryTimeout}</Text>
+    <Stack data-setting-key="retryTimeout"><Heading level={3} variant="group">{s.retryTimeout}</Heading>
       <Surface variant="group">
         <div data-setting-key="autoRetry"><SettingRow compact label={s.autoRetry}>
           <Switch aria-label={s.autoRetry} checked={state.retryEnabled} onCheckedChange={v => { state.retryEnabled = v; refresh(); }} />

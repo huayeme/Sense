@@ -14,7 +14,7 @@ export function DirectoryGroup({ title, count, children }: DirectoryGroupProps) 
   return (
     <Stack role="group" aria-labelledby={titleId}>
       <Row>
-        <Heading level={3} id={titleId}>{title}</Heading>
+        <Heading level={3} variant="group" id={titleId}>{title}</Heading>
         {count !== undefined && <Badge>{count}</Badge>}
       </Row>
       <Stack gap="xs">{children}</Stack>

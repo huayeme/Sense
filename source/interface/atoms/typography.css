@@ -73,7 +73,14 @@
 }
 .sense-type-heading, .sense-prose h1 { font: var(--sense-type-heading); }
 .sense-type-title, .sense-prose h2 { font: var(--sense-type-title); }
-.sense-type-subtitle, .sense-prose :is(h3, h4, h5, h6) { font: var(--sense-type-subtitle); }
+.sense-type-subtitle { font: var(--sense-type-subtitle); }
+.sense-type-group { font: var(--sense-type-group); color: var(--sense-text-secondary); }
+.sense-type-card { font: var(--sense-type-card); }
+.sense-prose :is(h3, h4, h5, h6) { font: var(--sense-type-reading); }
+.sense-prose :is(h3, h4) { font-weight: var(--sense-weight-title); }
+.sense-prose h3 { font-size: var(--sense-font-size-reading-h3); }
+.sense-prose h4 { font-size: var(--sense-font-size-reading-h4); }
+.sense-prose :is(h5, h6) { font-weight: var(--sense-weight-medium); }
 .sense-type-code, .sense-prose :is(pre, code) { font: var(--sense-type-code); }
 .sense-type-keyboard {
   font: var(--sense-type-secondary);
@@ -122,7 +129,9 @@ textarea.sense-type-message {
 .sense-type-numeric, .sense-prose table, .sense-type-badge { font-variant-numeric: var(--sense-numerals-data); }
 .sense-type-selected { font-weight: var(--sense-weight-medium); }
 .sense-prose :is(pre, code) { font-variant-ligatures: none; }
+.sense-prose h6 { color: var(--sense-text-secondary); }
 .sense-prose :is(strong, th) { font-weight: var(--sense-weight-bold); }
+.sense-prose :is(h1, h2, h3, h4, h5, h6) strong { font-weight: inherit; }
 .sense-prose :is(sup, sub) {
   font-size: var(--sense-size-three-quarters);
   line-height: var(--sense-zero);

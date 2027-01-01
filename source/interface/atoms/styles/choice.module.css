@@ -148,8 +148,8 @@
 }
 
 .title {
-  color: var(--sense-text-default);
-  font: var(--sense-type-body);
+  color: var(--sense-text-strong);
+  font: var(--sense-type-label);
 }
 
 .radio {

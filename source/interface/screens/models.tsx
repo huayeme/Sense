@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Model, Provider, ProviderChange, Thinking } from '../index.ts';
 import { capabilityFields, priceFields, type ModelPrices, type ModelSpec } from '../model-fields.ts';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, FilePicker, Grid, Input, ModelList, NavigationRow, PasswordField, Row,
+import { Avatar, Button, FilePicker, Grid, Heading, Input, ModelList, NavigationRow, PasswordField, Row,
   Select, SettingRow, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
 import { useScreen } from './screen.tsx';
 import { encodeAvatar } from '../preferences.ts';
@@ -123,7 +123,7 @@ function ModelFields({ draft, update, title, remove, errorFor }: {
   };
   return <>
     {remove && <Row justify="between">
-      <Text variant="secondary">{title}</Text>
+      <Heading level={4} variant="card">{title}</Heading>
       <Button icon="trash" aria-label={labels.removeModel} variant="destructive" onClick={remove} />
     </Row>}
     {input('name', labels.name, labels.nameHint)}
@@ -224,7 +224,7 @@ function ModelEditor({ provider, model }: { provider: Provider; model: Model }) 
 }
 
 function SectionHeader({ title, label, add, disabled }: { title: string; label: string; add(): void; disabled?: boolean }) {
-  return <Row justify="between"><Text variant="secondary">{title}</Text><Button icon="plus" aria-label={label} disabled={disabled} onClick={add}>{i18n.ui.add}</Button></Row>;
+  return <Row justify="between"><Heading level={3} variant="group">{title}</Heading><Button icon="plus" aria-label={label} disabled={disabled} onClick={add}>{i18n.ui.add}</Button></Row>;
 }
 
 export function CustomProvider({ id }: { id?: string }) {
@@ -278,7 +278,7 @@ export function CustomProvider({ id }: { id?: string }) {
     }
   }}>{errorFor => <>
     <Stack>
-      <Text variant="secondary">{p.connection}</Text>
+      <Heading level={3} variant="group">{p.connection}</Heading>
       <Surface variant="group">
         <SettingRow label={p.logo} compact>
           <Row wrap justify="end">

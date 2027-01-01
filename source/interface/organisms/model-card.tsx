@@ -51,7 +51,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
     <Stack gap="md">
       <Stack gap="xs">
         <Grid columns="trailing" align="center" gap="xs">
-          <Heading level={3} variant="body">{name}</Heading>
+          <Heading level={3} variant="card">{name}</Heading>
           <Row gap="xs" wrap justify="end">
             {model.editable && onDelete && <Button variant="destructive" size="sm" icon="trash" aria-label={labels.delete}
               disabled={disabled} onClick={onDelete} />}

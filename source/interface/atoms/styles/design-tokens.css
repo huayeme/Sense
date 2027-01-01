@@ -37,8 +37,8 @@
   --sense-palette-warm-89: #e5e4de;
   --sense-palette-warm-87: #dfded8;
   --sense-palette-warm-78: #c5c4bc;
-  --sense-palette-warm-42: #6b6963;
-  --sense-palette-warm-39: #63615b;
+  --sense-palette-warm-40: #67655f;
+  --sense-palette-warm-33: #55534e;
   --sense-palette-warm-9: #171614;
 
   --sense-font-cjk: 'HarmonyOS Sans SC', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei UI';
@@ -63,6 +63,8 @@
   --sense-type-body: var(--sense-weight-regular) var(--sense-font-size-md)/var(--sense-line-height-md) var(--sense-font-sans);
   --sense-type-reading: var(--sense-weight-regular) var(--sense-font-size-reading)/var(--sense-line-height-reading) var(--sense-font-sans);
   --sense-type-label: var(--sense-weight-label) var(--sense-font-size-label)/var(--sense-line-height-label) var(--sense-font-sans);
+  --sense-type-group: var(--sense-weight-medium) var(--sense-font-size-sm)/var(--sense-line-height-sm) var(--sense-font-sans);
+  --sense-type-card: var(--sense-weight-medium) var(--sense-font-size-md)/var(--sense-line-height-md) var(--sense-font-sans);
   --sense-type-subtitle: var(--sense-weight-subtitle) var(--sense-font-size-lg)/var(--sense-line-height-lg) var(--sense-font-sans);
   --sense-type-title: var(--sense-weight-title) var(--sense-font-size-xl)/var(--sense-line-height-xl) var(--sense-font-sans);
   --sense-type-heading: var(--sense-weight-title) var(--sense-font-size-xxl)/var(--sense-line-height-xxl) var(--sense-font-sans);
@@ -248,6 +250,8 @@
   --sense-line-height-md: 1.4rem;
   --sense-font-size-reading: 0.9375rem;
   --sense-line-height-reading: 1.5625rem;
+  --sense-font-size-reading-h3: 1.125rem;
+  --sense-font-size-reading-h4: 1rem;
   --sense-font-size-lg: 1rem;
   --sense-line-height-lg: 1.375rem;
   --sense-font-size-xl: 1.25rem;
@@ -322,6 +326,8 @@
   --sense-line-height-md: 1.5rem;
   --sense-font-size-reading: 1.0625rem;
   --sense-line-height-reading: 1.625rem;
+  --sense-font-size-reading-h3: 1.25rem;
+  --sense-font-size-reading-h4: 1.125rem;
   --sense-font-size-lg: 1.0625rem;
   --sense-line-height-lg: 1.5rem;
   --sense-font-size-xl: 1.5rem;
@@ -420,8 +426,8 @@
   --sense-surface-overlay: rgb(0 0 0 / 40%);
 
   --sense-text-default: var(--sense-palette-warm-9);
-  --sense-text-secondary: var(--sense-palette-warm-39);
-  --sense-text-muted: var(--sense-palette-warm-42);
+  --sense-text-secondary: var(--sense-palette-warm-33);
+  --sense-text-muted: var(--sense-palette-warm-40);
   --sense-text-disabled: var(--sense-palette-grey-74);
   --sense-text-inverse: var(--sense-palette-white);
 
@@ -477,8 +483,8 @@
   --sense-surface-overlay: rgb(0 0 0 / 50%);
 
   --sense-text-default: var(--sense-palette-white);
-  --sense-text-secondary: #b4bcc6;
-  --sense-text-muted: #8b949e;
+  --sense-text-secondary: #bfc6cf;
+  --sense-text-muted: #a0aab5;
   --sense-text-disabled: var(--sense-palette-grey-36);
   --sense-text-inverse: var(--sense-palette-grey-14);
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
+import { Heading } from '../atoms/heading.tsx';
 import { Stack } from '../atoms/layout.tsx';
 import { ProviderIcon } from '../atoms/provider-icon.tsx';
 import { Surface } from '../atoms/surface.tsx';
@@ -48,7 +49,7 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
         if (!entries.length && !offerCustom) return null;
         const title = connected ? p.statusOnline : p.statusOffline;
         return <Stack key={title}>
-          {grouped && <Text variant="secondary">{p.group(title, entries.length)}</Text>}
+          {grouped && <Heading level={3} variant="group">{p.group(title, entries.length)}</Heading>}
           <Surface variant="group">
             {entries.map(entry => <DirectoryRow grouped key={entry.id} title={entry.name} current={current === entry.id}
               leading={entry.logo || entry.custom ? <Avatar src={entry.logo} icon="server" size="sm" name={entry.name} decorative /> : <ProviderIcon provider={entry.id} />}

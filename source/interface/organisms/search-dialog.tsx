@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '../atoms/button.tsx';
+import { Heading } from '../atoms/heading.tsx';
 import type { IconName } from '../atoms/icon.tsx';
 import { Kbd } from '../atoms/kbd.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
@@ -92,7 +93,7 @@ export function SearchDialog<T extends SearchItem>({
       <Stack gap="lg">
         {groups.map(group => !group.items.length && !group.loading && !group.failure ? null :
           <Stack key={group.label} role="group" aria-label={group.label}>
-            <Text variant="secondary">{group.label}</Text>
+            <Heading level={3} variant="group">{group.label}</Heading>
             {group.items.map((item, index) => row(item, () => onSelect(item), index, group.icon))}
             {group.loading && <SkeletonGroup label={i18n.chat.loading} rows={['directory']} />}
             {group.failure && row({ identity: group.failure, title: group.failure.label,

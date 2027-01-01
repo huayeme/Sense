@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Button } from '../atoms/button.tsx';
 import { ConversationGroupHeading, ConversationMoreSlot, ConversationRowFrame } from '../atoms/chat.tsx';
+import { Heading } from '../atoms/heading.tsx';
 import { Icon } from '../atoms/icon.tsx';
 import { Input } from '../atoms/input.tsx';
 import { Stack } from '../atoms/layout.tsx';
@@ -117,7 +118,7 @@ export function ConversationList({ items, current, onSelect }: ConversationListP
         const label = starred ? chat.favorite : chat.recent;
         return (
           <Stack key={label} gap="xs" role="group" aria-label={label}>
-            <ConversationGroupHeading><Text variant="caption">{label}</Text></ConversationGroupHeading>
+            <ConversationGroupHeading><Heading level={3} variant="group">{label}</Heading></ConversationGroupHeading>
             {group.map(item => <ConversationRow key={item.id} item={item} current={current} onSelect={onSelect} />)}
           </Stack>
         );

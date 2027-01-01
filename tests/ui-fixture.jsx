@@ -2,7 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState } from 'react';
 import {
-  Button, Combobox, CopyButton, CopyInput, Grid, InlineEditor, Input, ModelList, NavigationBar, Row, Select, SettingsPanel, Stack, ThemeProvider,
+  Button, ChatComposer, Combobox, CopyButton, CopyInput, Grid, InlineEditor, Input, ModelList, NavigationBar, ProviderDirectory,
+  Row, SegmentedControl, Select, SettingRow, SettingsPanel, Stack, ThemeProvider,
 } from '../source/interface/ui.ts';
 import { Markdown } from '../source/interface/screens/markdown.tsx';
 import { i18n } from '../source/interface/i18n/index.ts';
@@ -30,11 +31,23 @@ function Layout({ back }) {
   </Stack>;
 }
 
-export function render(view, { text, back, platform = 'mobile', current, child, enabled = ['A', 'B', 'C'] } = {}) {
+export function render(view, { text, back, platform = 'mobile', theme = 'light', current, child, enabled = ['A', 'B', 'C'] } = {}) {
   const models = ['A', 'B', 'C'].map(id => ({ id, name: id, enabled: enabled.includes(id),
     contextWindow: 8192, maxTokens: 1024, image: false, thinking: false }));
   const options = [{ value: 'a', label: 'Short' }, { value: 'b', label: text }];
-  flushSync(() => root.render(<ThemeProvider platform={platform} theme="light">
+  flushSync(() => root.render(<ThemeProvider platform={platform} theme={theme}>
+    {view === 'typography' && <Stack>
+      <SettingRow label="Setting" description="Hint" field="text"><Input aria-label="Value" /></SettingRow>
+      <SettingRow compact label="Password" description="This hint should wrap before the action does.">
+        <Button>Change</Button>
+      </SettingRow>
+      <Input label="Field" />
+      <SegmentedControl label="Mode" options={options} defaultValue="a" />
+      <ProviderDirectory providers={[{ id: 'sample', name: 'Sample', detail: 'API', connected: true }]} onSelect={() => {}} />
+      <ChatComposer value="" onValueChange={() => {}} onSend={() => {}}
+        model={{ groups: [{ label: 'Group', items: options }], value: 'a', onSelect() {}, onConfigure() {} }}
+        thinking={{ options, value: 'b', onSelect() {} }} />
+    </Stack>}
     {view === 'markdown' && <Markdown text={text} partial={false} />}
     {view === 'editor' && <Editor />}
     {view === 'copy' && <CopyButton text={text} copyLabel="Copy" copiedLabel="Copied" failedLabel="Failed"
