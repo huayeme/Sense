@@ -2,6 +2,7 @@ import { Button as BaseButton } from '@base-ui/react/button';
 import type { MouseEventHandler, ReactElement, Ref } from 'react';
 import { buttonAttributes, buttonContent, buttonSpinner, type ButtonVariant } from './styles/button.ts';
 import { Icon, type IconName } from './icon.tsx';
+import { syncOverflowTitle } from './overflow-title.ts';
 import { Spinner } from './spinner.tsx';
 
 export type { ButtonVariant };
@@ -71,11 +72,7 @@ function buttonElement({
       <span {...buttonContent}>
         {icon && <Icon name={icon} tone="inherit" />}
         {!iconOnly && (
-          <span onMouseEnter={picker && !tooltip && title === undefined ? event => {
-            const el = event.currentTarget;
-            if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
-            else el.removeAttribute('title');
-          } : undefined}>{children}</span>
+          <span onMouseEnter={picker && !tooltip && title === undefined ? event => syncOverflowTitle(event.currentTarget) : undefined}>{children}</span>
         )}
         {picker && <Icon name="chevronDown" size="sm" tone="inherit" />}
       </span>

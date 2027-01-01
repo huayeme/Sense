@@ -2,6 +2,7 @@ import type { AriaAttributes, AriaRole, ReactNode } from 'react';
 import styles from './styles/layout.module.css';
 
 interface LayoutProps extends AriaAttributes {
+  id?: string;
   children: ReactNode;
   role?: AriaRole;
   gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'section';

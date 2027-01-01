@@ -7,10 +7,12 @@ import { Button, triggerElement } from '../atoms/button.tsx';
 
 type ConfirmAction = {
   label: string;
-  onConfirm: () => void;
   disabled?: boolean;
   loading?: boolean;
-};
+} & (
+  | { onConfirm: () => void; form?: never }
+  | { form: string; onConfirm?: never }
+);
 
 export type DialogProps = {
   open: boolean;
@@ -54,6 +56,8 @@ export function Dialog({
             />
             {confirm && (
               <Button
+                type={confirm.form ? 'submit' : 'button'}
+                form={confirm.form}
                 variant={danger ? 'danger' : 'primary'}
                 disabled={confirm.disabled}
                 loading={busy}

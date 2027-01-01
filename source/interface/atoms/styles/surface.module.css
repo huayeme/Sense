@@ -12,15 +12,25 @@
 }
 
 .card {
-  composes: raised;
+  --control-fill: var(--sense-surface-muted);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: var(--sense-space-lg);
   min-inline-size: var(--sense-zero);
   padding: var(--sense-space-lg);
+  background: var(--sense-surface-default);
+  color: var(--sense-text-default);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-default);
   border-radius: var(--sense-radius-panel);
+  box-shadow: var(--sense-shadow-input);
+  overflow-wrap: anywhere;
   font-variant-numeric: var(--sense-numerals-data);
+}
+
+[data-platform="mobile"] .card {
+  border-color: var(--sense-border-color-hairline);
 }
 
 .floating {
@@ -73,13 +83,7 @@
   padding: var(--sense-space-xl);
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   border-radius: var(--sense-radius-dialog);
-}
-
-[data-platform="mobile"] .dialog:not(.panel):not(.workspace) {
-  border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xs));
 }
 
 .panel {
@@ -100,7 +104,7 @@
   inline-size: min(var(--sense-size-full), var(--sense-width-xl));
   max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top));
   padding: var(--sense-grid-margin) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
-  border-radius: calc(var(--sense-radius-panel) + var(--sense-space-xs)) calc(var(--sense-radius-panel) + var(--sense-space-xs)) var(--sense-radius-none) var(--sense-radius-none);
+  border-radius: var(--sense-radius-dialog) var(--sense-radius-dialog) var(--sense-radius-none) var(--sense-radius-none);
 }
 
 .drawer {
@@ -157,8 +161,6 @@
   gap: var(--sense-space-xxs);
   min-inline-size: min(var(--sense-width-xs), var(--available-width));
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   border-radius: var(--sense-radius-control);
   padding: var(--sense-space-sm-nudge);
 }
@@ -175,8 +177,6 @@
   grid-template-columns: var(--sense-grid-single);
   gap: var(--sense-space-md);
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   overflow-wrap: anywhere;
   padding: var(--sense-space-lg);
 }
@@ -217,8 +217,6 @@
   padding: var(--sense-space-sm);
   max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top) - var(--sense-inset-bottom));
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   pointer-events: auto;
   transition: opacity var(--sense-duration-quick) var(--sense-ease-standard);
 }
@@ -237,8 +235,6 @@
   gap: var(--sense-space-md);
   padding: var(--sense-inset-top) var(--sense-inset-right) var(--sense-space-sm) var(--sense-inset-left);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 
 .title, .subtitle, .label { margin: var(--sense-space-none); }
@@ -259,8 +255,6 @@
   flex-direction: column;
   gap: var(--sense-space-lg);
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-space-sm);
   margin: calc(var(--sense-space-none) - var(--sense-space-sm));
 }
@@ -272,8 +266,6 @@
   min-block-size: var(--sense-zero);
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-space-sm) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
 }
 
@@ -304,7 +296,6 @@
   font-variant-numeric: var(--sense-numerals-data);
 }
 :where(.group > *) { position: relative; padding: var(--sense-space-md) var(--sense-space-lg); }
-:where(.group[role="article"] > *) { padding: var(--sense-space-lg); }
 .group > * + *::before {
   content: "";
   position: absolute;

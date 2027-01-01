@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { syncOverflowTitle } from './overflow-title.ts';
 import { typeAttributes, type HeadingVariant } from './typography.ts';
 import './typography.css';
 
@@ -20,11 +21,7 @@ export function Heading({ level, variant, truncate, id, children }: HeadingProps
       {...typeAttributes(role)}
       data-truncate={truncate || undefined}
       id={id}
-      onMouseEnter={truncate ? event => {
-        const el = event.currentTarget;
-        if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
-        else el.removeAttribute('title');
-      } : undefined}
+      onMouseEnter={truncate ? event => syncOverflowTitle(event.currentTarget) : undefined}
     >{children}</Tag>
   );
 }

@@ -1,7 +1,7 @@
 import { Icon, type IconName } from '../atoms/icon.tsx';
 import { DirectoryRow, type DirectoryRowProps } from './directory-row.tsx';
 
-export type NavigationRowProps = Pick<DirectoryRowProps, 'settingKey' | 'grouped' | 'current' | 'disabled' | 'tone' | 'onClick' | 'ref'> & {
+export type NavigationRowProps = Pick<DirectoryRowProps, 'settingKey' | 'grouped' | 'current' | 'disabled' | 'destructive' | 'onClick' | 'ref'> & {
   label: string;
   icon?: IconName;
   value?: string;

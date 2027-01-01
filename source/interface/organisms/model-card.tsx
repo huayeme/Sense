@@ -47,15 +47,15 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
     try { await pending; }
     finally { setBusy(false); }
   }
-  return <Surface variant="group" role="article" aria-label={name}>
+  return <Surface variant="card" role="article" aria-label={name}>
     <Stack gap="md">
       <Stack gap="xs">
         <Row justify="between" gap="xs">
           <Heading level={3} variant="body">{name}</Heading>
           <Row gap="xs">
-            {model.editable && onDelete && <Button variant="destructive" icon="trash" aria-label={labels.delete}
+            {model.editable && onDelete && <Button variant="destructive" size="sm" icon="trash" aria-label={labels.delete}
               disabled={disabled} onClick={onDelete} />}
-            {model.editable && onEdit && <Button variant="ghost" icon="edit" aria-label={labels.edit}
+            {model.editable && onEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={labels.edit}
               disabled={disabled} onClick={onEdit} />}
             <Switch ref={switchRef} aria-label={i18n.prompts.enable(name)} checked={model.enabled}
               disabled={disabled || !onEnabledChange} onCheckedChange={toggle} />

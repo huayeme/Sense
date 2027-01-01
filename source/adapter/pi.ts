@@ -436,19 +436,28 @@ export function catalog(cwd: string | null) {
     const enabled = enabledModels(config);
     const available = new Set(cwd ? runtime.getAvailableSnapshot().map(m => JSON.stringify([m.provider, m.id])) : []);
     const stored = new Map(cwd ? (await runtime.listCredentials()).map(c => [c.providerId, c.type]) : []);
+    const settings = cwd ? settingsFor(cwd) : null;
+    const globalThinking = settings?.getDefaultThinkingLevel();
     const providers = runtime.getProviders().map<Catalog['providers'][number]>(p => {
       const supports: ('oauth' | 'apikey')[] = [];
       if (p.auth?.oauth) supports.push('oauth');
       if (p.auth?.apiKey?.login) supports.push('apikey');
       const custom = describeManagedProvider(config, p.id);
       const runtimeModels = runtime.getModels(p.id);
-      const models = runtimeModels.map(m => ({
-        id: m.id, name: m.name || m.id, contextWindow: m.contextWindow, maxTokens: m.maxTokens,
-        thinking: !!m.reasoning, levels: getSupportedThinkingLevels(m), image: m.input.includes('image'),
-        selected: modelSelected(enabled, p.id, m.id),
-        ...describeModel(config, p.id, m.id, m.cost),
-        enabled: modelSelected(enabled, p.id, m.id) && available.has(JSON.stringify([p.id, m.id])),
-      }));
+      const models = runtimeModels.map(m => {
+        const levels = getSupportedThinkingLevels(m);
+        const configured = settings?.getModelThinkingLevel(p.id, m.id) ?? globalThinking;
+        const defaultThinking = m.reasoning && levels.length
+          ? (configured && levels.includes(configured) ? configured : levels.includes('medium') ? 'medium' : levels[0])
+          : undefined;
+        return {
+          id: m.id, name: m.name || m.id, contextWindow: m.contextWindow, maxTokens: m.maxTokens,
+          thinking: !!m.reasoning, levels, defaultThinking, image: m.input.includes('image'),
+          selected: modelSelected(enabled, p.id, m.id),
+          ...describeModel(config, p.id, m.id, m.cost),
+          enabled: modelSelected(enabled, p.id, m.id) && available.has(JSON.stringify([p.id, m.id])),
+        };
+      });
       const connected = !!cwd && (runtime.hasConfiguredAuth(p.id) || models.some(m => available.has(JSON.stringify([p.id, m.id]))));
       const authMode = stored.get(p.id) === 'oauth' ? 'oauth' :
         stored.has(p.id) || supports.includes('apikey') ? 'apikey' : supports[0];
@@ -458,7 +467,6 @@ export function catalog(cwd: string | null) {
         canAddModels: !!cwd && !!(custom || modelDefaults(config, p.id, runtimeModels)),
         removable: stored.has(p.id), models };
     });
-    const settings = cwd ? settingsFor(cwd) : null;
     const provider = settings?.getDefaultProvider();
     const id = settings?.getDefaultModel();
     const defaultModel = provider && id && modelSelected(enabled, provider, id) ? ref(runtime.getModel(provider, id)) : null;

@@ -92,6 +92,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const model = state.catalog.providers.find(p => p.id === ref?.provider)?.models.find(m => m.id === ref?.id);
     if (!model?.thinking || !model.levels.length) return 'auto';
     if (level !== 'auto' && model.levels.includes(level)) return level;
+    if (model.defaultThinking && model.levels.includes(model.defaultThinking)) return model.defaultThinking;
     return model.levels.includes('medium') ? 'medium' : model.levels[0];
   }
 

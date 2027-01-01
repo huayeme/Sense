@@ -8,7 +8,7 @@ export type ModelRef = { provider: string; id: string };
 export type Thinking = 'auto' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type AuthMethod = 'oauth' | 'apikey';
 export interface Model extends ModelSpec {
-  levels: Exclude<Thinking, 'auto'>[]; enabled: boolean; selected?: boolean; manual?: boolean;
+  levels: Exclude<Thinking, 'auto'>[]; defaultThinking?: Exclude<Thinking, 'auto'>; enabled: boolean; selected?: boolean; manual?: boolean;
 }
 export interface Provider {
   id: string; name: string; supports: AuthMethod[]; connected: boolean;

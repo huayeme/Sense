@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
-import { Icon } from '../atoms/icon.tsx';
 import { Stack } from '../atoms/layout.tsx';
 import { ProviderIcon } from '../atoms/provider-icon.tsx';
 import { Surface } from '../atoms/surface.tsx';
@@ -54,7 +53,7 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
             {entries.map(entry => <DirectoryRow grouped key={entry.id} title={entry.name} current={current === entry.id}
               leading={entry.logo || entry.custom ? <Avatar src={entry.logo} icon="server" size="sm" name={entry.name} decorative /> : <ProviderIcon provider={entry.id} />}
               detail={<Text variant="caption">{entry.detail}</Text>} onClick={() => onSelect(entry.id)} />)}
-            {offerCustom && <DirectoryRow grouped leading={<Icon name="server" />} settingKey="custom" title={p.custom}
+            {offerCustom && <DirectoryRow grouped leading={<Avatar icon="server" size="sm" name={p.custom} decorative />} settingKey="custom" title={p.custom}
               detail={<Text variant="caption">{p.apiKey}</Text>} disabled={addDisabled} onClick={offerCustom} />}
           </Surface>
         </Stack>;

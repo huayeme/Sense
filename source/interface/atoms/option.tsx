@@ -1,16 +1,12 @@
 import type { ComponentProps } from 'react';
 import { Icon } from './icon.tsx';
+import { syncOverflowTitle } from './overflow-title.ts';
 import styles from './styles/select.module.css';
 
 type BoxProps = ComponentProps<'div'>;
 
 export function OptionList({ flush, ...props }: BoxProps & { flush?: boolean }) {
   return <div {...props} data-flush={flush || undefined} className={styles.list} />;
-}
-
-function revealOverflow(el: HTMLElement) {
-  if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
-  else el.removeAttribute('title');
 }
 
 export function OptionGroupLabel({ title, onMouseEnter, ...props }: BoxProps) {
@@ -21,7 +17,7 @@ export function OptionGroupLabel({ title, onMouseEnter, ...props }: BoxProps) {
       className={styles.groupLabel}
       onMouseEnter={event => {
         onMouseEnter?.(event);
-        if (title === undefined) revealOverflow(event.currentTarget);
+        if (title === undefined) syncOverflowTitle(event.currentTarget);
       }}
     />
   );
@@ -31,8 +27,11 @@ export function EmptyOption(props: BoxProps) {
   return <div {...props} className={styles.empty} />;
 }
 
-export function OptionRow({ action, compact, grouped, contained, tone, ...props }: BoxProps & { action?: boolean; compact?: boolean; grouped?: boolean; contained?: boolean; tone?: 'danger' }) {
-  return <div {...props} data-compact={compact || undefined} data-grouped={grouped || undefined} data-contained={contained || undefined} data-tone={tone} className={action ? styles.action : styles.item} />;
+export function OptionRow({ action, compact, grouped, contained, destructive, ...props }: BoxProps & {
+  action?: boolean; compact?: boolean; grouped?: boolean; contained?: boolean; destructive?: boolean;
+}) {
+  return <div {...props} data-compact={compact || undefined} data-grouped={grouped || undefined}
+    data-contained={contained || undefined} data-destructive={destructive || undefined} className={action ? styles.action : styles.item} />;
 }
 
 export function OptionLabel({ title, onMouseEnter, ...props }: ComponentProps<'span'>) {
@@ -43,7 +42,7 @@ export function OptionLabel({ title, onMouseEnter, ...props }: ComponentProps<'s
       className={styles.optionLabel}
       onMouseEnter={event => {
         onMouseEnter?.(event);
-        if (title === undefined) revealOverflow(event.currentTarget);
+        if (title === undefined) syncOverflowTitle(event.currentTarget);
       }}
     />
   );

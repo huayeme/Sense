@@ -26,6 +26,7 @@ export { KeyValueRow, type KeyValueRowProps } from './key-value-row.tsx';
 export { RepeatableFields, type RepeatableFieldsProps } from './repeatable-fields.tsx';
 export { FormActions, type FormActionsProps } from './form-actions.tsx';
 export { CopyButton, type CopyButtonProps } from './copy-button.tsx';
+export { CopyInput, type CopyInputProps } from './copy-input.tsx';
 export { CopyableText, type CopyableTextProps } from './copyable-text.tsx';
 export { NavigationBar, type NavigationBarProps } from './navigation-bar.tsx';
 export { NavigationRow, type NavigationRowProps } from './navigation-row.tsx';

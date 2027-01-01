@@ -1,21 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../atoms/button.tsx';
 
-export interface CopyButtonProps {
-  text: string;
-  copyLabel: string;
-  copiedLabel: string;
-  failedLabel: string;
-  showLabel?: boolean;
-  size?: 'xs' | 'sm' | 'md';
-  disabled?: boolean;
-  onError?: () => void;
-}
+export type CopyState = 'idle' | 'copying' | 'copied' | 'failed';
 
-export function CopyButton({
-  text, copyLabel, copiedLabel, failedLabel, showLabel, size, disabled, onError,
-}: CopyButtonProps) {
-  const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
+export function useClipboardCopy(text: string, onError?: () => void) {
+  const [state, setState] = useState<CopyState>('idle');
   const activeCopy = useRef<symbol | null>(null);
 
   useLayoutEffect(() => {
@@ -30,6 +19,7 @@ export function CopyButton({
   }, [state]);
 
   async function copy() {
+    if (!text) return;
     const operation = Symbol();
     activeCopy.current = operation;
     setState('copying');
@@ -43,6 +33,24 @@ export function CopyButton({
     }
   }
 
+  return { state, copy };
+}
+
+export interface CopyButtonProps {
+  text: string;
+  copyLabel: string;
+  copiedLabel: string;
+  failedLabel: string;
+  showLabel?: boolean;
+  size?: 'xs' | 'sm' | 'md';
+  disabled?: boolean;
+  onError?: () => void;
+}
+
+export function CopyButton({
+  text, copyLabel, copiedLabel, failedLabel, showLabel, size, disabled, onError,
+}: CopyButtonProps) {
+  const { state, copy } = useClipboardCopy(text, onError);
   const icon = state === 'copied' ? 'check' : state === 'failed' ? 'alertCircle' : 'copy';
   const label = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : copyLabel;
   const props = { size, disabled: disabled || !text, loading: state === 'copying', onClick: copy };

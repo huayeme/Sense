@@ -13,13 +13,9 @@
   --focus-clearance: calc(var(--sense-focus-width) + var(--sense-focus-offset));
   isolation: isolate;
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--focus-clearance);
   scroll-padding: var(--focus-clearance);
 }
-
-[data-platform="mobile"] .viewport { scrollbar-width: none; }
 
 [data-sense-theme="dark"] .viewport { color-scheme: dark; }
 

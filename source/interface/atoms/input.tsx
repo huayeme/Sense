@@ -3,6 +3,7 @@ import type { ComponentProps, MouseEventHandler, Ref } from 'react';
 import { FieldAction, FieldBox, FieldControl, FieldIcon } from './field-control.tsx';
 import { FormField, type FieldProps, type FieldValue } from './form-field.tsx';
 import type { IconName } from './icon.tsx';
+import { syncOverflowTitle } from './overflow-title.ts';
 
 export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'input'>,
   'autoComplete' | 'inputMode' | 'maxLength' | 'onFocus' | 'onBlur' | 'onKeyDown'
@@ -49,14 +50,13 @@ export function Input(props: InputProps) {
           aria-required={required || undefined}
           readOnly={readOnly}
           maxLength={maxLength}
-          onFocus={onFocus}
+          onFocus={readOnly ? event => {
+            syncOverflowTitle(event.currentTarget, event.currentTarget.value);
+            onFocus?.(event);
+          } : onFocus}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
-          onMouseEnter={readOnly ? event => {
-            const el = event.currentTarget;
-            if (el.scrollWidth > el.clientWidth) el.title = el.value;
-            else el.removeAttribute('title');
-          } : undefined}
+          onMouseEnter={readOnly ? event => syncOverflowTitle(event.currentTarget, event.currentTarget.value) : undefined}
         />
       </FieldBox>
     </FormField>

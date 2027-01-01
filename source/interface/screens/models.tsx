@@ -147,13 +147,19 @@ function ModelFields({ draft, update, title, remove, fieldError, clearError }: {
   </>;
 }
 
-function focusField(field: string) {
+function focusField(field: string, scroll = true) {
   requestAnimationFrame(() => {
     const el = document.getElementById(field);
     if (!el) return;
-    const target = el.matches('input, button, [role="switch"]') ? el : el.querySelector<HTMLElement>('input, button, [role="switch"]');
-    (target ?? el).scrollIntoView({ block: 'center', behavior: 'smooth' });
-    target?.focus({ preventScroll: true });
+    const target = el.matches('input, [role="switch"], button')
+      ? el
+      : el.querySelector<HTMLElement>('input:not([aria-hidden="true"]):not([tabindex="-1"])')
+        ?? el.querySelector<HTMLElement>('[role="switch"], button');
+    if (scroll) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      (target ?? el).scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    }
+    target?.focus({ preventScroll: scroll });
   });
 }
 
@@ -249,7 +255,6 @@ export function CustomProvider({ id }: { id?: string }) {
   let fallback = p.custom;
   for (let i = 2; names.has(fallback); i++) fallback = `${p.custom} ${i}`;
   const providerName = name.trim() || fallback;
-  const focus = (key: string) => requestAnimationFrame(() => document.getElementById(key)?.querySelector('input')?.focus());
   const headerNames = current?.headerNames ?? [];
   function prepare(): ProviderChange {
     const baseUrl = url.trim();
@@ -313,7 +318,7 @@ export function CustomProvider({ id }: { id?: string }) {
     <Stack gap="md">
       <SectionHeader title={p.headers} label={p.addRow} add={() => {
         const key = fieldId();
-        setHeaders([...headers, { id: key, key: '', value: '' }]); focus(key);
+        setHeaders([...headers, { id: key, key: '', value: '' }]); focusField(key, false);
       }} />
       {(!!headerNames.length || !!headers.length) && <Surface variant="group">
         {!!headerNames.length && <Stack id={replaceId}><Text variant="secondary">{p.keptHeaders(headerNames.join(i18n.ui.listSeparator))}</Text>
@@ -339,7 +344,7 @@ export function CustomProvider({ id }: { id?: string }) {
     </Stack>
     <Stack gap="md">
       <SectionHeader title={c.list} label={p.addModel} disabled={!!current && !current.connected} add={() => {
-        const next = newModel(); setModels([...models, next]); focus(next.key);
+        const next = newModel(); setModels([...models, next]); focusField(next.key, false);
       }} />
       {current && <Surface variant="group"><NavigationRow grouped label={p.allModels} icon="cpu" onClick={() => push(c.list, <ProviderModels id={current.id} />)} /></Surface>}
       {models.map((draft, index) => <Surface variant="group" key={draft.key} id={draft.key}><ModelFields draft={draft}

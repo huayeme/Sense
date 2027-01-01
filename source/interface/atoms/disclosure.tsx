@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Icon } from './icon.tsx';
+import { syncOverflowTitle } from './overflow-title.ts';
 import { Spinner } from './spinner.tsx';
 import styles from './styles/collapsible.module.css';
 
@@ -24,11 +25,7 @@ export function DisclosureButton({
     return (
       <button type="button" {...props} className={styles.cardTrigger}>
         <span className={styles.arrow}><Icon name="chevronRight" size="xs" tone="inherit" /></span>
-        {badge ? <span className={styles.badge} onMouseEnter={event => {
-          const el = event.currentTarget;
-          if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
-          else el.removeAttribute('title');
-        }}>{badge}</span> : <span>{children}</span>}
+        {badge ? <span className={styles.badge} onMouseEnter={event => syncOverflowTitle(event.currentTarget)}>{badge}</span> : <span>{children}</span>}
         {meta && (
           <span className={styles.meta}>
             {status === 'running' && <Spinner size="sm" decorative />}

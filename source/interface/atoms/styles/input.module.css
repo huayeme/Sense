@@ -14,6 +14,7 @@
 
 .control {
   --field-height: var(--sense-height-sm);
+  --field-start-inset: var(--field-height);
   --field-slot-inset: var(--sense-space-xs);
   position: relative;
   display: flex;
@@ -45,10 +46,19 @@
 }
 
 @media (hover: hover) {
-  .control[data-suffix]:hover:not(:focus-within, :has(> :disabled)) {
+  .control[data-suffix]:hover:not(:focus-within, :has(> :disabled), :has(> :read-only)) {
     border-color: var(--sense-border-color-input-hover);
     box-shadow: var(--sense-shadow-input-hover);
   }
+}
+
+.control[data-suffix]:has(> :read-only) {
+  background-color: var(--sense-surface-sidebar);
+  border-color: var(--sense-border-color-default);
+}
+
+.control[data-suffix]:has(> :read-only) > .input {
+  color: var(--sense-text-secondary);
 }
 
 .control[data-suffix]:focus-within {
@@ -106,8 +116,14 @@
   color: var(--sense-text-disabled);
 }
 
+.control[data-suffix] > .end {
+  position: static;
+  flex: none;
+}
+
 [data-platform="mobile"] .control:not([data-embedded]) {
   --field-height: var(--sense-height-md);
+  --field-start-inset: calc(var(--sense-space-lg) + var(--sense-icon-size-md) + var(--sense-space-md));
 }
 
 [data-platform="mobile"] .control[data-embedded] {
@@ -115,7 +131,6 @@
 }
 
 [data-platform="mobile"] .control[data-start]:not([data-embedded]) > .start {
-  inline-size: calc(var(--sense-space-lg) + var(--sense-icon-size-md) + var(--sense-space-md));
   padding-block: var(--sense-space-none);
   padding-inline: calc(var(--sense-space-lg) + var(--sense-border-width-thin)) var(--sense-space-md);
   justify-items: start;
@@ -124,10 +139,6 @@
 [data-platform="mobile"] .control[data-start]:not([data-embedded]) > .start > svg {
   inline-size: var(--sense-icon-size-md);
   block-size: var(--sense-icon-size-md);
-}
-
-[data-platform="mobile"] .control[data-start]:not([data-embedded]) > .input {
-  padding-inline-start: calc(var(--sense-space-lg) + var(--sense-icon-size-md) + var(--sense-space-md));
 }
 
 .start,
@@ -143,11 +154,14 @@
   pointer-events: none;
 }
 
-.start { inset-inline-start: var(--sense-zero); }
+.start {
+  inset-inline-start: var(--sense-zero);
+  inline-size: var(--field-start-inset);
+}
 .end { inset-inline-end: var(--sense-zero); }
 
-.control[data-start] > .input { padding-inline-start: var(--field-height); }
-.control[data-end] > :is(.input, button) { padding-inline-end: var(--field-height); }
+.control[data-start] > .input { padding-inline-start: var(--field-start-inset); }
+.control[data-end]:not([data-suffix]) > :is(.input, button) { padding-inline-end: var(--field-height); }
 .control[data-end] > .input::-webkit-search-cancel-button { appearance: none; }
 
 .action {
@@ -280,11 +294,13 @@
 }
 
 @media (forced-colors: active) {
-  .input {
+  .input,
+  .control[data-suffix] {
     border-color: var(--sense-border-color-default);
   }
 
-  .input:focus {
+  .input:focus,
+  .control[data-suffix]:focus-within {
     outline: var(--sense-focus-ring);
     outline-offset: var(--sense-focus-offset);
   }
@@ -419,8 +435,6 @@
   padding: var(--sense-space-xs);
   margin: calc(var(--sense-space-none) - var(--sense-space-xs));
   overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 
 .slot {

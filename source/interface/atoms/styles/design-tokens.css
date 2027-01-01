@@ -25,6 +25,21 @@
   --sense-palette-grey-94: #f0f0f0;
   --sense-palette-grey-96: #f5f5f5;
   --sense-palette-grey-98: #fafafa;
+  --sense-palette-warm-99: #fbfaf8;
+  --sense-palette-warm-98: #faf9f6;
+  --sense-palette-warm-97: #f8f7f4;
+  --sense-palette-warm-96: #f5f4f0;
+  --sense-palette-warm-95: #f2f1ec;
+  --sense-palette-warm-94: #f1f0eb;
+  --sense-palette-warm-93: #f0efe9;
+  --sense-palette-warm-92: #ecebe7;
+  --sense-palette-warm-91: #ecebe6;
+  --sense-palette-warm-89: #e5e4de;
+  --sense-palette-warm-87: #dfded8;
+  --sense-palette-warm-78: #c5c4bc;
+  --sense-palette-warm-42: #6b6963;
+  --sense-palette-warm-39: #63615b;
+  --sense-palette-warm-9: #171614;
 
   --sense-font-cjk: 'HarmonyOS Sans SC', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei UI';
   --sense-font-sans: 'Inter', var(--sense-font-cjk), system-ui, -apple-system, sans-serif;
@@ -110,6 +125,7 @@
   --sense-measure-reading: 60ch;
   --sense-measure-content: clamp(var(--sense-width-xl), 68cqi, 48rem);
   --sense-track-fluid: minmax(0, 1fr);
+  --sense-track-equal: minmax(auto, 1fr);
   --sense-grid-single: var(--sense-track-fluid);
   --sense-grid-pair: repeat(2, var(--sense-track-fluid));
   --sense-grid-triple: repeat(3, var(--sense-track-fluid));
@@ -329,7 +345,7 @@
   --sense-radius-xxl: 48px;
   --sense-radius-control: var(--sense-radius-md);
   --sense-radius-panel: var(--sense-radius-lg);
-  --sense-radius-dialog: var(--sense-radius-xl);
+  --sense-radius-dialog: 20px;
   --sense-stroke-bold: 4;
   --sense-stroke-heavy: 6;
   --sense-focus-width: 3px;
@@ -382,39 +398,39 @@
   --sense-danger: #af2536;
   --sense-danger-fill: #c2323e;
   --sense-danger-soft: #ffeded;
-  --sense-surface-canvas: #f5f4f0;
+  --sense-surface-canvas: var(--sense-palette-warm-96);
   --sense-surface-ambient:
     radial-gradient(ellipse 90% 80% at 12% 8%, rgb(25 181 254 / 13%), transparent 64%),
     radial-gradient(ellipse 80% 75% at 88% 92%, rgb(195 39 43 / 6.5%), transparent 62%),
     radial-gradient(ellipse 70% 60% at 85% 15%, rgb(25 181 254 / 6%), transparent 65%),
-    linear-gradient(180deg, #faf9f6 0%, #f5f4f0 100%);
+    linear-gradient(180deg, var(--sense-palette-warm-98) 0%, var(--sense-palette-warm-96) 100%);
   --sense-surface-default: var(--sense-palette-white);
-  --sense-surface-sidebar: #fbfaf8;
-  --sense-surface-code: #f8f7f4;
+  --sense-surface-sidebar: var(--sense-palette-warm-99);
+  --sense-surface-code: var(--sense-palette-warm-97);
   --sense-surface-input: var(--sense-palette-white);
   --sense-surface-raised: var(--sense-palette-white);
-  --sense-surface-muted: #f2f1ec;
-  --sense-surface-hover: #f1f0eb;
-  --sense-surface-pressed: #e5e4de;
+  --sense-surface-muted: var(--sense-palette-warm-95);
+  --sense-surface-hover: var(--sense-palette-warm-94);
+  --sense-surface-pressed: var(--sense-palette-warm-89);
   --sense-surface-action-hover: rgb(24 22 18 / 6.5%);
   --sense-surface-action-pressed: rgb(24 22 18 / 11%);
-  --sense-surface-selected: #ecebe6;
-  --sense-surface-disabled: #f0efe9;
+  --sense-surface-selected: var(--sense-palette-warm-91);
+  --sense-surface-disabled: var(--sense-palette-warm-93);
   --sense-surface-inverse: var(--sense-palette-grey-16);
   --sense-surface-overlay: rgb(0 0 0 / 40%);
 
-  --sense-text-default: #171614;
-  --sense-text-secondary: #63615b;
-  --sense-text-muted: #76746e;
+  --sense-text-default: var(--sense-palette-warm-9);
+  --sense-text-secondary: var(--sense-palette-warm-39);
+  --sense-text-muted: var(--sense-palette-warm-42);
   --sense-text-disabled: var(--sense-palette-grey-74);
   --sense-text-inverse: var(--sense-palette-white);
 
   --sense-border-color-hairline: rgb(24 22 18 / 7%);
   --sense-border-color-danger-soft: rgb(175 37 54 / 28%);
-  --sense-border-color-subtle: #ecebe7;
-  --sense-border-color-default: #dfded8;
-  --sense-border-color-input: #dfded8;
-  --sense-border-color-input-hover: #c5c4bc;
+  --sense-border-color-subtle: var(--sense-palette-warm-92);
+  --sense-border-color-default: var(--sense-palette-warm-87);
+  --sense-border-color-input: var(--sense-palette-warm-87);
+  --sense-border-color-input-hover: var(--sense-palette-warm-78);
   --sense-border-color-strong: var(--sense-palette-grey-38);
   --sense-border-color-hover: var(--sense-palette-grey-34);
   --sense-border-color-pressed: var(--sense-palette-grey-30);

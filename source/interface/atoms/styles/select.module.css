@@ -108,8 +108,6 @@
   padding: var(--sense-space-sm-nudge);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 
 .list[data-flush] {
@@ -178,8 +176,6 @@
   box-sizing: border-box;
   max-block-size: var(--available-height);
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   overflow-wrap: anywhere;
   padding: var(--sense-space-md);
   color: var(--sense-text-muted);
@@ -256,12 +252,16 @@
   color: var(--sense-text-muted);
 }
 
-.action[data-destructive] {
+.action[data-destructive],
+.action[data-destructive] :where(*) {
   color: var(--sense-danger);
+}
+
+.action[role="menuitem"][data-destructive] {
   background: var(--sense-danger-soft);
 }
 
-.action:not([data-destructive]) + .action[data-destructive] {
+.action[role="menuitem"]:not([data-destructive]) + .action[role="menuitem"][data-destructive] {
   margin-block-start: var(--sense-space-xs);
 }
 
@@ -278,11 +278,11 @@
   background: var(--sense-surface-hover);
 }
 
-.action[data-destructive]:is([data-highlighted], [data-popup-open]):not([data-disabled]) {
+.action[role="menuitem"][data-destructive]:is([data-highlighted], [data-popup-open]):not([data-disabled]) {
   background: var(--sense-danger-soft-hover);
 }
 
-.action[data-destructive]:not([data-disabled]):active {
+.action[role="menuitem"][data-destructive]:not([data-disabled]):active {
   background: var(--sense-danger-soft-pressed);
 }
 
@@ -306,16 +306,12 @@
 }
 
 .action[role="button"]:not([data-disabled], [data-contained]):active { background: var(--sense-surface-pressed); }
-.action[data-tone="danger"],
-.action[data-tone="danger"] :where(*) {
-  color: var(--sense-danger);
-}
 @media (hover: hover) {
-  .action[role="button"][data-tone="danger"]:not([data-disabled], [data-contained]):hover {
+  .action[role="button"][data-destructive]:not([data-disabled], [data-contained]):hover {
     background: var(--sense-danger-soft);
   }
 }
-.action[role="button"][data-tone="danger"]:not([data-disabled], [data-contained]):active {
+.action[role="button"][data-destructive]:not([data-disabled], [data-contained]):active {
   background: var(--sense-danger-soft-hover);
 }
 .action[role="button"]:not([data-contained])[aria-current="page"] {

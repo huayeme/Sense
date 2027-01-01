@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, Dialog, DirectoryRow, FilePicker, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
+import { Avatar, Button, CopyInput, Dialog, DirectoryRow, FilePicker, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
   SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
@@ -33,38 +33,6 @@ function CommitInput({ label, value, limit, required, min, commit, disabled }: {
         if (event.key === 'Enter') event.currentTarget.blur();
         if (event.key === 'Escape' && text !== value) { event.preventDefault(); setText(value); setError(''); }
       }} />
-  </SettingRow>;
-}
-
-function CopyInput({ label, value, copyLabel }: { label: string; value: string; copyLabel: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const input = useRef<HTMLInputElement>(null);
-  const active = useRef<symbol | null>(null);
-  useLayoutEffect(() => {
-    setState('idle');
-    return () => { active.current = null; };
-  }, [value]);
-  useEffect(() => {
-    if (state === 'idle') return;
-    const timer = setTimeout(() => setState('idle'), 2000);
-    return () => clearTimeout(timer);
-  }, [state]);
-  async function copy() {
-    const token = Symbol();
-    active.current = token;
-    try {
-      await navigator.clipboard.writeText(value);
-      if (active.current === token) setState('copied');
-    } catch {
-      if (active.current !== token) return;
-      setState('failed');
-      input.current?.select();
-    }
-  }
-  const icon = state === 'copied' ? 'check' : state === 'failed' ? 'alertCircle' : 'copy';
-  const tip = state === 'copied' ? i18n.markdown.copied : state === 'failed' ? i18n.errors.copyFailed : copyLabel;
-  return <SettingRow label={label} field="text">
-    <Input ref={input} aria-label={label} value={value} readOnly endIcon={icon} endLabel={tip} onEndClick={() => void copy()} />
   </SettingRow>;
 }
 
@@ -141,7 +109,10 @@ function Workspace() {
       <Surface variant="group">
         <div data-setting-key="name"><CommitInput label={w.name} limit={80} value={draft.name ?? ws.name}
           required={w.nameRequired} commit={name => update({ name })} /></div>
-        <div data-setting-key="directory"><CopyInput label={w.directory} value={ws.dir} copyLabel={w.copyDirectory} /></div>
+        <div data-setting-key="directory"><SettingRow label={w.directory} field="text">
+          <CopyInput aria-label={w.directory} value={ws.dir} copyLabel={w.copyDirectory}
+            copiedLabel={i18n.markdown.copied} failedLabel={i18n.errors.copyFailed} />
+        </SettingRow></div>
         <div data-setting-key="chats"><SettingRow compact label={w.chats}><Text>{ws.sessions.length}</Text></SettingRow></div>
       </Surface>
     </Stack>
@@ -158,13 +129,14 @@ function Workspace() {
       </Surface>
     </Stack>
     <Stack><Text variant="secondary">{w.manage}</Text>
-      <Surface variant="group"><NavigationRow grouped tone="danger" settingKey="switch" label={w.switchWorkspace} onClick={() => workspaces.open('switch', modal)} /></Surface>
+      <Surface variant="group"><NavigationRow grouped destructive settingKey="switch" label={w.switchWorkspace} onClick={() => workspaces.open('switch', modal)} /></Surface>
     </Stack>
   </>;
 }
 
 function Security() {
   const { confirmLogout } = useScreen();
+  const changeForm = useId();
   const [changing, setChanging] = useState(false);
   const [old, setOld] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState('');
   const [error, setError] = useState<{ field?: 'next' | 'again'; message: string } | null>(null);
@@ -199,9 +171,8 @@ function Security() {
       </Surface>
     </Stack>
     <Dialog open={changing} onOpenChange={open => { if (!open) closeChange(); }} title={security.change}
-      closeLabel={i18n.chat.cancel} confirm={{ label: security.update, disabled: !old || !next || !again, onConfirm: submitChange }}>
-      <form onSubmit={event => { event.preventDefault(); if (old && next && again) submitChange(); }}
-        onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && old && next && again) { event.preventDefault(); submitChange(); } }}>
+      closeLabel={i18n.chat.cancel} confirm={{ label: security.update, form: changeForm, disabled: !old || !next || !again }}>
+      <form id={changeForm} onSubmit={event => { event.preventDefault(); if (old && next && again) submitChange(); }}>
         <Stack gap="md">
           <PasswordField label={security.oldPassword} value={old} onValueChange={setOld} autoComplete="current-password" toggleLabel={i18n.ui.showPassword} />
           <PasswordField label={security.newPassword} value={next} error={error?.field === 'next' ? error.message : undefined}

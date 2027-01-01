@@ -134,7 +134,6 @@
   max-block-size: min(14rem, 40dvh);
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   scrollbar-color: var(--sense-border-color-default) var(--sense-surface-clear);
   font: var(--sense-type-secondary);
   line-height: var(--sense-line-height-md);

@@ -1,5 +1,14 @@
 [data-sense-theme] {
   -webkit-tap-highlight-color: var(--sense-surface-clear);
+  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
+}
+
+:where([data-sense-theme], [data-sense-theme] *) {
+  scrollbar-width: thin;
+}
+
+:where([data-sense-theme][data-platform="mobile"], [data-sense-theme][data-platform="mobile"] *) {
+  scrollbar-width: none;
 }
 
 .content {

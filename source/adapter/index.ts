@@ -79,7 +79,7 @@ export interface Catalog {
     custom?: boolean; protocol?: string; baseUrl?: string; hasKey?: boolean; headerNames?: string[]; canAddModels?: boolean;
     models: Array<{
       id: string; name: string; contextWindow: number; maxTokens: number;
-      thinking: boolean; levels: ThinkingLevel[]; image: boolean; enabled: boolean;
+      thinking: boolean; levels: ThinkingLevel[]; defaultThinking?: ThinkingLevel; image: boolean; enabled: boolean;
       selected?: boolean; manual?: boolean; cost?: ModelPrices;
     }>;
   }>;

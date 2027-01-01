@@ -44,11 +44,6 @@
   aspect-ratio: var(--sense-ratio-square);
 }
 
-.button[data-icon-only][data-variant="destructive"] .content > svg {
-  inline-size: var(--sense-icon-size-sm);
-  block-size: var(--sense-icon-size-sm);
-}
-
 [data-platform="mobile"] .button[data-variant="secondary"]:not([data-icon-only], :disabled, [data-disabled]) .content > svg {
   color: var(--sense-icon-muted);
 }

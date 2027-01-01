@@ -35,8 +35,6 @@
 .sense-prose pre {
   font: var(--sense-type-code);
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
   padding: var(--sense-space-md);
   background: var(--sense-surface-code);
   border-radius: var(--sense-radius-md);
@@ -82,8 +80,6 @@
 .sense-table-scroll {
   overflow-x: auto;
   overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 .sense-prose table { border-collapse: collapse; inline-size: var(--sense-size-full); }
 .sense-prose :is(th,td) {
@@ -105,8 +101,6 @@
 .sense-prose :not(.katex-display) > .katex, .sense-prose .katex-display {
   max-inline-size: var(--sense-size-full);
   overflow: auto hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sense-border-color-subtle) var(--sense-surface-clear);
 }
 .sense-prose :not(.katex-display) > .katex { display: inline-block; vertical-align: middle; }
 .sense-prose .katex svg { stroke: none; fill: currentColor; }
