@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Button } from '../atoms/button.tsx';
 import { ConversationGroupHeading, ConversationMoreSlot, ConversationRowFrame } from '../atoms/chat.tsx';
 import { Icon } from '../atoms/icon.tsx';
@@ -19,6 +19,7 @@ export interface ConversationEntry {
   starred?: boolean;
   unread?: boolean;
   busyLabel?: string;
+  moreRef?: Ref<HTMLButtonElement>;
   actions?: readonly MenuItem[];
   onRename?: (title: string) => void | Promise<void>;
 }
@@ -95,7 +96,7 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
       </Stack>
       {item.busyLabel ? <Spinner aria-label={item.busyLabel} /> : actions.length > 0 && (
         <ConversationMoreSlot>
-          <Menu items={actions} trigger={<Button variant="ghost" size="sm" icon="moreHorizontal"
+          <Menu items={actions} trigger={<Button ref={item.moreRef} variant="ghost" size="sm" icon="moreHorizontal"
             aria-label={ui.withMeta(item.unread ? chat.unreadMore : chat.more, title)} />} />
         </ConversationMoreSlot>
       )}

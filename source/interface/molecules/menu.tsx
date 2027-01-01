@@ -1,5 +1,5 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import { useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { OptionCheck, OptionLabel, OptionRow, Shortcut, SubmenuArrow } from '../atoms/option.tsx';
 import { Surface, useAnchoredPopup } from '../atoms/surface.tsx';
 import { triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
@@ -25,8 +25,20 @@ export interface MenuProps {
 
 export function Menu({ trigger, items, side, kind = 'action' }: MenuProps) {
   const disabled = !items.length || trigger.props.disabled || trigger.props.loading;
+  const actions = useRef<BaseMenu.Root.Actions>(null);
+  const [anchor, setAnchor] = useState<Element>();
+  useLayoutEffect(() => {
+    if (!anchor) return;
+    // A responsive host may hide its trigger without unmounting the menu.
+    const observer = new ResizeObserver(() => {
+      if (!anchor.getClientRects().length) actions.current?.close();
+    });
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [anchor]);
   return (
-    <BaseMenu.Root disabled={disabled}>
+    <BaseMenu.Root disabled={disabled} actionsRef={actions}
+      onOpenChange={(open, details) => setAnchor(open ? details.trigger : undefined)}>
       <BaseMenu.Trigger disabled={disabled} render={triggerElement(trigger, disabled ? 'disabled' : 'button')} />
       <MenuPopup items={items} side={side} kind={kind} />
     </BaseMenu.Root>

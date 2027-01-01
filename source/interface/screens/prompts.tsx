@@ -97,7 +97,8 @@ export function openPromptPage(modal: Modal, scope: 'project' | 'system', action
   });
 }
 
-export function openSessionSettings(item: Conversation, actions: Actions, prompt: Prompt, notify: typeof showToast) {
+export function openSessionSettings(item: Conversation, actions: Actions, prompt: Prompt, notify: typeof showToast,
+  returnFocus: () => HTMLElement | null) {
   const { Editor, dirty, busy } = createEditor('session', actions, prompt, notify, item);
   function close() { view.dispose(); }
   function SessionSettings(): ReactNode {
@@ -107,7 +108,7 @@ export function openSessionSettings(item: Conversation, actions: Actions, prompt
       if (dirty()) ask(true);
       else close();
     }
-    return <Panel title={chat.settings} open closeLabel={i18n.ui.closeTitle(chat.settings)} onClose={cancel}>
+    return <Panel title={chat.settings} open closeLabel={i18n.ui.closeTitle(chat.settings)} onClose={cancel} returnFocus={returnFocus}>
       <Stack gap="xl">
         <Editor close={close} cancel={cancel} />
         {item.usage && <UsageSection usage={item.usage} />}

@@ -10,7 +10,7 @@ import { Row, Stack } from './atoms/layout.tsx';
 import { Spinner } from './atoms/spinner.tsx';
 import { Status } from './atoms/status.tsx';
 import { Text } from './atoms/text.tsx';
-import { SiteTheme } from './site-theme.tsx';
+import { SiteTheme, siteOverlays } from './site-theme.tsx';
 import { PasswordField } from './molecules/password-field.tsx';
 import { SkeletonGroup } from './molecules/skeleton-group.tsx';
 import { drawings } from './icons/desk.ts';
@@ -77,6 +77,9 @@ export function createAccess(app: HTMLElement) {
   trackViewport();
   let root: Root | undefined, overlay: Root | undefined;
   const host = document.createElement('div');
+  let restoreFocus: HTMLElement | null = null;
+  // Inert roots do not stop document-level shortcuts (including dialog Escape).
+  function shieldKeys(event: KeyboardEvent) { event.stopPropagation(); }
   function display(content: ReactNode) {
     root ??= createRoot(app);
     root.render(<SiteTheme fill><Center>{content}</Center></SiteTheme>);
@@ -93,8 +96,18 @@ export function createAccess(app: HTMLElement) {
       </Stack>);
     },
     shield(show: boolean, reconnect = false) {
-      app.inert = show;
-      if (!show) { overlay?.unmount(); overlay = undefined; host.remove(); return; }
+      if (show && !overlay && document.activeElement instanceof HTMLElement && siteOverlays.contains(document.activeElement)) {
+        restoreFocus = document.activeElement;
+      }
+      app.inert = siteOverlays.inert = show;
+      if (!show) {
+        window.removeEventListener('keydown', shieldKeys, true);
+        overlay?.unmount(); overlay = undefined; host.remove();
+        if (restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
+        restoreFocus = null;
+        return;
+      }
+      window.addEventListener('keydown', shieldKeys, true);
       document.body.append(host);
       overlay ??= createRoot(host);
       flushSync(() => overlay!.render(<Center cover><Row justify="center" role="status">

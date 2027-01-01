@@ -124,6 +124,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
 
   const sidebarView = mountChatSidebar(side);
   const sessionKeys = new WeakMap<Conversation, string>();
+  const moreButtons = new WeakMap<Conversation, HTMLButtonElement>();
   let sequence = 0;
   let promptRequest: { item: Conversation; controller: AbortController } | undefined;
   function cancelPrompt() {
@@ -141,7 +142,9 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     try {
       const prompt = await actions.readPrompt('session', item.id, controller.signal);
       if (!controller.signal.aborted && sidebar.visible && !hasOpenModal()) {
-        openSessionSettings(item, actions, prompt, showToast);
+        // The loading spinner replaced the original trigger. Resolve the live one on close.
+        openSessionSettings(item, actions, prompt, showToast, () => sidebar.visible
+          ? moreButtons.get(item) ?? sidebarView.collapseTarget() : frame.expand);
       }
     } catch {
       if (!controller.signal.aborted && sidebar.visible) showToast(i18n.prompts.loadFailed, 'error');
@@ -168,6 +171,10 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         return {
           id, title: item.title ?? '', meta: sessionStatus(item),
           unread: item.unread, starred: item.starred,
+          moreRef(button) {
+            if (button) moreButtons.set(item, button);
+            else moreButtons.delete(item);
+          },
           busyLabel: promptRequest?.item === item ? chat.loading : item.compaction ? chat.compacting : running ? chat.running : undefined,
           onRename: item.id ? async text => { await renameSession(item, text); } : undefined,
           actions: item.id ? [
