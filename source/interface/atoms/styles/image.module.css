@@ -17,7 +17,7 @@
   margin: auto;
   cursor: zoom-in;
 }
-.picture img { display: block; max-inline-size: var(--sense-size-full); max-block-size: 65dvh; object-fit: contain; }
+.picture > img { display: block; max-inline-size: var(--sense-size-full); max-block-size: 65dvh; object-fit: contain; }
 .picture[data-diagram] { background: var(--sense-palette-white); }
 .picture[data-zoomed=true] { cursor: zoom-out; }
 .picture:is([data-zoomed],[data-diagram]), .picture:is([data-zoomed],[data-diagram]) img {

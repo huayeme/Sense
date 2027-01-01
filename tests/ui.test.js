@@ -82,6 +82,25 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     }
   });
 
+  await t.test('nested Markdown tasks and links use library controls and preserve footnotes', async () => {
+    const vendor = 'node_modules/@earendil-works/pi-coding-agent/dist/core/export-html/vendor/';
+    for (const path of [vendor + 'marked.min.js', vendor + 'marked-cjk-friendly.min.js', 'vendor/marked-footnote/dist/index.umd.js']) {
+      await page.addScriptTag({ path });
+    }
+    const text = '- [x] Done\n- [ ] [**Later**](https://example.org)\n\nNote[^1]\n\n[^1]: Details';
+    await page.evaluate(text => fixture.render('markdown', { text }), text);
+    const tasks = page.locator('li [role=checkbox]');
+    assert.equal(await tasks.count(), 2);
+    assert.ok(await tasks.first().isChecked() && !await tasks.last().isChecked());
+    assert.ok(await tasks.first().isDisabled() && await tasks.last().isDisabled());
+    const link = page.getByRole('link', { name: 'Later' });
+    assert.ok(await link.locator('strong').isVisible());
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+    const note = page.locator('sup a');
+    await note.click();
+    assert.equal(await note.getAttribute('href'), await page.evaluate(() => '#' + document.activeElement.id));
+  });
+
   await t.test('settings keep the same draft across narrow, split and nested views', async () => {
     const show = options => page.evaluate(options => fixture.render('settings', options), options);
     const back = page.getByRole('button', { name: 'Back' });

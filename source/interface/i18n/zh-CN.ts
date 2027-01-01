@@ -94,7 +94,7 @@ export default {
   },
   markdown: {
     plain: '纯文本', wrap: '开启自动换行', nowrap: '关闭自动换行',
-    notes: '注释', back: '返回引用处', copyTable: '复制表格',
+    task: '任务', notes: '注释', back: '返回引用处', copyTable: '复制表格',
     expand: (lines: number) => `展开全部 ${lines} 行`, collapse: '收起代码',
     diagram: 'Mermaid 图表', diagramFailed: '图表渲染失败，已显示源码',
     source: '查看源码', showDiagram: '显示图表',

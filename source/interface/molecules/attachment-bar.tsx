@@ -4,6 +4,7 @@ import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
 import { Icon } from '../atoms/icon.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
+import { Picture } from '../atoms/picture.tsx';
 import { Text } from '../atoms/text.tsx';
 
 export interface AttachmentItem {
@@ -28,10 +29,9 @@ export type AttachmentBarProps = {
 function Thumbnail({ item }: { item: AttachmentItem }) {
   const [open, setOpen] = useState(false);
   if (!item.previewUrl) return <Icon name="fileText" tone="muted" />;
-  const image = <Avatar name={item.name} src={item.previewUrl} decorative />;
-  if (!item.previewLabel || !item.closeLabel) return image;
+  if (!item.previewLabel || !item.closeLabel) return <Avatar name={item.name} src={item.previewUrl} decorative />;
   return <>
-    <button type="button" aria-label={item.previewLabel} onClick={() => setOpen(true)}>{image}</button>
+    <Picture thumbnail src={item.previewUrl} alt={item.name} label={item.previewLabel} onClick={() => setOpen(true)} />
     {open && <ImagePreview open={open} onOpenChange={setOpen} src={item.previewUrl} alt={item.name}
       title={item.name} closeLabel={item.closeLabel} />}
   </>;

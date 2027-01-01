@@ -77,3 +77,27 @@ test('reject cross-layer dependencies, hidden imports, network calls and DOM acc
     ['backend', `import ts from 'typescript'`], ['frontend', 'type Result = any'],
   ]) assert.ok(violations(`source/${layer}/sample.ts`, code).length, code);
 });
+
+test('site controls come from the component library', () => {
+  const violations = [];
+  const controls = new Set(['a', 'button', 'input', 'textarea', 'select', 'dialog', 'option', 'details', 'summary']);
+  for (const file of globSync('source/interface/**/*.{js,ts,tsx}')) {
+    if (file.startsWith('source/interface/atoms/')) continue;
+    const molecule = file.startsWith('source/interface/molecules/');
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    function visit(node) {
+      if (!molecule && ts.isStringLiteralLike(node) && node.text.startsWith('@base-ui/')) violations.push(file + ': ' + node.text);
+      if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+        const tag = node.tagName.getText(source);
+        if (controls.has(tag)) violations.push(file + ': <' + tag + '>');
+      }
+      if (ts.isCallExpression(node) && /(?:^|\.)createElement$/.test(node.expression.getText(source))) {
+        const [tag] = node.arguments;
+        if (tag && ts.isStringLiteralLike(tag) && controls.has(tag.text)) violations.push(file + ': ' + node.getText(source));
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  assert.deepEqual(violations, []);
+});

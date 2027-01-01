@@ -16,7 +16,7 @@ export interface SettingsOptions {
   modal: Modal; actions: Actions; preferences: Preferences; catalog: ViewState['catalog'];
   workspaces: ReturnType<typeof createWorkspaceView>;
   advancedState: Advanced; advancedDefaults(): Advanced;
-  confirm: typeof openConfirmDialog; pickImage: (onSelect: (file: File) => void) => void;
+  confirm: typeof openConfirmDialog;
   openProjectPrompt(prompt: Prompt): void;
   confirmLogout(): void; showHistory(): void; syncCatalog(): void;
   syncAppearance(): void; syncProfile(): void; loadCatalog(): Promise<void>;

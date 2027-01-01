@@ -15,6 +15,11 @@
   user-select: none;
 }
 
+.label[data-inline]:has([data-disabled]) {
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-zero);
+}
+
 .label:has([data-readonly]) { cursor: default; }
 .label:has([data-disabled]) {
   color: var(--sense-text-disabled);

@@ -1,7 +1,6 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { Backdrop, Button, EmptyState, Kbd, Row, SearchField, SearchResultItem, SkeletonGroup, Spinner,
-  Stack, Status, Surface, SurfaceBody, Text, type IconName } from '../ui.ts';
+import { Button, EmptyState, Kbd, ModalLayer, Row, SearchField, SearchResultItem, SkeletonGroup, Spinner,
+  Stack, Status, SurfaceBody, Text, type IconName } from '../ui.ts';
 import { i18n } from '../i18n/index.ts';
 import { mountOverlay } from './screen.tsx';
 
@@ -63,43 +62,39 @@ export function openGlobalSearchDialog<T extends SearchItem>(options: SearchOpti
       }
     }
     let cursor = 0;
-    return <Dialog.Root open onOpenChange={open => { if (!open) close(); }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop render={<Backdrop />} forceRender />
-        <Dialog.Popup aria-label={title} render={<Surface variant={mobile ? 'workspace' : 'panel'} />} initialFocus={input} onKeyDown={navigate}>
-          <SurfaceBody variant="compact">
-            <Row><Stack grow><SearchField ref={input} aria-label={title} placeholder={i18n.search.globalPlaceholder}
-              clearLabel={i18n.ui.clear} value={query} onValueChange={change} /></Stack>
-              <Button variant="ghost" aria-label={i18n.ui.closeTitle(title)} onClick={close}>{i18n.chat.cancel}</Button>
-            </Row>
-            {error && <Status tone="error">{error}</Status>}
-          </SurfaceBody>
-          <SurfaceBody ref={results} variant="scroll">
-            <Stack gap="lg">
-              {groups.map(group => !group.items.length && !group.loading && !group.failure ? null :
-                <Stack key={group.label} role="group" aria-label={group.label}>
-                  <Text variant="secondary">{group.label}</Text>
-                  {group.items.map(item => {
-                    const index = cursor++;
-                    return <div key={index} data-result="" onMouseMove={() => { if (!mobile) highlight(index); }}>
-                      <SearchResultItem title={item.title || i18n.chat.newTitle} detail={item.detail} query={query}
-                        meta={item.meta} icon={item.icon ?? group.icon} highlighted={index === active} onClick={() => select(item, index)} />
-                      {busy === index && <Spinner aria-label={i18n.chat.loading} />}
-                    </div>;
-                  })}
-                  {group.loading && <SkeletonGroup label={i18n.chat.loading} rows={['directory']} />}
-                  {group.failure && <div data-result=""><SearchResultItem title={group.failure.label} icon="alertCircle"
-                    meta={i18n.chat.retry} highlighted={active === cursor++} onClick={group.failure.retry} /></div>}
-                </Stack>)}
-              {!count && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}
-            </Stack>
-          </SurfaceBody>
-          {!mobile && !!count && <Row justify="between"><Text variant="caption">{i18n.ui.results(title, count)}</Text>
-            <Row><Kbd>{i18n.ui.up}</Kbd><Kbd>{i18n.ui.down}</Kbd><Text variant="caption">{i18n.history.select}</Text>
-              <Kbd>{i18n.ui.enter}</Kbd><Text variant="caption">{i18n.ui.open}</Text></Row></Row>}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>;
+    return <ModalLayer title={title} variant={mobile ? 'workspace' : 'panel'} initialFocus={input}
+      onKeyDown={navigate} onClose={close}>
+      <SurfaceBody variant="compact">
+        <Row><Stack grow><SearchField ref={input} aria-label={title} placeholder={i18n.search.globalPlaceholder}
+          clearLabel={i18n.ui.clear} value={query} onValueChange={change} /></Stack>
+          <Button variant="ghost" aria-label={i18n.ui.closeTitle(title)} onClick={close}>{i18n.chat.cancel}</Button>
+        </Row>
+        {error && <Status tone="error">{error}</Status>}
+      </SurfaceBody>
+      <SurfaceBody ref={results} variant="scroll">
+        <Stack gap="lg">
+          {groups.map(group => !group.items.length && !group.loading && !group.failure ? null :
+            <Stack key={group.label} role="group" aria-label={group.label}>
+              <Text variant="secondary">{group.label}</Text>
+              {group.items.map(item => {
+                const index = cursor++;
+                return <div key={index} data-result="" onMouseMove={() => { if (!mobile) highlight(index); }}>
+                  <SearchResultItem title={item.title || i18n.chat.newTitle} detail={item.detail} query={query}
+                    meta={item.meta} icon={item.icon ?? group.icon} highlighted={index === active} onClick={() => select(item, index)} />
+                  {busy === index && <Spinner aria-label={i18n.chat.loading} />}
+                </div>;
+              })}
+              {group.loading && <SkeletonGroup label={i18n.chat.loading} rows={['directory']} />}
+              {group.failure && <div data-result=""><SearchResultItem title={group.failure.label} icon="alertCircle"
+                meta={i18n.chat.retry} highlighted={active === cursor++} onClick={group.failure.retry} /></div>}
+            </Stack>)}
+          {!count && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}
+        </Stack>
+      </SurfaceBody>
+      {!mobile && !!count && <Row justify="between"><Text variant="caption">{i18n.ui.results(title, count)}</Text>
+        <Row><Kbd>{i18n.ui.up}</Kbd><Kbd>{i18n.ui.down}</Kbd><Text variant="caption">{i18n.history.select}</Text>
+          <Kbd>{i18n.ui.enter}</Kbd><Text variant="caption">{i18n.ui.open}</Text></Row></Row>}
+    </ModalLayer>;
   }
   function refresh() { groups = options.search(query); view.refresh(); }
   const view = mountOverlay(() => <Results />);

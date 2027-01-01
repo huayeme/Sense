@@ -8,6 +8,7 @@ import { Textarea } from '../atoms/textarea.tsx';
 import { i18n } from '../i18n/index.ts';
 import { isSendKey } from '../message-key.ts';
 import { AttachmentBar, type AttachmentItem } from '../molecules/attachment-bar.tsx';
+import { FilePicker } from '../molecules/file-picker.tsx';
 import { Menu } from '../molecules/menu.tsx';
 import { QuoteBar } from '../molecules/quote-bar.tsx';
 import { SearchableMenu, type SearchableMenuGroup } from '../molecules/searchable-menu.tsx';
@@ -28,9 +29,8 @@ export interface ChatComposerProps {
   quote?: { text: string; onClear: () => void };
   attachments?: {
     items: readonly AttachmentItem[];
-    onAdd: (kind: 'image' | 'file') => void;
     onRemove: (id: string) => void;
-    onFiles?: (files: File[]) => void;
+    onFiles: (files: File[]) => void;
   };
   model: {
     groups: readonly SearchableMenuGroup[];
@@ -99,11 +99,13 @@ export function ChatComposer({
           else send();
         }} />
       <Row gap="xs">
-        {attachments && <Menu side="top" trigger={<Button ref={add} variant="ghost" icon="plus" aria-label={ui.addAttachment} />}
-          items={[
-            { id: 'image', icon: 'image', label: i18n.settings.image, onSelect: () => attachments.onAdd('image') },
-            { id: 'file', icon: 'file', label: ui.file, onSelect: () => attachments.onAdd('file') },
-          ]} />}
+        {attachments && <FilePicker label={ui.addAttachment} multiple onFiles={attachments.onFiles}>
+          {open => <Menu side="top" trigger={<Button ref={add} variant="ghost" icon="plus" aria-label={ui.addAttachment} />}
+            items={[
+              { id: 'image', icon: 'image', label: i18n.settings.image, onSelect: () => open('image/*') },
+              { id: 'file', icon: 'file', label: ui.file, onSelect: () => open() },
+            ]} />}
+        </FilePicker>}
         <Stack grow align="start">
           {model.failed || !models.length ? (
             <Button variant="ghost" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}

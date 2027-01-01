@@ -1,5 +1,5 @@
 import { createElement, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, CodeBlock, CopyButton, ImagePreview, Picture, Prose, Region, Row, Stack, Status, Text } from '../ui.ts';
+import { Button, Checkbox, CodeBlock, CopyButton, ImagePreview, Link, Picture, Prose, Region, Row, Stack, Status, Text } from '../ui.ts';
 import { i18n } from '../i18n/index.ts';
 import { renderMarkdown, tableText } from '../markdown/parse.ts';
 import { diagramImage } from '../markdown/diagram.ts';
@@ -90,14 +90,23 @@ function nodes(parent: ParentNode, partial: boolean): ReactNode {
       <Row justify="end"><CopyButton text={tableText(node)} copyLabel={labels.copyTable} {...copy} /></Row>
       <Region kind="scroll"><table>{nodes(node, partial)}</table></Region>
     </Stack>;
+    if (tag === 'input') return <Checkbox key={key} inline disabled checked={node.hasAttribute('checked')}
+      aria-label={node.parentElement?.textContent?.trim() || labels.task} />;
+    if (tag === 'a') {
+      const href = node.getAttribute('href');
+      const children = nodes(node, partial);
+      if (!href) return children;
+      return <Link key={key} href={href} target={node.getAttribute('target') === '_blank' ? '_blank' : undefined}
+        title={node.title || undefined} id={node.id || undefined} aria-label={node.getAttribute('aria-label') ?? undefined}
+        aria-describedby={node.getAttribute('aria-describedby') ?? undefined}>{children}</Link>;
+    }
     const props: Record<string, unknown> = { key };
-    for (const name of ['id', 'href', 'rel', 'target', 'title', 'start', 'align', 'aria-label', 'aria-describedby']) {
+    for (const name of ['id', 'title', 'start', 'align', 'aria-label', 'aria-describedby']) {
       if (node.hasAttribute(name)) props[name] = node.getAttribute(name);
     }
     if (node.className) props.className = node.className;
-    if (tag === 'input') return <input key={key} type="checkbox" checked={node.hasAttribute('checked')} disabled />;
     if (!node.childNodes.length) return createElement(tag, props);
-    if (!node.querySelector('[data-language], [data-src], table')) {
+    if (!node.querySelector('[data-language], [data-src], table, input, a')) {
       return createElement(tag, { ...props, dangerouslySetInnerHTML: { __html: node.innerHTML } });
     }
     return createElement(tag, props, nodes(node, partial));

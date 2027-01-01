@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Model, ModelDraft, Provider, ProviderChange, Thinking } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, Grid, Input, ModelList, NavigationRow, PasswordField, ProviderIcon, Row,
+import { Avatar, Button, FilePicker, Grid, Input, ModelList, NavigationRow, PasswordField, ProviderIcon, Row,
   Select, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
 import { useScreen } from './screen.tsx';
 import { encodeAvatar } from '../preferences.ts';
@@ -162,7 +162,7 @@ function AddRow({ title, label, add, disabled }: { title: string; label: string;
 }
 
 export function CustomProvider({ id }: { id?: string }) {
-  const { catalog, push, pickImage, notify } = useScreen();
+  const { catalog, push, notify } = useScreen();
   const current = catalog.providers.find(item => item.id === id);
   const [name, setName] = useState(current?.name ?? '');
   const [url, setUrl] = useState(current?.baseUrl ?? '');
@@ -212,10 +212,12 @@ export function CustomProvider({ id }: { id?: string }) {
       <Stack gap="lg">
         <Row justify="between" wrap><Text>{m.logo}</Text><Row wrap>
           {logo ? <Avatar name={m.logo} src={logo} /> : <ProviderIcon provider="custom" />}
-          <Button onClick={() => pickImage(async file => {
+          <FilePicker label={m.pickLogo} onFiles={async ([file]) => {
             const data = await encodeAvatar(file).catch(() => null);
             if (data) setLogo(`data:image/webp;base64,${data}`); else notify(s.invalidAvatar);
-          })}>{m.pickLogo}</Button>
+          }}>
+            {open => <Button onClick={() => open('image/*')}>{m.pickLogo}</Button>}
+          </FilePicker>
           {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(m.logo)} onClick={() => setLogo(undefined)} />}
         </Row></Row>
         <Input label={c.providerName} value={name} onValueChange={setName} placeholder={fallback} />

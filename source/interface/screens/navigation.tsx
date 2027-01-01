@@ -1,7 +1,6 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { createRef, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { Backdrop, SettingsPanel, Surface, type SettingsEntry } from '../ui.ts';
+import { ModalLayer, SettingsPanel, type SettingsEntry } from '../ui.ts';
 import { mountOverlay } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 
@@ -40,24 +39,15 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
     const top = stack.at(-1);
     const current = categories.find(item => item.id === active);
     const label = top?.title || current?.label || title;
-    return <Dialog.Root open onOpenChange={(open, details) => {
-      if (open) return;
-      details.cancel();
-      if (details.reason !== 'escape-key') void requestClose();
-      else if (!top?.onEscape?.()) void goBack();
-    }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop render={<Backdrop />} forceRender />
-        <Dialog.Popup ref={popup} initialFocus={popup} render={<Surface variant="workspace" />} aria-label={label}>
-          <SettingsPanel title={label} navigationRef={rail} contentRef={content} pages={stack}
-            back={{ label: i18n.ui.back, onClick: goBack }}
-            close={{ label: i18n.ui.closeTitle(title), onClick: requestClose }}
-            navigation={{ groups, current: active ?? undefined, async onSelect(id, query) {
-              if (await select(id) && query) categories.find(item => item.id === id)?.onSearch?.(query);
-            } }} />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>;
+    return <ModalLayer variant="workspace" popupRef={popup} title={label} onClose={requestClose}
+      onEscape={() => { if (!top?.onEscape?.()) void goBack(); }}>
+      <SettingsPanel title={label} navigationRef={rail} contentRef={content} pages={stack}
+        back={{ label: i18n.ui.back, onClick: goBack }}
+        close={{ label: i18n.ui.closeTitle(title), onClick: requestClose }}
+        navigation={{ groups, current: active ?? undefined, async onSelect(id, query) {
+          if (await select(id) && query) categories.find(item => item.id === id)?.onSearch?.(query);
+        } }} />
+    </ModalLayer>;
   }
   function sync() { if (view) flushSync(view.refresh); }
   function refresh() {

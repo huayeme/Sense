@@ -1,3 +1,5 @@
+export { ModalLayer, type ModalLayerProps } from './modal-layer.tsx';
+export { FilePicker, type FilePickerProps } from './file-picker.tsx';
 export { Dialog, type DialogProps } from './dialog.tsx';
 export { Panel, type PanelProps } from './panel.tsx';
 export { Menu, type MenuProps, type MenuItem } from './menu.tsx';

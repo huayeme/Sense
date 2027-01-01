@@ -2,8 +2,9 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState } from 'react';
 import {
-  Button, CopyButton, Grid, InlineEditor, ModelList, NavigationBar, Row, SettingsPanel, Stack, ThemeProvider,
+  Button, CopyButton, Grid, InlineEditor, Input, ModelList, NavigationBar, Row, SettingsPanel, Stack, ThemeProvider,
 } from '../source/interface/ui.ts';
+import { Markdown } from '../source/interface/screens/markdown.tsx';
 import { i18n } from '../source/interface/i18n/index.ts';
 
 const root = createRoot(document.body.appendChild(document.createElement('main')));
@@ -33,6 +34,7 @@ export function render(view, { text, back, platform = 'mobile', current, child, 
   const models = ['A', 'B', 'C'].map(id => ({ id, name: id, enabled: enabled.includes(id),
     contextWindow: 8192, maxTokens: 1024, image: false, thinking: false }));
   flushSync(() => root.render(<ThemeProvider platform={platform} theme="light">
+    {view === 'markdown' && <Markdown text={text} partial={false} />}
     {view === 'editor' && <Editor />}
     {view === 'copy' && <CopyButton text={text} copyLabel="Copy" copiedLabel="Copied" failedLabel="Failed"
       onError={() => { window.errors++; }} />}
@@ -40,7 +42,7 @@ export function render(view, { text, back, platform = 'mobile', current, child, 
     {view === 'settings' && <SettingsPanel title="Settings" back={{ label: 'Back' }} close={{ label: 'Close' }}
       navigation={{ groups: [[{ id: 'user', label: 'User', icon: 'user' }]], current, onSelect() {} }}
       pages={child ? [{ key: 'child', children: 'Child page' }] : []}>
-      <input aria-label="Draft" />
+      <Input aria-label="Draft" />
     </SettingsPanel>}
     {view === 'models' && <ModelList models={models} onEnabledChange={id => { window.toggled = id; }} />}
   </ThemeProvider>));

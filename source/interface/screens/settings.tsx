@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, CopyButton, DirectoryRow, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
+import { Avatar, Button, CopyButton, DirectoryRow, FilePicker, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
   SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
@@ -37,14 +37,16 @@ function CommitInput({ label, value, limit, required, min, commit, disabled }: {
 }
 
 function User() {
-  const { preferences, changeAvatar, syncProfile, confirm, pickImage, notify, refresh } = useScreen();
+  const { preferences, changeAvatar, syncProfile, confirm, notify, refresh } = useScreen();
   const { profile } = preferences;
   return <Surface variant="group">
     <div data-setting-key="avatar">
       <SettingRow label={s.avatar} compact>
         <Row wrap justify="end">
           <Avatar name={profile.displayName} src={profile.avatar ?? undefined} />
-          <Button onClick={() => pickImage(changeAvatar)}>{s.changeAvatar}</Button>
+          <FilePicker label={s.changeAvatar} onFiles={([file]) => changeAvatar(file)}>
+            {open => <Button onClick={() => open('image/*')}>{s.changeAvatar}</Button>}
+          </FilePicker>
           {profile.avatar && <Button icon="trash" aria-label={s.removeAvatar} variant="destructive" onClick={() => confirm({
             title: s.avatarTitle, action: s.removeAvatar, tone: 'danger', failure: s.avatarFailed, onConfirm: () => changeAvatar(null),
           })} />}

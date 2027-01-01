@@ -54,9 +54,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   const { attachments, dropTarget, empty } = options;
   const view = createRoot(options.host);
   const input = createRef<HTMLTextAreaElement>();
-  const picker = document.createElement('input');
-  picker.type = 'file';
-  picker.multiple = true;
   const previews = new Map<string, string>();
   let model: {
     groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; hint?: string; onChange(choice: M): void;
@@ -80,10 +77,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     flushSync(render);
     focus();
   }
-  picker.onchange = () => {
-    add(Array.from(picker.files ?? []));
-    picker.value = '';
-  };
   function items(): AttachmentItem[] {
     for (const [id, url] of previews) {
       if (attachments.entries.has(id)) continue;
@@ -114,7 +107,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
           placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
           quote={quote ? { text: quote, onClear: options.clearQuote } : undefined}
           attachments={{ items: items(), onFiles: add,
-            onAdd(kind) { picker.accept = kind === 'image' ? 'image/*' : ''; picker.click(); },
             onRemove(id) { attachments.entries.delete(id); flushSync(render); },
           }}
           model={{ groups, value: model.choice?.value ?? null, loading: state.loading || state.waiting, failed: model.retry,
@@ -158,7 +150,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
       stop();
       dropTarget.removeEventListener('dragover', drag);
       dropTarget.removeEventListener('drop', drag);
-      picker.onchange = null;
       view.unmount();
       for (const url of previews.values()) URL.revokeObjectURL(url);
       previews.clear();

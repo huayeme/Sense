@@ -140,12 +140,7 @@ export function createSettings({
       view = mountSettings(content, id, {
         modal: settingsModal, preferences, actions, catalog, workspaces,
         syncCatalog: syncModel, syncAppearance, syncProfile, loadCatalog, changeAppearance, changeAvatar,
-        pickImage(onSelect) {
-          const picker = document.createElement('input');
-          picker.type = 'file'; picker.accept = 'image/*';
-          picker.onchange = () => { if (picker.files?.[0]) onSelect(picker.files[0]); };
-          picker.click();
-        }, confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
+        confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
         openProjectPrompt: prompt => openPromptPage(settingsModal, 'project', actions, prompt, showToast),
         notify: message => showToast(message, 'error'),
       });
