@@ -20,7 +20,7 @@ function swipe(node: HTMLElement, direction: number, run: () => void) {
   });
 }
 
-export function mountSidebar({ frame, side, pane, expand, collapse, warmRecent }: SidebarOptions) {
+export function mountSidebar({ frame, side, pane, expand, collapse, collapseTarget, onClose, warmRecent }: SidebarOptions) {
   frame.classList.add('drawer-mode');
   expand.hidden = false;
   const shade = el('div', 'sense-side-shade');
@@ -35,7 +35,7 @@ export function mountSidebar({ frame, side, pane, expand, collapse, warmRecent }
     side.hidden = shade.hidden = !open;
     pane.inert = open;
     expand.setAttribute('aria-expanded', String(open));
-    if (side.isConnected) (open ? collapse : expand).focus({ preventScroll: true });
+    if (side.isConnected) (open ? collapseTarget?.() ?? collapse : expand).focus({ preventScroll: true });
   }
   function open() {
     if (!side.hidden) return;
@@ -46,6 +46,7 @@ export function mountSidebar({ frame, side, pane, expand, collapse, warmRecent }
   function close() {
     if (side.hidden) return;
     toggle(false);
+    onClose?.();
   }
   expand.onclick = open;
   collapse.onclick = shade.onclick = close;
@@ -53,7 +54,7 @@ export function mountSidebar({ frame, side, pane, expand, collapse, warmRecent }
   swipe(side, -1, close);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || side.hidden || event.isComposing || (event.target instanceof Element && event.target.matches('input,textarea'))) return;
-    if (!hasOpenLayer()) close();
+    if (!hasOpenLayer() && !side.querySelector('[role="menu"]')) close();
   }, true);
   toggle(false);
   return { close, get open() { return !side.hidden; } };

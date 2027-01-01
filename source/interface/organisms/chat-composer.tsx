@@ -19,6 +19,7 @@ export interface ChatComposerProps {
   onValueChange: (text: string) => void;
   onSend: (text: string) => void;
   onStop?: () => void;
+  onUnavailable?: () => void;
   running?: boolean;
   compacting?: boolean;
   disabled?: boolean;
@@ -27,7 +28,7 @@ export interface ChatComposerProps {
   quote?: { text: string; onClear: () => void };
   attachments?: {
     items: readonly AttachmentItem[];
-    onAdd: () => void;
+    onAdd: (kind: 'image' | 'file') => void;
     onRemove: (id: string) => void;
     onFiles?: (files: File[]) => void;
   };
@@ -44,7 +45,7 @@ export interface ChatComposerProps {
 }
 
 export function ChatComposer({
-  value, onValueChange, onSend, onStop, running, compacting, disabled, placeholder, inputRef,
+  value, onValueChange, onSend, onStop, onUnavailable, running, compacting, disabled, placeholder, inputRef,
   quote, attachments, model, thinking, suggestions,
 }: ChatComposerProps) {
   const add = useRef<HTMLButtonElement>(null);
@@ -93,10 +94,16 @@ export function ChatComposer({
         onKeyDown={event => {
           if (event.defaultPrevented || !isSendKey(event.nativeEvent)) return;
           event.preventDefault();
-          if (!event.repeat) send();
+          if (event.repeat || busy) return;
+          if (hasContent && !selected) onUnavailable?.();
+          else send();
         }} />
       <Row gap="xs">
-        {attachments && <Button ref={add} variant="ghost" icon="plus" aria-label={ui.addAttachment} onClick={attachments.onAdd} />}
+        {attachments && <Menu side="top" trigger={<Button ref={add} variant="ghost" icon="plus" aria-label={ui.addAttachment} />}
+          items={[
+            { id: 'image', icon: 'image', label: i18n.settings.image, onSelect: () => attachments.onAdd('image') },
+            { id: 'file', icon: 'file', label: ui.file, onSelect: () => attachments.onAdd('file') },
+          ]} />}
         <Stack grow align="start">
           {model.failed || !models.length ? (
             <Button variant="ghost" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}

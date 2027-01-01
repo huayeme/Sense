@@ -33,13 +33,13 @@ interface Screen extends SettingsOptions {
 const Context = createContext<Screen | null>(null);
 export function useScreen() { return useContext(Context)!; }
 
-function themed(view: ReactNode) {
-  return <ThemeProvider theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'} platform="mobile">
+export function themed(view: ReactNode, fill = false) {
+  return <ThemeProvider fill={fill} theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'} platform="mobile">
     {view}
   </ThemeProvider>;
 }
 
-function watchTheme(refresh: () => void) {
+export function watchTheme(refresh: () => void) {
   const observer = new MutationObserver(refresh);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   return () => observer.disconnect();

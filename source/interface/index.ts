@@ -171,7 +171,7 @@ export interface View {
 
 export interface SidebarOptions {
   compact: MediaQueryList; frame: HTMLElement; side: HTMLElement; pane: HTMLElement;
-  expand: HTMLButtonElement; collapse: HTMLButtonElement; warmRecent(): void;
+  expand: HTMLButtonElement; collapse: HTMLButtonElement; collapseTarget?(): HTMLButtonElement | null; onClose?(): void; warmRecent(): void;
 }
 export type Layout = typeof import('./desktop/desktop.ts');
 
@@ -249,9 +249,11 @@ export function hideShield() {
 }
 export async function mount(state: ViewState, actions: Actions, ready: () => void): Promise<View> {
   const layout = phone ? await import('./mobile/mobile.ts') : await import('./desktop/desktop.ts');
-  const { mountApp } = await import('./app.ts');
+  const [{ mountApp }, mobileUI] = await Promise.all([
+    import('./app.ts'), phone ? import('./mobile/assets.ts').then(module => module.loadMobileUI()) : undefined,
+  ]);
   app?.replaceChildren();
-  const view = mountApp(app, layout, compact, state, actions);
+  const view = mountApp(app, layout, compact, state, actions, mobileUI);
   document.fonts.ready.then(ready);
   return view;
 }

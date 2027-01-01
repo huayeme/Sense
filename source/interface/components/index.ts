@@ -781,7 +781,7 @@ export function createKeyValueRow(key: HTMLElement, value: HTMLElement, remove: 
   return row;
 }
 
-function attachmentSize(bytes: number) {
+export function attachmentSize(bytes: number) {
   const units = i18n.ui.units;
   let unit = 0;
   while (bytes >= 1024 && unit < units.length - 1) {

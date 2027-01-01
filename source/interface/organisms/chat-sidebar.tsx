@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
@@ -12,6 +13,7 @@ import { ConversationList, type ConversationListProps } from './conversation-lis
 export interface ChatSidebarProps extends ConversationListProps {
   workspace: string;
   profile: { displayName: string; avatar?: string | null };
+  collapseRef?: Ref<HTMLButtonElement>;
   onCollapse: () => void;
   onCreate: () => void;
   onSettings: () => void;
@@ -21,7 +23,7 @@ export interface ChatSidebarProps extends ConversationListProps {
 }
 
 export function ChatSidebar({
-  workspace, profile, onCollapse, onCreate, onSettings, onLogout, loading, error, ...list
+  workspace, profile, collapseRef, onCollapse, onCreate, onSettings, onLogout, loading, error, ...list
 }: ChatSidebarProps) {
   const { chat, security, ui } = i18n;
   const name = profile.displayName.trim() || chat.user;
@@ -29,7 +31,7 @@ export function ChatSidebar({
     <Surface variant="sidebar" role="navigation" aria-label={ui.sidebar}>
       <Row>
         <Stack grow><Text truncate variant="label">{workspace}</Text></Stack>
-        <Button variant="ghost" icon="sidebar" aria-label={chat.collapseSidebar} onClick={onCollapse} />
+        <Button ref={collapseRef} variant="ghost" icon="sidebar" aria-label={chat.collapseSidebar} onClick={onCollapse} />
       </Row>
       <Button icon="newChat" onClick={onCreate}>{chat.create}</Button>
       <ScrollArea aria-label={chat.conversation}>

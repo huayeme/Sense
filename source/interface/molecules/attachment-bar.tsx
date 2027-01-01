@@ -1,4 +1,5 @@
-import { useRef, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
+import { ImagePreview } from './image-preview.tsx';
 import { Avatar } from '../atoms/avatar.tsx';
 import { Button } from '../atoms/button.tsx';
 import { Icon } from '../atoms/icon.tsx';
@@ -10,6 +11,8 @@ export interface AttachmentItem {
   name: string;
   sizeLabel?: string;
   previewUrl?: string;
+  previewLabel?: string;
+  closeLabel?: string;
 }
 
 export type AttachmentBarProps = {
@@ -21,6 +24,18 @@ export type AttachmentBarProps = {
       addButtonRef: RefObject<HTMLButtonElement | null> }
   | { addLabel?: never; onAdd?: never; removeLabel?: never; onRemove?: never }
 );
+
+function Thumbnail({ item }: { item: AttachmentItem }) {
+  const [open, setOpen] = useState(false);
+  if (!item.previewUrl) return <Icon name="fileText" tone="muted" />;
+  const image = <Avatar name={item.name} src={item.previewUrl} decorative />;
+  if (!item.previewLabel || !item.closeLabel) return image;
+  return <>
+    <button type="button" aria-label={item.previewLabel} onClick={() => setOpen(true)}>{image}</button>
+    {open && <ImagePreview open={open} onOpenChange={setOpen} src={item.previewUrl} alt={item.name}
+      title={item.name} closeLabel={item.closeLabel} />}
+  </>;
+}
 
 export function AttachmentBar(props: AttachmentBarProps) {
   const { label, items, addLabel, onAdd, removeLabel, onRemove } = props;
@@ -34,11 +49,9 @@ export function AttachmentBar(props: AttachmentBarProps) {
       {items.map((item, index) => (
         <Stack key={item.id} grow>
           <Row>
-            {item.previewUrl
-              ? <Avatar name={item.name} src={item.previewUrl} decorative />
-              : <Icon name="fileText" tone="muted" />}
+            <Thumbnail item={item} />
             <Stack grow gap="xs">
-              <Text>{item.name}</Text>
+              <Text truncate>{item.name}</Text>
               {item.sizeLabel && <Text variant="caption">{item.sizeLabel}</Text>}
             </Stack>
             {onRemove && (

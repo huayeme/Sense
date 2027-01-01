@@ -17,7 +17,7 @@ export function QuoteBar({ label, text, clearLabel, onClear }: QuoteBarProps) {
     <Row role="group" aria-label={label}>
       <Icon name="quote" tone="muted" />
       <Stack grow aria-live={onClear ? 'polite' : undefined}>
-        <Text variant="secondary">{text}</Text>
+        <Text variant="secondary" truncate={!!onClear}>{text}</Text>
       </Stack>
       {onClear && <Button variant="ghost" icon="close" aria-label={clearLabel} onClick={onClear} />}
     </Row>

@@ -5,13 +5,14 @@ import { createTimeline } from './features/timeline.ts';
 import { i18n } from './i18n/index.ts';
 import { setupMarkdown, enhanceMarkdown } from './components/markdown.ts';
 import { renderAnswer, updateAnswer, syncAnswerAppearance } from './components/answer.ts';
+import { createTemplates } from './components/templates.ts';
 import { createComposer } from './components/composer.ts';
 import { createUsage } from './components/usage.ts';
 import { createSessionRow, setSessionTitle } from './components/session-row.ts';
 import { unavailable } from './unavailable.ts';
 import {
   beginEntry, createSkeleton, createException,
-  createAttachmentBar, createTextarea,
+  attachmentSize, createAttachmentBar, createTextarea,
   createCopyButton,
   createGroup,
   createQuoteBar,
@@ -37,7 +38,8 @@ import { archiveEntry, importEntry, target } from './features/settings-index.ts'
 
 const root = document.documentElement;
 
-export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryList, state: ViewState, actions: Actions): View {
+export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryList, state: ViewState, actions: Actions,
+  mobileUI?: typeof import('./mobile/settings.js')): View {
   const { preferences } = state;
   const { selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, logoutSite } = actions;
   const mobile = root.hasAttribute('data-mobile') ? layout : null;
@@ -91,6 +93,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   }
 
   function renderSessions() {
+    if (mobileSidebar) return renderMobileSidebar();
     sideList.replaceChildren();
     const visible = workspaces.current.sessions.filter(item => !item.archived);
     const favorites = visible.filter(item => item.starred);
@@ -174,22 +177,34 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         const { value } = option;
         if (value === 'rename') return queueMicrotask(rename);
         if (value === 'settings') return openSessionSettings(app, item, confirmDiscardChanges, actions, prompt);
-        if (value === 'compact') {
-          const focus = createTextarea();
-          focus.rows = 3;
-          focus.ariaLabel = focus.placeholder = i18n.chat.compactFocus;
-          return openConfirmDialog({
-            title: i18n.chat.compact, description: i18n.chat.compactDescription(item.title ?? ''),
-            content: focus, action: i18n.chat.compact, tone: 'primary',
-            onConfirm() { void actions.compact(item, focus.value.trim() || undefined); },
-          });
-        }
-        if (value === 'delete') return deleteSessions([item]);
-        if (value === 'archive') return unavailable(i18n.unsupported.archive);
-        if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
-        unavailable(i18n.unsupported.export);
+        runSessionAction(item, value);
       },
     });
+  }
+
+  function runSessionAction(item: Conversation, value: string) {
+    if (value === 'compact') {
+      const focus = createTextarea();
+      focus.rows = 3;
+      focus.ariaLabel = focus.placeholder = i18n.chat.compactFocus;
+      return openConfirmDialog({
+        title: i18n.chat.compact, description: i18n.chat.compactDescription(item.title ?? ''),
+        content: focus, action: i18n.chat.compact, tone: 'primary',
+        onConfirm() { void actions.compact(item, focus.value.trim() || undefined); },
+      });
+    }
+    if (value === 'delete') return deleteSessions([item]);
+    if (value === 'archive') return unavailable(i18n.unsupported.archive);
+    if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
+    unavailable(i18n.unsupported.export);
+  }
+
+  async function renameSession(item: Conversation, text: string) {
+    const saved = await actions.rename(item, text);
+    if (mobileSidebar) renderMobileSidebar();
+    else sidebarRows.get(item)?.sync();
+    if (state.active === item) setSessionTitle(chatTitle, item.title);
+    return saved;
   }
 
   function sessionRow(item: Conversation, mode: 'sidebar' | 'select' | 'open', onOpen?: () => void,
@@ -197,12 +212,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const row = createSessionRow({
       mode, mobile: !!mobile, onOpen, onOpenIntent,
       onMenu: mode === 'sidebar' ? trigger => openSessionMenu(item, trigger, row.rename) : undefined,
-      async onRename(text: string) {
-        const saved = await actions.rename(item, text);
-        sidebarRows.get(item)?.sync();
-        if (state.active === item) setSessionTitle(chatTitle, item.title);
-        return saved;
-      },
+      onRename: text => renameSession(item, text),
     });
     const sync = () => row.sync({
       name: item.title, meta: !item.compaction && item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
@@ -247,14 +257,83 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     });
   }
 
+  const mobileSidebar = mobileUI?.mountChatSidebar(side);
+  const mobileKeys = new WeakMap<Conversation, string>();
+  let sequence = 0;
+  let promptRequest: { item: Conversation; controller: AbortController } | undefined;
+  function cancelPrompt() {
+    if (!promptRequest) return;
+    promptRequest.controller.abort();
+    promptRequest = undefined;
+    renderMobileSidebar();
+  }
+  async function openMobilePrompt(item: Conversation) {
+    if (!item.id || promptRequest?.item === item) return;
+    promptRequest?.controller.abort();
+    const controller = new AbortController();
+    promptRequest = { item, controller };
+    renderMobileSidebar();
+    try {
+      const prompt = await actions.readPrompt('session', item.id, controller.signal);
+      if (!controller.signal.aborted && sidebar.open && !hasOpenModal()) {
+        openSessionSettings(app, item, confirmDiscardChanges, actions, prompt);
+      }
+    } catch {
+      if (!controller.signal.aborted && sidebar.open) showToast(i18n.prompts.loadFailed, 'error');
+    } finally {
+      if (promptRequest?.controller === controller) {
+        promptRequest = undefined;
+        renderMobileSidebar();
+      }
+    }
+  }
+  function renderMobileSidebar() {
+    if (!mobileSidebar) return;
+    const ws = workspaces.current;
+    const rows = new Map<string, Conversation>();
+    const { chat } = i18n;
+    mobileSidebar.update({
+      workspace: ws.name, profile: profileState, loading: starting || ws.status === 'loading',
+      error: ws.status === 'error' ? { onRetry: actions.retryWorkspace } : undefined,
+      items: ws.sessions.filter(item => !item.archived).map(item => {
+        // The first send can receive a server id while the row is already mounted.
+        const id = mobileKeys.get(item) ?? String(++sequence);
+        mobileKeys.set(item, id);
+        rows.set(id, item);
+        const running = item.generation === 'running';
+        return {
+          id, title: item.title ?? '', meta: running && !item.compaction ? chat.justNow : sessionMeta(item),
+          unread: item.unread, starred: item.starred,
+          busyLabel: promptRequest?.item === item ? chat.loading : item.compaction ? chat.compacting : running ? chat.running : undefined,
+          onRename: item.id ? async text => { await renameSession(item, text); } : undefined,
+          actions: item.id ? [
+            { id: 'star', icon: 'star', label: item.starred ? chat.unfavorite : chat.favorite, onSelect: () => runSessionAction(item, 'star') },
+            { id: 'settings', icon: 'settings', label: chat.settings, onSelect: () => void openMobilePrompt(item) },
+            { id: 'compact', icon: 'minimize', label: chat.compact, onSelect: () => runSessionAction(item, 'compact') },
+            { id: 'delete', icon: 'trash', label: chat.deleteChat, destructive: true, onSelect: () => runSessionAction(item, 'delete') },
+          ] : undefined,
+        };
+      }),
+      current: mobileKeys.get(state.active),
+      onSelect(id) {
+        const item = rows.get(id);
+        if (item === state.active) sidebar.close();
+        else if (item) selectSession(item);
+      },
+      onCreate: startBlankChat, onCollapse: () => sidebar.close(),
+      onSettings: () => { cancelPrompt(); void openSettingsCategory(); }, onLogout: confirmLogout,
+    });
+  }
+
   const sideFoot = el('div', 'sense-side-foot');
   const sideAvatar = createAvatar(profileState, 'sidebar');
   const sideUser = el('span', 'sense-side-user');
   function syncProfile() {
+    if (mobileSidebar) return renderMobileSidebar();
     sideUser.title = sideUser.textContent = profileState.displayName;
     sideAvatar.update(profileState);
   }
-  syncProfile();
+  if (!mobileSidebar) syncProfile();
   sideFoot.append(sideAvatar.root, sideUser);
   const settingsButton = createIconButton('settings', {
     label: i18n.chat.systemSettings, onClick: () => openSettingsCategory(),
@@ -262,6 +341,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   const logoutButton = createIconButton('logout', { label: i18n.security.logout, variant: 'destructive', onClick: confirmLogout });
   let starting = true;
   function renderWorkspace() {
+    if (mobileSidebar) return renderMobileSidebar();
     const status = state.workspace.status;
     if (starting || status === 'loading') {
       side.replaceChildren(createSkeleton('sidebar', { top: collapseSideBtn, foot: settingsButton }));
@@ -304,12 +384,14 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
 
   const quoteBar = createQuoteBar('', () => setQuote(''));
   function syncQuote() {
+    if (mobileUI) return;
     quoteBar.setText(state.active.quoteDraft ?? '');
   }
   function setQuote(text: string) {
     if (state.active.archived) return;
     actions.quote(state.active, text);
-    syncQuote();
+    if (mobileUI) syncComposer();
+    else syncQuote();
     if (state.active.mode === 'chat') focusInput();
   }
   const writableActions: HTMLButtonElement[] = [];
@@ -438,7 +520,8 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     chatTop.classList.toggle('is-pending', waiting);
   }
   frame.append(side, pane);
-  sidebar = layout.mountSidebar({ compact, frame, side, pane, expand: expandSideBtn, collapse: collapseSideBtn, warmRecent });
+  sidebar = layout.mountSidebar({ compact, frame, side, pane, expand: expandSideBtn, collapse: collapseSideBtn,
+    collapseTarget: mobileSidebar?.collapseTarget, onClose: cancelPrompt, warmRecent });
   app.append(frame);
 
   function syncAppearance() {
@@ -448,12 +531,13 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     syncAnswerAppearance(chatBody, appearance);
   }
 
-  const attachmentDrafts = new WeakMap<Conversation, ReturnType<typeof createAttachmentBar<DraftFile>>>();
+  const attachmentDrafts = new WeakMap<Conversation, ReturnType<typeof createAttachmentBar<DraftFile>> |
+    ReturnType<typeof import('./mobile/settings.js').createDraftFiles>>();
 
   function filesFor(item: Conversation) {
     let attachments = attachmentDrafts.get(item);
     if (!attachments) {
-      attachments = createAttachmentBar<DraftFile>({ above: true });
+      attachments = mobileUI?.createDraftFiles() ?? createAttachmentBar<DraftFile>({ above: true });
       attachmentDrafts.set(item, attachments);
     }
     return attachments;
@@ -506,8 +590,9 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const placeholder = draft ? i18n.chat.placeholder : i18n.chat.followUp;
     const attachments = filesFor(item);
     type ModelChoice = NonNullable<ReturnType<typeof composerModel>['groups']>[number]['items'][number];
-    const composer = createComposer<ModelChoice, {value: Thinking; label: string}>({
-      dropTarget: pane, attachments, empty: draft,
+    type Level = { value: Thinking; label: string };
+    const options: Omit<Parameters<typeof createComposer>[0], 'attachments'> = {
+      dropTarget: pane, empty: draft,
       templates: reload => actions.templates(item.id, reload), createTemplate: actions.createTemplate,
       onDraft: text => actions.draft(item, text),
       onSend: (text, files) => { void sendMessage(item, text, files); },
@@ -517,7 +602,12 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
         void openSettingsCategory('models');
       },
       onUnavailable: hint => showToast(hint),
-    });
+    };
+    const composer = 'root' in attachments
+      ? createComposer<ModelChoice, Level>({ ...options, attachments })
+      : mobileUI!.createMobileComposer<ModelChoice, Level>({ ...options, attachments, createTemplates,
+          sizeLabel: attachmentSize, quote: () => item.quoteDraft ?? '', clearQuote: () => setQuote(''),
+        });
     disposeComposer = composer.dispose;
     focusInput = composer.focus;
     const automatic = { value: 'auto' as const, label: i18n.settings.modelDefault };
@@ -565,7 +655,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     const position = follow ? null : (same && preserve && timeline.capture()) || timeline.saved(item);
     closePromptEditor?.();
     if (!same) {
-      chatFoot.replaceChildren(savedBar, quoteBar.root);
+      chatFoot.replaceChildren(savedBar, ...mobileUI ? [] : [quoteBar.root]);
       mounted = item;
       mountedMode = mode;
     }
@@ -621,7 +711,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
     },
     renderSessions, renderAppFrame, syncModel: () => syncModel(),
     reloadModels: settings.loadCatalog,
-    syncSession(item) { sidebarRows.get(item)?.sync(); },
+    syncSession(item) { if (mobileSidebar) renderMobileSidebar(); else sidebarRows.get(item)?.sync(); },
     sidebarOpen: () => sidebar.open,
     canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
     editing: () => Boolean(closePromptEditor),
@@ -634,8 +724,11 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
       timeline.save();
     },
     afterSelection(previous) {
-      sidebarRows.get(previous)?.sync();
-      sidebarRows.get(state.active)?.sync();
+      if (mobileSidebar) renderMobileSidebar();
+      else {
+        sidebarRows.get(previous)?.sync();
+        sidebarRows.get(state.active)?.sync();
+      }
       historyView?.syncCurrent();
       renderAppFrame();
     },

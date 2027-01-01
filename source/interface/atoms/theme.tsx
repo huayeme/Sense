@@ -7,6 +7,7 @@ export interface ThemeProviderProps {
   theme: 'light' | 'dark';
   platform: 'desktop' | 'mobile';
   children: ReactNode;
+  fill?: boolean;
 }
 
 interface PortalSettings {
@@ -22,7 +23,7 @@ export function usePlatform() {
   return useContext(PlatformContext);
 }
 
-export function ThemeProvider({ theme, platform, children }: ThemeProviderProps) {
+export function ThemeProvider({ theme, platform, children, fill }: ThemeProviderProps) {
   const container = useRef<HTMLDivElement>(null);
   const [portal, setPortal] = useState<PortalSettings>({ container });
   useLayoutEffect(() => {
@@ -36,7 +37,7 @@ export function ThemeProvider({ theme, platform, children }: ThemeProviderProps)
     });
   }, [theme, platform]);
   return (
-    <div data-sense-theme={theme} data-platform={platform}>
+    <div data-sense-theme={theme} data-platform={platform} className={fill ? styles.fill : undefined}>
       <PlatformContext value={platform}>
         <PortalContext value={portal}>
           <Tooltip.Provider delay={portal.delay}>

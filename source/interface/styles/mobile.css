@@ -59,3 +59,13 @@ body { overflow: hidden; overscroll-behavior: none; }
   .sense-chat-foot { padding-block: var(--sp-1); }
 }
 .sense-access { height: 100%; }
+
+.drawer-mode .sense-side[data-library] {
+  padding: 0;
+  overflow: hidden;
+}
+.sense-mobile-composer {
+  width: min(100%, var(--w-chat));
+  min-width: 0;
+  flex: none;
+}

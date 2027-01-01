@@ -5,3 +5,9 @@
 .content {
   isolation: isolate;
 }
+
+.fill, .fill > .content {
+  block-size: var(--sense-size-full);
+  min-block-size: var(--sense-zero);
+  min-inline-size: var(--sense-zero);
+}
