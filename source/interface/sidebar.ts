@@ -5,7 +5,8 @@ function swipe(node: HTMLElement, direction: number, run: () => void) {
   let start: Touch | null;
   node.addEventListener('touchstart', event => {
     start = null;
-    if (event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest('input, textarea, pre, [contenteditable]')) return;
+    if (event.touches.length !== 1 || hasOpenLayer() || !(event.target instanceof Element) ||
+        event.target.closest('input, textarea, pre, [contenteditable]')) return;
     start = event.touches[0];
     if (direction === 1 && start?.clientX > 36) start = null;
   }, { passive: true });
@@ -14,7 +15,7 @@ function swipe(node: HTMLElement, direction: number, run: () => void) {
     if (!start) return;
     const end = event.changedTouches[0];
     const dx = (end.clientX - start.clientX) * direction;
-    if (dx > 55 && dx > 2 * Math.abs(end.clientY - start.clientY)) run();
+    if (dx > 55 && dx > 2 * Math.abs(end.clientY - start.clientY) && !hasOpenLayer()) run();
     start = null;
   });
 }
@@ -77,7 +78,7 @@ export function mountSidebar({ compact, body, shade, side, pane, expand, collaps
   document.addEventListener('keydown', event => {
     if (!drawerOpen || event.key !== 'Escape' || event.isComposing || event.defaultPrevented ||
         (event.target instanceof Element && event.target.matches('input,textarea'))) return;
-    if (!hasOpenLayer() && !side.querySelector('[role="menu"]')) close();
+    if (!hasOpenLayer()) close();
   }, true);
   sync();
   return { close, collapse, get open() { return drawerOpen; }, get visible() { return !side.inert; } };

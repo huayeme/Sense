@@ -3,12 +3,7 @@ import { Dialog, Status, Toast, useToast, type ToastMessage } from '../ui.ts';
 import { mountOverlay } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 
-export function hasOpenModal() {
-  return !!document.querySelector('dialog[open], [role=dialog], [role=alertdialog]');
-}
-export function hasOpenLayer() {
-  return hasOpenModal() || !!document.querySelector('[role=menu], [role=listbox]');
-}
+export { hasOpenModal, hasOpenLayer } from '../atoms/layers.ts';
 
 let notify: ReturnType<typeof useToast>;
 function Receiver() {

@@ -6,7 +6,7 @@ import type { Modal } from './navigation.tsx';
 import type { openConfirmDialog } from './feedback.tsx';
 import type { createWorkspaceView } from './workspace.tsx';
 import { Stack, Surface } from '../ui.ts';
-import { SiteTheme } from '../site-theme.tsx';
+import { SiteTheme, siteOverlays } from '../site-theme.tsx';
 
 interface Advanced {
   budgets: { minimal: number; low: number; medium: number; high: number };
@@ -73,7 +73,7 @@ export function mountView(host: HTMLElement, view: () => ReactNode, fill = false
 
 export function mountOverlay(view: () => ReactNode) {
   const host = document.createElement('div');
-  document.body.append(host);
+  siteOverlays.append(host);
   const mounted = mountView(host, view);
   return { refresh: mounted.refresh, dispose() { mounted.dispose(); host.remove(); } };
 }

@@ -8,10 +8,12 @@ export interface ThemeProviderProps {
   platform: 'desktop' | 'mobile';
   children: ReactNode;
   fill?: boolean;
+  overlayContainer?: RefObject<HTMLDivElement | null>;
 }
 
 interface PortalSettings {
   container: RefObject<HTMLDivElement | null>;
+  overlayContainer?: ThemeProviderProps['overlayContainer'];
   anchorGap?: number;
   delay?: number;
 }
@@ -23,19 +25,19 @@ export function usePlatform() {
   return useContext(PlatformContext);
 }
 
-export function ThemeProvider({ theme, platform, children, fill }: ThemeProviderProps) {
+export function ThemeProvider({ theme, platform, children, fill, overlayContainer }: ThemeProviderProps) {
   const container = useRef<HTMLDivElement>(null);
-  const [portal, setPortal] = useState<PortalSettings>({ container });
+  const [portal, setPortal] = useState<PortalSettings>({ container, overlayContainer });
   useLayoutEffect(() => {
     if (!container.current) return;
     const tokens = getComputedStyle(container.current);
     const time = tokens.getPropertyValue('--sense-delay-intent').trim();
     setPortal({
-      container,
+      container, overlayContainer,
       anchorGap: parseFloat(tokens.getPropertyValue('--sense-target-gap')),
       delay: time ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : undefined,
     });
-  }, [theme, platform]);
+  }, [theme, platform, overlayContainer]);
   return (
     <div data-sense-theme={theme} data-platform={platform} className={fill ? styles.fill : undefined}>
       <PlatformContext value={platform}>
@@ -56,6 +58,9 @@ export function usePortalSettings() {
   return portal;
 }
 
+// Anchored popups use the local container. Modals and notices can escape a
+// masked or inert subtree without changing standalone ThemeProvider behavior.
 export function usePortalContainer() {
-  return usePortalSettings().container;
+  const { overlayContainer, container } = usePortalSettings();
+  return overlayContainer ?? container;
 }
