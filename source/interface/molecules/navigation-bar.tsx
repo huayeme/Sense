@@ -22,7 +22,7 @@ export function NavigationBar({ title, align = 'center', back, close }: Navigati
           {back && <Button variant="ghost" size="sm" icon="chevronLeft" aria-label={back.label} onClick={back.onClick} />}
           {title && <Heading level={2} variant="subtitle" truncate>{title}</Heading>}
         </Row>
-        {close && <Button variant="ghost" icon="close" aria-label={close.label} onClick={close.onClick} />}
+        {close && <Button variant="ghost" size="sm" icon="close" aria-label={close.label} onClick={close.onClick} />}
       </Row>
     );
   }

@@ -10,6 +10,7 @@ interface LayoutProps extends AriaAttributes {
 
 export interface StackProps extends LayoutProps {
   grow?: boolean;
+  inset?: boolean;
   measure?: 'reading' | 'content' | 'form';
 }
 
@@ -19,11 +20,11 @@ export interface RowProps extends LayoutProps {
 }
 
 export interface GridProps extends LayoutProps {
-  columns?: 1 | 2 | 3 | 4 | 'split' | 'cards' | 'balanced';
+  columns?: 1 | 2 | 3 | 4 | 'pair' | 'split' | 'cards' | 'balanced';
 }
 
-export function Stack({ gap = 'sm', align = 'stretch', grow, measure, ...props }: StackProps) {
-  return <div {...props} className={styles.stack} data-gap={gap} data-align={align} data-grow={grow || undefined} data-measure={measure} />;
+export function Stack({ gap = 'sm', align = 'stretch', grow, inset, measure, ...props }: StackProps) {
+  return <div {...props} className={styles.stack} data-gap={gap} data-align={align} data-grow={grow || undefined} data-inset={inset || undefined} data-measure={measure} />;
 }
 
 export function Row({ gap = 'sm', align = 'center', justify = 'start', wrap, ...props }: RowProps) {
@@ -41,14 +42,14 @@ export function Row({ gap = 'sm', align = 'center', justify = 'start', wrap, ...
 
 export function Grid({ columns = 2, gap = 'sm', align = 'stretch', ...props }: GridProps) {
   const grid = <div {...props} className={styles.grid} data-gap={gap} data-align={align} data-columns={columns} />;
-  return columns === 'split' || columns === 'cards' || columns === 4
+  return columns === 'pair' || columns === 'split' || columns === 'cards' || columns === 4
     ? <div className={styles.container}>{grid}</div> : grid;
 }
 
 export interface FieldLayoutProps {
   label: ReactNode;
   children: ReactNode;
-  size: 'text' | 'number' | 'choice';
+  size: 'text' | 'number' | 'unit' | 'choice' | 'wide';
 }
 
 /** Keep a field's label and value aligned when swapping text for a control. */

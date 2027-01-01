@@ -32,7 +32,7 @@ export function Drawer({
         <BaseDrawer.Viewport render={<LayerViewport />}>
           <BaseDrawer.Popup render={<Surface variant="drawer" />} finalFocus>
             <SurfaceHeader>
-              <BaseDrawer.Title render={<SurfaceTitle />}>{title}</BaseDrawer.Title>
+              <BaseDrawer.Title render={<SurfaceTitle variant="subtitle" />}>{title}</BaseDrawer.Title>
               <BaseDrawer.Close render={triggerElement(<Button variant="ghost" icon="close" aria-label={closeLabel} />)} />
             </SurfaceHeader>
             <BaseDrawer.Content render={<SurfaceBody variant="scroll" />}>

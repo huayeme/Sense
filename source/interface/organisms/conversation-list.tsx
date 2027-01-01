@@ -90,7 +90,7 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
       <Stack grow>
         <DirectoryRow contained ref={opener} current={current === item.id} onClick={() => onSelect(item.id)}
           leading={<Icon name={item.starred ? 'star' : 'chat'} size="sm" tone="muted" />}
-          title={<Text variant="reading" truncate>{title}</Text>} meta={item.meta}
+          title={<Text truncate>{title}</Text>} meta={item.meta}
           trailing={item.unread ? <span role="img" aria-label={chat.unread}><Icon name="bell" size="sm" /></span> : null} />
       </Stack>
       {item.busyLabel ? <Spinner aria-label={item.busyLabel} /> : actions.length > 0 && (

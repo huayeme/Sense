@@ -9,6 +9,7 @@ export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'
 > & {
   align?: 'start' | 'end';
   size?: 'md';
+  suffix?: string;
   type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url';
   icon?: IconName;
   startIcon?: IconName;
@@ -21,7 +22,7 @@ export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'
 
 export function Input(props: InputProps) {
   const {
-    id, size, startIcon = props.icon, endIcon, endLabel, onEndClick, type = 'text', value, defaultValue,
+    id, size, suffix, startIcon = props.icon, endIcon, endLabel, onEndClick, type = 'text', value, defaultValue,
     onValueChange, placeholder, autoComplete, inputMode, required, disabled, readOnly, maxLength,
     onFocus, onBlur, onKeyDown, ref,
   } = props;
@@ -31,7 +32,7 @@ export function Input(props: InputProps) {
 
   return (
     <FormField field={props}>
-      <FieldBox size={size} startIcon={startIcon} endSlot={endSlot}>
+      <FieldBox size={size} suffix={suffix} startIcon={startIcon} endSlot={endSlot}>
         <BaseInput
           render={<FieldControl />}
           id={id}
@@ -51,6 +52,11 @@ export function Input(props: InputProps) {
           onFocus={onFocus}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
+          onMouseEnter={readOnly ? event => {
+            const el = event.currentTarget;
+            if (el.scrollWidth > el.clientWidth) el.title = el.value;
+            else el.removeAttribute('title');
+          } : undefined}
         />
       </FieldBox>
     </FormField>

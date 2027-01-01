@@ -176,8 +176,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
       <form onSubmit={event => { event.preventDefault(); connect(); }}>
         <Stack gap="lg">
           <PasswordField size="md" aria-label={label} placeholder={label} toggleLabel={i18n.ui.showPassword} autoComplete="off"
-            value={value} onValueChange={setValue} />
-          {error && <Status tone="error">{error}</Status>}
+            value={value} error={error || undefined} onValueChange={next => { setValue(next); setError(''); }} />
           <Button type="submit" size="md" variant="primary" disabled={!value.trim()}>{p.connect}</Button>
         </Stack>
       </form>

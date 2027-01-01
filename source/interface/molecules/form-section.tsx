@@ -16,7 +16,7 @@ export function FormSection({ title, description, actions, children }: FormSecti
     <Stack role="group" aria-labelledby={titleId}>
       <Stack gap="xs">
         <Row justify="between" wrap>
-          <Heading level={3} id={titleId}>{title}</Heading>
+          <Heading level={3} variant="label" id={titleId}>{title}</Heading>
           {actions && <Row wrap>{actions}</Row>}
         </Row>
         {description && <Text variant="secondary">{description}</Text>}

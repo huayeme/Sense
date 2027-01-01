@@ -29,7 +29,7 @@ export function Panel({ open, onClose, title, closeLabel, returnFocus, children,
         <Dialog.Backdrop render={<Backdrop />} forceRender />
         <Dialog.Popup ref={popup} render={<Surface variant="panel" />} initialFocus={popup} finalFocus={returnFocus ?? true}>
           <Row justify="between">
-            <Dialog.Title render={<SurfaceTitle />}>{title}</Dialog.Title>
+            <Dialog.Title render={<SurfaceTitle variant="subtitle" />}>{title}</Dialog.Title>
             {closeLabel && <Dialog.Close render={triggerElement(<Button icon="close" variant="ghost" aria-label={closeLabel} />)} />}
           </Row>
           <SurfaceBody>{children}</SurfaceBody>

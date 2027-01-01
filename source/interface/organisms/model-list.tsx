@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../atoms/button.tsx';
-import { Stack } from '../atoms/layout.tsx';
+import { Grid, Stack } from '../atoms/layout.tsx';
 import { i18n } from '../i18n/index.ts';
 import { EmptyState } from '../molecules/empty-state.tsx';
 import { FilterBar } from '../molecules/filter-bar.tsx';
@@ -75,16 +75,18 @@ export function ModelList({ models, readOnly, filterable = true, onEnabledChange
     clearLabel={i18n.ui.clear} value={query} onValueChange={setQuery} />;
   const add = onAdd && <Button icon="plus" disabled={readOnly} onClick={onAdd}>{i18n.providers.addModel}</Button>;
   return (
-    <Stack gap="section">
+    <Stack gap="lg">
       {filterable ? <FilterBar<Filter> search={search} actions={add} filter={{
         ref: filterRef, 'aria-label': i18n.models.filter, options: filters, value: filter,
         onValueChange: next => setFilter(next ?? 'all'),
       }} /> : <>{search}{add}</>}
-      {visible.map((model, index) => (
-        <ModelCard key={model.id} model={model} switchRef={switchRef(index)} readOnly={readOnly}
-          onEdit={onEdit && (() => onEdit(model.id))} onDelete={onDelete && (() => onDelete(model.id))}
-          onEnabledChange={onEnabledChange && (enabled => onEnabledChange(model.id, enabled))} />
-      ))}
+      {!!visible.length && <Grid columns="cards" gap="md">
+        {visible.map((model, index) => (
+          <ModelCard key={model.id} model={model} switchRef={switchRef(index)} readOnly={readOnly}
+            onEdit={onEdit && (() => onEdit(model.id))} onDelete={onDelete && (() => onDelete(model.id))}
+            onEnabledChange={onEnabledChange && (enabled => onEnabledChange(model.id, enabled))} />
+        ))}
+      </Grid>}
       {!visible.length && <EmptyState title={term || models.length ? i18n.providers.noMatches : i18n.providers.noModels} />}
     </Stack>
   );

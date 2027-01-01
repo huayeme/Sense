@@ -3,6 +3,7 @@ import { Button } from '../atoms/button.tsx';
 import type { IconName } from '../atoms/icon.tsx';
 import { Kbd } from '../atoms/kbd.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
+import { Separator } from '../atoms/separator.tsx';
 import { Spinner } from '../atoms/spinner.tsx';
 import { Status } from '../atoms/status.tsx';
 import { SurfaceBody } from '../atoms/surface.tsx';
@@ -100,8 +101,8 @@ export function SearchDialog<T extends SearchItem>({
         {!count && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}
       </Stack>
     </SurfaceBody>
-    {!compact && !!count && <Row justify="between"><Text variant="caption">{i18n.ui.results(title, count)}</Text>
+    {!compact && !!count && <Stack gap="md"><Separator /><Row justify="between"><Text variant="caption">{i18n.ui.results(title, count)}</Text>
       <Row><Kbd>{i18n.ui.up}</Kbd><Kbd>{i18n.ui.down}</Kbd><Text variant="caption">{i18n.history.select}</Text>
-        <Kbd>{i18n.ui.enter}</Kbd><Text variant="caption">{i18n.ui.open}</Text></Row></Row>}
+        <Kbd>{i18n.ui.enter}</Kbd><Text variant="caption">{i18n.ui.open}</Text></Row></Row></Stack>}
   </ModalLayer>;
 }

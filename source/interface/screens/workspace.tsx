@@ -21,7 +21,7 @@ function SwitchWorkspace({ current, unavailable }: { current: Workspace } & Pick
   const [path, setPath] = useState('');
   const dir = path.trim();
   const disabled = !dir || directoryKey(dir) === directoryKey(current.dir);
-  return <>
+  return <Stack measure="form" gap="section">
     <Surface variant="group">
       <form onSubmit={event => { event.preventDefault(); if (!disabled) unavailable(w.switchWorkspace); }}>
         <Stack gap="md">
@@ -34,7 +34,7 @@ function SwitchWorkspace({ current, unavailable }: { current: Workspace } & Pick
       </form>
     </Surface>
     <Surface variant="group"><FormSection title={w.favorites}><EmptyState title={w.noFavorites} /></FormSection></Surface>
-  </>;
+  </Stack>;
 }
 
 function Packages({ ws, confirm, unavailable }: Controls & { ws: Workspace }) {

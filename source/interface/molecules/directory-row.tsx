@@ -16,19 +16,20 @@ export interface DirectoryRowProps {
   current?: boolean;
   highlighted?: boolean;
   disabled?: boolean;
+  tone?: 'danger';
   onClick: () => void;
   ref?: Ref<HTMLElement>;
 }
 
 export function DirectoryRow({
-  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, grouped, contained, current, highlighted, disabled, onClick, ref,
+  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, grouped, contained, current, highlighted, disabled, tone, onClick, ref,
 }: DirectoryRowProps) {
   return (
     <BaseButton
       nativeButton={false}
       data-highlighted={highlighted || undefined}
       data-setting-key={settingKey}
-      render={<OptionRow action grouped={grouped} contained={contained} />}
+      render={<OptionRow action grouped={grouped} contained={contained} tone={tone} />}
       aria-current={current ? 'page' : undefined}
       disabled={disabled}
       onClick={onClick}

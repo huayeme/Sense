@@ -26,7 +26,7 @@ function ServerForm({ save, cancel, busy }: { save(change: McpChange): void; can
     if (!config || typeof config !== 'object' || Array.isArray(config) || 'url' in config || 'command' in config || 'type' in config) return fail(true);
     save({ action: 'add', name: name.trim(), value: { ...config, [stdio ? 'command' : 'url']: address.trim() } });
   }
-  return <Surface variant="group"><form onSubmit={event => { event.preventDefault(); submit(); }}>
+  return <Stack measure="form"><Surface variant="group"><form onSubmit={event => { event.preventDefault(); submit(); }}>
     <Stack gap="lg">
       <Status>{text.trust}</Status>
       <Input ref={first} label={text.name} value={name} onValueChange={setName} autoComplete="off" />
@@ -38,7 +38,7 @@ function ServerForm({ save, cancel, busy }: { save(change: McpChange): void; can
         placeholder={stdio ? '{"args":["-y","example-mcp"]}' : '{"headers":{"Authorization":"Bearer ${TOKEN}"}}'} error={invalid ? text.invalid : undefined} />
       <FormActions submit={{ label: i18n.prompts.save, disabled, loading: busy }} cancel={{ label: chat.cancel, onClick: cancel }} />
     </Stack>
-  </form></Surface>;
+  </form></Surface></Stack>;
 }
 
 type Challenge = Extract<LoginEvent, { type: 'prompt' }>;

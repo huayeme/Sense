@@ -50,6 +50,10 @@
   font: var(--sense-type-secondary);
 }
 
+.status > svg {
+  margin-block-start: calc((var(--sense-line-height-sm) - var(--sense-icon-size-sm)) / 2);
+}
+
 .status[data-tone="success"] { color: var(--sense-success); }
 .status[data-tone="warning"] { color: var(--sense-warning); }
 .status[data-tone="error"] { color: var(--sense-danger); }

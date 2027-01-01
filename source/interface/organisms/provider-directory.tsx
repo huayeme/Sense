@@ -15,6 +15,7 @@ export interface ProviderEntry {
   id: string;
   name: string;
   connected: boolean;
+  custom?: boolean;
   detail: string;
   logo?: string;
   models?: readonly { id: string; name: string }[];
@@ -51,7 +52,7 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
           {grouped && <Text variant="secondary">{p.group(title, entries.length)}</Text>}
           <Surface variant="group">
             {entries.map(entry => <DirectoryRow grouped key={entry.id} title={entry.name} current={current === entry.id}
-              leading={entry.logo ? <Avatar src={entry.logo} size="sm" name={p.logo} decorative /> : <ProviderIcon provider={entry.id} />}
+              leading={entry.logo || entry.custom ? <Avatar src={entry.logo} icon="server" size="sm" name={entry.name} decorative /> : <ProviderIcon provider={entry.id} />}
               detail={<Text variant="caption">{entry.detail}</Text>} onClick={() => onSelect(entry.id)} />)}
             {offerCustom && <DirectoryRow grouped leading={<Icon name="server" />} settingKey="custom" title={p.custom}
               detail={<Text variant="caption">{p.apiKey}</Text>} disabled={addDisabled} onClick={offerCustom} />}

@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Model, Provider, ProviderChange, Thinking } from '../index.ts';
 import { capabilityFields, priceFields, type ModelPrices, type ModelSpec } from '../model-fields.ts';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, FilePicker, Grid, Input, ModelList, NavigationRow, PasswordField, ProviderIcon, Row,
-  Select, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
+import { Avatar, Button, FilePicker, Grid, Input, ModelList, NavigationRow, PasswordField, Row,
+  Select, SettingRow, Stack, Status, Surface, Switch, Text, Toggle } from '../ui.ts';
 import { useScreen } from './screen.tsx';
 import { encodeAvatar } from '../preferences.ts';
 import { protocols } from '../features/protocols.ts';
@@ -74,48 +74,92 @@ function newModel(model?: Model, provider?: string) {
   };
 }
 type Draft = ReturnType<typeof newModel>;
+class FieldValidationError extends Error {
+  readonly field: string;
+  constructor(field: string, message: string) {
+    super(message);
+    this.field = field;
+  }
+}
+
+type FieldErrorState = { field: string; message: string } | null;
+
 function parseDraft(draft: Draft, ids: Set<string>): ModelSpec {
   const id = draft.id.trim();
-  if (!id) throw new Error(labels.idRequired);
-  if (/\s/.test(id)) throw new Error(labels.idWhitespace);
-  if (ids.has(id)) throw new Error(labels.duplicateId);
+  if (!id) throw new FieldValidationError(`${draft.key}:id`, labels.idRequired);
+  if (/\s/.test(id)) throw new FieldValidationError(`${draft.key}:id`, labels.idWhitespace);
+  if (ids.has(id)) throw new FieldValidationError(`${draft.key}:id`, labels.duplicateId);
   ids.add(id);
-  const contextWindow = Number(draft.contextWindow.trim() || 128000), maxTokens = Number(draft.maxTokens.trim() || 8192);
-  if (![contextWindow, maxTokens].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error(labels.positiveInteger);
+  const contextWindow = Number(draft.contextWindow.trim() || 128000);
+  if (!Number.isSafeInteger(contextWindow) || contextWindow <= 0) {
+    throw new FieldValidationError(`${draft.key}:contextWindow`, labels.positiveInteger);
+  }
+  const maxTokens = Number(draft.maxTokens.trim() || 8192);
+  if (!Number.isSafeInteger(maxTokens) || maxTokens <= 0) {
+    throw new FieldValidationError(`${draft.key}:maxTokens`, labels.positiveInteger);
+  }
   const cost: ModelPrices = {};
   for (const { key } of priceFields) {
     const text = draft.cost[key]?.trim();
     if (!text) continue;
     const rate = Number(text);
-    if (!Number.isFinite(rate) || rate < 0) throw new Error(labels.nonNegativeNumber);
+    if (!Number.isFinite(rate) || rate < 0) throw new FieldValidationError(`${draft.key}:cost:${key}`, labels.nonNegativeNumber);
     cost[key] = rate;
   }
   return { id, name: draft.name.trim() || id, contextWindow, maxTokens, image: draft.image, thinking: draft.thinking, cost };
 }
 
-function ModelFields({ draft, update, remove }: { draft: Draft; update(next: Draft): void; remove?: () => void }) {
-  const input = (key: 'name' | 'id' | 'contextWindow' | 'maxTokens', label: string, placeholder?: string) =>
-    <Input key={key} label={label} placeholder={placeholder} value={draft[key]}
-      inputMode={key === 'name' || key === 'id' ? 'text' : 'numeric'}
-      onValueChange={value => update({ ...draft, [key]: value })} />;
-  return <Stack gap="lg">
-    {remove && <Row justify="end"><Button icon="trash" aria-label={labels.removeModel} variant="destructive" onClick={remove} /></Row>}
+function ModelFields({ draft, update, title, remove, fieldError, clearError }: {
+  draft: Draft; update(next: Draft): void; title?: string; remove?: () => void;
+  fieldError?: FieldErrorState; clearError?: (field: string) => void;
+}) {
+  const errorFor = (field: string) => fieldError?.field === field ? fieldError.message : undefined;
+  const input = (key: 'name' | 'id' | 'contextWindow' | 'maxTokens', label: string, placeholder?: string) => {
+    const fid = `${draft.key}:${key}`;
+    return <SettingRow key={key} label={label} field="wide">
+      <Input id={fid} aria-label={label} placeholder={placeholder} value={draft[key]} error={errorFor(fid)}
+        inputMode={key === 'name' || key === 'id' ? 'text' : 'numeric'}
+        onValueChange={value => { clearError?.(fid); update({ ...draft, [key]: value }); }} />
+    </SettingRow>;
+  };
+  return <>
+    {remove && <Row justify="between">
+      <Text variant="secondary">{title}</Text>
+      <Button icon="trash" aria-label={labels.removeModel} variant="destructive" onClick={remove} />
+    </Row>}
     {input('name', labels.name, labels.nameHint)}
     {input('id', labels.id)}
     {input('contextWindow', labels.contextWindow, '128000')}
     {input('maxTokens', labels.maxOutput, '8192')}
-    <Grid columns={capabilityFields.length} role="group" aria-label={labels.capabilities}>{capabilityFields.map(({ key, label }) =>
-      <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
-    <Stack><Text variant="label">{labels.pricing}</Text>
-      <Grid gap="md">{priceFields.map(({ key, label }) =>
-        <Input key={key} label={label} placeholder={c.optionalKey} inputMode="decimal" value={draft.cost[key] ?? ''}
-          onValueChange={value => update({ ...draft, cost: { ...draft.cost, [key]: value } })} />)}</Grid>
-    </Stack>
-  </Stack>;
+    <SettingRow label={labels.capabilities} field="wide">
+      <Grid columns={capabilityFields.length} role="group" aria-label={labels.capabilities}>{capabilityFields.map(({ key, label }) =>
+        <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
+    </SettingRow>
+    {priceFields.map(({ key, label }) => {
+      const title = labels.priceLabel(label);
+      const fid = `${draft.key}:cost:${key}`;
+      return <SettingRow key={key} label={title} field="unit">
+        <Input id={fid} aria-label={title} suffix={labels.priceUnitShort} align="end" placeholder={c.optionalKey} inputMode="decimal"
+          error={errorFor(fid)} value={draft.cost[key] ?? ''}
+          onValueChange={value => { clearError?.(fid); update({ ...draft, cost: { ...draft.cost, [key]: value } }); }} />
+      </SettingRow>;
+    })}
+  </>;
 }
 
-function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
+function focusField(field: string) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(field);
+    if (!el) return;
+    const target = el.matches('input, button, [role="switch"]') ? el : el.querySelector<HTMLElement>('input, button, [role="switch"]');
+    (target ?? el).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.focus({ preventScroll: true });
+  });
+}
+
+function SaveForm({ children, dirty, prepare, onSaved, disabled, onFieldError }: {
   children: ReactNode; dirty: boolean; prepare(): ProviderChange; onSaved(): void; disabled?: boolean;
+  onFieldError?: (error: FieldErrorState) => void;
 }) {
   const screen = useScreen();
   const [saving, setSaving] = useState(false), [error, setError] = useState('');
@@ -123,8 +167,21 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
   async function save() {
     if (saving || disabled || screen.catalog.readOnly) return;
     let change: ProviderChange;
-    try { change = prepare(); }
-    catch (e) { setError(e instanceof Error ? e.message : i18n.errors.invalidInput); return; }
+    try {
+      change = prepare();
+      onFieldError?.(null);
+      setError('');
+    } catch (e) {
+      if (e instanceof FieldValidationError) {
+        onFieldError?.({ field: e.field, message: e.message });
+        setError('');
+        focusField(e.field);
+        return;
+      }
+      onFieldError?.(null);
+      setError(e instanceof Error ? e.message : i18n.errors.invalidInput);
+      return;
+    }
     screen.host.setAttribute('data-submitting', '');
     setSaving(true); setError('');
     try {
@@ -134,11 +191,13 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
     } catch { setError(change.op === 'save' ? p.saveFailed : labels.editFailed); }
     finally { screen.host.removeAttribute('data-submitting'); setSaving(false); }
   }
-  return <>
+  return <Stack gap="section">
     <div inert={saving || screen.catalog.readOnly}><Stack gap="section">{children}</Stack></div>
-    {error && <Status tone="error">{error}</Status>}
-    <Button large variant="primary" disabled={disabled || screen.catalog.readOnly} loading={saving} onClick={save}>{i18n.prompts.save}</Button>
-  </>;
+    <Row justify={error ? 'between' : 'end'} wrap gap="md">
+      {error && <Status tone="error">{error}</Status>}
+      <Button variant="primary" disabled={disabled || screen.catalog.readOnly} loading={saving} onClick={save}>{i18n.prompts.save}</Button>
+    </Row>
+  </Stack>;
 }
 function recordCapabilities(id: string, items: Draft[], previous?: string) {
   const set = classifiers.get(id) ?? new Set<string>();
@@ -150,17 +209,20 @@ function ModelEditor({ provider, model }: { provider: Provider; model: Model }) 
   const { catalog } = useScreen();
   const [original] = useState(() => newModel(model, provider.id));
   const [draft, update] = useState(original);
+  const [fieldError, setFieldError] = useState<FieldErrorState>(null);
+  const clearError = (field: string) => setFieldError(cur => cur?.field === field ? null : cur);
   const current = catalog.providers.find(item => item.id === provider.id);
-  return <SaveForm disabled={!current?.connected} dirty={JSON.stringify(draft) !== JSON.stringify(original)} prepare={() => {
-    const ids = new Set(current?.models.filter(item => item.id !== model.id).map(item => item.id));
-    return { op: 'models', provider: provider.id, previousId: model.id, models: [parseDraft(draft, ids)] };
-  }} onSaved={() => recordCapabilities(provider.id, [draft], model.id)}>
-    <Surface variant="group"><ModelFields draft={draft} update={update} /></Surface>
+  return <SaveForm disabled={!current?.connected} dirty={JSON.stringify(draft) !== JSON.stringify(original)}
+    onFieldError={setFieldError} prepare={() => {
+      const ids = new Set(current?.models.filter(item => item.id !== model.id).map(item => item.id));
+      return { op: 'models', provider: provider.id, previousId: model.id, models: [parseDraft(draft, ids)] };
+    }} onSaved={() => recordCapabilities(provider.id, [draft], model.id)}>
+    <Surface variant="group"><ModelFields draft={draft} update={update} fieldError={fieldError} clearError={clearError} /></Surface>
   </SaveForm>;
 }
 
-function AddRow({ title, label, add, disabled }: { title: string; label: string; add(): void; disabled?: boolean }) {
-  return <Row justify="between"><Text>{title}</Text><Button icon="plus" aria-label={label} disabled={disabled} onClick={add}>{i18n.ui.add}</Button></Row>;
+function SectionHeader({ title, label, add, disabled }: { title: string; label: string; add(): void; disabled?: boolean }) {
+  return <Row justify="between"><Text variant="secondary">{title}</Text><Button icon="plus" aria-label={label} disabled={disabled} onClick={add}>{i18n.ui.add}</Button></Row>;
 }
 
 export function CustomProvider({ id }: { id?: string }) {
@@ -174,6 +236,11 @@ export function CustomProvider({ id }: { id?: string }) {
   const [headers, setHeaders] = useState<{ id: string; key: string; value: string }[]>([]);
   const [models, setModels] = useState<Draft[]>(() => current ? [] : [newModel()]);
   const [replace, setReplace] = useState(false);
+  const [fieldError, setFieldError] = useState<FieldErrorState>(null);
+  const clearError = (field: string) => setFieldError(cur => cur?.field === field ? null : cur);
+  const errorFor = (field: string) => fieldError?.field === field ? fieldError.message : undefined;
+  const endpointId = useRef(fieldId()).current;
+  const replaceId = useRef(fieldId()).current;
   const changedEndpoint = current && (protocol !== current.protocol || url !== current.baseUrl);
   const original = useRef({ name, url, protocol, models, logo });
   const dirty = !!secret || !!headers.length || replace || original.current.name !== name || original.current.url !== url ||
@@ -186,16 +253,18 @@ export function CustomProvider({ id }: { id?: string }) {
   const headerNames = current?.headerNames ?? [];
   function prepare(): ProviderChange {
     const baseUrl = url.trim();
-    if (!baseUrl) throw new Error(c.endpointRequired);
-    if (!URL.canParse(baseUrl) || !['http:', 'https:'].includes(new URL(baseUrl).protocol)) throw new Error(c.invalidEndpoint);
-    if (headers.length && headerNames.length && !replace) throw new Error(p.replaceHeaders);
+    if (!baseUrl) throw new FieldValidationError(endpointId, c.endpointRequired);
+    if (!URL.canParse(baseUrl) || !['http:', 'https:'].includes(new URL(baseUrl).protocol)) {
+      throw new FieldValidationError(endpointId, c.invalidEndpoint);
+    }
+    if (headers.length && headerNames.length && !replace) throw new FieldValidationError(replaceId, p.replaceHeaders);
     const keys = new Set<string>();
     for (const entry of headers) {
       const key = entry.key.trim().toLowerCase();
-      if (!key) throw new Error(p.nameRequired);
-      if (keys.has(key)) throw new Error(p.duplicateHeader);
+      if (!key) throw new FieldValidationError(`${entry.id}:key`, p.nameRequired);
+      if (keys.has(key)) throw new FieldValidationError(`${entry.id}:key`, p.duplicateHeader);
       keys.add(key);
-      if (!entry.value.trim()) throw new Error(p.valueRequired);
+      if (!entry.value.trim()) throw new FieldValidationError(`${entry.id}:value`, p.valueRequired);
     }
     const ids = new Set(current?.models.map(model => model.id));
     const additions = models.map(model => parseDraft(model, ids));
@@ -203,62 +272,81 @@ export function CustomProvider({ id }: { id?: string }) {
       headers: replace || headers.length ? headers.map(({ key, value }) => ({ key, value })) : undefined,
       models: additions.length ? [...(current?.models ?? []), ...additions] : undefined };
   }
-  return <SaveForm dirty={dirty} disabled={!!id && !current} prepare={prepare} onSaved={() => {
+  return <SaveForm dirty={dirty} disabled={!!id && !current} onFieldError={setFieldError} prepare={prepare} onSaved={() => {
     const savedId = id ?? catalog.providers.find(item => item.custom && item.name === providerName)?.id;
     if (savedId) {
       if (logo) logos.set(savedId, logo); else logos.delete(savedId);
       recordCapabilities(savedId, models);
     }
   }}>
-    <Surface variant="group">
-      <Stack gap="lg">
-        <Row justify="between" wrap><Text>{p.logo}</Text><Row wrap>
-          {logo ? <Avatar name={p.logo} src={logo} /> : <ProviderIcon provider="custom" />}
-          <FilePicker label={p.pickLogo} onFiles={async ([file]) => {
-            const data = await encodeAvatar(file).catch(() => null);
-            if (data) setLogo(`data:image/webp;base64,${data}`); else notify(s.invalidAvatar);
-          }}>
-            {open => <Button onClick={() => open('image/*')}>{p.pickLogo}</Button>}
-          </FilePicker>
-          {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)} onClick={() => setLogo(undefined)} />}
-        </Row></Row>
-        <Input label={c.providerName} value={name} onValueChange={setName} placeholder={fallback} />
-      </Stack>
-    </Surface>
-    <Surface variant="group"><Stack gap="lg">
-      <Input type="url" label={c.endpoint} value={url} onValueChange={setUrl} />
-      <Select label={c.protocol} options={protocols} value={protocol} onValueChange={v => v && setProtocol(v)} />
-      <PasswordField label={p.apiKey} autoComplete="off" value={secret} onValueChange={setSecret} toggleLabel={i18n.ui.showPassword}
-        placeholder={current?.hasKey && !changedEndpoint ? p.configuredKey : c.optionalKey} />
-      {changedEndpoint && <Status>{p.credentialsScope}</Status>}
-    </Stack></Surface>
-    <Surface variant="group">
-      <AddRow title={p.headers} label={p.addRow} add={() => {
+    <Stack>
+      <Text variant="secondary">{p.connection}</Text>
+      <Surface variant="group">
+        <SettingRow label={p.logo} compact>
+          <Row wrap justify="end">
+            <Avatar name={p.logo} src={logo} icon="server" />
+            <FilePicker label={p.pickLogo} onFiles={async ([file]) => {
+              const data = await encodeAvatar(file).catch(() => null);
+              if (data) setLogo(`data:image/webp;base64,${data}`); else notify(s.invalidAvatar);
+            }}>
+              {open => <Button onClick={() => open('image/*')}>{p.pickLogo}</Button>}
+            </FilePicker>
+            {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)} onClick={() => setLogo(undefined)} />}
+          </Row>
+        </SettingRow>
+        <SettingRow label={c.providerName} field="wide">
+          <Input aria-label={c.providerName} value={name} onValueChange={setName} placeholder={fallback} />
+        </SettingRow>
+        <SettingRow label={c.protocol} field="wide">
+          <Select aria-label={c.protocol} options={protocols} value={protocol} onValueChange={v => v && setProtocol(v)} />
+        </SettingRow>
+        <SettingRow label={c.endpoint} field="wide">
+          <Input id={endpointId} type="url" aria-label={c.endpoint} value={url} error={errorFor(endpointId)}
+            onValueChange={next => { clearError(endpointId); setUrl(next); }} placeholder="https://api.example.com/v1" />
+        </SettingRow>
+        <SettingRow label={p.apiKey} field="wide" description={changedEndpoint ? p.credentialsScope : undefined}>
+          <PasswordField aria-label={p.apiKey} autoComplete="off" value={secret} onValueChange={setSecret} toggleLabel={i18n.ui.showPassword}
+            placeholder={current?.hasKey && !changedEndpoint ? p.configuredKey : c.optionalKey} />
+        </SettingRow>
+      </Surface>
+    </Stack>
+    <Stack gap="md">
+      <SectionHeader title={p.headers} label={p.addRow} add={() => {
         const key = fieldId();
         setHeaders([...headers, { id: key, key: '', value: '' }]); focus(key);
       }} />
-      {!!headerNames.length && <Stack><Text variant="secondary">{p.keptHeaders(headerNames.join(i18n.ui.listSeparator))}</Text>
-        <Switch label={p.replaceHeaders} checked={replace} onCheckedChange={setReplace} />
-      </Stack>}
-      {headers.map(entry => {
-        const edit = (patch: Partial<typeof entry>) => setHeaders(headers.map(item => item === entry ? { ...item, ...patch } : item));
-        return <div key={entry.id} id={entry.id}><Stack gap="md">
-          <Row><Stack grow><Input aria-label={p.headerName} placeholder={p.headerName} value={entry.key} onValueChange={key => edit({ key })} /></Stack>
-            <Button icon="trash" variant="destructive" aria-label={p.removeHeader} onClick={() => setHeaders(headers.filter(item => item !== entry))} />
-          </Row>
-          <PasswordField aria-label={p.headerValue} placeholder={p.headerValue} autoComplete="off" toggleLabel={i18n.ui.showPassword}
-            value={entry.value} onValueChange={value => edit({ value })} />
-        </Stack></div>;
-      })}
-    </Surface>
-    <Surface variant="group">
-      <AddRow title={c.list} label={p.addModel} disabled={!!current && !current.connected} add={() => {
+      {(!!headerNames.length || !!headers.length) && <Surface variant="group">
+        {!!headerNames.length && <Stack id={replaceId}><Text variant="secondary">{p.keptHeaders(headerNames.join(i18n.ui.listSeparator))}</Text>
+          <Switch label={p.replaceHeaders} checked={replace} onCheckedChange={v => { clearError(replaceId); setReplace(v); }} />
+          {errorFor(replaceId) && <Status tone="error">{errorFor(replaceId)!}</Status>}
+        </Stack>}
+        {headers.map(entry => {
+          const edit = (patch: Partial<typeof entry>) => setHeaders(headers.map(item => item === entry ? { ...item, ...patch } : item));
+          const keyId = `${entry.id}:key`, valueId = `${entry.id}:value`;
+          return <div key={entry.id} id={entry.id}>
+            <Row align="start" gap="sm">
+              <Grid columns="pair" gap="sm">
+                <Input id={keyId} aria-label={p.headerName} placeholder={p.headerName} value={entry.key} error={errorFor(keyId)}
+                  onValueChange={key => { clearError(keyId); edit({ key }); }} />
+                <PasswordField id={valueId} aria-label={p.headerValue} placeholder={p.headerValue} autoComplete="off" toggleLabel={i18n.ui.showPassword}
+                  value={entry.value} error={errorFor(valueId)} onValueChange={value => { clearError(valueId); edit({ value }); }} />
+              </Grid>
+              <Button icon="trash" variant="destructive" aria-label={p.removeHeader} onClick={() => setHeaders(headers.filter(item => item !== entry))} />
+            </Row>
+          </div>;
+        })}
+      </Surface>}
+    </Stack>
+    <Stack gap="md">
+      <SectionHeader title={c.list} label={p.addModel} disabled={!!current && !current.connected} add={() => {
         const next = newModel(); setModels([...models, next]); focus(next.key);
       }} />
-      {current && <NavigationRow grouped label={p.allModels} icon="cpu" onClick={() => push(c.list, <ProviderModels id={current.id} />)} />}
-      {models.map(draft => <div key={draft.key} id={draft.key}><ModelFields draft={draft}
+      {current && <Surface variant="group"><NavigationRow grouped label={p.allModels} icon="cpu" onClick={() => push(c.list, <ProviderModels id={current.id} />)} /></Surface>}
+      {models.map((draft, index) => <Surface variant="group" key={draft.key} id={draft.key}><ModelFields draft={draft}
+        fieldError={fieldError} clearError={clearError}
+        title={draft.name.trim() || draft.id.trim() || (models.length > 1 ? `${labels.info} ${index + 1}` : labels.info)}
         update={next => setModels(models.map(item => item === draft ? next : item))}
-        remove={current || models.length > 1 ? () => setModels(models.filter(item => item !== draft)) : undefined} /></div>)}
-    </Surface>
+        remove={current || models.length > 1 ? () => setModels(models.filter(item => item !== draft)) : undefined} /></Surface>)}
+    </Stack>
   </SaveForm>;
 }

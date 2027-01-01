@@ -41,7 +41,7 @@ export function Dialog({
       <BaseDialog.Portal container={container}>
         <BaseDialog.Backdrop render={<Backdrop />} forceRender />
         <BaseDialog.Popup render={<Surface variant="dialog" />} initialFocus={danger ? cancel : undefined}>
-          <BaseDialog.Title render={<SurfaceTitle />}>{title}</BaseDialog.Title>
+          <BaseDialog.Title render={<SurfaceTitle variant="subtitle" />}>{title}</BaseDialog.Title>
           <SurfaceBody>
             {description && <BaseDialog.Description render={<SurfaceDescription />}>{description}</BaseDialog.Description>}
             {children}

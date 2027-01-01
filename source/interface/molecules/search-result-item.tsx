@@ -16,7 +16,7 @@ export function SearchResultItem({ title, detail, icon, query = '', current, dis
       {...props}
       title={<KeywordHighlight text={title} query={query} />}
       detail={detail && <KeywordHighlight text={detail} query={query} />}
-      leading={icon && <Icon name={icon} />}
+      leading={icon && <Icon name={icon} size="sm" tone="inherit" />}
       trailing={current ? <OptionCheck /> : null}
       current={current}
       disabled={current || disabled}

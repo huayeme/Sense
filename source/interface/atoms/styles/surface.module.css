@@ -66,11 +66,11 @@
   z-index: var(--sense-layer-modal);
   inset: var(--sense-inset-top) var(--sense-inset-right) var(--sense-inset-bottom) var(--sense-inset-left);
   margin: auto;
-  inline-size: min(var(--sense-width-xl), calc(var(--sense-viewport-width) - var(--sense-inset-left) - var(--sense-inset-right)));
+  inline-size: min(var(--sense-width-form), calc(var(--sense-viewport-width) - var(--sense-inset-left) - var(--sense-inset-right)));
   block-size: fit-content;
   max-block-size: calc(var(--sense-viewport-height) - var(--sense-inset-top) - var(--sense-inset-bottom));
   gap: var(--sense-space-lg);
-  padding: var(--sense-grid-margin);
+  padding: var(--sense-space-xl);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -84,6 +84,8 @@
 
 .panel {
   composes: dialog;
+  inline-size: min(var(--sense-width-xl), calc(var(--sense-viewport-width) - var(--sense-inset-left) - var(--sense-inset-right)));
+  padding: var(--sense-grid-margin);
   overflow: hidden;
   font-variant-numeric: var(--sense-numerals-data);
 }
@@ -288,50 +290,33 @@
   gap: var(--sense-target-gap);
 }
 
-.base { --control-fill: var(--sense-surface-default); }
+.base { --control-fill: var(--sense-surface-muted); }
+[data-platform="mobile"] .base { --control-fill: var(--sense-surface-default); }
 .group {
   --control-fill: var(--sense-surface-muted);
-  background: var(--sense-surface-clear);
+  background: var(--sense-surface-default);
   color: var(--sense-text-default);
-  border: none;
-  border-radius: var(--sense-radius-none);
-  box-shadow: var(--sense-shadow-none);
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-default);
+  border-radius: var(--sense-radius-panel);
+  box-shadow: var(--sense-shadow-input);
   min-inline-size: var(--sense-zero);
   overflow-wrap: anywhere;
   font-variant-numeric: var(--sense-numerals-data);
 }
-:where(.group) > * { position: relative; padding: var(--sense-space-md) var(--sense-zero); }
-:where(.group) > :first-child { padding-block-start: var(--sense-space-xs); }
-:where(.group) > :last-child { padding-block-end: var(--sense-space-xs); }
+:where(.group > *) { position: relative; padding: var(--sense-space-md) var(--sense-space-lg); }
+:where(.group[role="article"] > *) { padding: var(--sense-space-lg); }
 .group > * + *::before {
   content: "";
   position: absolute;
-  inset: var(--sense-zero) var(--sense-zero) auto;
+  inset: var(--sense-zero) var(--sense-space-lg) auto;
   block-size: var(--sense-border-width-thin);
   background: var(--sense-border-color-subtle);
 }
-.group > [data-grouped] + [data-grouped]::before {
-  inset: var(--sense-zero) var(--sense-space-sm) auto;
-}
-.group + .group {
-  padding-block-start: var(--sense-space-md);
-  border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
-}
 
 [data-platform="mobile"] .group {
-  background: var(--sense-surface-default);
-  border: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
-  border-radius: var(--sense-radius-panel);
-  box-shadow: var(--sense-shadow-input);
+  border-color: var(--sense-border-color-hairline);
 }
-[data-platform="mobile"] :where(.group) > * { padding: var(--sense-space-lg); }
-[data-platform="mobile"] .group > * + *::before {
-  inset: var(--sense-zero) var(--sense-space-lg) auto;
-}
-[data-platform="mobile"] .group + .group {
-  padding-block-start: var(--sense-zero);
-  border-block-start: none;
-}
+[data-platform="mobile"] :where(.group > *) { padding: var(--sense-space-lg); }
 
 .workspace {
   composes: dialog;

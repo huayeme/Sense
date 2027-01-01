@@ -22,7 +22,7 @@ export function SettingsPanel({
   const top = pages.at(-1);
   const directoryOnly = compact && !!navigation && !navigation.current && !top;
   const showBack = !navigation || !!top || (compact && !directoryOnly);
-  const mobileBar = <Region kind="bar"><NavigationBar title={title} back={showBack ? back : undefined} close={close} /></Region>;
+  const mobileBar = <Region kind="bar" divided><NavigationBar title={title} back={showBack ? back : undefined} close={close} /></Region>;
   const desktopRightTitle = !navigation || !!top ? title : '';
   return (
     <Region kind="split">

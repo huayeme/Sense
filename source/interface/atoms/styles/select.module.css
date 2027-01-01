@@ -37,6 +37,10 @@
   margin-block-start: var(--sense-space-xxs);
 }
 
+[data-platform="mobile"] .trigger {
+  min-block-size: var(--sense-height-md);
+}
+
 [data-platform="mobile"] .item {
   min-block-size: var(--sense-height-sm);
 }
@@ -58,7 +62,7 @@
   inline-size: var(--sense-size-full);
   appearance: none;
   margin: var(--sense-space-none);
-  min-inline-size: var(--sense-zero);
+  min-inline-size: calc(var(--sense-size-xxl) + var(--sense-space-lg));
   border-color: var(--sense-border-color-input);
   border-radius: var(--sense-radius-control);
   background-color: var(--sense-surface-input);
@@ -212,21 +216,18 @@
 }
 
 .action[data-grouped] {
-  min-block-size: var(--sense-height-md);
-  padding: var(--sense-space-sm) var(--sense-space-sm);
-  margin-inline: calc(var(--sense-space-none) - var(--sense-space-sm));
+  min-block-size: var(--sense-height-lg);
+  padding: var(--sense-space-sm) var(--sense-space-lg);
   gap: var(--sense-space-md);
-  border-radius: var(--sense-radius-control);
-}
-
-[data-platform="mobile"] .action[data-grouped] {
-  min-block-size: var(--sense-height-xl);
-  padding: var(--sense-space-md) var(--sense-space-lg);
-  margin-inline: var(--sense-space-none);
   border-radius: var(--sense-zero);
 }
-[data-platform="mobile"] .action[data-grouped]:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
-[data-platform="mobile"] .action[data-grouped]:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.action[data-grouped]:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.action[data-grouped]:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+
+[data-platform="mobile"] .action[data-grouped] {
+  min-block-size: calc(var(--sense-height-lg) + var(--sense-space-xs));
+  padding: var(--sense-space-md) var(--sense-space-lg);
+}
 
 .action[role="menuitem"] {
   min-block-size: var(--sense-height-xs);
@@ -305,6 +306,18 @@
 }
 
 .action[role="button"]:not([data-disabled], [data-contained]):active { background: var(--sense-surface-pressed); }
+.action[data-tone="danger"],
+.action[data-tone="danger"] :where(*) {
+  color: var(--sense-danger);
+}
+@media (hover: hover) {
+  .action[role="button"][data-tone="danger"]:not([data-disabled], [data-contained]):hover {
+    background: var(--sense-danger-soft);
+  }
+}
+.action[role="button"][data-tone="danger"]:not([data-disabled], [data-contained]):active {
+  background: var(--sense-danger-soft-hover);
+}
 .action[role="button"]:not([data-contained])[aria-current="page"] {
   background: var(--sense-surface-selected);
   font-weight: var(--sense-weight-medium);

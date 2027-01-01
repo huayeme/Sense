@@ -72,13 +72,13 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
       {!!model.levels?.length && <Row aria-label={labels.levels} wrap>
         {model.levels.map(level => <Text key={level} variant="secondary">{level}</Text>)}
       </Row>}
-      <Grid gap="lg">
+      <Grid gap="md">
         <Metric label={labels.context} value={String(model.contextWindow)} />
         <Metric label={labels.maxOutput} value={String(model.maxTokens)} />
       </Grid>
       <Separator />
       {priceFields.some(({ key }) => model.cost?.[key] != null) && <Text variant="caption">{labels.priceUnit}</Text>}
-      <Grid gap="lg">{priceFields.map(({ key, label }) => {
+      <Grid gap="md">{priceFields.map(({ key, label }) => {
         const amount = model.cost?.[key];
         return <Metric key={key} label={label} value={amount == null ? i18n.ui.missing : labels.dollars(amount)} />;
       })}</Grid>

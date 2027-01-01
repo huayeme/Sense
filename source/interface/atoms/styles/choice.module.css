@@ -195,12 +195,12 @@
 .segments {
   display: inline-grid;
   grid-auto-flow: column;
-  grid-auto-columns: var(--sense-track-fluid);
+  grid-auto-columns: 1fr;
   flex: none;
   box-sizing: border-box;
-  min-inline-size: var(--sense-width-xs);
+  min-inline-size: var(--sense-width-sm);
   max-inline-size: var(--sense-size-full);
-  min-block-size: var(--sense-height-sm);
+  min-block-size: var(--sense-height-xs);
   padding: var(--sense-space-xxs);
   gap: var(--sense-space-xxs);
   overflow-x: auto;
@@ -210,23 +210,17 @@
   background: var(--sense-surface-muted);
 }
 
-.segments:where(:has(> :nth-child(3))) {
-  display: inline-flex;
-  min-inline-size: var(--sense-width-sm);
-}
-
 .segment {
   display: inline-flex;
-  flex: var(--sense-flex-fluid) var(--sense-flex-fixed) auto;
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
   gap: var(--sense-space-xs);
   min-inline-size: var(--sense-target-min);
-  padding: var(--sense-space-xxs) var(--sense-space-md);
+  padding: var(--sense-space-xxs) var(--sense-space-xs);
   border-radius: var(--sense-radius-md);
   color: var(--sense-text-secondary);
-  font: var(--sense-type-label);
+  font: var(--sense-type-secondary);
   font-weight: var(--sense-weight-regular);
   text-align: center;
   white-space: nowrap;
@@ -246,11 +240,14 @@
   justify-self: stretch;
   inline-size: var(--sense-size-full);
   min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-height-sm);
 }
 
 [data-platform="mobile"] .segment {
   flex: var(--sense-flex-fluid) var(--sense-flex-fixed) var(--sense-space-none);
   padding: var(--sense-space-xxs) var(--sense-space-sm);
+  font: var(--sense-type-label);
+  font-weight: var(--sense-weight-regular);
   white-space: normal;
 }
 
@@ -264,7 +261,8 @@
   background: var(--sense-surface-raised);
   color: var(--sense-text-default);
   font-weight: var(--sense-weight-medium);
-  box-shadow: var(--sense-shadow-sm);
+  box-shadow: var(--sense-shadow-input);
+  outline: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
 }
 
 .segment[data-readonly] { cursor: default; }

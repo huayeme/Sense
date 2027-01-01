@@ -111,6 +111,9 @@
 [data-platform='desktop'] .column[data-narrow] > .inset {
   padding: var(--sense-space-md);
 }
+[data-platform='desktop'] .column:not([data-narrow]) > .bar[data-divided] {
+  padding-inline: var(--sense-space-md);
+}
 [data-platform='desktop'] .column:not([data-narrow]) > .bar[data-divided] ~ .inset {
   padding: var(--sense-space-lg) var(--sense-space-xxl);
 }

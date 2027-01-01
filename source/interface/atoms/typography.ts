@@ -1,5 +1,5 @@
 export type TextVariant = 'body' | 'reading' | 'label' | 'secondary' | 'caption';
-export type HeadingVariant = 'body' | 'display' | 'heading' | 'title' | 'subtitle';
+export type HeadingVariant = 'body' | 'label' | 'display' | 'heading' | 'title' | 'subtitle';
 type TypeRole = TextVariant | HeadingVariant | 'code' | 'keyboard' | 'message' | 'badge' | 'numeric' | 'selected';
 
 export function typeClass(role: TypeRole) {

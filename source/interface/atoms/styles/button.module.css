@@ -14,8 +14,8 @@
   min-inline-size: var(--sense-size-xxl);
   max-inline-size: var(--sense-size-full);
   margin: var(--sense-space-none);
-  padding: var(--sense-space-xs) var(--sense-space-md);
-  border: none;
+  padding: calc(var(--sense-space-xs) - var(--sense-border-width-thin)) calc(var(--sense-space-md) - var(--sense-border-width-thin));
+  border: var(--sense-border-width-thin) solid var(--sense-surface-clear);
   border-radius: var(--sense-radius-control);
   background-color: var(--button-fill);
   color: var(--button-ink);
@@ -42,6 +42,11 @@
   min-inline-size: var(--sense-height-sm);
   padding: var(--sense-space-none);
   aspect-ratio: var(--sense-ratio-square);
+}
+
+.button[data-icon-only][data-variant="destructive"] .content > svg {
+  inline-size: var(--sense-icon-size-sm);
+  block-size: var(--sense-icon-size-sm);
 }
 
 [data-platform="mobile"] .button[data-variant="secondary"]:not([data-icon-only], :disabled, [data-disabled]) .content > svg {
@@ -211,9 +216,14 @@
   min-inline-size: var(--sense-height-xs);
 }
 
-.button[data-size="sm"] .content > svg {
+.button[data-size="sm"][data-icon-only] .content > svg {
   inline-size: calc(var(--sense-icon-size-md) - var(--sense-space-xxs));
   block-size: calc(var(--sense-icon-size-md) - var(--sense-space-xxs));
+}
+
+.button:not([data-icon-only]) .content > svg {
+  inline-size: var(--sense-icon-size-sm);
+  block-size: var(--sense-icon-size-sm);
 }
 
 [data-platform="mobile"] .button[data-size="sm"] {

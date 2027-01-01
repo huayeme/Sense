@@ -26,6 +26,7 @@
 }
 
 .stack[data-grow] { flex: var(--sense-flex-fluid) var(--sense-flex-fluid) var(--sense-width-xs); }
+.stack[data-inset] { padding-block: var(--sense-space-md); }
 
 .row {
   composes: layout;
@@ -65,7 +66,7 @@
   .grid[data-columns="4"] { grid-template-columns: var(--sense-grid-pair); }
 }
 
-@container (width >= 640px) {
+@container (width >= 560px) {
   .grid[data-columns="cards"] { grid-template-columns: var(--sense-grid-pair); }
 }
 
@@ -73,9 +74,11 @@
   .grid[data-columns="cards"] { grid-template-columns: var(--sense-grid-triple); }
 }
 
+.grid[data-columns="pair"] { grid-template-columns: var(--sense-grid-pair); }
 .grid[data-columns="split"] { grid-template-columns: var(--sense-size-third) var(--sense-track-fluid); }
 
 @container (width < 560px) {
+  .grid[data-columns="pair"],
   .grid[data-columns="split"] { grid-template-columns: var(--sense-grid-single); }
 }
 
@@ -106,8 +109,22 @@
 }
 
 .field[data-size="text"] .fieldValue { max-inline-size: var(--sense-width-sm); text-align: start; }
+.field[data-size="wide"] .fieldValue { max-inline-size: var(--sense-width-lg); text-align: start; }
 .field[data-size="number"] .fieldValue { max-inline-size: var(--sense-width-xs); }
+.field[data-size="unit"] .fieldValue { max-inline-size: calc(var(--sense-width-xs) + var(--sense-size-md)); }
 .field[data-size="choice"] .fieldValue { max-inline-size: none; }
+
+[data-platform="mobile"] .field[data-size="wide"] {
+  grid-template-columns: var(--sense-grid-single);
+  row-gap: var(--sense-space-sm);
+}
+[data-platform="mobile"] .field[data-size="wide"] .fieldLabel {
+  min-block-size: auto;
+}
+[data-platform="mobile"] .field[data-size="wide"] .fieldValue {
+  justify-self: stretch;
+  max-inline-size: none;
+}
 .stack[data-measure="content"] {
   inline-size: min(var(--sense-size-full), var(--sense-measure-content));
   margin-inline: auto;
