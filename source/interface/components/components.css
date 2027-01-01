@@ -1279,6 +1279,8 @@ html:root .ui-backdrop:has(> .ui-search-modal) {
   gap: var(--sp-1);
   padding: var(--sp-3);
 }
+.ui-mobile-search-trigger { flex: none; width: var(--icon-button-size); min-height: var(--icon-button-size); }
+html[data-mobile] .ui-search-modal-field { display: block; }
 .ui-search-modal-field .ui-search { min-width: 0; }
 .ui-search-modal-field > .ui-btn { flex: none; }
 .ui-search-modal-field.has-results { border-bottom: 1px solid var(--border); }

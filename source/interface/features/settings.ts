@@ -1,3 +1,4 @@
+import { loadMobileUI } from '../mobile/assets.ts';
 import type { Actions, Prompt, Appearance, Layout, ModelRef, Preferences, Thinking, ViewState } from '../index.ts';
 import type { createWorkspaceView } from './workspace.ts';
 import type { Setting } from './settings-index.ts';
@@ -173,18 +174,6 @@ export function createSettings({
 
   let mobileView: ReturnType<typeof import('../mobile/settings.js').mountSettings> | undefined;
   let loadingPage: HTMLElement | undefined, pendingFocus: string | undefined;
-  let stylesheet: Promise<void> | undefined;
-  function mobileAssets() {
-    stylesheet ??= new Promise<void>((resolve, reject) => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = new URL('../mobile/settings.css', import.meta.url).href;
-      link.onload = () => resolve();
-      link.onerror = () => { link.remove(); stylesheet = undefined; reject(); };
-      document.head.append(link);
-    });
-    return Promise.all([import('../mobile/settings.js'), stylesheet]);
-  }
   function leavePage() {
     pendingFocus = loadingPage = undefined;
     mobileView?.dispose();
@@ -201,7 +190,7 @@ export function createSettings({
     host.append(createSpinner(i18n.chat.loading));
     content.append(host);
     try {
-      const [module] = await mobileAssets();
+      const module = await loadMobileUI();
       if (loadingPage !== host) return;
       host.replaceChildren();
       mobileView = module.mountSettings(host, id, {
@@ -223,7 +212,7 @@ export function createSettings({
     background: app,
     active: 'general',
     searchPlaceholder: i18n.settings.search,
-    loadNavigation: mobile ? async () => (await mobileAssets())[0].mountNavigation : undefined,
+    loadNavigation: mobile ? async () => (await loadMobileUI()).mountNavigation : undefined,
     onLeave: leavePage,
     categories: (mobile ? mobileCategories : categories).map(category => {
       const matches = entries.filter(item => item.catId === category.id);

@@ -284,8 +284,8 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   expandSideBtn.hidden = true;
   const chatTitle = el('span', 't-heading', i18n.chat.newTitle);
 
-  const globalSearchBtn = createIconButton('search', {
-    label: mobile ? i18n.search.global : i18n.chat.shortcut,
+  const globalSearchBtn = mobile ? el('div', 'ui-mobile-search-trigger') : createIconButton('search', {
+    label: i18n.chat.shortcut,
     onClick: () => triggerGlobalSearch(), popup: 'dialog', shortcut: 'Control+K Meta+K',
   });
   const usage = createUsage();
@@ -609,7 +609,7 @@ export function mountApp(app: HTMLElement, layout: Layout, compact: MediaQueryLi
   });
   const { settingsModal, openSettingsCategory, composerModel } = settings;
   const triggerGlobalSearch = mountSearch({
-    mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
+    trigger: globalSearchBtn, mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
   });
   renderAppFrame();
   return {

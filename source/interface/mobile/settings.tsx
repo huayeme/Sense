@@ -6,7 +6,7 @@ import { ProviderDirectory } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { setReadingMode } from '../preferences.ts';
 
-export { mountNavigation } from './screen.tsx';
+export { mountNavigation, mountSearchTrigger, mountSearchField } from './screen.tsx';
 
 const { settings: s, mobile: m, workspace: w, security, advanced } = i18n;
 

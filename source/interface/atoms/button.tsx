@@ -16,6 +16,9 @@ export type ButtonProps = {
   onClick?: MouseEventHandler<HTMLButtonElement>;
   ref?: Ref<HTMLButtonElement>;
   'aria-describedby'?: string;
+  'aria-haspopup'?: 'dialog' | 'menu' | 'listbox';
+  'aria-keyshortcuts'?: string;
+  title?: string;
 } & (
   | { children: string; icon?: IconName; 'aria-label'?: string }
   | { children?: never; icon: IconName; 'aria-label': string }
@@ -34,7 +37,7 @@ export function triggerElement(trigger: ButtonTrigger, mode: 'button' | 'tooltip
 }
 
 function buttonElement({
-  children, icon, large, variant = 'secondary', type = 'button', form, disabled = false,
+  children, icon, large, title, 'aria-haspopup': popup, 'aria-keyshortcuts': shortcuts, variant = 'secondary', type = 'button', form, disabled = false,
   loading = false, onClick, ref, 'aria-label': label, 'aria-describedby': description,
 }: ButtonProps, tooltip = false) {
   const iconOnly = !children?.trim();
@@ -50,6 +53,9 @@ function buttonElement({
       onClick={onClick}
       disabled={disabled || loading}
       focusableWhenDisabled={loading || (tooltip && disabled)}
+      title={title}
+      aria-haspopup={popup}
+      aria-keyshortcuts={shortcuts}
       aria-label={label}
       {...(description && { 'aria-describedby': description })}
       aria-busy={loading || undefined}

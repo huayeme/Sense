@@ -5,7 +5,7 @@ import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../ind
 import type { MobileNavigationOptions, Modal, openConfirmDialog, pickImage } from '../components/index.ts';
 import type { createWorkspaceView } from '../features/workspace.ts';
 import { i18n } from '../i18n/index.ts';
-import { NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
+import { Button, Row, SearchField, NavigationBar, SettingsNavigation, type SettingsEntry, Stack, Surface, ThemeProvider } from '../ui.ts';
 
 interface Advanced {
   budgets: { minimal: number; low: number; medium: number; high: number };
@@ -43,6 +43,35 @@ function watchTheme(refresh: () => void) {
   const observer = new MutationObserver(refresh);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   return () => observer.disconnect();
+}
+
+export function mountSearchTrigger(host: HTMLElement, open: () => void) {
+  const root = createRoot(host);
+  const render = () => root.render(themed(
+    <Button icon="search" variant="ghost" title={i18n.search.global} aria-label={i18n.search.global}
+      aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={open} />,
+  ));
+  flushSync(render);
+  const stop = watchTheme(() => {
+    if (host.isConnected) render();
+    else { stop(); root.unmount(); }
+  });
+}
+
+export function mountSearchField(host: HTMLElement, title: string, placeholder: string, initialQuery: string,
+  change: (value: string) => void, close: () => void) {
+  const root = createRoot(host);
+  let input: HTMLInputElement;
+  const render = () => root.render(themed(
+    <Row gap="xs">
+      <Stack grow><SearchField ref={element => { if (element) input = element; }} aria-label={title}
+        placeholder={placeholder} clearLabel={i18n.ui.clear} defaultValue={initialQuery} onValueChange={change} /></Stack>
+      <Button variant="ghost" aria-label={i18n.ui.closeTitle(title)} onClick={close}>{i18n.chat.cancel}</Button>
+    </Row>,
+  ));
+  flushSync(render);
+  const stop = watchTheme(render);
+  return { input: input!, dispose() { stop(); root.unmount(); } };
 }
 
 export function mountNavigation({ header, home, categories, select, back, close }: MobileNavigationOptions) {

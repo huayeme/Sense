@@ -4,16 +4,17 @@ import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from './workspace.ts';
 import type { createSettings } from './settings.ts';
 import { i18n } from '../i18n/index.ts';
-import { beginEntry, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
+import { loadMobileUI } from '../mobile/assets.ts';
+import { beginEntry, createIconButton, hasOpenModal, openGlobalSearchDialog } from '../components/index.ts';
 import { searchableSettings, categories, mobileCategories, mobileSettings } from './settings-index.ts';
 
 type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setting'; prompt?: Prompt} & Setting |
   {type: 'message'; target: Conversation; role: string; turn?: string; query: string; open?: () => void});
 
 export function mountSearch({
-  mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
+  trigger, mobile, side, sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
 }: {
-  mobile: Layout | null; side: HTMLElement; sidebar: ReturnType<Layout['mountSidebar']>; chatBody: HTMLElement;
+  trigger?: HTMLElement; mobile: Layout | null; side: HTMLElement; sidebar: ReturnType<Layout['mountSidebar']>; chatBody: HTMLElement;
   workspaces: ReturnType<typeof createWorkspaceView>; sessionMeta(item: Conversation): string | undefined;
   actions: Pick<Actions, 'searchMessages' | 'locate' | 'retryWorkspace'>;
   selectSession: Actions['selectSession']; settings: ReturnType<typeof createSettings>;
@@ -147,8 +148,26 @@ export function mountSearch({
       refresh?.();
     }, 160);
   }
+  let ui: Awaited<ReturnType<typeof loadMobileUI>> | undefined;
+  let preparing: Promise<void> | undefined;
+  function prepareTrigger(): Promise<void> {
+    return preparing ??= loadMobileUI().then(module => {
+      if (trigger?.isConnected) module.mountSearchTrigger(trigger, triggerGlobalSearch);
+      ui = module;
+    }).catch(() => {
+      preparing = undefined;
+      trigger?.replaceChildren(createIconButton('refresh', { label: i18n.chat.retry, onClick: prepareTrigger }));
+    });
+  }
   const triggerGlobalSearch = () => {
+    if (mobile && !ui) {
+      void prepareTrigger().then(() => {
+        if (ui && (!trigger || trigger.isConnected) && !hasOpenModal() && side.hidden) triggerGlobalSearch();
+      });
+      return;
+    }
     refresh = openGlobalSearchDialog<Hit>({
+      mountField: ui?.mountSearchField,
       onClose() { reset(); refresh = undefined; },
       prepare(item, button, select) {
         if (item.type === 'message' && item.turn) {
@@ -174,6 +193,7 @@ export function mountSearch({
     });
   };
 
+  if (mobile) void prepareTrigger();
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;

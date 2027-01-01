@@ -2289,11 +2289,11 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     else if (!mobile) setActive(Math.max(0, firstResult), { scroll: false });
   }
 
-  const searchField = createSearchInput({
-    placeholder,
-    clearable: false,
-    onChange: q => renderResults(q),
-  });
+  const mounted = config.mountField?.(fieldWrap, title, placeholder, initialQuery, renderResults, () => onClose?.());
+  const searchField = mounted ?? createSearchInput({ placeholder, value: initialQuery, clearable: false, onChange: renderResults });
+  if ('root' in searchField) {
+    fieldWrap.append(searchField.root, createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: onClose }));
+  }
   resultsWrap.id = `search-results-${++searchListId}`;
   if (mobile) searchField.input.enterKeyHint = 'search';
   searchField.input.ariaLabel = title;
@@ -2318,26 +2318,13 @@ function createGlobalSearchModal<T extends SearchItem>(config: SearchOptions<T>)
     }
   });
 
-  fieldWrap.append(searchField.root);
-  if (mobile) {
-    const cancel = createButton(i18n.chat.cancel, { variant: 'ghost', onClick: onClose });
-    cancel.ariaLabel = i18n.ui.closeTitle(title);
-    fieldWrap.append(cancel);
-  } else {
-    fieldWrap.append(createIconButton('close', { label: i18n.ui.closeTitle(title), onClick: onClose }));
-  }
   modal.append(fieldWrap, resultsWrap, footer);
-
-  function setQuery(next: string) {
-    searchField.input.value = next;
-    searchField.input.dispatchEvent(new Event('input'));
-  }
-
-  if (initialQuery || mobile) setQuery(initialQuery);
+  if (initialQuery || mobile) renderResults(initialQuery);
 
   return {
     root: modal,
     input: searchField.input,
+    dispose: mounted?.dispose,
     refresh: () => renderResults(searchField.input.value),
   };
 }
@@ -2354,6 +2341,7 @@ export function openGlobalSearchDialog<T extends SearchItem>(config: SearchOptio
   const overlay = createOverlay(dialog.root, close);
   function close() {
     overlay.close();
+    dialog.dispose?.();
     config.onClose?.();
   }
   overlay.open(dialog.input);
