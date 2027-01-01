@@ -4,8 +4,12 @@ import styles from './styles/select.module.css';
 
 type BoxProps = ComponentProps<'div'>;
 
-export function OptionList(props: BoxProps) {
-  return <div {...props} className={styles.list} />;
+export function OptionList({ flush, ...props }: BoxProps & { flush?: boolean }) {
+  return <div {...props} data-flush={flush || undefined} className={styles.list} />;
+}
+
+export function OptionGroupLabel(props: BoxProps) {
+  return <div {...props} className={styles.groupLabel} />;
 }
 
 export function EmptyOption(props: BoxProps) {

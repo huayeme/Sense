@@ -108,7 +108,7 @@ export function ChatComposer({
                   aria-label={selected ? ui.withMeta(chat.selectModel, label) : label}>{label}</Button>} />
             )}
             {thinking && thinking.options.length > 1 && (
-              <Menu side="top" trigger={<Button variant="surface" picker icon="brain" disabled={busy || model.loading}
+              <Menu side="top" trigger={<Button variant="surface" picker disabled={busy || model.loading}
                 aria-label={level ? ui.withMeta(chat.thinking, level.label) : chat.thinking}>
                 {level?.value === 'auto' ? i18n.settings.shortDefault : level?.label ?? chat.thinking}
               </Button>} items={thinking.options.map(option => ({

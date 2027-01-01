@@ -84,20 +84,32 @@
   overscroll-behavior: contain;
 }
 
+.list[data-flush] {
+  padding: var(--sense-space-xs) var(--sense-space-none) var(--sense-space-none);
+}
+
+.groupLabel {
+  padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-xs);
+  color: var(--sense-text-muted);
+  font: var(--sense-type-caption);
+}
+
 .item, .action {
   border-radius: var(--sense-radius-control);
   user-select: none;
-}
-
-.item[data-highlighted] { background-color: var(--sense-surface-hover); }
-.item[data-selected] {
-  background-color: var(--sense-surface-selected);
-  color: var(--sense-text-selected);
+  transition:
+    background-color var(--sense-duration-fast) var(--sense-ease-standard),
+    color var(--sense-duration-fast) var(--sense-ease-standard);
 }
 
 .item[data-highlighted] {
-  outline: var(--sense-focus-ring);
-  outline-offset: calc(-1 * var(--sense-focus-width));
+  background-color: var(--sense-surface-hover);
+}
+
+.item[data-selected] {
+  background-color: var(--sense-surface-selected);
+  color: var(--sense-text-selected);
+  font-weight: var(--sense-weight-medium);
 }
 
 .trigger[data-disabled],
@@ -114,6 +126,10 @@
   .trigger:is(:focus-visible, [data-popup-open]) {
     outline: var(--sense-focus-ring);
     outline-offset: var(--sense-focus-offset);
+  }
+  .item[data-highlighted] {
+    outline: var(--sense-focus-ring);
+    outline-offset: calc(-1 * var(--sense-focus-width));
   }
 }
 

@@ -16,7 +16,7 @@
   gap: var(--sense-space-sm);
   box-sizing: border-box;
   min-block-size: var(--sense-height-xl);
-  padding-inline: var(--sense-space-md) var(--sense-space-sm);
+  padding-inline: var(--sense-space-xl) var(--sense-space-md);
 }
 
 .sideAction {
@@ -32,13 +32,13 @@
 .sideFooter {
   display: flex;
   align-items: center;
-  gap: var(--sense-space-xs);
-  padding: var(--sense-space-sm) var(--sense-space-sm) var(--sense-space-sm) var(--sense-space-md);
+  gap: var(--sense-space-sm);
+  padding: var(--sense-space-sm) var(--sense-space-md) var(--sense-space-sm) var(--sense-space-xl);
   border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
 }
 
 .convHeading {
-  padding-inline: var(--sense-zero);
+  padding-inline: var(--sense-space-sm);
   padding-block-end: var(--sense-space-xs);
 }
 

@@ -39,7 +39,14 @@
   object-fit: cover;
 }
 
+.avatar > span {
+  display: grid;
+  place-items: center;
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-size-full);
+}
+
 .avatar svg {
-  inline-size: 56%;
-  block-size: 56%;
+  inline-size: calc(var(--avatar-size) * 0.6);
+  block-size: calc(var(--avatar-size) * 0.6);
 }

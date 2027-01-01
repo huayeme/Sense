@@ -147,7 +147,7 @@
   gap: var(--sense-space-xs);
   min-inline-size: min(var(--sense-width-xs), var(--available-width));
   overflow-y: auto;
-  padding: var(--sense-space-xs);
+  padding: var(--sense-space-sm);
 }
 
 .popover {
