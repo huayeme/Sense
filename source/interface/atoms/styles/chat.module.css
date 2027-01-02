@@ -66,27 +66,52 @@
 
 .convMore {
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   min-inline-size: var(--sense-height-xs);
   color: var(--sense-icon-muted);
 }
 
 [data-platform="mobile"] .convMore { min-inline-size: var(--sense-height-sm); }
+.convMore > * { grid-area: 1 / 1; }
+.convMenu, .compacting { display: flex; }
+
+.convDot {
+  inline-size: var(--sense-space-sm);
+  block-size: var(--sense-space-sm);
+  border-radius: var(--sense-radius-circle);
+  background: var(--sense-accent);
+}
+.convDot[data-failed] { background: var(--sense-danger); }
+
+@media (hover: none) {
+  .convDot + .convMenu { display: none; }
+}
 
 @media (hover: hover) {
-  .convMore:not([role="status"]) {
+  .convMenu {
     opacity: var(--sense-opacity-hidden);
     pointer-events: none;
-    transition: opacity var(--sense-duration-fast) var(--sense-ease-standard);
   }
-
-  .convRow:is(:hover, :focus-within) .convMore,
-  .convMore:has([data-popup-open]) {
+  .convRow:is(:hover, :focus-within) .convMenu,
+  .convMenu:has([data-popup-open]) {
     opacity: var(--sense-opacity-full);
     pointer-events: auto;
   }
+  .convRow:is(:hover, :focus-within) .convDot:has(+ .convMenu),
+  .convDot:has(+ .convMenu [data-popup-open]) { opacity: var(--sense-opacity-hidden); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .compacting { animation: compress var(--sense-duration-loop) var(--sense-ease-standard) infinite; }
+}
+@keyframes compress {
+  0%, 85%, 100% { transform: scale(var(--sense-scale-rest)); }
+  40% { transform: scale(0.7); }
+}
+
+@media (forced-colors: active) {
+  .convDot { forced-color-adjust: none; }
 }
 
 .generating {

@@ -3,6 +3,7 @@ import type { History, Notification, Summary } from './api.d.ts';
 import { cache } from './cache.ts';
 import { applyEvent, list, readReceipt } from './chat.ts';
 import { eventFeed, progressBuffer } from './events.ts';
+import { taskNotice } from './state.ts';
 
 export function followSessions(state: ViewState, view: View, refresh: (item: Conversation) => Promise<void>,
   scope: (item: Conversation) => (string | undefined)[], checkDrafts: (item: Conversation) => void) {
@@ -15,6 +16,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
   const buffer = progressBuffer(({ event }) => {
     const item = state.active;
     if (event.type === 'compaction') {
+      if (item.compaction === event.active) return;
       item.compaction = event.active;
       view.syncSession(item);
       view.syncModel();
@@ -50,12 +52,19 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     if (item.sending && !own) return;
     const previous = item.generation;
     const running = status === 'running';
+    const wasCompacting = !!item.compaction;
     item.compaction = !!compact && running;
     item.generation = status === 'failed' ? 'error' : status;
-    if (!running && !compact) item.unread = item !== state.active;
+    item.unread = taskNotice(status, item === state.active);
+    const phaseChanged = wasCompacting !== item.compaction;
     if (previous !== item.generation || !running) {
       view.syncSession(item);
       if (item === state.active) view.renderAppFrame(true);
+    } else if (phaseChanged) {
+      view.syncSession(item);
+      if (item === state.active) view.syncModel();
+      // A phase change within a running turn does not invalidate its progress buffer.
+      if (seq === undefined) return;
     }
     if (!running) checkDrafts(item);
     if (seq !== undefined && buffer.matches(key, seq)) return;

@@ -1,4 +1,6 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { Icon } from './icon.tsx';
+import { Spinner } from './spinner.tsx';
 import styles from './styles/chat.module.css';
 
 type BoxProps = ComponentProps<'div'>;
@@ -31,8 +33,19 @@ export function ConversationRowFrame(props: BoxProps) {
   return <div {...props} className={styles.convRow} />;
 }
 
-export function ConversationMoreSlot(props: BoxProps) {
-  return <div {...props} className={styles.convMore} />;
+export function ConversationProgress({ label, compacting }: { label: string; compacting: boolean }) {
+  return <div className={styles.convMore} role="status" aria-label={label}>
+    {compacting ? <span className={styles.compacting}><Icon name="minimize" tone="inherit" /></span> : <Spinner size="sm" decorative />}
+  </div>;
+}
+
+export function ConversationMoreSlot({ notice, children }: {
+  notice?: { label: string; failed: boolean }; children?: ReactNode;
+}) {
+  return <div className={styles.convMore}>
+    {notice && <span className={styles.convDot} data-failed={notice.failed || undefined} role="img" aria-label={notice.label} />}
+    {children && <div className={styles.convMenu}>{children}</div>}
+  </div>;
 }
 
 export function ComposerFrame(props: BoxProps) {

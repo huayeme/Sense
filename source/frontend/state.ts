@@ -1,4 +1,5 @@
-import type { ConversationActions, Preferences, ViewState } from '../interface/index.ts';
+import type { Conversation, ConversationActions, Preferences, ViewState } from '../interface/index.ts';
+import type { Summary } from './api.d.ts';
 import { cache } from './cache.ts';
 import { requestJson } from './session.ts';
 import { titles } from '../interface/index.ts';
@@ -9,6 +10,12 @@ export function createState(preferences: Preferences): ViewState {
   const workspace = { status: initial.status, name: titles.app, dir: '', sessions: [], packages: [] };
   const catalog = { status: initial.status, providers: [], readOnly: true, defaultModel: null };
   return { workspace, catalog, preferences, active: { mode: initial.mode } };
+}
+
+// A history read can fail independently of the task. Only task outcomes create notices.
+export function taskNotice(status: Summary['status'], current: boolean): Conversation['unread'] {
+  if (current || status === 'running' || status === 'stopped') return undefined;
+  return status === 'failed' ? 'failed' : 'completed';
 }
 
 export function conversationActions(): ConversationActions {

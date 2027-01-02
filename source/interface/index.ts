@@ -99,7 +99,7 @@ export interface Conversation {
   questionDrafts?: Map<string, { text: string; submitting?: boolean }>;
   editingTurn?: string;
   initialPrompt?: Prompt; messageDraft?: string; quoteDraft?: string; archived?: boolean;
-  unread?: boolean; loading?: boolean; sending?: boolean; compaction?: boolean; reconnecting?: boolean;
+  unread?: 'completed' | 'failed'; loading?: boolean; sending?: boolean; compaction?: boolean; reconnecting?: boolean;
   before?: string | null; after?: string | null; paging?: Direction | null;
   thinking?: Thinking; model?: ModelRef | null; selection?: ModelRef | null;
   poll?: ReturnType<typeof setTimeout> | null; upload?: AbortController; stopRequested?: boolean; accepted?: boolean;

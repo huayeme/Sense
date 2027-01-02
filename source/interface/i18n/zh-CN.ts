@@ -147,7 +147,7 @@ export default {
     more: '更多操作',
     running: '生成中',
     unread: '未读',
-    unreadMore: '未读，更多操作',
+    taskFailed: '任务失败',
     systemSettings: '系统设置',
     expandSidebar: '展开侧栏',
     search: '搜索对话或消息',

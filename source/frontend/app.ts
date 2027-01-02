@@ -3,7 +3,7 @@ import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
 import { logoutSite, sessionExpiresAt, requestJson, request, requestId, RequestRejected } from './session.ts';
-import { createState, conversationActions } from './state.ts';
+import { createState, conversationActions, taskNotice } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
 import { followSessions } from './live.ts';
@@ -179,6 +179,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         else if (result.status === 'failed') delete draft.receipt;
         else if (['done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
         else return;
+        if (!item.sending && result.status !== 'running') item.unread = taskNotice(result.status, item === state.active);
         const recoveredId = !item.id;
         if (recoveredId) {
           item.id = result.id;
@@ -306,14 +307,20 @@ export async function startApp(preferences: Preferences, ready: () => void) {
 
   async function compact(item: Conversation, focus?: string) {
     if (!item.id || item.sending || item.compaction || item.generation === 'running') return showError(new Error('BUSY'));
+    item.unread = undefined;
     setCompaction(item, true);
     try {
       const result = await requestJson('compact', { id: item.id, focus });
+      if (!live.enabled) item.unread = taskNotice(result.status, item === state.active);
       cache.invalidate(...scope(item));
       item.usage = result.usage;
       view.showCompaction(result.status);
-    } catch (error) { showError(error); }
-    finally {
+    } catch (error) {
+      if (!live.enabled && error instanceof RequestRejected && error.message === 'COMPACT_FAILED') {
+        item.unread = taskNotice('failed', item === state.active);
+      }
+      showError(error);
+    } finally {
       setCompaction(item, false);
       // Opening a background chat during compaction can start history polling.
       if (item.poll) void refresh(item);
@@ -382,7 +389,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     item.after = null;
     if (!item.id) item.title = (text.trim() || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
-      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
+      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '', unread: undefined });
     const index = sessions.indexOf(item);
     if (index >= 0) sessions.splice(index, 1);
     sessions.unshift(item);
@@ -448,6 +455,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         if (item.turns.at(-1) === turn) item.turns.splice(-1, 1, { ...turn, pending: false });
       } else {
         item.generation = 'error';
+        if (outcome === 'failed' && !item.upload?.signal.aborted) item.unread = taskNotice('failed', item === state.active);
         if (item.turns.at(-1)?.pending) item.turns.pop();
         view.recoverDraft(item, { text, quote, files, receipt: outcome === 'unknown' ? { key, status: outcome } : undefined });
         if (outcome === 'unknown' && !item.id) setTimeout(() => checkDrafts(item), 1500);
@@ -472,7 +480,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         item.selection = null;
         cache.invalidate('chats');
         item.generation = completed;
-        item.unread = item !== state.active;
+        item.unread = taskNotice(completed, item === state.active);
         if (completed === 'truncated' && item === state.active) view.showLengthLimit();
       }
       view.syncSession(item);
@@ -492,7 +500,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       sessions.push(item);
       view.renderSessions();
     }
-    state.active.unread = false;
+    state.active.unread = undefined;
     remember();
     live.watch();
     if (item) loadHistory(item);

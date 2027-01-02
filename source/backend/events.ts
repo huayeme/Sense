@@ -70,13 +70,17 @@ export function createEvents() {
       progress(event: Progress) {
         if (active.get(id) !== run) return;
         const timestamp = Date.now();
-        if (event.type === 'result') {
+        // Background views receive summaries, not the selected turn's progress stream.
+        if (event.type === 'compaction') {
+          run.summary = { ...summary, compact: event.active };
+          publish(run.summary);
+        } else if (event.type === 'result') {
           const tool = messages.findLast(m => m.role === 'tool' && m.id === event.id);
           if (tool) Object.assign(tool, { text: event.text, status: event.status });
         } else if (event.type === 'tool') {
           const { type, ...tool } = event;
           messages.push({ ...tool, role: 'tool', timestamp });
-        } else if (event.type !== 'compaction') {
+        } else {
           const role = event.type === 'delta' ? 'assistant' : 'thinking';
           const last = messages.at(-1);
           if (last?.role === role) last.text += event.text;
@@ -98,7 +102,8 @@ export function createEvents() {
 
   function snapshot(id: string, page: HistoryPage) {
     const run = active.get(id);
-    if (!run || page.paging.after || run.summary.compact) return;
+    // A send still owns its messages during automatic compaction; a standalone compact has none.
+    if (!run || page.paging.after || !run.messages.length) return;
     // The SDK can persist a batch of tool results later than its live events.
     // Replace just this turn, including the window before the user entry exists.
     const { ids } = page.paging;

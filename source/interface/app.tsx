@@ -160,15 +160,14 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         const id = sessionKeys.get(item) ?? String(++sequence);
         sessionKeys.set(item, id);
         rows.set(id, item);
-        const running = item.generation === 'running';
         return {
-          id, title: item.title ?? '', meta: running && !item.compaction ? undefined : sessionStatus(item),
-          unread: item.unread, starred: item.starred,
+          id, title: item.title ?? '', starred: item.starred,
+          status: item.compaction ? 'compacting' : item.generation === 'running' ? 'generating'
+            : promptRequest?.item === item ? 'loading' : item.unread,
           moreRef(button) {
             if (button) moreButtons.set(item, button);
             else moreButtons.delete(item);
           },
-          busyLabel: promptRequest?.item === item ? chat.loading : item.compaction ? chat.compacting : running ? chat.running : undefined,
           onRename: item.id ? async text => { await renameSession(item, text); } : undefined,
           actions: item.id ? [
             { id: 'star', icon: 'star', label: item.starred ? chat.unfavorite : chat.favorite, onSelect: () => runSessionAction(item, 'star') },
