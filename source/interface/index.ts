@@ -122,6 +122,7 @@ export interface Actions extends ConversationActions {
   forkTurn(source: Conversation, turn: Turn, action: ForkAction, active: () => boolean): Promise<void>;
   sendMessage(item: Conversation, text: string, files: DraftFile[]): Promise<void>;
   logoutSite(): Promise<void>;
+  sessionExpiresAt(): number | undefined;
   loadCatalog(force: boolean): Promise<boolean>;
   enabledModels(provider: Provider): Model[];
   changeProvider(change: ProviderChange): Promise<void>;

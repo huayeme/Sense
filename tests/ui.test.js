@@ -105,6 +105,22 @@ test('React UI components', { skip: !process.env.CHROMIUM_PATH }, async t => {
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
+  await t.test('model columns follow their container, not the site layout', async () => {
+    for (const platform of ['mobile', 'desktop']) {
+      await page.evaluate(platform => fixture.render('models', { platform }), platform);
+      for (const [width, columns] of [[559, 1], [560, 2], [975, 2], [976, 3]]) {
+        const positions = await page.getByRole('article').evaluateAll((cards, width) => {
+          const main = document.querySelector('main');
+          main.style.width = `${width}px`;
+          const positions = cards.map(card => card.getBoundingClientRect().top);
+          main.style.removeProperty('width');
+          return positions;
+        }, width);
+        assert.equal(positions.filter(y => y === positions[0]).length, columns, `${platform} ${width}`);
+      }
+    }
+  });
+
   await t.test('adaptive grids fill remaining width without displacing adjacent controls', async () => {
     await page.evaluate(() => fixture.render('layout'));
     const gaps = await page.getByRole('group').evaluateAll(groups => groups.map(group => {

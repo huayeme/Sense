@@ -6,6 +6,8 @@ type JsonPath = Exclude<keyof Routes, StreamPath>;
 let csrfToken: string;
 let authenticated = false;
 let expiryTimer: ReturnType<typeof setTimeout>;
+let expiresAt: number | undefined;
+export function sessionExpiresAt() { return expiresAt; }
 let signingOut = false;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sense-session') : null;
 if (channel) channel.onmessage = (event: MessageEvent<unknown>) => {
@@ -81,6 +83,7 @@ export async function readSession(signal = AbortSignal.timeout(15000)) {
     clearTimeout(expiryTimer);
     csrfToken = state.csrfToken;
     authenticated = state.authenticated;
+    expiresAt = authenticated ? Date.now() + state.expiresInMs! : undefined;
     if (authenticated) expiryTimer = setTimeout(lock, state.expiresInMs);
   });
 }

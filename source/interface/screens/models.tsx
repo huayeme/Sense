@@ -12,9 +12,8 @@ const { models: labels, providers: p, custom: c, settings: s, chat } = i18n;
 const levels: Record<Exclude<Thinking, 'auto'>, string> = {
   off: s.off, minimal: s.minimal, low: chat.low, medium: chat.medium, high: chat.high, xhigh: chat.extraHigh, max: s.maximum,
 };
-// Presentation-only metadata not present in the provider API.
+// A temporary logo is only a decoration. Model capabilities must come from the catalog.
 const logos = new Map<string, string>();
-const classifiers = new Map<string, Set<string>>();
 
 export function providerLogo(id: string) {
   return logos.get(id);
@@ -25,7 +24,6 @@ export function ProviderModels({ id }: { id: string }) {
   const provider = catalog.providers.find(entry => entry.id === id);
   const readOnly = catalog.readOnly || !provider?.connected;
   const models = provider?.models ?? [];
-  const classified = classifiers.get(id);
   async function toggle(modelId: string, enabled: boolean) {
     if (readOnly) return;
     try {
@@ -49,7 +47,6 @@ export function ProviderModels({ id }: { id: string }) {
       description: labels.removeDescription(provider.name, current?.provider === id && current.id === modelId),
       async onConfirm() {
         await actions.changeProvider({ op: 'removeModel', provider: id, modelId });
-        classifiers.get(id)?.delete(modelId);
         syncCatalog(); refresh();
       },
     });
@@ -57,19 +54,19 @@ export function ProviderModels({ id }: { id: string }) {
   return <ModelList filterable={false} readOnly={readOnly} onEnabledChange={toggle} onEdit={edit} onDelete={remove}
     models={models.map(model => ({
       ...model, enabled: model.selected ?? model.enabled, editable: editable(model),
-      classifier: classified?.has(model.id), levels: model.thinking ? model.levels?.map(level => levels[level]) : undefined,
+      levels: model.thinking ? model.levels?.map(level => levels[level]) : undefined,
     }))} />;
 }
 
 let sequence = 0;
 function fieldId() { return `setting-field-${++sequence}`; }
-function newModel(model?: Model, provider?: string) {
+function newModel(model?: Model) {
   const cost: ModelPrices<string> = {};
   for (const { key } of priceFields) cost[key] = String(model?.cost?.[key] ?? '');
   return {
     key: fieldId(), id: model?.id ?? '', name: model?.name ?? '',
     contextWindow: String(model?.contextWindow ?? ''), maxTokens: String(model?.maxTokens ?? ''),
-    thinking: !!model?.thinking, image: !!model?.image, classifier: !!classifiers.get(provider ?? '')?.has(model?.id ?? ''),
+    thinking: !!model?.thinking, image: !!model?.image,
     cost,
   };
 }
@@ -130,9 +127,10 @@ function ModelFields({ draft, update, title, remove, errorFor }: {
     {input('id', labels.id)}
     {input('contextWindow', labels.contextWindow, '128000')}
     {input('maxTokens', labels.maxOutput, '8192')}
-    <SettingRow label={labels.capabilities} field="wide">
+    <SettingRow label={labels.capabilities} field="wide" description={i18n.unsupported.action(i18n.unsupported.classify)}>
       <Grid columns={capabilityFields.length} role="group" aria-label={labels.capabilities}>{capabilityFields.map(({ key, label }) =>
-        <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
+        key === 'classifier' ? <Toggle key={key} label={label} disabled pressed={false} /> :
+          <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
     </SettingRow>
     {priceFields.map(({ key, label }) => {
       const title = labels.priceLabel(label);
@@ -163,7 +161,7 @@ function focusField(field: string, scroll = true) {
 }
 
 function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
-  children(errorFor: ErrorFor): ReactNode; dirty: boolean; prepare(): ProviderChange; onSaved(): void; disabled?: boolean;
+  children(errorFor: ErrorFor): ReactNode; dirty: boolean; prepare(): ProviderChange; onSaved?(): void; disabled?: boolean;
 }) {
   const screen = useScreen();
   const [saving, setSaving] = useState(false), [error, setError] = useState('');
@@ -188,7 +186,7 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
     setSubmitted(false); setSaving(true); setError('');
     try {
       await screen.actions.changeProvider(change);
-      onSaved(); screen.syncCatalog(); screen.refresh();
+      onSaved?.(); screen.syncCatalog(); screen.refresh();
       await screen.back();
     } catch { setError(change.op === 'save' ? p.saveFailed : labels.editFailed); }
     finally { screen.host.removeAttribute('data-submitting'); setSaving(false); }
@@ -203,22 +201,16 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
     </Row>
   </Stack>;
 }
-function recordCapabilities(id: string, items: Draft[], previous?: string) {
-  const set = classifiers.get(id) ?? new Set<string>();
-  if (previous) set.delete(previous);
-  for (const item of items) if (item.classifier) set.add(item.id.trim());
-  classifiers.set(id, set);
-}
 function ModelEditor({ provider, model }: { provider: Provider; model: Model }) {
   const { catalog } = useScreen();
-  const [original] = useState(() => newModel(model, provider.id));
+  const [original] = useState(() => newModel(model));
   const [draft, update] = useState(original);
   const current = catalog.providers.find(item => item.id === provider.id);
   return <SaveForm disabled={!current?.connected} dirty={JSON.stringify(draft) !== JSON.stringify(original)}
     prepare={() => {
       const ids = new Set(current?.models.filter(item => item.id !== model.id).map(item => item.id));
       return { op: 'models', provider: provider.id, previousId: model.id, models: [parseDraft(draft, ids)] };
-    }} onSaved={() => recordCapabilities(provider.id, [draft], model.id)}>
+    }}>
     {errorFor => <Surface variant="group"><ModelFields draft={draft} update={update} errorFor={errorFor} /></Surface>}
   </SaveForm>;
 }
@@ -274,13 +266,12 @@ export function CustomProvider({ id }: { id?: string }) {
     const savedId = id ?? catalog.providers.find(item => item.custom && item.name === providerName)?.id;
     if (savedId) {
       if (logo) logos.set(savedId, logo); else logos.delete(savedId);
-      recordCapabilities(savedId, models);
     }
   }}>{errorFor => <>
     <Stack>
       <Heading level={3} variant="group">{p.connection}</Heading>
       <Surface variant="group">
-        <SettingRow label={p.logo} compact>
+        <SettingRow label={p.logo} compact description={p.temporaryLogo}>
           <Row wrap justify="end">
             <Avatar name={p.logo} src={logo} icon="server" />
             <FilePicker label={p.pickLogo} onFiles={async ([file]) => {

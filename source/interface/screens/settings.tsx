@@ -1,6 +1,6 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, CopyInput, Dialog, DirectoryRow, FilePicker, Heading, Input, NavigationRow, PasswordField, Row, SegmentedControl, Select,
+import { Avatar, Button, CopyInput, DirectoryRow, FilePicker, Heading, Input, NavigationRow, Row, SegmentedControl,
   SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
@@ -83,17 +83,13 @@ function Appearance() {
   </Surface>;
 }
 
-// Unimplemented workspace preferences are drafts for this view only, not grants of trust.
-const workspaceDrafts = new WeakMap<SettingsOptions['workspaces']['current'], { name?: string; policy?: 'trust' | 'block' }>();
 function Workspace() {
-  const { workspaces, modal, actions, refresh, openProjectPrompt } = useScreen();
+  const { workspaces, modal, actions, openProjectPrompt } = useScreen();
   const ws = workspaces.current;
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   if (ws.status === 'loading') return <Spinner aria-label={i18n.chat.loading} />;
   if (ws.status === 'error') return <Button onClick={actions.retryWorkspace}>{i18n.recovery.sessions}</Button>;
-  const draft = workspaceDrafts.get(ws) ?? {};
-  function update(patch: typeof draft) { workspaceDrafts.set(ws, { ...draft, ...patch }); refresh(); }
   async function projectPrompt() {
     if (pending) return;
     setPending(true); setFailed(false);
@@ -107,8 +103,7 @@ function Workspace() {
   return <>
     <Stack><Heading level={3} variant="group">{w.details}</Heading>
       <Surface variant="group">
-        <div data-setting-key="name"><CommitInput label={w.name} limit={80} value={draft.name ?? ws.name}
-          required={w.nameRequired} commit={name => update({ name })} /></div>
+        <div data-setting-key="name"><SettingRow compact label={w.name}><Text>{ws.name}</Text></SettingRow></div>
         <div data-setting-key="directory"><SettingRow label={w.directory} field="text">
           <CopyInput aria-label={w.directory} value={ws.dir} copyLabel={w.copyDirectory}
             copiedLabel={i18n.markdown.copied} failedLabel={i18n.errors.copyFailed} />
@@ -118,9 +113,9 @@ function Workspace() {
     </Stack>
     <Stack><Heading level={3} variant="group">{w.config}</Heading>
       <Surface variant="group">
-        <div data-setting-key="trustPolicy"><SegmentedControl label={w.trustPolicy} value={draft.policy ?? ws.policy}
-          options={[{ value: 'trust', label: w.trusted }, { value: 'block', label: w.blocked }]}
-          onValueChange={policy => update({ policy })} /></div>
+        <div data-setting-key="trustPolicy"><SettingRow compact label={w.trustPolicy}>
+          <Text>{ws.policy === 'trust' ? w.trusted : w.blocked}</Text>
+        </SettingRow></div>
         <DirectoryRow grouped settingKey="prompt" title={i18n.prompts.project} disabled={pending} onClick={projectPrompt}
           detail={failed ? <Status tone="error">{i18n.prompts.loadFailed}</Status> : undefined}
           trailing={pending ? <Spinner aria-label={i18n.chat.loading} /> : undefined} />
@@ -129,60 +124,36 @@ function Workspace() {
       </Surface>
     </Stack>
     <Stack><Heading level={3} variant="group">{w.manage}</Heading>
-      <Surface variant="group"><NavigationRow grouped destructive settingKey="switch" label={w.switchWorkspace} onClick={() => workspaces.open('switch', modal)} /></Surface>
+      <Surface variant="group"><div data-setting-key="switch">
+        <SettingRow compact label={w.switchWorkspace}><Text variant="secondary">{i18n.unsupported.notSupported}</Text></SettingRow>
+      </div></Surface>
     </Stack>
   </>;
 }
 
 function Security() {
-  const { confirmLogout } = useScreen();
-  const changeForm = useId();
-  const [changing, setChanging] = useState(false);
-  const [old, setOld] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState('');
-  const [error, setError] = useState<{ field?: 'next' | 'again'; message: string } | null>(null);
-  const [duration, setDuration] = useState('7');
-  function closeChange() {
-    setChanging(false); setOld(''); setNext(''); setAgain(''); setError(null);
-  }
-  function submitChange() {
-    setError(
-      next.length < 8 ? { field: 'next', message: security.enterNew }
-        : next !== again ? { field: 'again', message: security.invalidPassword }
-        : { message: security.unavailable },
-    );
-  }
+  const { confirmLogout, actions } = useScreen();
+  const expires = actions.sessionExpiresAt();
+  const until = expires === undefined ? i18n.ui.missing : security.until(new Date(expires).toLocaleString(i18n.app.locale, {
+    dateStyle: 'medium', timeStyle: 'short',
+  }));
   return <>
     <Stack data-setting-key="change"><Heading level={3} variant="group">{security.passwordSection}</Heading>
       <Surface variant="group">
-        <SettingRow compact label={security.password} description={security.passwordHint}>
-          <Button variant="surface" onClick={() => setChanging(true)}>{security.change}</Button>
-        </SettingRow>
+        <Stack align="center">
+          <Text variant="secondary">{i18n.unsupported.action(security.change)}</Text>
+          <Button disabled>{security.update}</Button>
+        </Stack>
       </Surface>
     </Stack>
     <Stack><Heading level={3} variant="group">{security.sessions}</Heading>
       <Surface variant="group">
-        <div data-setting-key="duration"><SettingRow compact label={security.duration}>
-          <Select aria-label={security.duration} value={duration} onValueChange={v => v && setDuration(v)}
-            options={[7, 30, 90].map(n => ({ value: String(n), label: security.days(n) })).concat({ value: 'forever', label: security.forever })} />
-        </SettingRow></div>
-        <div data-setting-key="logout"><SettingRow compact label={security.current} description={security.logoutText}>
+        <div data-setting-key="duration"><SettingRow compact label={security.duration}><Text>{until}</Text></SettingRow></div>
+        <Row data-setting-key="logout" justify="center">
           <Button variant="destructive" onClick={confirmLogout}>{security.logout}</Button>
-        </SettingRow></div>
+        </Row>
       </Surface>
     </Stack>
-    <Dialog open={changing} onOpenChange={open => { if (!open) closeChange(); }} title={security.change}
-      closeLabel={i18n.chat.cancel} confirm={{ label: security.update, form: changeForm, disabled: !old || !next || !again }}>
-      <form id={changeForm} onSubmit={event => { event.preventDefault(); if (old && next && again) submitChange(); }}>
-        <Stack gap="md">
-          <PasswordField label={security.oldPassword} value={old} onValueChange={setOld} autoComplete="current-password" toggleLabel={i18n.ui.showPassword} />
-          <PasswordField label={security.newPassword} value={next} error={error?.field === 'next' ? error.message : undefined}
-            onValueChange={v => { setNext(v); setError(null); }} placeholder={security.enterNew} autoComplete="new-password" toggleLabel={i18n.ui.showPassword} />
-          <PasswordField label={security.confirm} value={again} error={error?.field === 'again' ? error.message : undefined}
-            onValueChange={v => { setAgain(v); setError(null); }} autoComplete="new-password" toggleLabel={i18n.ui.showPassword} />
-          {error && !error.field && <Status tone="error">{error.message}</Status>}
-        </Stack>
-      </form>
-    </Dialog>
   </>;
 }
 
@@ -192,6 +163,7 @@ function Advanced() {
   const budgets = { minimal: s.minimal, low: i18n.chat.low, medium: i18n.chat.medium, high: i18n.chat.high };
   const retries = { maxRetries: s.retries, baseDelayMs: s.retryDelay, httpIdleTimeoutMs: s.idleTimeout };
   return <Stack key={generation} gap="section">
+    <Status>{i18n.unsupported.advanced}</Status>
     <Stack data-setting-key="thinkingBudget"><Heading level={3} variant="group">{s.thinkingBudget}</Heading>
       <Surface variant="group">{(Object.keys(budgets) as (keyof typeof budgets)[]).map(key =>
         <div data-setting-key={key} key={key}><CommitInput label={budgets[key]} value={String(state.budgets[key])} min={1}
@@ -217,9 +189,7 @@ function Advanced() {
             disabled={!state.retryEnabled && key !== 'httpIdleTimeoutMs'} commit={v => { state[key] = +v; refresh(); }} /></div>)}
       </Surface>
     </Stack>
-    <Row justify="end">
-      <Button variant="destructive" onClick={() => { Object.assign(state, advancedDefaults()); reset(generation + 1); }}>{advanced.reset}</Button>
-    </Row>
+    <Button large variant="destructive" onClick={() => { Object.assign(state, advancedDefaults()); reset(generation + 1); }}>{advanced.reset}</Button>
   </Stack>;
 }
 

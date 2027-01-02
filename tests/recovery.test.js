@@ -987,6 +987,37 @@ test('desktop settings: navigating from a nested page respects drafts and keeps 
   assert.ok(await button(modal, i18n.ui.back).isHidden());
 });
 
+test('settings search lands on read-only workspace status and advanced previews never persist', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const writes = [];
+  page.setDefaultTimeout(8000);
+  await page.route('**/api/**', route => {
+    const req = route.request(), path = new URL(req.url()).pathname.slice(5);
+    if (req.method() === 'POST' && !['search', 'diagnostics'].includes(path)) writes.push(path);
+    return route.fulfill({ json: data[path] ?? {} });
+  });
+  await page.goto(base);
+  await button(page, i18n.search.global).click();
+  const modal = dialog(page);
+  await modal.getByRole('searchbox').fill(i18n.workspace.switchWorkspace);
+  await modal.getByText(i18n.workspace.switchWorkspace, { exact: true }).click();
+  const row = modal.locator('[data-setting-key=switch]');
+  await row.getByText(i18n.unsupported.notSupported).waitFor();
+  assert.ok(await row.evaluate(node => node === document.activeElement));
+  assert.equal(await row.getByRole('button').count(), 0);
+  await category(page, i18n.settings.advanced);
+  const retries = modal.getByRole('textbox', { name: i18n.settings.retries });
+  await retries.fill('11');
+  await retries.blur();
+  await page.reload();
+  await settings(page, i18n.settings.advanced);
+  assert.equal(await retries.inputValue(), '3');
+  assert.deepEqual(writes, []);
+});
+
 test('mobile settings: grouped home, inline changes, provider permissions and model editor', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
@@ -1062,33 +1093,35 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await home.getByRole('button', { name: i18n.ui.clear }).click();
   assert.ok(await search.evaluate(node => !!node.closest('[data-sense-theme=dark]')));
   await button(s.workspace).click();
-  const name = modal.getByRole('textbox', { name: w.name });
-  await name.fill('Mobile');
-  await name.press('Enter');
-  await back();
-  await button(s.workspace).click();
-  assert.equal(await name.inputValue(), 'Mobile');
+  await modal.getByText(data.chats.name, { exact: true }).waitFor();
+  await modal.getByText(w.blocked, { exact: true }).waitFor();
+  assert.equal(await modal.getByRole('textbox', { name: w.name, exact: true }).count(), 0);
+  assert.equal(await modal.getByRole('radiogroup', { name: w.trustPolicy }).count(), 0);
+  assert.ok(await button(w.copyDirectory).isEnabled());
   await back();
   await button(security.title).click();
-  const change = button(security.change);
-  const logout = button(security.logout);
-  assert.ok((await change.boundingBox()).y < (await logout.boundingBox()).y);
-  await modal.getByText(security.current, { exact: true }).waitFor();
-  await change.click();
-  const password = page.getByRole('dialog', { name: security.change, exact: true });
-  const update = password.getByRole('button', { name: security.update });
+  const update = button(security.update), logout = button(security.logout);
+  await modal.getByText(i18n.unsupported.action(security.change)).waitFor();
   assert.ok(await update.isDisabled());
-  await password.getByLabel(security.oldPassword, { exact: true }).fill('previous');
-  await password.getByLabel(security.newPassword, { exact: true }).fill('replacement');
-  const again = password.getByLabel(security.confirm, { exact: true });
-  await again.fill('different');
-  assert.ok(await update.isEnabled());
-  await again.press('Enter');
-  await password.getByText(security.invalidPassword).waitFor();
-  await password.getByRole('button', { name: i18n.chat.cancel }).click();
-  await password.waitFor({ state: 'hidden' });
+  assert.equal(await modal.locator('input[type=password]').count(), 0);
+  assert.equal(await modal.getByRole('combobox').count(), 0);
+  await modal.locator('[data-setting-key=duration]').getByText(security.until('')).waitFor();
+  assert.equal(await modal.locator('[data-setting-key=logout]').textContent(), security.logout);
+  const centered = async locator => {
+    const rect = await locator.boundingBox();
+    assert.ok(Math.abs(rect.x + rect.width / 2 - page.viewportSize().width / 2) < 1);
+    return rect.y;
+  };
+  assert.ok(await centered(update) < await centered(logout));
+  await logout.click();
+  const leave = page.getByRole('alertdialog');
+  await leave.getByText(security.logoutText).waitFor();
+  await leave.getByRole('button', { name: i18n.chat.cancel }).click();
+  await leave.waitFor({ state: 'hidden' });
+  assert.ok(await logout.isEnabled());
   await back();
   await button(s.advanced).click();
+  await modal.getByText(i18n.unsupported.advanced).waitFor();
   const amount = modal.getByRole('textbox', { name: s.retries });
   await amount.fill('-1');
   await amount.blur();
@@ -1099,7 +1132,12 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await back();
   await button(s.advanced).click();
   assert.equal(await amount.inputValue(), '11');
-  await button(i18n.advanced.reset).click();
+  const reset = button(i18n.advanced.reset);
+  const resetBox = await reset.boundingBox();
+  assert.equal(resetBox.width, (await modal.locator('[data-setting-key=retryTimeout]').boundingBox()).width);
+  assert.ok(resetBox.height >= 48);
+  await reset.click();
+  assert.equal(preferences.length, 2);
   assert.equal(await amount.inputValue(), '3');
   assert.equal(await button(i18n.prompts.save).count(), 0);
   await back();
@@ -1127,6 +1165,8 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.ok(await button(i18n.models.delete).isDisabled());
   await back(); await back();
   await modal.getByText(p.custom, { exact: true }).click();
+  await modal.getByText(p.temporaryLogo).waitFor();
+  assert.ok(await button(i18n.models.classify).isDisabled());
   await button(p.addRow).click();
   await modal.getByLabel(p.headerName).waitFor();
   await button(p.addModel).click();
@@ -1145,7 +1185,8 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await query.fill('sample');
   await button(i18n.models.edit).click();
   await modal.getByLabel(i18n.models.name, { exact: true }).fill('Sample edited');
-  await button(i18n.models.classify).click();
+  assert.ok(await button(i18n.models.classify).isDisabled());
+  await button(s.image).click();
   await back();
   const discard = page.getByRole('alertdialog');
   await discard.getByRole('button', { name: i18n.chat.cancel }).click();
@@ -1155,6 +1196,9 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await modal.getByRole('article', { name: 'Sample edited' }).waitFor();
   assert.equal(await query.inputValue(), 'sample');
   assert.equal(writes[0].previousId, model.id);
+  assert.equal(writes[0].models[0].image, false);
+  assert.ok(!('classifier' in writes[0].models[0]));
+  assert.equal(await modal.getByRole('article').getByText(i18n.models.classify).count(), 0);
   assert.deepEqual(writes[0].models[0].cost, { input: 0, output: 1 });
   assert.equal(await modal.getByRole('article').getByText(i18n.ui.missing, { exact: true }).count(), 2);
   await modal.getByRole('article').getByText(i18n.models.dollars(0), { exact: true }).waitFor();

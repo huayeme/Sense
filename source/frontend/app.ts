@@ -2,7 +2,7 @@ import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile
 import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
-import { logoutSite, requestJson, request, requestId, RequestRejected } from './session.ts';
+import { logoutSite, sessionExpiresAt, requestJson, request, requestId, RequestRejected } from './session.ts';
 import { createState, conversationActions } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
@@ -47,7 +47,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       view.syncWorkspace();
       void loadWorkspace();
     },
-    selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite,
+    selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite, sessionExpiresAt,
     login: chats.login, answer: chats.answer,
     commandMcp: chats.commandMcp,
     changeMcp: change => requestJson('mcp', change),

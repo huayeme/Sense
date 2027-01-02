@@ -482,6 +482,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone : i18n.chat.compactStopped),
     showLengthLimit: () => showToast(i18n.chat.lengthLimit),
     resume() {
+      if (settingsModal.getActive() === 'security') settingsModal.refresh();
       if (closePromptEditor || hasOpenModal()) return;
       loadHistory(state.active);
     },
