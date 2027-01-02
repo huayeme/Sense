@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useReducer, useState, type MouseEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useReducer, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
-import type { DraftFile, Turn, Direction, Appearance, Conversation } from '../index.ts';
+import type { DraftFile, Turn, Direction, Appearance, Conversation, Part, ReadingMode } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { AttachmentBar, Button, Collapsible, CopyButton, InlineEditor, MessageActions, MessageBubble, MessageGroup, OutgoingMessage, Pre,
   GenerationIndicator, QuoteBar, RetryState, Row, SkeletonGroup, Stack, Text, TurnGroup } from '../ui.ts';
@@ -66,6 +66,36 @@ function Actions({ row, reply, running, archived, quote }: {
 // Remember explicit choices while a cached turn is off screen. A changed
 // reading preference still provides a fresh default for the new mode.
 const disclosures = new WeakMap<Turn, Map<string, boolean>>();
+type Activity = Exclude<Part, { role: 'assistant' }>;
+
+// Formatting tool arguments is work for the open panel, not its trigger.
+function ActivityContent({ part }: { part: Activity }) {
+  if (part.role === 'thinking') return <Text as="p" variant="secondary" preserve>{part.text}</Text>;
+  return <Stack gap="sm">
+    <Stack gap="xs"><Text variant="caption">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre></Stack>
+    {part.text && <Stack gap="xs"><Text variant="caption">{chat.toolOutput}</Text><Pre>{part.text}</Pre></Stack>}
+  </Stack>;
+}
+
+// Live parts are mutated in place. Pass their fields separately so a changed
+// status or text repaints that card, not every preceding step in the turn.
+const ActivityCard = memo(function ActivityCard({ turn, slot, mode, current, ...part }: Activity & {
+  turn: Turn; slot: string; mode: ReadingMode; current: boolean;
+}) {
+  const think = part.role === 'thinking';
+  const name = think ? i18n.settings.showThinking : part.name;
+  const meta = think ? (current ? chat.generating : undefined) : chat.toolStatus[part.status];
+  return <Collapsible variant="activity" defaultOpen={disclosures.get(turn)?.get(slot) ?? (mode === 'expanded')}
+    onOpenChange={open => {
+      if (!disclosures.has(turn)) disclosures.set(turn, new Map());
+      disclosures.get(turn)!.set(slot, open);
+    }}
+    label={meta ? ui.withMeta(name, meta) : name} badge={think ? chat.thinkingBadge : part.name}
+    meta={meta} status={think ? (current ? 'running' : undefined) : part.status}>
+    <ActivityContent part={part} />
+  </Collapsible>;
+});
+
 function Answer({ turn, active, appearance, streams }: {
   turn: Turn; active: boolean; appearance: Appearance; streams: Map<Turn, () => void>;
 }) {
@@ -86,22 +116,8 @@ function Answer({ turn, active, appearance, streams }: {
       const think = part.role === 'thinking';
       const mode = think ? thinking : tools;
       if (mode === 'off') return null;
-      const currentThought = reasoning && part === last;
-      const name = think ? i18n.settings.showThinking : part.name;
-      const meta = think ? (currentThought ? chat.generating : undefined) : chat.toolStatus[part.status];
-      const key = `${index}:${think ? 'thinking' : part.id}:${mode}`;
-      return <Collapsible key={key} variant="activity" defaultOpen={disclosures.get(turn)?.get(key) ?? (mode === 'expanded')}
-        onOpenChange={open => {
-          if (!disclosures.has(turn)) disclosures.set(turn, new Map());
-          disclosures.get(turn)!.set(key, open);
-        }}
-        label={meta ? ui.withMeta(name, meta) : name} badge={think ? chat.thinkingBadge : part.name}
-        meta={meta} status={think ? (currentThought ? 'running' : undefined) : part.status}>
-        {think ? <Text as="p" variant="secondary" preserve>{part.text}</Text> : <Stack gap="sm">
-          <Stack gap="xs"><Text variant="caption">{chat.toolInput}</Text><Pre>{JSON.stringify(part.args, null, 2)}</Pre></Stack>
-          {part.text && <Stack gap="xs"><Text variant="caption">{chat.toolOutput}</Text><Pre>{part.text}</Pre></Stack>}
-        </Stack>}
-      </Collapsible>;
+      const slot = `${index}:${think ? 'thinking' : part.id}:${mode}`;
+      return <ActivityCard key={slot} {...part} turn={turn} slot={slot} mode={mode} current={reasoning && part === last} />;
     })}
     {active && !executing && !reasoning && !writing && <GenerationIndicator label={chat.generating} />}
   </Stack>;
@@ -125,9 +141,51 @@ function Editor({ turn, draft, restore, onSave, onCancel }: EditorProps) {
   </Stack>;
 }
 
+// Keep a small number of expensive, settled React trees for quick returns.
+// Detached roots cannot participate in document searches, layout or focus.
+// Reconcile on every activation: the conversation and reading modes can change.
+function messageViews(host: HTMLElement, render: Parameters<typeof mountView>[1]) {
+  type View = { node: HTMLElement; root: ReturnType<typeof mountView> };
+  // Small pages are cheaper to recreate. Bound both the number of live
+  // roots and their size, even when a single turn exceeds the page budget.
+  const minElements = 1500, maxElements = 5000, maxInactive = 2;
+  const recent = new Map<Conversation, View>();
+  let current: Conversation | undefined, view: View | undefined;
+  function refresh() { if (view) flushSync(view.root.refresh); }
+  function select(next?: Conversation) {
+    if (current === next) return refresh();
+    const cached = next && recent.get(next);
+    if (next) recent.delete(next);
+    if (view && current) {
+      view.node.remove();
+      const size = view.node.getElementsByTagName('*').length;
+      if (current.turns && !current.sending && current.generation === 'done' && size >= minElements && size <= maxElements) {
+        recent.set(current, view);
+        if (recent.size > maxInactive) {
+          const oldest = recent.keys().next().value!;
+          recent.get(oldest)!.root.dispose();
+          recent.delete(oldest);
+        }
+      } else view.root.dispose();
+    }
+    current = next;
+    view = cached;
+    if (view) {
+      host.append(view.node);
+      refresh();
+    } else if (next) {
+      const node = document.createElement('div');
+      host.append(node);
+      view = { node, root: mountView(node, render) };
+    }
+  }
+  return { select, refresh };
+}
+
 export function mountMessages(host: HTMLElement, appearance: Appearance, quote: (text: string) => void,
   load: (direction: Direction) => void, retry: () => void, rowFor: (turn: Turn) => MessageRow) {
   let item: Conversation | undefined, running = false, paging: Direction | null | undefined;
+  let first = 0;
   let editor: EditorProps | undefined;
   let revealed: string | undefined;
   const streams = new Map<Turn, () => void>();
@@ -143,11 +201,11 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
     return <Row justify="center"><Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
       {i18n.history[direction]}</Button></Row>;
   }
-  const view = mountView(host, () => !item ? null : <Stack measure="content" gap="xl">
-    {item.before && page('before')}
+  const render = () => !item ? null : <Stack measure="content" gap="xl">
+    {(first > 0 || item.before) && page('before')}
     {!item.turns && (item.loading ? <SkeletonGroup label={chat.loading} rows={['control', 'text', 'text', 'control', 'text']} />
       : <RetryState message={chat.loadFailed} retryLabel={chat.retry} onRetry={retry} />)}
-    {item.turns?.map((turn, index, list) => {
+    {item.turns?.slice(first).map((turn, index, list) => {
       if (!ids.has(turn)) ids.set(turn, ++serial);
       const tid = ids.get(turn)!;
       const userKey = `${tid}:user`, replyKey = `${tid}:reply`;
@@ -176,13 +234,15 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
     })}
     {item.reconnecting && item.generation === 'running' && <Row role="status"><Text variant="caption">{chat.reconnecting}</Text></Row>}
     {item.after && !item.sending && page('after')}
-  </Stack>);
-  const refresh = () => flushSync(view.refresh);
+  </Stack>;
+  const views = messageViews(host, render);
+  const { refresh } = views;
   return {
-    update(next?: Conversation) {
+    update(next: Conversation | undefined, start: number) {
       if (next !== item) revealed = undefined;
+      first = start;
       item = next; paging = item?.paging; running = item?.generation === 'running' || !!item?.compaction;
-      refresh();
+      views.select(next);
     },
     refresh,
     stream(turn: Turn) { const update = streams.get(turn); if (update) flushSync(update); },

@@ -25,6 +25,39 @@ test('history pages preserve turn boundaries and attachment metadata in both dir
   assert.equal(next.paging.ids[0], 'q15');
 });
 
+test('dense history windows are contiguous in both directions and never split a tool from its turn', () => {
+  const dense = Array.from({ length: 12 }, (_, i) => [
+    { type: 'custom', id: `meta${i}` },
+    { type: 'message', id: `q${i}`, message: { role: 'user', content: `ask ${i}` } },
+    { type: 'message', id: `a${i}`, message: { role: 'assistant', content:
+      Array.from({ length: i === 6 ? 200 : 21 }, () => ({ type: 'toolCall' })) } },
+    { type: 'message', id: `r${i}`, message: { role: 'toolResult', content: [
+      { type: 'text', text: i === 2 ? 'x'.repeat(200000) : 'ok' },
+    ] } },
+  ]).flat();
+  const read = query => historyPage(dense, query, entries => entries);
+  const last = read({});
+  assert.ok(last.paging.before && last.paging.ids.length < 4);
+  assert.equal(last.paging.ids.at(-1), 'q11');
+  const all = [...last.messages];
+  let current = last;
+  while (current.paging.before) {
+    current = read({ before: current.paging.before });
+    assert.ok(current.paging.ids.length && current.messages.length === current.paging.ids.length * 4);
+    all.unshift(...current.messages);
+  }
+  assert.deepEqual(all, dense);
+  const forward = [...current.messages];
+  while (current.paging.after) {
+    current = read({ after: current.paging.after });
+    forward.push(...current.messages);
+  }
+  assert.deepEqual(forward, dense);
+  for (const id of ['q2', 'q6']) assert.deepEqual(read({ around: id }).paging.ids, [id]);
+  assert.deepEqual(read({ since: 'q6' }).messages, dense.slice(6 * 4));
+  assert.deepEqual(read({ limit: 12 }).messages, dense);
+});
+
 test('live recovery includes the changing turn and new replies but not a whole cached page', () => {
   const latest = page({ since: 'q94' });
   assert.deepEqual(latest.paging.ids, ['q94']);

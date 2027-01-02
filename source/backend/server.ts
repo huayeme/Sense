@@ -250,10 +250,10 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
         chats: [...chats.values()].sort((a, b) => b.updatedAt - a.updatedAt) });
     }
     if (req.method === 'GET' && pathname === '/api/chat') {
-      const limit = Number(searchParams.get('limit') ?? 20);
+      const limit = searchParams.has('limit') ? Number(searchParams.get('limit')) : undefined;
       const cursors = ['before', 'after', 'around', 'since'].filter(key => searchParams.has(key));
       const cursor = cursors[0];
-      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || cursors.length > 1 ||
+      if ((limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 50)) || cursors.length > 1 ||
           (cursor && !/^[\w-]{1,128}$/.test(searchParams.get(cursor) ?? ''))) return json(res, 400, { code: 'INVALID_INPUT' });
       const chat = await openChat(workspace, searchParams.get('id') ?? '');
       try {

@@ -215,7 +215,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     syncComposer();
     if (state.active.mode === 'chat') focusInput();
   }
-  const messages = mountMessages(frame.timeline, appearance, setQuote, loadPage, () => {
+  const timeline = createTimeline(chatBody, () => state.active, scope, loadPage, () => renderAppFrame(true));
+  const messages = mountMessages(frame.timeline, appearance, setQuote, timeline.load, () => {
     loadHistory(state.active); renderAppFrame(true);
   }, buildTurn);
   let closePromptEditor: (() => void) | null;
@@ -289,6 +290,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   function syncAppearance() {
     frame.update({ greeting: appearance.greeting });
     messages.refresh();
+    timeline.scheduleFill();
   }
 
   const attachmentDrafts = new WeakMap<Conversation, ReturnType<typeof createDraftFiles>>();
@@ -391,9 +393,13 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     syncComposer();
   }
 
-  const timeline = createTimeline(chatBody, () => state.active, scope, loadPage);
   let mounted: Conversation | undefined, mountedMode: Conversation['mode'] | undefined;
+  let streamFrame: number | undefined;
   function renderAppFrame(preserve = false, follow = false) {
+    // A full snapshot (including a switch or final reply) already paints
+    // every delta received so far. Never scroll the next chat for an old one.
+    if (streamFrame !== undefined) cancelAnimationFrame(streamFrame);
+    streamFrame = undefined;
     const item = state.active;
     const { mode } = item;
     const same = mounted === item && mountedMode === mode;
@@ -406,7 +412,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const empty = mode === 'empty';
     frame.update({ empty, title: empty ? i18n.chat.newTitle : item.title || i18n.chat.conversation });
     syncSavedDraft(item);
-    messages.update(empty ? undefined : item);
+    messages.update(empty ? undefined : item, timeline.start(item, position));
     timeline.bind(empty ? null : item);
     if (same) syncComposer();
     else buildComposer();
@@ -425,7 +431,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   });
   const { settingsModal, openSettingsCategory, composerModel } = settings;
   const triggerGlobalSearch = mountSearch({
-    sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
+    sidebar, chatBody, workspaces, sessionMeta, selectSession, revealTurn: timeline.reveal, settings, actions,
   });
   renderAppFrame();
   return {
@@ -472,9 +478,15 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       if (matchMedia('(pointer: fine)').matches && state.active.mode === 'chat') focusInput();
     },
     updateAnswer(turn) {
-      const atBottom = chatBody.scrollHeight - chatBody.scrollTop - chatBody.clientHeight < 48;
-      messages.stream(turn);
-      if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
+      // Both transports have already applied the event to the pending turn.
+      // Coalesce only the paint and scroll measurement, never the events.
+      if (streamFrame !== undefined) return;
+      streamFrame = requestAnimationFrame(() => {
+        streamFrame = undefined;
+        const atBottom = chatBody.scrollHeight - chatBody.scrollTop - chatBody.clientHeight < 48;
+        messages.stream(turn);
+        if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
+      });
     },
     showError: error => showToast(errorText(error), 'error'),
     showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone : i18n.chat.compactStopped),

@@ -132,13 +132,21 @@
   padding: var(--sense-space-sm-nudge) var(--sense-space-md) var(--sense-space-md);
   border-block-start: var(--sense-border-width-thin) solid var(--sense-border-color-hairline);
   background: color-mix(in srgb, var(--sense-surface-code), var(--sense-surface-default) 55%);
-  max-block-size: min(14rem, 40dvh);
+  --activity-limit: min(14rem, 40dvh);
+  max-block-size: var(--activity-limit);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--sense-border-color-default) var(--sense-surface-clear);
   font: var(--sense-type-secondary);
   line-height: var(--sense-line-height-md);
   color: var(--sense-text-muted);
+}
+
+/* Only skip layout when the real panel already occupies the full cap.
+   Short cards must keep their natural height for scroll restoration. */
+.cardContent:has(pre[data-long]) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--activity-limit);
 }
 
 .cardContent pre {

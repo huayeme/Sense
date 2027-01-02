@@ -3,9 +3,10 @@ import type { Activity, Attachment, Catalog, Chat, ChatInstructions, ChatMessage
 import * as mcp from './mcp.ts';
 import { loadedExtensions, loadedSkills } from './resource-config.ts';
 import { historyPage } from './history-page.ts';
+import { sessionCatalog } from './session-catalog.ts';
 import { i18n } from './i18n.ts';
 import { constants } from 'node:fs';
-import { open as openFile, stat, realpath, writeFile } from 'node:fs/promises';
+import { open as openFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { agentRuntime } from './runtime.ts';
 import { runtimeSettings } from './advanced.ts';
@@ -65,33 +66,24 @@ export async function createTemplate(name: string, markdown: string) {
   await writeFile(join(dir, `${name}.md`), markdown, { flag: 'wx', mode: 0o600 });
 }
 
-async function records(cwd: string) {
-  return (await SessionManager.list(cwd)).filter(row => row.cwd === cwd);
-}
+const records = sessionCatalog(SessionManager);
 
 export async function list(cwd: string) {
-  return (await records(cwd)).map(row => ({
-    id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
-  }));
+  return (await records(cwd)).map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
 }
 
 // Read saved history without starting an agent or loading workspace extensions.
 export async function searchSources(cwd: string) {
   const rows = await records(cwd);
-  return Promise.all(rows.map(async row => {
-    const file = await stat(row.path, { bigint: true }).catch(() => null);
-    if (!file) return null;
-    return {
-      id: row.id, title: row.name || row.firstMessage, updatedAt: row.modified.getTime(),
-      revision: `${file.mtimeNs}:${file.size}`,
-      read() {
-        const manager = SessionManager.open(row.path);
-        if (manager.getSessionId() !== row.id || manager.getCwd() !== cwd) throw new Error('NOT_FOUND');
-        const branch = manager.getBranch();
-        return historyPage(branch, { limit: branch.length }, entries => messages(entries, false))!;
-      },
-    };
-  }));
+  return rows.map(({ path, id, title, updatedAt, revision }) => revision ? {
+    id, title, updatedAt, revision,
+    read() {
+      const manager = SessionManager.open(path);
+      if (manager.getSessionId() !== id || manager.getCwd() !== cwd) throw new Error('NOT_FOUND');
+      const branch = manager.getBranch();
+      return historyPage(branch, { limit: branch.length }, entries => messages(entries, false))!;
+    },
+  } : null);
 }
 
 export function create(cwd: string, id?: string) {
@@ -99,10 +91,12 @@ export function create(cwd: string, id?: string) {
 }
 
 export async function open(cwd: string, id: string) {
-  const row = (await records(cwd)).find(item => item.id === id);
-  if (!row) return null;
-  const manager = SessionManager.open(row.path);
-  if (manager.getSessionId() !== id || manager.getCwd() !== cwd) return null;
+  // Exact discovery reads headers only. Listing would parse every transcript
+  // on each cold open, even for an empty or missing conversation.
+  const path = SessionManager.findById(cwd, id);
+  if (!path) return null;
+  const manager = SessionManager.open(path);
+  if (manager.getSessionId() !== id || manager.getHeader()?.cwd !== cwd || manager.getCwd() !== cwd) return null;
   return connect(cwd, manager);
 }
 
