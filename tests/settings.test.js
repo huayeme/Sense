@@ -66,7 +66,20 @@ test('system preferences, prompt and model defaults persist across isolated brow
   await category(page, s.general);
   const model = modal.locator('[data-setting-key=defaultModel]');
   await model.getByText(/local/).click();
-  await write(page, 'default-model', () => page.getByRole('option', { name: 'alt/model' }).click());
+  const modelWrite = Promise.withResolvers();
+  await page.route('**/api/default-model', async route => { await modelWrite.promise; await route.continue(); }, { times: 1 });
+  await write(page, 'default-model', async () => {
+    try {
+      await page.getByRole('option', { name: 'alt/model' }).click();
+      await model.locator('[aria-busy=true]').waitFor();
+      const thinking = modal.getByRole('combobox', { name: s.defaultThinking });
+      assert.ok(await thinking.isDisabled());
+      assert.equal(await thinking.getAttribute('aria-busy'), null);
+      await category(page, s.user);
+      await close(page);
+      assert.ok(await model.isVisible());
+    } finally { modelWrite.resolve(); }
+  });
   await model.getByText(/alt\/model/).waitFor();
   await modal.getByRole('combobox', { name: s.defaultThinking }).click();
   await write(page, 'default-thinking', () => page.getByRole('option', { name: chat.high, exact: true }).click());

@@ -16,6 +16,7 @@ export function PasswordField(props: PasswordFieldProps) {
   if (!toggleLabel.trim()) throw new TypeError('PasswordField requires a toggle label');
   const toggle = (
     <BasePassword.Toggle
+      disabled={props.readOnly || props.disabled}
       aria-label={toggleLabel}
       render={(button, state) => <FieldAction {...button} icon={state.revealed ? 'eyeOff' : 'eye'} />}
     />

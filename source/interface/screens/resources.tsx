@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Actions, Extension, ExtensionList, Skill, SkillList } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
+import type { FormGuard } from './navigation.tsx';
 import { Button, CopyButton, EmptyState, FormSection, ReadOnlyText, Row, SegmentedControl,
   Stack, Status, Surface, Switch, Text } from '../ui.ts';
 
@@ -32,28 +33,40 @@ function SkillDetails({ skill, actions, id }: Props & { skill: Skill }) {
   </Stack>;
 }
 
-export function Resources({ actions, id }: Props) {
+export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) {
   const [kind, setKind] = useState<Kind>('extensions');
   const [data, update] = useState<SkillList | ExtensionList>();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'load' | 'preview' | { path: string }>();
+  const busy = !!pending;
   const [error, fail] = useState('');
   const labels = i18n[kind];
-  async function run(work: () => Promise<SkillList | ExtensionList>, failure: string) {
-    setBusy(true); fail('');
-    try { update(await work()); }
-    catch { fail(failure); }
-    finally { setBusy(false); }
-  }
-  function load(reload = false) {
-    return run(() => actions[kind](id, reload), reload ? skills.reloadFailed : labels.failed);
+  async function load(reload = false) {
+    setPending('load'); fail('');
+    try { update(await actions[kind](id, reload)); }
+    catch { fail(reload ? skills.reloadFailed : labels.failed); }
+    finally { setPending(undefined); }
   }
   useEffect(() => { void load(); }, [kind]);
-  function change(path: string, enabled: boolean) {
-    if (!data) return;
-    void run(async () => {
+  async function change(path: string, enabled: boolean) {
+    if (!data || busy || guard.submitting) return;
+    guard.submitting = true;
+    setPending({ path }); fail('');
+    try {
       const catalog = await actions.setResource(kind, path, enabled);
-      return id || kind === 'extensions' ? { ...data, catalog } : actions.skills();
-    }, labels.saveFailed);
+      update({ ...data, catalog });
+    } catch {
+      fail(labels.saveFailed);
+      setPending(undefined);
+      return;
+    } finally { guard.submitting = false; }
+    // The write returned the authoritative switch values. Refreshing the
+    // preview is a separate read and must not roll those values back.
+    if (!id && kind === 'skills') {
+      setPending('preview');
+      try { update(await actions.skills()); }
+      catch { fail(skills.previewFailed); }
+    }
+    setPending(undefined);
   }
   const entries = data ? 'skills' in data ? data.skills : data.extensions : [];
   const loaded = new Map<string, Skill | Extension>(entries.map(item => [item.path, item]));
@@ -65,11 +78,11 @@ export function Resources({ actions, id }: Props) {
         <SegmentedControl<Kind> label={workspace.extensions} value={kind} disabled={busy}
           options={[{ label: extensions.title, value: 'extensions' }, { label: skills.title, value: 'skills' }]}
           onValueChange={next => { if (next !== kind) { update(undefined); setKind(next); } }} />
-        <Button icon="refresh" loading={busy} onClick={() => load(!!id)}>{id ? skills.reload : workspace.reload}</Button>
+        <Button icon="refresh" loading={pending === 'load'} disabled={busy} onClick={() => load(!!id)}>{id ? skills.reload : workspace.reload}</Button>
       </Row>
       {error && <Status tone="error">{error}</Status>}
       {kind === 'extensions' && <Status>{extensions.trust}</Status>}
-      <Status>{id ? skills.active : labels.preview}</Status>
+      <Status>{pending === 'preview' ? skills.updatingPreview : id ? skills.active : labels.preview}</Status>
       {data && !paths.size && <EmptyState icon="plug" title={labels.empty} />}
     </Stack></Surface>
     {[...paths].map(path => {
@@ -80,7 +93,7 @@ export function Resources({ actions, id }: Props) {
       const state = id ? (item ? workspace.loaded : workspace.unloaded) : '';
       return <Surface key={path} variant="group"><FormSection title={name} description={path}
         actions={resource?.scope === 'user' && <Switch aria-label={name} checked={resource.enabled} disabled={busy}
-          onCheckedChange={enabled => change(path, enabled)} />}>
+          loading={typeof pending === 'object' && pending.path === path} onCheckedChange={enabled => change(path, enabled)} />}>
         {(state || skill?.manualOnly) && <Status>{[state, skill?.manualOnly && skills.manual].filter(Boolean).join(' · ')}</Status>}
         {skill && <SkillDetails skill={skill} actions={actions} id={id} />}
         {item && 'commands' in item && <>

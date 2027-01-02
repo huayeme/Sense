@@ -50,10 +50,11 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite, sessionExpiresAt,
     login: chats.login, answer: chats.answer,
     commandMcp: chats.commandMcp,
-    changeMcp: change => requestJson('mcp', change),
+    changeMcp: change => requestJson('mcp', change, AbortSignal.timeout(30000)),
     mcp(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
-      return reload && id ? requestJson(`mcp/reload?${params}`, {}) : requestJson(`mcp?${params}`, undefined);
+      const signal = AbortSignal.timeout(30000);
+      return reload && id ? requestJson(`mcp/reload?${params}`, {}, signal) : requestJson(`mcp?${params}`, undefined, signal);
     },
     extensions(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
@@ -70,7 +71,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (id) params.set('id', id);
       return requestJson(`skill?${params}`, undefined, AbortSignal.timeout(15000));
     },
-    setResource(kind, path, enabled) { return requestJson(kind, { path, enabled }); },
+    setResource(kind, path, enabled) { return requestJson(kind, { path, enabled }, AbortSignal.timeout(30000)); },
     templates(id, reload) {
       const params = new URLSearchParams(id ? { id } : {});
       return reload && id ? requestJson(`templates/reload?${params}`, {}, AbortSignal.timeout(30000))

@@ -4,11 +4,14 @@ import { ModalLayer, SettingsPanel, type SettingsEntry } from '../ui.ts';
 import { mountOverlay } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 
+// A page owns its draft and its write. Navigation checks both without
+// inspecting DOM attributes or depending on how that page is mounted.
+export interface FormGuard { dirty: boolean; submitting?: boolean }
 interface Page {
-  title: string; refreshParent?: boolean;
+  title: string; refreshParent?: boolean; guard?: FormGuard;
   render(container: HTMLElement, page: PageContext): void;
   beforeLeave?: () => Promise<boolean>;
-  onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
+  onBack?: () => void; onEscape?: () => boolean;
 }
 interface PageContext { back(): Promise<boolean> }
 interface Category extends SettingsEntry {
@@ -34,6 +37,8 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   const stack: (Page & { key: number; ref: RefObject<HTMLDivElement | null>; trigger: HTMLElement | null; setting?: string })[] = [];
   let view: ReturnType<typeof mountOverlay> | undefined;
   let active: string | null = null, navigation = 0, leaving = false;
+  // The category stays mounted under its subpages and across layout changes.
+  let categoryGuard: FormGuard = { dirty: false };
   let homeTrigger: HTMLElement | undefined;
   function render() {
     const top = stack.at(-1);
@@ -60,6 +65,7 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   function clear() {
     while (stack.length) stack.pop()!.onBack?.();
     onLeave();
+    categoryGuard = { dirty: false };
     navigation++;
   }
   async function requestClose() {
@@ -71,13 +77,13 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   }
   async function canLeave(topOnly = false) {
     const modal = popup.current;
-    if (leaving || modal?.querySelector('[data-submitting]')) return false;
+    if (leaving || categoryGuard.submitting || stack.some(page => page.guard?.submitting)) return false;
     const top = stack.at(-1);
     if (document.activeElement instanceof HTMLInputElement && modal?.contains(document.activeElement)) document.activeElement.blur();
     leaving = true;
     try {
       if (top?.beforeLeave && (!await top.beforeLeave() || stack.at(-1) !== top)) return false;
-      const dirty = topOnly ? top?.isDirty?.() : stack.some(page => page.isDirty?.());
+      const dirty = topOnly && top ? top.guard?.dirty : categoryGuard.dirty || stack.some(page => page.guard?.dirty);
       return !dirty || (await confirmDiscard() && top === stack.at(-1));
     } finally { leaving = false; }
   }
@@ -137,6 +143,11 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
       view = mountOverlay(render);
       compact.addEventListener('change', layout);
       refresh();
+    },
+    get categoryGuard() { return categoryGuard; },
+    async canDiscard(guard: FormGuard) {
+      const top = stack.at(-1);
+      return guard === (top ? top.guard : categoryGuard) && await canLeave(true);
     },
     captureNavigation() {
       const visit = navigation;

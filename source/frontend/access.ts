@@ -1,15 +1,17 @@
 import type { Authenticate } from '../interface/index.ts';
-import { readSession, request } from './session.ts';
+import { request, RequestRejected } from './session.ts';
 
-export const authenticate: Authenticate = async (setup, data, reset) => {
+// The POST can establish acceptance, not whether the browser has a usable
+// session. A lost response or stale CSRF token calls for a read, not a replay.
+export const authenticate: Authenticate = async (setup, data) => {
   try {
     await request(setup ? 'setup' : 'login', data, AbortSignal.timeout(30000));
-    reset();
-    return await readSession();
+    return 'accepted';
   } catch (error) {
-    if (!(error instanceof Error) || error.message !== 'FORBIDDEN') throw error;
-    const state = await readSession();
-    if (!state.authenticated && state.setupRequired !== setup) throw new Error('STATE_CHANGED');
-    return state;
+    if (error instanceof RequestRejected) {
+      if (error.message === 'STATE_CHANGED') return 'changed';
+      if (error.message !== 'FORBIDDEN') throw error;
+    }
+    return 'uncertain';
   }
 };

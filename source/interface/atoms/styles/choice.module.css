@@ -115,6 +115,11 @@
   color: var(--sense-text-disabled);
 }
 
+.track[data-disabled][aria-busy="true"] {
+  justify-content: center;
+  color: var(--sense-icon-default);
+}
+
 @media (forced-colors: active) {
   .track, .thumb {
     forced-color-adjust: none;

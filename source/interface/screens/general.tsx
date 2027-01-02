@@ -27,8 +27,8 @@ export function PromptEntry({ scope }: { scope: 'project' | 'system' }) {
 }
 
 export function General() {
-  const { catalog, actions, preferences, loadCatalog, syncCatalog, notify, host } = useScreen();
-  const [saving, setSaving] = useState(false);
+  const { catalog, actions, preferences, loadCatalog, syncCatalog, notify, guard } = useScreen();
+  const [saving, setSaving] = useState<'model' | 'thinking'>();
   const groups = modelGroups(catalog, actions);
   const models = groups.flatMap(group => group.items.map(item => ({ ...item, label: i18n.ui.withMeta(group.label, item.label) })));
   const model = models.find(item => item.ref.provider === catalog.defaultModel?.provider && item.ref.id === catalog.defaultModel.id);
@@ -39,13 +39,13 @@ export function General() {
     option.value === current || levels.some(level => level.value === option.value))];
   const placeholder = catalog.defaultModel ? i18n.models.defaultUnavailable : models.length ? chat.selectModel
     : catalog.providers.some(p => p.connected) ? i18n.custom.noModels : i18n.custom.noConnected;
-  async function save(write: () => Promise<void>, failure: string) {
-    if (saving) return;
-    host.setAttribute('data-submitting', '');
-    setSaving(true);
+  async function save(field: 'model' | 'thinking', write: () => Promise<void>, failure: string) {
+    if (guard.submitting) return;
+    guard.submitting = true;
+    setSaving(field);
     try { await write(); syncCatalog(); }
     catch { notify(failure); }
-    finally { host.removeAttribute('data-submitting'); setSaving(false); }
+    finally { guard.submitting = false; setSaving(undefined); }
   }
   return <>
     <Stack><Heading level={3} variant="group">{chat.newTitle}</Heading>
@@ -55,16 +55,16 @@ export function General() {
         {catalog.status === 'ready' && <>
           <div data-setting-key="defaultModel"><SettingRow label={s.defaultModel} field="wide">
             <Select aria-label={s.defaultModel} options={models} value={model?.value ?? null} placeholder={placeholder}
-              disabled={saving || catalog.readOnly} onValueChange={value => {
+              loading={saving === 'model'} disabled={!!saving || catalog.readOnly} onValueChange={value => {
                 const item = models.find(choice => choice.value === value);
-                if (item && item !== model) void save(() => actions.saveDefault(item.ref), i18n.custom.defaultFailed);
+                if (item && item !== model) void save('model', () => actions.saveDefault(item.ref), i18n.custom.defaultFailed);
               }} />
           </SettingRow></div>
           <div data-setting-key="defaultThinking"><SettingRow label={s.defaultThinking} field="wide"
             description={unsupported && model ? s.unsupportedLevel : undefined}>
             <Select<Thinking> aria-label={s.defaultThinking} value={current} options={options}
-              disabled={saving || (!levels.length && current === 'auto')}
-              onValueChange={next => { if (next && next !== current) void save(() => preferences.saveThinking(next), s.saveFailed); }} />
+              loading={saving === 'thinking'} disabled={!!saving || (!levels.length && current === 'auto')}
+              onValueChange={next => { if (next && next !== current) void save('thinking', () => preferences.saveThinking(next), s.saveFailed); }} />
           </SettingRow></div>
         </>}
       </Surface>

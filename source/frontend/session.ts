@@ -1,5 +1,5 @@
 import type { Routes } from './api.d.ts';
-import { clearView, isHidden } from '../interface/index.ts';
+import { isHidden, leaveSite } from '../interface/index.ts';
 
 type JsonPath = Exclude<keyof Routes, StreamPath>;
 
@@ -17,8 +17,7 @@ if (channel) channel.onmessage = (event: MessageEvent<unknown>) => {
 export function lock(signedOut = false) {
   clearTimeout(expiryTimer);
   authenticated = false;
-  clearView();
-  location.replace(signedOut ? '/interface/login' : '/interface/login#expired');
+  leaveSite(signedOut ? '/interface/login' : '/interface/login#expired');
 }
 
 interface Metric {

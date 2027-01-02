@@ -3,7 +3,7 @@ import { i18n } from './i18n/index.ts';
 import { applyTheme } from './preferences.ts';
 
 export type SessionState = { authenticated: boolean; setupRequired: boolean; csrfToken: string; expiresInMs?: number };
-export type Authenticate = (setup: boolean, data: { password: string; code?: string }, reset: () => void) => Promise<SessionState>;
+export type Authenticate = (setup: boolean, data: { password: string; code?: string }) => Promise<'accepted' | 'uncertain' | 'changed'>;
 export type ModelRef = { provider: string; id: string };
 export type Thinking = 'auto' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type AuthMethod = 'oauth' | 'apikey';
@@ -183,12 +183,13 @@ compact.addEventListener('change', syncLayout);
 const app = document.getElementById('app')!;
 const entry = app.hasAttribute('data-site') ? await import('./app.js') : await import('./access.js');
 const access = entry.createAccess(app);
-if (app.hasAttribute('data-missing')) access.exception('missing', () => location.replace('/interface/'));
+if (app.hasAttribute('data-missing')) access.exception('missing', () => access.navigate('/interface/'));
 
 export { watchTheme } from './preferences.ts';
 export const titles = { app: i18n.app.name, user: i18n.chat.user, newTitle: i18n.chat.newTitle, justNow: i18n.chat.justNow };
 export function preloadAvatar(url: string) { new Image().src = url; }
-export function clearView() { document.body.replaceChildren(); }
+export const leaveSite = access.leave;
+export const enterSite = () => access.navigate('./');
 export function isHidden() { return document.hidden; }
 export function onVisible(callback: () => void) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) callback(); });
@@ -196,7 +197,7 @@ export function onVisible(callback: () => void) {
 export const showLogin = access.login;
 export const showStartup = access.startup;
 export function showExpired(login: () => void) { access.exception('expired', login); }
-export function showFailure() { access.exception('home', () => location.reload()); }
+export function showFailure() { access.exception('home', () => access.navigate()); }
 export function showShield() { access.shield(true); }
 export function showReconnect() { access.shield(true, true); }
 export function hideShield() { access.shield(false); }

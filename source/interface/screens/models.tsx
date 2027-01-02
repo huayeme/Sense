@@ -182,14 +182,14 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
       if (change instanceof FieldValidationError) focusField(change.field);
       return;
     }
-    screen.host.setAttribute('data-submitting', '');
+    screen.guard.submitting = true;
     setSubmitted(false); setSaving(true); setError('');
     try {
       await screen.actions.changeProvider(change);
       onSaved?.(); screen.syncCatalog(); screen.refresh();
       await screen.back();
     } catch { setError(change.op === 'save' ? p.saveFailed : labels.editFailed); }
-    finally { screen.host.removeAttribute('data-submitting'); setSaving(false); }
+    finally { screen.guard.submitting = false; setSaving(false); }
   }
   return <Stack gap="section">
     <div inert={saving || screen.catalog.readOnly}><Stack gap="section">
@@ -261,6 +261,18 @@ export function CustomProvider({ id }: { id?: string }) {
   const [protocol, setProtocol] = useState(current?.protocol ?? protocols[0].value);
   const [secret, setSecret] = useState('');
   const [logo, setLogo] = useState(id ? logos.get(id) : undefined);
+  const [logoFile, pickLogo] = useState<File>();
+  useLayoutEffect(() => {
+    if (!logoFile) return;
+    let current = true;
+    void encodeAvatar(logoFile).catch(() => null).then(data => {
+      if (!current) return;
+      pickLogo(undefined);
+      if (data) setLogo(`data:image/webp;base64,${data}`);
+      else notify(s.invalidAvatar);
+    });
+    return () => { current = false; };
+  }, [logoFile, notify]);
   const [headers, setHeaders] = useState<{ id: string; key: string; value: string }[]>([]);
   const [models, setModels] = useState<Draft[]>(() => current ? [] : [newModel()]);
   const [replace, setReplace] = useState(false);
@@ -268,7 +280,7 @@ export function CustomProvider({ id }: { id?: string }) {
   const replaceId = useRef(fieldId()).current;
   const changedEndpoint = current && (protocol !== current.protocol || url !== current.baseUrl);
   const original = useRef({ name, url, protocol, models, logo });
-  const dirty = !!secret || !!headers.length || replace || original.current.name !== name || original.current.url !== url ||
+  const dirty = !!logoFile || !!secret || !!headers.length || replace || original.current.name !== name || original.current.url !== url ||
     original.current.protocol !== protocol || original.current.logo !== logo || JSON.stringify(models) !== JSON.stringify(original.current.models);
   const names = new Set(catalog.providers.map(item => item.name));
   let fallback = p.custom;
@@ -296,7 +308,7 @@ export function CustomProvider({ id }: { id?: string }) {
       headers: replace || headers.length ? headers.map(({ key, value }) => ({ key, value })) : undefined,
       models: additions.length ? [...(current?.models ?? []), ...additions] : undefined };
   }
-  return <><SaveForm dirty={dirty} disabled={!!id && (!current || !dirty)} prepare={prepare} onSaved={() => {
+  return <><SaveForm dirty={dirty} disabled={!!logoFile || (!!id && (!current || !dirty))} prepare={prepare} onSaved={() => {
     const savedId = id ?? catalog.providers.find(item => item.custom && item.name === providerName)?.id;
     if (savedId) {
       if (logo) logos.set(savedId, logo); else logos.delete(savedId);
@@ -308,13 +320,11 @@ export function CustomProvider({ id }: { id?: string }) {
         <SettingRow label={p.logo} compact description={p.temporaryLogo}>
           <Row wrap justify="end">
             <Avatar name={p.logo} src={logo} icon="server" />
-            <FilePicker label={p.pickLogo} onFiles={async ([file]) => {
-              const data = await encodeAvatar(file).catch(() => null);
-              if (data) setLogo(`data:image/webp;base64,${data}`); else notify(s.invalidAvatar);
-            }}>
-              {open => <Button onClick={() => open('image/*')}>{p.pickLogo}</Button>}
+            <FilePicker label={p.pickLogo} onFiles={([file]) => pickLogo(file)}>
+              {open => <Button loading={!!logoFile} onClick={() => open('image/*')}>{p.pickLogo}</Button>}
             </FilePicker>
-            {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)} onClick={() => setLogo(undefined)} />}
+            {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)}
+              onClick={() => { pickLogo(undefined); setLogo(undefined); }} />}
           </Row>
         </SettingRow>
         <SettingRow label={c.providerName} field="wide">

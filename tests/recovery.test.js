@@ -112,9 +112,14 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   assert.equal(await query.inputValue(), 'Plan');
   await query.fill(i18n.prompts.project);
   const late = hold('prompt');
-  await modal.getByText(i18n.prompts.project, { exact: true }).click();
+  const match = modal.getByText(i18n.prompts.project, { exact: true });
+  await match.click();
   await loading(modal.locator('[data-result]')).waitFor();
+  await query.focus();
+  await query.press('Enter');
+  await match.click();
   await page.keyboard.press('Escape');
+  assert.equal(late.count(), 1);
   late.release({ json: data.prompt });
   await greeting.waitFor();
   await settings(page, i18n.settings.workspace);
@@ -1626,6 +1631,353 @@ test('page recovery shields independently mounted overlays and restores focus', 
   assert.equal(await dialog(page).count(), 0);
   await page.keyboard.press('Control+k');
   await field.waitFor();
+});
+
+test('global settings retain drafts, wait for confirmation and keep saved switches on preview failure', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 45000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1280, height: 820 } });
+  page.setDefaultTimeout(10000);
+  const { mcp, skills, chat, ui } = i18n;
+  const server = { name: 'sample', transport: 'http', enabled: true, exposure: 'direct' };
+  const list = servers => ({ json: { servers, errors: [], connections: [] } });
+  const resource = { path: '/sample/SKILL.md', enabled: true, scope: 'user' };
+  const preview = Promise.withResolvers();
+  let previewFails = false, writes = 0;
+  let next;
+  function holdWrite() {
+    const gate = Promise.withResolvers();
+    next = gate.promise;
+    t.after(() => gate.resolve(failed));
+    return gate.resolve;
+  }
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const key = new URL(request.url()).pathname.slice(5);
+    if (request.method() === 'POST' && ['mcp', 'skills', 'extensions'].includes(key)) {
+      writes++;
+      const held = next;
+      next = undefined;
+      return route.fulfill(held ? await held : failed);
+    }
+    if (key === 'mcp') return route.fulfill(list([]));
+    if (key === 'skills' && previewFails) { await preview.promise; return route.fulfill(failed); }
+    if (key === 'skills' || key === 'extensions') return route.fulfill({ json: { [key]: [], catalog: [resource], diagnostics: [] } });
+    return route.fulfill({ json: data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page, mcp.title);
+  const modal = dialog(page), confirm = page.getByRole('alertdialog');
+  const action = label => button(modal, label);
+  const back = () => action(ui.back).click();
+  await action(mcp.add).click();
+  const name = page.getByLabel(mcp.name, { exact: true });
+  await name.fill(server.name);
+  await page.getByRole('radio', { name: 'HTTP' }).click();
+  const address = page.getByLabel(mcp.url);
+  await address.fill('https://example.invalid');
+  for (const leave of [() => category(page, i18n.settings.user), () => action(chat.cancel).click(),
+    () => action(ui.closeTitle(chat.systemSettings)).click(), async () => {
+      await page.setViewportSize({ width: 860, height: 780 });
+      await back();
+    }]) {
+    await leave();
+    await button(confirm, chat.cancel).click();
+    assert.equal(await name.inputValue(), server.name);
+  }
+  const reject = holdWrite();
+  const save = action(i18n.prompts.save);
+  await save.click();
+  await back();
+  await page.keyboard.press('Escape');
+  await action(ui.closeTitle(chat.systemSettings)).click();
+  assert.equal(await save.getAttribute('aria-busy'), 'true');
+  assert.ok(!await address.isEditable());
+  assert.equal(await confirm.count(), 0);
+  reject(failed);
+  await modal.getByText(mcp.failed).waitFor();
+  assert.equal(await address.inputValue(), 'https://example.invalid');
+  const accept = holdWrite();
+  await save.click();
+  accept(list([server]));
+  await modal.getByText(mcp.saved).waitFor();
+  const toggle = modal.getByRole('switch');
+  const toggleWrite = holdWrite();
+  const bounds = await toggle.boundingBox();
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-busy'), 'true');
+  assert.deepEqual(await toggle.boundingBox(), bounds);
+  assert.equal(await action(mcp.refresh).getAttribute('aria-busy'), null);
+  toggleWrite(list([{ ...server, enabled: false }]));
+  await page.locator('[role=switch][aria-checked=false]').waitFor();
+  await page.setViewportSize({ width: 861, height: 780 });
+  const select = modal.getByRole('combobox');
+  await select.click();
+  const exposureWrite = holdWrite();
+  await page.getByRole('option', { name: mcp.modes.hidden }).click();
+  assert.equal(await select.getAttribute('aria-busy'), 'true');
+  assert.equal(await action(mcp.refresh).getAttribute('aria-busy'), null);
+  exposureWrite(list([{ ...server, exposure: 'hidden' }]));
+  await action(chat.delete).click();
+  const remove = button(confirm, chat.delete);
+  const removal = holdWrite();
+  await remove.click();
+  await page.keyboard.press('Escape');
+  assert.equal(await remove.getAttribute('aria-busy'), 'true');
+  removal(failed);
+  await confirm.getByText(mcp.failed).waitFor();
+  assert.equal(await page.getByText(mcp.failed).count(), 1);
+  const retry = holdWrite();
+  await remove.click();
+  retry(list([]));
+  await confirm.waitFor({ state: 'detached' });
+  await modal.getByText(mcp.empty).waitFor();
+  await category(page, i18n.workspace.extensions);
+  const ext = holdWrite();
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-busy'), 'true');
+  assert.equal(await action(i18n.workspace.reload).getAttribute('aria-busy'), null);
+  await category(page, mcp.title);
+  assert.equal(await toggle.getAttribute('aria-busy'), 'true');
+  ext(failed);
+  await modal.getByText(i18n.extensions.saveFailed).waitFor();
+  await page.getByRole('radio', { name: skills.title }).click();
+  await toggle.waitFor();
+  const update = holdWrite();
+  await toggle.click();
+  previewFails = true;
+  resource.enabled = false;
+  update({ json: [resource] });
+  try {
+    await modal.getByText(skills.updatingPreview).waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    assert.equal(await toggle.getAttribute('aria-busy'), null);
+    assert.equal(await action(i18n.workspace.reload).getAttribute('aria-busy'), null);
+  } finally { preview.resolve(); }
+  await modal.getByText(skills.previewFailed).waitFor();
+  assert.equal(await modal.getByText(skills.saveFailed).count(), 0);
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+  previewFails = false;
+  await action(i18n.workspace.reload).click();
+  await modal.getByText(skills.previewFailed).waitFor({ state: 'detached' });
+  assert.equal(writes, 8);
+});
+
+test('a rejected provider key returns to editing; late image work cannot undo removal or accept conflicting writes', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 35000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  const { settings: s, providers: p, login: l, ui } = i18n;
+  const modal = dialog(page);
+  const action = label => button(modal, label);
+  const image = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32"/></svg>');
+  const pick = () => modal.locator('input[type=file]').setInputFiles({ name: 'test.svg', mimeType: 'image/svg+xml', buffer: image });
+  const upload = Promise.withResolvers();
+  const avatarWrites = [];
+  let attempts = 0;
+  const models = { ...catalog, providers: [{ ...catalog.providers[0], supports: ['apikey'] }] };
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const key = new URL(request.url()).pathname.slice(5);
+    if (key === 'avatar') {
+      if (request.method() === 'GET') return route.fulfill({ contentType: 'image/svg+xml', body: image });
+      const remove = request.postDataJSON().avatar === null;
+      avatarWrites.push(remove ? 'remove' : 'upload');
+      if (!remove) await upload.promise;
+      return route.fulfill({ json: { avatar: remove ? null : 'next' } });
+    }
+    if (key === 'provider-login') {
+      attempts++;
+      return route.fulfill({ body: attempts < 3 ? '{"type":"error","code":"LOGIN_FAILED"}\n' : '{"type":"end"}\n' });
+    }
+    if (key === 'settings') return route.fulfill({ json: { ...data.settings, avatar: 'original' } });
+    return route.fulfill({ json: key === 'models' ? models : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page);
+  const remove = action(s.removeAvatar);
+  await Promise.all([page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/avatar')), pick()]);
+  try {
+    assert.equal(await action(s.changeAvatar).getAttribute('aria-busy'), 'true');
+    assert.ok(await remove.isDisabled());
+    await category(page, s.models);
+    await category(page, s.user);
+    assert.ok(await remove.isDisabled());
+  } finally { upload.resolve(); }
+  await remove.click();
+  await button(page.getByRole('alertdialog'), s.removeAvatar).click();
+  await remove.waitFor({ state: 'detached' });
+  assert.deepEqual(avatarWrites, ['upload', 'remove']);
+  await category(page, s.models);
+  await modal.getByText('Anthropic', { exact: true }).click();
+  await action(p.keyLogin).click();
+  const key = modal.getByPlaceholder(p.apiKey, { exact: true });
+  await key.fill('fixture');
+  for (const retry of ['typing', 'paste']) {
+    await action(p.connect).click();
+    await modal.getByText(l.credentialsFailed).waitFor();
+    assert.equal(await key.inputValue(), '');
+    if (retry === 'typing') await key.pressSequentially('test');
+    else await key.fill('test');
+    assert.equal(await key.inputValue(), 'test');
+    assert.ok(await action(p.connect).isEnabled());
+    assert.equal(attempts, retry === 'typing' ? 1 : 2);
+  }
+  await action(p.connect).click();
+  await action(p.keyLogin).waitFor();
+  assert.equal(attempts, 3);
+  await action(ui.back).click();
+  await modal.locator('[data-setting-key=custom]').click();
+  await pick();
+  const clear = action(ui.remove(p.logo));
+  await clear.waitFor();
+  await page.evaluate(() => {
+    const decode = Image.prototype.decode;
+    const gate = Promise.withResolvers();
+    window.releaseDecode = gate.resolve;
+    Image.prototype.decode = async function () { await decode.call(this); await gate.promise; };
+  });
+  await pick();
+  assert.ok(await action(i18n.prompts.save).isDisabled());
+  await clear.click();
+  await page.evaluate(async () => {
+    window.releaseDecode();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await clear.count(), 0);
+  assert.ok(await action(i18n.prompts.save).isEnabled());
+  await action(ui.back).click();
+  await modal.locator('[data-setting-key=custom]').waitFor();
+  assert.equal(await page.getByRole('alertdialog').count(), 0);
+});
+
+// Observe actual frames of the outgoing document while Chromium is waiting for
+// response headers. Locator queries during navigation can wait for the new page.
+async function outgoingFrame(page, url, act) {
+  const next = Promise.withResolvers();
+  await page.exposeFunction('reportHandoff', next.resolve);
+  await page.evaluate(() => {
+    navigation.addEventListener('navigate', () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const form = document.querySelector('form');
+        window.reportHandoff({
+          locked: !!document.querySelector('main')?.inert,
+          busy: form?.querySelector('[type=submit]')?.ariaBusy === 'true',
+          sealed: !!form && [...form.querySelectorAll('input')].every(input =>
+            input.type === 'password' && input.readOnly && !input.value && /^•+$/.test(input.placeholder)),
+          privateContent: !!document.querySelector('main, #overlays'),
+          status: !!document.querySelector('[role=status]'),
+        });
+      }));
+    }, { once: true });
+  });
+  const gate = Promise.withResolvers();
+  await page.route(url, async route => { await gate.promise; await route.continue().catch(() => {}); }, { times: 1 });
+  const request = page.waitForRequest(url);
+  try {
+    await act();
+    await request;
+    return await next.promise;
+  } finally { gate.resolve(); }
+}
+
+test('access handoff keeps credentials sealed, handles rejection, and rechecks without replaying setup', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 50000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const { access, ui } = i18n;
+  for (const mode of ['login', 'setup', 'changed', 'unknown', 'cancelled', 'restore']) {
+    const page = await browser.newPage({ viewport: { width: mode === 'setup' ? 390 : 1280, height: 800 } });
+    page.setDefaultTimeout(12000);
+    const setup = ['setup', 'changed', 'unknown'].includes(mode);
+    let loggedIn = false, posts = 0, failCheck = mode === 'unknown';
+    const gate = Promise.withResolvers();
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname.slice(5);
+      if (path === 'me') {
+        if (loggedIn && failCheck) { failCheck = false; return route.abort(); }
+        return route.fulfill({ json: loggedIn ? data.me : { authenticated: false, setupRequired: setup, csrfToken: 'guest' } });
+      }
+      if (path === 'login' || path === 'setup') {
+        posts++;
+        if (mode === 'login' && posts === 1) return route.fulfill({ status: 401, json: { code: 'INVALID_PASSWORD' } });
+        await gate.promise;
+        loggedIn = true;
+        if (mode === 'changed') return route.fulfill({ status: 409, json: { code: 'STATE_CHANGED' } });
+      }
+      return route.fulfill({ json: data[path] ?? { ok: true } });
+    });
+    await page.goto(base + 'login');
+    const password = page.locator('#access-password');
+    await password.fill('temporary-test-password');
+    const submit = button(page, setup ? access.initialize : access.login);
+    if (setup) {
+      await page.locator('#access-code').fill('test-code');
+      await page.locator('#access-confirm').fill('temporary-test-password');
+    }
+    if (mode === 'login') {
+      await submit.click();
+      await page.getByText(access.invalidPassword).waitFor();
+      assert.ok(await password.isEditable());
+      await button(page, ui.showPassword).click();
+    }
+    if (mode === 'restore') {
+      loggedIn = true;
+      const frame = await outgoingFrame(page, base, () => page.evaluate(() => {
+        for (const type of ['pagehide', 'pageshow']) dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+      }));
+      assert.ok(frame.locked && frame.status);
+    } else {
+      await submit.click();
+      assert.equal(await submit.getAttribute('aria-busy'), 'true');
+      assert.ok(await button(page, ui.showPassword).first().isDisabled());
+      assert.equal(await password.getAttribute('type'), 'password');
+      if (mode === 'cancelled') {
+        await page.clock.install();
+        await page.route(base, route => route.abort('aborted'), { times: 1 });
+        const cancelled = page.waitForEvent('requestfailed', request => request.url() === base);
+        gate.resolve();
+        await cancelled;
+        await page.clock.fastForward(16000);
+        await page.getByText(access.notOpened).waitFor();
+        await button(page, access.retry).click();
+      } else if (mode === 'unknown') {
+        gate.resolve();
+        await page.getByText(access.unconfirmed).waitFor();
+        assert.equal(await password.count(), 0);
+        await button(page, access.retry).click();
+      } else {
+        const frame = await outgoingFrame(page, mode === 'changed' ? base + 'login' : base, () => gate.resolve());
+        assert.ok(frame.busy && frame.sealed, `${mode}: ${JSON.stringify(frame)}`);
+      }
+    }
+    await page.waitForURL(base, { waitUntil: 'commit' });
+    assert.equal(posts, mode === 'restore' ? 0 : mode === 'login' ? 2 : 1);
+    await page.close();
+  }
+});
+
+test('sign out replaces all private content with an accessible transition until login takes over', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 30000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage();
+  let guest = false;
+  await page.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname.slice(5);
+    if (key === 'logout') guest = true;
+    return route.fulfill({ json: key === 'me' && guest ? { authenticated: false, csrfToken: 'guest' } : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page, i18n.security.title);
+  await button(dialog(page), i18n.security.logout).click();
+  const frame = await outgoingFrame(page, base + 'login', () =>
+    button(page.getByRole('alertdialog'), i18n.security.logout).click({ noWaitAfter: true }));
+  assert.ok(!frame.privateContent && frame.status, JSON.stringify(frame));
+  await page.locator('#access-password').waitFor();
 });
 
 // Run alongside the other browser journeys, not in a second concurrent suite
