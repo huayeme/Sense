@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../index.ts';
-import type { Modal } from './navigation.tsx';
+import type { FormGuard, Modal } from './navigation.tsx';
 import type { openConfirmDialog } from './feedback.tsx';
 import type { createWorkspaceView } from './workspace.tsx';
 import { Stack, Surface } from '../ui.ts';
@@ -28,8 +28,7 @@ export interface SettingsOptions {
 interface Screen extends SettingsOptions {
   push(title: string, content: ReactNode): void;
   back(): Promise<boolean>;
-  guard: { dirty: boolean };
-  host: HTMLElement;
+  guard: FormGuard;
   refresh(): void;
 }
 const Context = createContext<Screen | null>(null);
@@ -53,14 +52,14 @@ export function mountScreens(host: HTMLElement, content: ReactNode, options: Set
   }
   function push(title: string, view: ReactNode) {
     let dispose: () => void;
-    const screen: Screen = { ...options, refresh, push, host, guard: { dirty: false }, back: () => page.back() };
+    const screen: Screen = { ...options, refresh, push, guard: { dirty: false }, back: () => page.back() };
     const page = options.modal.pushSubpage({
-      title, refreshParent: false, isDirty: () => screen.guard.dirty,
-      render(body) { screen.host = body; dispose = mount(body, view, screen); },
+      title, refreshParent: false, guard: screen.guard,
+      render(body) { dispose = mount(body, view, screen); },
       onBack() { dispose(); },
     });
   }
-  const unmount = mount(host, content, { ...options, refresh, push, host, guard: { dirty: false }, back: () => options.modal.select(null) });
+  const unmount = mount(host, content, { ...options, refresh, push, guard: { dirty: false }, back: () => options.modal.select(null) });
   return { host, refresh, dispose: unmount };
 }
 

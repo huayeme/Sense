@@ -4,13 +4,16 @@ import { ModalLayer, SettingsPanel, type SettingsEntry } from '../ui.ts';
 import { mountOverlay } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 
+// A page owns its draft and its write. Navigation checks both without
+// inspecting DOM attributes or depending on how that page is mounted.
+export interface FormGuard { dirty: boolean; submitting?: boolean }
 interface Page {
-  title: string; refreshParent?: boolean;
+  title: string; refreshParent?: boolean; guard?: FormGuard;
   render(container: HTMLElement, page: PageContext): void;
   beforeLeave?: () => Promise<boolean>;
-  onBack?: () => void; isDirty?: () => boolean; onEscape?: () => boolean;
+  onBack?: () => void; onEscape?: () => boolean;
 }
-interface PageContext { back(): Promise<boolean> }
+interface PageContext { back(): Promise<boolean>; canDiscard(): Promise<boolean> }
 interface Category extends SettingsEntry {
   startsGroup?: boolean;
   onSearch?(query: string): void;
@@ -71,13 +74,13 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   }
   async function canLeave(topOnly = false) {
     const modal = popup.current;
-    if (leaving || modal?.querySelector('[data-submitting]')) return false;
+    if (leaving || stack.some(page => page.guard?.submitting)) return false;
     const top = stack.at(-1);
     if (document.activeElement instanceof HTMLInputElement && modal?.contains(document.activeElement)) document.activeElement.blur();
     leaving = true;
     try {
       if (top?.beforeLeave && (!await top.beforeLeave() || stack.at(-1) !== top)) return false;
-      const dirty = topOnly ? top?.isDirty?.() : stack.some(page => page.isDirty?.());
+      const dirty = topOnly ? top?.guard?.dirty : stack.some(page => page.guard?.dirty);
       return !dirty || (await confirmDiscard() && top === stack.at(-1));
     } finally { leaving = false; }
   }
@@ -125,7 +128,10 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
       trigger: focused instanceof HTMLElement && popup.current?.contains(focused) ? focused : null,
       setting: focused?.closest<HTMLElement>('[data-setting-key]')?.dataset.settingKey };
     stack.push(entry); sync();
-    const ctx = { back: () => stack.at(-1) === entry ? pop(true) : Promise.resolve(false) };
+    const ctx = {
+      back: () => stack.at(-1) === entry ? pop(true) : Promise.resolve(false),
+      canDiscard: () => stack.at(-1) === entry ? canLeave(true) : Promise.resolve(false),
+    };
     page.render(entry.ref.current!, ctx);
     popup.current?.focus({ preventScroll: true });
     return ctx;

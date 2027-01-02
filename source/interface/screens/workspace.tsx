@@ -32,12 +32,13 @@ export function createWorkspaceView(current: Workspace, actions: Actions, active
     if (page !== 'resources' && page !== 'mcp') return;
     const id = activeId();
     let view: ReturnType<typeof mountView>;
+    const guard = { dirty: false };
     modal.pushSubpage({
-      title: page === 'mcp' ? i18n.mcp.title : w.extensions,
-      render(body) {
+      guard, title: page === 'mcp' ? i18n.mcp.title : w.extensions,
+      render(body, { canDiscard }) {
         view = mountView(body, () => <Stack gap="section">
-          {page === 'mcp' ? <Mcp actions={actions} id={id} confirm={controls.confirm} />
-            : <><Resources actions={actions} id={id} /><Packages ws={current} {...controls} /></>}
+          {page === 'mcp' ? <Mcp actions={actions} id={id} guard={guard} confirm={controls.confirm} canDiscard={canDiscard} />
+            : <><Resources actions={actions} id={id} guard={guard} /><Packages ws={current} {...controls} /></>}
         </Stack>);
       },
       onBack() { view.dispose(); },

@@ -1476,6 +1476,134 @@ test('page recovery shields independently mounted overlays and restores focus', 
   await field.waitFor();
 });
 
+test('workspace writes retain drafts, wait for confirmation and keep saved switches on preview failure', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 45000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1280, height: 820 } });
+  page.setDefaultTimeout(10000);
+  const { mcp, skills, chat, ui } = i18n;
+  const server = { name: 'sample', transport: 'http', enabled: true, exposure: 'direct' };
+  const list = servers => ({ json: { servers, errors: [], connections: [] } });
+  const resource = { path: '/sample/SKILL.md', enabled: true, scope: 'user' };
+  const preview = Promise.withResolvers();
+  let previewFails = false, writes = 0;
+  let next;
+  function holdWrite() {
+    const gate = Promise.withResolvers();
+    next = gate.promise;
+    t.after(() => gate.resolve(failed));
+    return gate.resolve;
+  }
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const key = new URL(request.url()).pathname.slice(5);
+    if (request.method() === 'POST' && ['mcp', 'skills', 'extensions'].includes(key)) {
+      writes++;
+      const held = next;
+      next = undefined;
+      return route.fulfill(held ? await held : failed);
+    }
+    if (key === 'mcp') return route.fulfill(list([]));
+    if (key === 'skills' && previewFails) { await preview.promise; return route.fulfill(failed); }
+    if (key === 'skills' || key === 'extensions') return route.fulfill({ json: { [key]: [], catalog: [resource], diagnostics: [] } });
+    return route.fulfill({ json: data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page, i18n.settings.workspace);
+  const modal = dialog(page), confirm = page.getByRole('alertdialog');
+  const action = label => button(modal, label);
+  const back = () => action(ui.back).click();
+  await page.locator('[data-setting-key=mcp]').click();
+  await action(mcp.add).click();
+  const name = page.getByLabel(mcp.name, { exact: true });
+  await name.fill(server.name);
+  await page.getByRole('radio', { name: 'HTTP' }).click();
+  const address = page.getByLabel(mcp.url);
+  await address.fill('https://example.invalid');
+  for (const leave of [back, () => category(page, i18n.settings.user), () => action(chat.cancel).click()]) {
+    await leave();
+    await button(confirm, chat.cancel).click();
+    assert.equal(await name.inputValue(), server.name);
+  }
+  const reject = holdWrite();
+  const save = action(i18n.prompts.save);
+  await save.click();
+  await page.setViewportSize({ width: 860, height: 780 });
+  await back();
+  await page.keyboard.press('Escape');
+  await action(ui.closeTitle(chat.systemSettings)).click();
+  assert.equal(await save.getAttribute('aria-busy'), 'true');
+  assert.ok(!await address.isEditable());
+  assert.equal(await confirm.count(), 0);
+  reject(failed);
+  await modal.getByText(mcp.failed).waitFor();
+  assert.equal(await address.inputValue(), 'https://example.invalid');
+  const accept = holdWrite();
+  await save.click();
+  accept(list([server]));
+  await modal.getByText(mcp.saved).waitFor();
+  const toggle = modal.getByRole('switch');
+  const toggleWrite = holdWrite();
+  const bounds = await toggle.boundingBox();
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-busy'), 'true');
+  assert.deepEqual(await toggle.boundingBox(), bounds);
+  assert.equal(await action(mcp.refresh).getAttribute('aria-busy'), null);
+  toggleWrite(list([{ ...server, enabled: false }]));
+  await page.locator('[role=switch][aria-checked=false]').waitFor();
+  await page.setViewportSize({ width: 861, height: 780 });
+  const select = modal.getByRole('combobox');
+  await select.click();
+  const exposureWrite = holdWrite();
+  await page.getByRole('option', { name: mcp.modes.hidden }).click();
+  assert.equal(await select.getAttribute('aria-busy'), 'true');
+  assert.equal(await action(mcp.refresh).getAttribute('aria-busy'), null);
+  exposureWrite(list([{ ...server, exposure: 'hidden' }]));
+  await action(chat.delete).click();
+  const remove = button(confirm, chat.delete);
+  const removal = holdWrite();
+  await remove.click();
+  await page.keyboard.press('Escape');
+  assert.equal(await remove.getAttribute('aria-busy'), 'true');
+  removal(failed);
+  await confirm.getByText(mcp.failed).waitFor();
+  assert.equal(await page.getByText(mcp.failed).count(), 1);
+  const retry = holdWrite();
+  await remove.click();
+  retry(list([]));
+  await confirm.waitFor({ state: 'detached' });
+  await modal.getByText(mcp.empty).waitFor();
+  await back();
+  await page.locator('[data-setting-key=resources]').click();
+  const ext = holdWrite();
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-busy'), 'true');
+  assert.equal(await action(i18n.workspace.reload).getAttribute('aria-busy'), null);
+  ext(failed);
+  await modal.getByText(i18n.extensions.saveFailed).waitFor();
+  await page.getByRole('radio', { name: skills.title }).click();
+  await toggle.waitFor();
+  const update = holdWrite();
+  await toggle.click();
+  previewFails = true;
+  resource.enabled = false;
+  update({ json: [resource] });
+  try {
+    await modal.getByText(skills.updatingPreview).waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    assert.equal(await toggle.getAttribute('aria-busy'), null);
+    assert.equal(await action(i18n.workspace.reload).getAttribute('aria-busy'), null);
+  } finally { preview.resolve(); }
+  await modal.getByText(skills.previewFailed).waitFor();
+  assert.equal(await modal.getByText(skills.saveFailed).count(), 0);
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+  previewFails = false;
+  await action(i18n.workspace.reload).click();
+  await modal.getByText(skills.previewFailed).waitFor({ state: 'detached' });
+  assert.equal(writes, 8);
+});
+
 test('a rejected provider key returns to editing; late image work cannot undo removal or accept conflicting writes', {
   skip: !process.env.CHROMIUM_PATH, timeout: 35000,
 }, async t => {

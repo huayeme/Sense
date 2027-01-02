@@ -307,6 +307,7 @@ export default {
     tools: (count: number) => `已注册工具（${count}）`, reconnect: '重新连接', login: 'OAuth 登录', logout: '退出登录',
     authorize: '打开授权页面', callback: '授权后若浏览器无法访问回调页面，请粘贴跳转后的完整网址。',
     submit: '提交回调网址', failed: '操作失败，请检查配置和对话状态。', saved: '配置已保存',
+    refreshFailed: '无法获取最新状态，请刷新重试',
   },
   extensions: {
     title: '扩展', empty: '未发现扩展', failed: '扩展加载失败', saveFailed: '扩展设置保存失败',
@@ -317,6 +318,7 @@ export default {
     title: '技能', copy: '复制技能命令', empty: '未发现技能', details: '详情', manual: '仅手动调用',
     active: '开关控制新对话。要更新当前对话，请重新加载资源。',
     preview: '开关控制新对话可用的技能。', reload: '重新加载当前对话资源',
+    updatingPreview: '正在更新技能预览…', previewFailed: '技能设置已保存，预览未更新，请重新加载',
     failed: '技能加载失败', saveFailed: '技能设置保存失败', reloadFailed: '重新加载失败，请在回复结束后重试。',
     diagnostics: '加载提示', content: '技能内容',
   },

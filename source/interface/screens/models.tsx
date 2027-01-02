@@ -182,14 +182,14 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
       if (change instanceof FieldValidationError) focusField(change.field);
       return;
     }
-    screen.host.setAttribute('data-submitting', '');
+    screen.guard.submitting = true;
     setSubmitted(false); setSaving(true); setError('');
     try {
       await screen.actions.changeProvider(change);
       onSaved?.(); screen.syncCatalog(); screen.refresh();
       await screen.back();
     } catch { setError(change.op === 'save' ? p.saveFailed : labels.editFailed); }
-    finally { screen.host.removeAttribute('data-submitting'); setSaving(false); }
+    finally { screen.guard.submitting = false; setSaving(false); }
   }
   return <Stack gap="section">
     <div inert={saving || screen.catalog.readOnly}><Stack gap="section">

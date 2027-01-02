@@ -91,7 +91,7 @@ function createEditor(scope: PromptScope, actions: Actions, initial: Prompt, not
 export function openPromptPage(modal: Modal, scope: 'project' | 'system', actions: Actions, prompt: Prompt, notify: typeof showToast) {
   const { Editor, dirty, beforeLeave } = createEditor(scope, actions, prompt, notify);
   let view: ReturnType<typeof mountView>;
-  modal.pushSubpage({ title: text[scope], isDirty: dirty, beforeLeave,
+  modal.pushSubpage({ title: text[scope], guard: { get dirty() { return dirty(); } }, beforeLeave,
     render(body, page) { view = mountView(body, () => <Surface variant="group"><Editor close={page.back} /></Surface>); },
     onBack() { view.dispose(); },
   });

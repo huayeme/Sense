@@ -4,6 +4,7 @@ import { OptionCheck, OptionLabel, OptionList, OptionRow } from './option.tsx';
 import { Surface, useAnchoredPopup } from './surface.tsx';
 import { selectParts } from './styles/select.ts';
 import { FieldBox, FieldIcon } from './field-control.tsx';
+import { Spinner } from './spinner.tsx';
 
 export interface SelectOption<Value extends string = string> {
   value: Value;
@@ -26,6 +27,7 @@ export type SelectProps<Value extends string = string> = {
   name?: string;
   placeholder?: string;
   required?: boolean;
+  loading?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
   onValueChange?: (value: Value | null) => void;
@@ -40,7 +42,7 @@ export type SelectProps<Value extends string = string> = {
 
 export function Select<Value extends string>({
   options, id, name, label, 'aria-label': accessibleName, placeholder, value, defaultValue,
-  onValueChange, disabled, required, readOnly, ref,
+  onValueChange, disabled, loading, required, readOnly, ref,
 }: SelectProps<Value>) {
   const { container, positioner } = useAnchoredPopup();
   if (!(label ?? accessibleName)?.trim()) throw new TypeError('Select requires a label or aria-label');
@@ -53,13 +55,14 @@ export function Select<Value extends string>({
       value={value}
       defaultValue={defaultValue}
       onValueChange={onValueChange}
-      disabled={disabled || options.length === 0}
+      disabled={disabled || loading || options.length === 0}
       readOnly={readOnly}
     >
       <div {...selectParts.field}>
         {label && <BaseSelect.Label {...selectParts.label}>{label}</BaseSelect.Label>}
-        <FieldBox endSlot={<FieldIcon icon="chevronDown" />}>
-          <BaseSelect.Trigger {...selectParts.trigger} ref={ref} aria-label={accessibleName} aria-required={required || undefined}>
+        <FieldBox endSlot={loading ? <Spinner size="sm" decorative /> : <FieldIcon icon="chevronDown" />}>
+          <BaseSelect.Trigger {...selectParts.trigger} ref={ref} aria-label={accessibleName} aria-required={required || undefined}
+            aria-busy={loading || undefined}>
             <BaseSelect.Value {...selectParts.value} placeholder={placeholder} />
           </BaseSelect.Trigger>
         </FieldBox>

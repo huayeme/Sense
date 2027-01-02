@@ -264,7 +264,7 @@
 }
 
 .field[data-disabled] .label,
-.control:has(> :disabled, > [data-disabled]) > :is(.start, .end),
+.control:has(> :is(:disabled, [data-disabled]):not([aria-busy="true"])) > :is(.start, .end),
 .input:disabled,
 .input:disabled::placeholder {
   color: var(--sense-text-disabled);

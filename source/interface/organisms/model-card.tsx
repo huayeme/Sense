@@ -58,7 +58,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
             {model.editable && onEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={labels.edit}
               disabled={disabled} onClick={onEdit} />}
             <Switch ref={switchRef} aria-label={i18n.prompts.enable(name)} checked={model.enabled}
-              disabled={disabled || !onEnabledChange} onCheckedChange={toggle} />
+              disabled={disabled || !onEnabledChange} loading={busy} onCheckedChange={toggle} />
           </Row>
         </Grid>
         <Text variant="caption">{model.id}</Text>
