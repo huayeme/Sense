@@ -1471,6 +1471,132 @@ test('page recovery shields independently mounted overlays and restores focus', 
   await field.waitFor();
 });
 
+// Observe actual frames of the outgoing document while Chromium is waiting for
+// response headers. Locator queries during navigation can wait for the new page.
+async function outgoingFrame(page, url, act) {
+  const next = Promise.withResolvers();
+  await page.exposeFunction('reportHandoff', next.resolve);
+  await page.evaluate(() => {
+    navigation.addEventListener('navigate', () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const form = document.querySelector('form');
+        window.reportHandoff({
+          locked: !!document.querySelector('main')?.inert,
+          busy: form?.querySelector('[type=submit]')?.ariaBusy === 'true',
+          sealed: !!form && [...form.querySelectorAll('input')].every(input =>
+            input.type === 'password' && input.readOnly && !input.value && /^•+$/.test(input.placeholder)),
+          privateContent: !!document.querySelector('main, #overlays'),
+          status: !!document.querySelector('[role=status]'),
+        });
+      }));
+    }, { once: true });
+  });
+  const gate = Promise.withResolvers();
+  await page.route(url, async route => { await gate.promise; await route.continue().catch(() => {}); }, { times: 1 });
+  const request = page.waitForRequest(url);
+  try {
+    await act();
+    await request;
+    return await next.promise;
+  } finally { gate.resolve(); }
+}
+
+test('access handoff keeps credentials sealed, handles rejection, and rechecks without replaying setup', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 50000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const { access, ui } = i18n;
+  for (const mode of ['login', 'setup', 'changed', 'unknown', 'cancelled', 'restore']) {
+    const page = await browser.newPage({ viewport: { width: mode === 'setup' ? 390 : 1280, height: 800 } });
+    page.setDefaultTimeout(12000);
+    const setup = ['setup', 'changed', 'unknown'].includes(mode);
+    let loggedIn = false, posts = 0, failCheck = mode === 'unknown';
+    const gate = Promise.withResolvers();
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname.slice(5);
+      if (path === 'me') {
+        if (loggedIn && failCheck) { failCheck = false; return route.abort(); }
+        return route.fulfill({ json: loggedIn ? data.me : { authenticated: false, setupRequired: setup, csrfToken: 'guest' } });
+      }
+      if (path === 'login' || path === 'setup') {
+        posts++;
+        if (mode === 'login' && posts === 1) return route.fulfill({ status: 401, json: { code: 'INVALID_PASSWORD' } });
+        await gate.promise;
+        loggedIn = true;
+        if (mode === 'changed') return route.fulfill({ status: 409, json: { code: 'STATE_CHANGED' } });
+      }
+      return route.fulfill({ json: data[path] ?? { ok: true } });
+    });
+    await page.goto(base + 'login');
+    const password = page.locator('#access-password');
+    await password.fill('temporary-test-password');
+    const submit = button(page, setup ? access.initialize : access.login);
+    if (setup) {
+      await page.locator('#access-code').fill('test-code');
+      await page.locator('#access-confirm').fill('temporary-test-password');
+    }
+    if (mode === 'login') {
+      await submit.click();
+      await page.getByText(access.invalidPassword).waitFor();
+      assert.ok(await password.isEditable());
+      await button(page, ui.showPassword).click();
+    }
+    if (mode === 'restore') {
+      loggedIn = true;
+      const frame = await outgoingFrame(page, base, () => page.evaluate(() => {
+        for (const type of ['pagehide', 'pageshow']) dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+      }));
+      assert.ok(frame.locked && frame.status);
+    } else {
+      await submit.click();
+      assert.equal(await submit.getAttribute('aria-busy'), 'true');
+      assert.ok(await button(page, ui.showPassword).first().isDisabled());
+      assert.equal(await password.getAttribute('type'), 'password');
+      if (mode === 'cancelled') {
+        await page.clock.install();
+        await page.route(base, route => route.abort('aborted'), { times: 1 });
+        const cancelled = page.waitForEvent('requestfailed', request => request.url() === base);
+        gate.resolve();
+        await cancelled;
+        await page.clock.fastForward(16000);
+        await page.getByText(access.notOpened).waitFor();
+        await button(page, access.retry).click();
+      } else if (mode === 'unknown') {
+        gate.resolve();
+        await page.getByText(access.unconfirmed).waitFor();
+        assert.equal(await password.count(), 0);
+        await button(page, access.retry).click();
+      } else {
+        const frame = await outgoingFrame(page, mode === 'changed' ? base + 'login' : base, () => gate.resolve());
+        assert.ok(frame.busy && frame.sealed, `${mode}: ${JSON.stringify(frame)}`);
+      }
+    }
+    await page.waitForURL(base, { waitUntil: 'commit' });
+    assert.equal(posts, mode === 'restore' ? 0 : mode === 'login' ? 2 : 1);
+    await page.close();
+  }
+});
+
+test('sign out replaces all private content with an accessible transition until login takes over', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 30000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage();
+  let guest = false;
+  await page.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname.slice(5);
+    if (key === 'logout') guest = true;
+    return route.fulfill({ json: key === 'me' && guest ? { authenticated: false, csrfToken: 'guest' } : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page, i18n.security.title);
+  await button(dialog(page), i18n.security.logout).click();
+  const frame = await outgoingFrame(page, base + 'login', () =>
+    button(page.getByRole('alertdialog'), i18n.security.logout).click({ noWaitAfter: true }));
+  assert.ok(!frame.privateContent && frame.status, JSON.stringify(frame));
+  await page.locator('#access-password').waitFor();
+});
+
 // Run alongside the other browser journeys, not in a second concurrent suite
 // building the same Vite entry. This one also exercises the real HTTP service.
 test('two devices: recover a live tool, filter background details, stop remotely and resume after closing the sender', {

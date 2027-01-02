@@ -9,11 +9,11 @@ async function start(state: ui.SessionState) {
     setupRequired = state.setupRequired;
     if (location.hash === '#expired' && !setupRequired) return ui.showExpired(() => {
       history.replaceState(null, '', location.pathname);
-      ui.showLogin(false, authenticate);
+      ui.showLogin(false, authenticate, readSession);
     });
-    return ui.showLogin(setupRequired, authenticate);
+    return ui.showLogin(setupRequired, authenticate, readSession);
   }
-  if (location.pathname === '/interface/login') return location.replace('./');
+  if (location.pathname === '/interface/login') return ui.enterSite();
   const { loadPreferences } = await import('./preferences.ts');
   const preferences = await loadPreferences();
   const { startApp } = await import('./app.ts');
@@ -48,11 +48,13 @@ async function verify() {
   if (check !== restoring) return;
   restoring = null;
   if (resumeApp && !state.authenticated) return lock();
-  ui.hideShield();
-  if (resumeApp) resumeApp();
-  else if (state.authenticated || state.setupRequired !== setupRequired) {
-    start(state).catch(() => ui.showFailure());
+  // The old sign-in form must never become interactive on the way to the site.
+  if (!resumeApp && state.authenticated && location.pathname === '/interface/login') return ui.enterSite();
+  if (!resumeApp && (state.authenticated || state.setupRequired !== setupRequired)) {
+    await start(state).catch(() => ui.showFailure());
   }
+  ui.hideShield();
+  resumeApp?.();
 }
 
 addEventListener('pagehide', event => {

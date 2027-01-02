@@ -88,6 +88,8 @@ export default {
     weakPassword: '请使用 8–128 个英文字母、数字或半角符号。请勿使用纯数字、重复单字符或常见弱密码。',
     limited: '尝试次数过多，请稍后再试',
     cookies: '无法验证登录状态，请允许本站使用 Cookie',
+    unconfirmed: '暂时无法确认登录状态，请重试',
+    notOpened: '页面尚未打开，请重试',
     failed: '连接失败，请检查网络或服务状态',
     reconnecting: '连接中断，正在重试…',
     retry: '重试',
