@@ -2,6 +2,7 @@ import { fixture } from '../../tests/i18n/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupModel } from '../../tests/model.js';
+import { agentRuntime } from './runtime.ts';
 
 test(fixture.chat, { timeout: 30000 }, async t => {
   const {root, cwd, requests} = await setupModel(t, undefined, { thinkingLevelMap: { minimal: null, medium: null } });
@@ -58,6 +59,29 @@ test(fixture.chat, { timeout: 30000 }, async t => {
     assert.equal(other.busy,false);
     await other.close();
     await b.close();
+  });
+
+  await t.test('cold open uses header discovery; listing and search reuse only unchanged summaries', async t => {
+    const { sdk } = await agentRuntime();
+    const { searchSources } = await import('./index.ts');
+    const chat = await createChat(cwd);
+    await chat.send(fixture.first);
+    await chat.close();
+    const scan = t.mock.method(sdk.SessionManager, 'list');
+    const reopened = await openChat(cwd, chat.id);
+    try {
+      assert.equal(reopened.history().at(-1).text, fixture.reply);
+      await assert.rejects(openChat(cwd, 'missing'), { code: 'NOT_FOUND' });
+      assert.equal(scan.mock.callCount(), 0);
+      const [list, sources] = await Promise.all([listChats(cwd), searchSources(cwd)]);
+      assert.equal(scan.mock.callCount(), 1);
+      assert.equal(sources.find(row => row.id === chat.id).title, fixture.first);
+      assert.deepEqual(await listChats(cwd), list);
+      assert.equal(scan.mock.callCount(), 1);
+      await reopened.rename('changed');
+      assert.equal((await listChats(cwd)).find(row => row.id === chat.id).title, 'changed');
+      assert.equal(scan.mock.callCount(), 2);
+    } finally { await reopened.close(); }
   });
 
   await t.test(fixture.lifecycle, async () => {

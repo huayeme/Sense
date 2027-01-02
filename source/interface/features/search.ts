@@ -13,12 +13,12 @@ type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setti
   {type: 'message'; target: Conversation; role: string; turn?: string; query: string; open?: () => void});
 
 export function mountSearch({
-  sidebar, chatBody, workspaces, sessionMeta, selectSession, settings, actions,
+  sidebar, chatBody, workspaces, sessionMeta, selectSession, revealTurn, settings, actions,
 }: {
   sidebar: ReturnType<typeof mountSidebar>; chatBody: HTMLElement;
   workspaces: ReturnType<typeof createWorkspaceView>; sessionMeta(item: Conversation): string | undefined;
   actions: Pick<Actions, 'searchMessages' | 'locate' | 'retryWorkspace'>;
-  selectSession: Actions['selectSession']; settings: ReturnType<typeof createSettings>;
+  selectSession: Actions['selectSession']; revealTurn(id: string): void; settings: ReturnType<typeof createSettings>;
 }) {
   function runGlobalSearch(rawQuery: string): ReturnType<SearchOptions<Hit>['search']> {
     const q = rawQuery.trim().toLowerCase();
@@ -83,6 +83,7 @@ export function mountSearch({
       if (item.type === 'message' && item.open) item.open();
       else selectSession(item.target);
       if (item.type === 'message') {
+        if (item.turn) revealTurn(item.turn);
         const role = item.role === 'assistant' ? 'reply' : 'user';
         const message = item.turn ? chatBody.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(item.turn)}:${role}"]`)
           : Array.from(chatBody.querySelectorAll<HTMLElement>(role === 'reply' ? '[data-message=reply]' : '[data-message=user]')).at(-1);

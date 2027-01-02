@@ -828,6 +828,71 @@ test('lost receipt: reconcile only the matching saved draft, without flashing th
   assert.equal(await draft.inputValue(), 'next draft');
 });
 
+test('dense history keeps collapsed bodies lazy, restores reads and fills short pages without an extra click', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [], reads = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(10000);
+  await page.addInitScript(() => localStorage.setItem('sense.reading.tools', 'collapsed'));
+  const sessions = ['Dense', 'Short'].map(id => ({ id, title: id, updatedAt: 1 }));
+  const tools = Array.from({ length: 180 }, (_, n) => ({ role: 'tool', id: `call${n}`, name: `tool${n}`,
+    args: { n }, text: `output-${n}`, status: 'done' }));
+  await page.route('**/api/**', route => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    const key = pathname.slice(5);
+    if (key === 'chats') return route.fulfill({ json: { ...chats, chats: sessions } });
+    if (key === 'search') return route.fulfill({ json: [
+      { id: 'Dense', title: 'Dense', role: 'assistant', turn: 'past', updatedAt: 1, text: 'reply-past' },
+    ] });
+    if (key !== 'chat') return route.fulfill({ json: data[key] ?? {} });
+    const dense = searchParams.get('id') === 'Dense', before = searchParams.get('before');
+    reads.push([searchParams.get('id'), before]);
+    const id = dense ? (before ? 'past' : 'dense') : (before ? 'older' : 'short');
+    return route.fulfill({ json: { busy: false, model: null, paging: { ids: [id], before: before ? null : id },
+      messages: [{ role: 'user', text: `ask-${id}` }, ...(id === 'dense' ? tools : []), { role: 'assistant', text: `reply-${id}` }] } });
+  });
+  await page.goto(base);
+  const select = name => sidebar(page).getByText(name, { exact: true }).click();
+  await select('Dense');
+  const reply = page.locator('[data-message=reply]');
+  const last = button(reply, i18n.ui.withMeta('tool179', i18n.chat.toolStatus.done));
+  await last.waitFor();
+  assert.equal(await reply.locator('pre').count(), 0);
+  await last.click();
+  await reply.getByText('output-179', { exact: true }).waitFor();
+  assert.equal(await reply.locator('pre').count(), 2);
+  const trigger = await last.elementHandle();
+  const older = button(page, i18n.history.before);
+  await older.evaluate(el => el.click());
+  await reply.getByText('reply-past', { exact: true }).waitFor();
+  await page.getByText('reply-dense', { exact: true }).scrollIntoViewIfNeeded();
+  await select('Short');
+  await page.getByText('reply-older', { exact: true }).waitFor();
+  const replies = await reply.locator('[data-searchable]').allTextContents();
+  assert.deepEqual(replies.map(text => text.trim()), ['reply-older', 'reply-short']);
+  assert.equal(await trigger.evaluate(node => node.isConnected), false);
+  await select('Dense');
+  await reply.getByText('output-179', { exact: true }).waitFor();
+  assert.equal(await trigger.evaluate(node => node.isConnected), true);
+  assert.equal(await last.getAttribute('aria-expanded'), 'true');
+  assert.equal(await reply.getByText('reply-past', { exact: true }).count(), 0);
+  await button(page, i18n.search.global).click();
+  await dialog(page).getByRole('searchbox').fill('reply-past');
+  await dialog(page).locator('[data-result] [role=button]').filter({ hasText: 'reply-past' }).click();
+  await page.waitForFunction(() => CSS.highlights.get('sense-match')?.size > 0);
+  await page.getByText('reply-dense', { exact: true }).scrollIntoViewIfNeeded();
+  await select('Short');
+  await select('Dense');
+  await older.evaluate(el => el.click());
+  await reply.getByText('reply-past', { exact: true }).waitFor();
+  assert.equal(reads.filter(([id]) => id === 'Dense').length, 2);
+  assert.equal(reads.filter(([, before]) => before === 'short').length, 1);
+  assert.deepEqual(errors, []);
+});
+
 test('streaming shows one visible progress cue and keeps activity labels accessible', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
