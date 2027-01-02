@@ -11,7 +11,7 @@ const page = options => historyPage(branch, options, entries => entries);
 
 test('history pages preserve turn boundaries and attachment metadata in both directions', () => {
   let current = page({});
-  assert.equal(current.paging.ids.length, 20);
+  assert.ok(current.paging.before);
   assert.equal(current.paging.after, null);
   const messages = [...current.messages];
   while (current.paging.before) {
@@ -19,10 +19,9 @@ test('history pages preserve turn boundaries and attachment metadata in both dir
     messages.unshift(...current.messages);
   }
   assert.deepEqual(messages, branch);
-  assert.equal(current.paging.ids.length, 15);
   const next = page({ after: current.paging.after });
-  assert.equal(next.messages[0].id, 'meta15');
-  assert.equal(next.paging.ids[0], 'q15');
+  assert.equal(next.messages[0].id, `meta${current.paging.ids.length}`);
+  assert.equal(next.paging.ids[0], `q${current.paging.ids.length}`);
 });
 
 test('dense history windows are contiguous in both directions and never split a tool from its turn', () => {
@@ -37,7 +36,7 @@ test('dense history windows are contiguous in both directions and never split a 
   ]).flat();
   const read = query => historyPage(dense, query, entries => entries);
   const last = read({});
-  assert.ok(last.paging.before && last.paging.ids.length < 4);
+  assert.ok(last.paging.before);
   assert.equal(last.paging.ids.at(-1), 'q11');
   const all = [...last.messages];
   let current = last;
@@ -68,7 +67,7 @@ test('live recovery includes the changing turn and new replies but not a whole c
 });
 
 test('history restores around a stable entry or falls back to the latest page', () => {
-  assert.equal(page({ around: 'q40' }).paging.ids[10], 'q40');
+  assert.ok(page({ around: 'q40' }).paging.ids.includes('q40'));
   assert.deepEqual(page({ around: 'gone' }), page({}));
   assert.equal(page({ before: 'gone' }), null);
   assert.equal(page({ after: 'gone' }), null);

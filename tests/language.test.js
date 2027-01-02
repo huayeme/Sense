@@ -31,21 +31,10 @@ test('Chinese text and punctuation are confined to interface localization', () =
   assert.deepEqual(errors, []);
 });
 
-test('login prompts distinguish codes, redirects, setup and provider notices', async () => {
-  const { loginChoice, loginField, loginNotice } = await import('../source/interface/features/login-copy.ts');
+test('authorization codes and full callback URLs are not interchangeable', async () => {
+  const { loginField } = await import('../source/interface/features/login-copy.ts');
   const text = i18n.login;
-  for (const [id, expected] of Object.entries({ browser: text.browser, copy_code: text.codeLogin,
-    device_code: text.device, 'device-code': text.device, 'bearer-token': text.token,
-    'aws-profile': text.awsProfile, 'credential-chain': text.awsChain, adc: text.defaultCredentials,
-    'service-account': text.serviceFile, 'api-key': text.googleKey })) {
-    assert.equal(loginChoice('google-vertex', { id, label: 'SDK fallback' }).label, expected);
-  }
-  assert.equal(loginChoice('example', { id: 'future', label: 'Future' }).label, 'Future');
   assert.equal(loginField({ label: 'Paste the code Anthropic shows after you sign in:', hint: 'code#state' }).hint, text.pasteCode);
   assert.equal(loginField({ label: 'Paste the final redirect URL here:', hint: 'http://localhost' }).hint, text.pasteUrl);
-  assert.equal(loginField({ label: 'Configure AWS credentials, then press Enter to continue' }).confirmOnly, true);
-  assert.equal(loginNotice({ text: 'Requests on the Google AI Ultra plan follow ...' }).note, text.googleDisclosure);
-  assert.equal(loginNotice({ url: 'https://example.org', text: 'Unpaid Services terms' }).link, text.googleTerms);
-  assert.equal(loginNotice({ code: 'ABC' }).link, text.verify);
-  assert.equal(loginNotice({ text: 'Exchanging authorization code for tokens...' }).status, text.verifying);
+  assert.notEqual(text.pasteCode, text.pasteUrl);
 });

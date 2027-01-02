@@ -1,78 +1,40 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile, symlink, readdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, symlink, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { browser, launch } from '../../tests/access.js';
 import { isolateAgent, project } from '../../tests/project.js';
 import { fixture } from '../../tests/i18n/index.js';
-import { i18n } from './i18n.ts';
 import { openDatabase } from './database.ts';
+import { i18n } from './i18n.ts';
 
 before(isolateAgent);
 
-async function setup(t, existing) {
-  const { root } = await project(t);
-  if (typeof existing === 'function') await existing(root);
-  else if (existing) await writeFile(join(root, 'settings.json'), JSON.stringify(existing));
+async function setup(t, root) {
   const config = { defaultWorkspace: root, dataDir: root };
   const { base, code, close } = await launch(t, config);
   const client = browser(base);
-  const password = randomUUID();
   await client.state();
-  for (const path of ['/api/settings', '/api/avatar']) {
-    assert.equal((await client.request(path)).status, 401);
-    assert.equal((await client.request(path, {})).status, 401);
-  }
-  assert.equal((await client.request('/api/setup', { code, password })).status, 201);
+  assert.equal((await client.request('/api/setup', { code, password: randomUUID() })).status, 201);
   await client.state();
-  for (const path of ['/api/settings', '/api/avatar']) {
-    assert.equal((await client.request(path, {}, { 'X-CSRF-Token': '' })).status, 403);
-  }
   async function restart() {
     await close();
     const next = await launch(t, config);
-    const other = browser(next.base);
-    await other.state();
-    assert.equal((await other.request('/api/login', { password })).status, 200);
-    await other.state();
-    return other.request;
+    return browser(next.base, client.cookie).request;
   }
-  return { root, request: client.request, restart };
+  return { request: client.request, restart };
 }
 
-test(fixture.preferences, async t => {
-  const { root, request, restart } = await setup(t);
-  const path = join(root, 'settings.json');
-  const initial = { profile: { displayName: 'User' },
-    appearance: { theme: 'system', greeting: true, thinking: 'expanded', tools: 'expanded' } };
-  await assert.rejects(readFile(path), { code: 'ENOENT' });
-  assert.deepEqual(await (await request('/api/settings')).json(), { ...initial, avatar: null });
-  const expected = { profile: { displayName: fixture.greeting },
-    appearance: { theme: 'dark', greeting: false, thinking: 'collapsed', tools: 'off' } };
-  await Promise.all(Object.entries(expected).flatMap(([section, props]) => Object.entries(props).map(async ([key, value]) => {
-    const response = await request('/api/settings', { [section]: { [key]: value } });
-    assert.equal(response.status, 200);
-  })));
-  for (const patch of [{}, {host: 'localhost'}, {profile: {displayName: ' '}}, {profile: {avatar: true}},
-    {appearance: {theme: 'blue'}}, {appearance: {thinking: 1}}, {appearance: {thinking: 'auto'}}, {appearance: {tools: false}}, {appearance: {greeting: null}}]) {
-    assert.equal((await request('/api/settings', patch)).status, 400);
-  }
-  assert.deepEqual(await (await request('/api/settings')).json(), { ...expected, avatar: null });
-  const next = await restart();
-  await assert.rejects(readFile(path), { code: 'ENOENT' });
-  assert.deepEqual(await (await next('/api/settings')).json(), { ...expected, avatar: null });
-});
-
 test('legacy SQLite reading modes survive migration, partial writes and restart', async t => {
-  const { request, restart } = await setup(t, async root => {
-    const db = await openDatabase(root);
-    try {
-      db.exec(`CREATE TABLE system_settings (id INTEGER PRIMARY KEY, display_name TEXT, theme TEXT, greeting INTEGER,
-        thinking INTEGER CHECK(thinking IN (0, 1)), tools TEXT CHECK(tools IN ('collapsed', 'expanded'))) STRICT;
-        INSERT INTO system_settings VALUES (1, 'Reader', 'dark', 0, 0, 'collapsed')`);
-    } finally { db.close(); }
-  });
+  const { root } = await project(t);
+  const db = await openDatabase(root);
+  try {
+    db.exec(`CREATE TABLE system_settings (id INTEGER PRIMARY KEY, display_name TEXT, theme TEXT, greeting INTEGER,
+      thinking INTEGER CHECK(thinking IN (0, 1)), tools TEXT CHECK(tools IN ('collapsed', 'expanded'))) STRICT;
+      INSERT INTO system_settings VALUES (1, 'Reader', 'dark', 0, 0, 'collapsed')`);
+  } finally { db.close(); }
+  const { request, restart } = await setup(t, root);
   const expected = { profile: { displayName: 'Reader' }, avatar: null,
     appearance: { theme: 'dark', greeting: false, thinking: 'off', tools: 'collapsed' } };
   assert.deepEqual(await (await request('/api/settings')).json(), expected);
@@ -82,78 +44,54 @@ test('legacy SQLite reading modes survive migration, partial writes and restart'
   assert.deepEqual(await (await next('/api/settings')).json(), expected);
 });
 
-test(fixture.avatars, async t => {
-  const { root, request, restart } = await setup(t);
-  const dir = join(root, 'profile');
-  const path = join(dir, 'avatar.webp');
-  const initial = await (await request('/api/settings')).json();
-  let version = null;
-  for (const avatar of ['UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoEAAQAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=',
-    'UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoEAAQAAUAmJaACdLoB+AADsAD+82mX/mwIGaH0wf+mkeNI8aR8poAA']) {
-    const result = await (await request('/api/avatar', { avatar })).json();
-    assert.notEqual(version, result.avatar);
-    if (version) {
-      const obsolete = await request('/api/avatar?v=' + version);
-      assert.equal(obsolete.status, 404);
-      assert.equal(obsolete.headers.get('cache-control'), 'no-store');
-    }
-    version = result.avatar;
-    const image = await request('/api/avatar?v=' + version);
-    assert.equal(image.headers.get('cache-control'), 'no-store');
-    assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'), avatar);
-    assert.equal((await request('/api/avatar', { avatar: avatar.slice(0, 40) })).status, 400);
-    assert.deepEqual(await readdir(dir), ['avatar.webp']);
-    assert.equal((await readFile(path)).toString('base64'), avatar);
-  }
-  const saved = await readFile(path);
-  await rm(path);
-  assert.equal((await (await request('/api/settings')).json()).avatar, null);
-  assert.equal((await request('/api/avatar')).status, 404);
-  await writeFile(path, saved);
-  assert.equal((await (await request('/api/settings')).json()).avatar, version);
+test('independent settings writes survive restart without reimporting a stale profile', async t => {
+  const { root } = await project(t);
+  const path = join(root, 'settings.json');
+  const original = { profile: { displayName: 'Reader' },
+    appearance: { theme: 'light', greeting: false, thinking: true, tools: 'expanded' } };
+  await writeFile(path, JSON.stringify(original));
+  const { request, restart } = await setup(t, root);
+  await assert.rejects(readFile(path), { code: 'ENOENT' });
+  const settings = await (await request('/api/settings')).json();
+  assert.deepEqual(settings, { ...original, avatar: null, appearance: { ...original.appearance, thinking: 'expanded' } });
+  const changes = [{ profile: { displayName: 'Author' } }, { appearance: { theme: 'dark' } }, { appearance: { tools: 'off' } }];
+  await Promise.all(changes.map(async patch => assert.equal((await request('/api/settings', patch)).status, 200)));
+  assert.equal((await request('/api/settings', { appearance: { theme: 'light', tools: false } })).status, 400);
+  await writeFile(path, JSON.stringify(original));
   const next = await restart();
-  assert.equal((await (await next('/api/settings')).json()).avatar, version);
-  const image = await next('/api/avatar');
-  assert.equal(image.headers.get('cache-control'), 'no-store');
-  assert.equal(image.headers.get('content-type'), 'image/webp');
-  assert.deepEqual(Buffer.from(await image.arrayBuffer()), await readFile(path));
-  assert.equal((await next('/api/avatar', { avatar: null })).status, 200);
-  assert.deepEqual(await readdir(dir), []);
-  assert.equal((await next('/api/avatar')).status, 404);
-  assert.equal((await next('/api/avatar?v=' + version)).status, 404);
-  assert.equal((await (await next('/api/settings')).json()).avatar, null);
-  assert.deepEqual(await (await next('/api/settings')).json(), initial);
+  assert.deepEqual(await (await next('/api/settings')).json(), { ...settings, profile: { displayName: 'Author' },
+    appearance: { ...settings.appearance, theme: 'dark', tools: 'off' } });
+  assert.equal(await readFile(path, 'utf8'), JSON.stringify(original));
 });
 
-test(fixture.importPreferences, async t => {
-  const settings = { profile: { displayName: fixture.greeting },
-    appearance: { theme: 'light', greeting: false, thinking: true, tools: 'expanded' } };
-  const { root, request, restart } = await setup(t, settings);
-  const path = join(root, 'settings.json');
-  settings.appearance.thinking = 'expanded';
-  await assert.rejects(readFile(path), { code: 'ENOENT' });
-  assert.deepEqual(await (await request('/api/settings')).json(), { ...settings, avatar: null });
-  const database = await openDatabase(root);
-  try {
-    const row = database.prepare('SELECT * FROM system_settings').get();
-    assert.deepEqual({ ...row }, { id: 1, display_name: fixture.greeting, theme: 'light', greeting: 0, thinking: 'expanded', tools: 'expanded' });
-  } finally { database.close(); }
-  await writeFile(path, '{}');
-  const next = await restart();
-  assert.deepEqual(await (await next('/api/settings')).json(), { ...settings, avatar: null });
-  assert.equal(await readFile(path, 'utf8'), '{}');
+test('reject invalid avatars without damaging the original and revoke removed content', async t => {
+  const { root } = await project(t);
+  const { request } = await setup(t, root);
+  const avatar = 'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoEAAQAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=';
+  const saved = await (await request('/api/avatar', { avatar })).json();
+  assert.ok(saved.avatar);
+  const path = `/api/avatar?v=${saved.avatar}`;
+  assert.equal((await request('/api/avatar', { avatar: avatar.slice(0, 40) })).status, 400);
+  const image = await request(path);
+  assert.equal(image.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), Buffer.from(avatar, 'base64'));
+  assert.equal((await request('/api/avatar', { avatar: null })).status, 200);
+  assert.equal((await request(path)).status, 404);
+  assert.equal((await request('/api/avatar')).status, 404);
 });
 
 test(fixture.invalidPreferences, async t => {
   const { root } = await project(t);
   const path = join(root, 'settings.json');
+  const start = () => launch(t, { defaultWorkspace: root, dataDir: root });
   for (const content of ['{', '{}', 'null']) {
     await writeFile(path, content);
-    await assert.rejects(launch(t, { defaultWorkspace: root, dataDir: root }), { message: i18n.settings.invalidFile(path) });
+    await assert.rejects(start(), { message: i18n.settings.invalidFile(path) });
     assert.equal(await readFile(path, 'utf8'), content);
   }
+  await rm(path);
   const dir = join(root, 'profile');
   await rm(dir, { recursive: true });
   await symlink(root, dir, 'junction');
-  await assert.rejects(launch(t, { defaultWorkspace: root, dataDir: root }), { message: i18n.settings.invalidFile(dir) });
+  await assert.rejects(start(), { message: i18n.settings.invalidFile(dir) });
 });

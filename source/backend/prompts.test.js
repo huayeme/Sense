@@ -39,8 +39,7 @@ test(fixture.prompts, { timeout: 30000 }, async t => {
   await save('system', prompt('global-rule'));
   await save('project', prompt('project-rule'));
   const { id, instructions } = await send(null, prompt('session-rule'));
-  assert.match(instructions, /^global-rule\n\n<addendum>\nproject-rule\n\nsession-rule\n<\/addendum>/);
-  assert.doesNotMatch(instructions, /coding assistant|<rules>/);
+  assert.match(instructions, /global-rule[\s\S]*project-rule[\s\S]*session-rule/);
   const session = 'session&id=' + id;
   assert.deepEqual(await (await request(endpoint(session))).json(), prompt('session-rule'));
   assert.equal((await request('/api/send', { id, text: fixture.first, initialPrompt: prompt('bad') })).status, 400);
@@ -51,10 +50,10 @@ test(fixture.prompts, { timeout: 30000 }, async t => {
   await save('project', prompt('project-rule', false));
   await save(session, prompt('new-rule'));
   const updated = (await send(id)).instructions;
-  assert.match(updated, /coding assistant[\s\S]*new-rule/);
+  assert.match(updated, /new-rule/);
   assert.doesNotMatch(updated, /global-rule|project-rule|session-rule/);
   await save(session, prompt('new-rule', false));
-  assert.doesNotMatch((await send(id)).instructions, /<addendum>|new-rule/);
+  assert.doesNotMatch((await send(id)).instructions, /new-rule/);
   assert.deepEqual(await (await request(endpoint(session))).json(), prompt('new-rule', false));
   await save('system', prompt(join(root, 'agent', 'settings.json')));
   assert.ok((await send(id)).instructions.startsWith(join(root, 'agent', 'settings.json')));

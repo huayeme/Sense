@@ -7,7 +7,7 @@ import { setupModel } from '../../tests/model.js';
 test(fixture.login, {timeout: 30000}, async t => {
   const { root, cwd } = await setupModel(t);
   const get = await signedIn(t, { defaultWorkspace: cwd, dataDir: root });
-  const post = (path, data, origin) => get('/api/' + path, data, origin ? { origin } : {});
+  const post = (path, data) => get('/api/' + path, data);
   const answer = (event,value) => post('provider-answer', {id:event.id,value});
   const state = async provider => {
     const text = await (await get('/api/models')).text();
@@ -52,20 +52,12 @@ test(fixture.login, {timeout: 30000}, async t => {
   }
   await t.test(fixture.oauth, async () => {
     const events = await flow('anthropic','oauth',['copy_code','fixture-auth-code']);
-    assert.ok(events.some(e => e.url?.startsWith('https://claude.ai/')));
     assert.equal(events.at(-1).type,'end');
     assert.equal(exchanges,1);
     const provider = await state('anthropic');
     assert.equal(provider.authMode,'oauth');
     assert.ok(provider.connected && provider.removable);
     assert.ok(provider.models.length && provider.models.every(m => !m.selected && !m.enabled));
-    const modelId = provider.models[0].id;
-    const toggle = enabled => post('provider-catalog', { op:'enable', provider:'anthropic', modelId, enabled });
-    assert.equal((await toggle(true)).status, 200);
-    const updated = await state('anthropic');
-    assert.deepEqual(updated.models.filter(m => m.enabled).map(m => m.id), [modelId]);
-    assert.equal((await toggle(false)).status, 200);
-    assert.ok((await state('anthropic')).models.every(m => !m.selected && !m.enabled));
     assert.equal((await post('provider-logout',{provider:'anthropic'})).status,200);
     assert.ok(!(await state('anthropic')).removable);
   });

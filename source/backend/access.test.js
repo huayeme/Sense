@@ -36,10 +36,12 @@ test(fixture.access, { timeout: 30000 }, async t => {
     assert.equal((await client.request(path)).status, 200);
   }
   for (const path of ['/frontend/app.js', '/frontend/chat.js', '/interface/app.js', '/interface/features/settings.js',
-    '/interface/markdown/diagram.html', '/frontend/marked.js', '/api/chats', '/api/chat', '/api/models']) {
+    '/interface/markdown/diagram.html', '/frontend/marked.js', '/api/chats', '/api/chat', '/api/models',
+    '/api/advanced', '/api/settings', '/api/avatar']) {
     assert.equal((await client.request(path)).status, 401);
   }
-  for (const path of ['send', 'stop', 'provider-login', 'provider-answer', 'provider-key', 'provider-logout', 'default-model']) {
+  for (const path of ['send', 'stop', 'provider-login', 'provider-answer', 'provider-key', 'provider-logout', 'default-model',
+    'advanced', 'settings', 'avatar']) {
     assert.equal((await client.request('/api/' + path, {})).status, 401);
   }
   const data = { code, password };
@@ -59,6 +61,9 @@ test(fixture.access, { timeout: 30000 }, async t => {
   assert.equal(active.authenticated, true);
   assert.ok(active.expiresInMs > 0 && active.expiresInMs <= 7 * 86400000);
   assert.notEqual(active.csrfToken, guest.csrfToken);
+  for (const path of ['advanced', 'settings', 'avatar']) {
+    assert.equal((await client.request('/api/' + path, {}, { 'X-CSRF-Token': '' })).status, 403);
+  }
   assert.equal((await client.request('/frontend/app.js')).status, 200);
   assert.equal((await client.request('/api/setup', data)).status, 409);
   assert.equal((await client.request('/api/register', data)).status, 404);

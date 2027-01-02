@@ -31,8 +31,8 @@ export function browser(base, initialCookie = '') {
   return { request, state, get cookie() { return cookie; } };
 }
 
-export async function launch(t, config, snapshot) {
-  const site = await createSite(config, snapshot);
+export async function launch(t, config) {
+  const site = await createSite(config);
   let code;
   site.once('setupCode', value => { code = value; });
   await new Promise((resolve, reject) => site.once('error', reject).listen(0, '127.0.0.1', resolve));
