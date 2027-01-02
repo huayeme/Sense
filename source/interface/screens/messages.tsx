@@ -83,14 +83,14 @@ const ActivityCard = memo(function ActivityCard({ turn, slot, mode, current, ...
   turn: Turn; slot: string; mode: ReadingMode; current: boolean;
 }) {
   const think = part.role === 'thinking';
-  const name = think ? i18n.settings.showThinking : part.name;
+  const name = think ? chat.thinkingBadge : part.name;
   const meta = think ? (current ? chat.generating : undefined) : chat.toolStatus[part.status];
   return <Collapsible variant="activity" defaultOpen={disclosures.get(turn)?.get(slot) ?? (mode === 'expanded')}
     onOpenChange={open => {
       if (!disclosures.has(turn)) disclosures.set(turn, new Map());
       disclosures.get(turn)!.set(slot, open);
     }}
-    label={meta ? ui.withMeta(name, meta) : name} badge={think ? chat.thinkingBadge : part.name}
+    label={meta ? ui.withMeta(name, meta) : name} badge={name}
     meta={meta} status={think ? (current ? 'running' : undefined) : part.status}>
     <ActivityContent part={part} />
   </Collapsible>;

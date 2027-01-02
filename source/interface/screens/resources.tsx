@@ -72,17 +72,19 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
   const loaded = new Map<string, Skill | Extension>(entries.map(item => [item.path, item]));
   const resources = new Map(data?.catalog.map(item => [item.path, item]));
   const paths = new Set([...resources.keys(), ...loaded.keys()]);
+  const editable = data?.catalog.some(item => item.scope === 'user');
   return <>
     <Surface variant="group"><Stack>
       <Row justify="between" wrap>
-        <SegmentedControl<Kind> label={workspace.extensions} value={kind} disabled={busy}
+        <SegmentedControl<Kind> aria-label={workspace.extensions} value={kind} disabled={busy}
           options={[{ label: extensions.title, value: 'extensions' }, { label: skills.title, value: 'skills' }]}
           onValueChange={next => { if (next !== kind) { update(undefined); setKind(next); } }} />
         <Button icon="refresh" loading={pending === 'load'} disabled={busy} onClick={() => load(!!id)}>{id ? skills.reload : workspace.reload}</Button>
       </Row>
       {error && <Status tone="error">{error}</Status>}
-      {kind === 'extensions' && <Status>{extensions.trust}</Status>}
-      <Status>{pending === 'preview' ? skills.updatingPreview : id ? skills.active : labels.preview}</Status>
+      {editable && kind === 'extensions' && <Status>{extensions.trust}</Status>}
+      {pending === 'preview' ? <Status>{skills.updatingPreview}</Status> :
+        editable && <Status>{id ? skills.active : skills.preview}</Status>}
       {data && !paths.size && <EmptyState icon="plug" title={labels.empty} />}
     </Stack></Surface>
     {[...paths].map(path => {

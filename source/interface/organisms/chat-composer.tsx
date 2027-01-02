@@ -21,7 +21,6 @@ export interface ChatComposerProps {
   onValueChange: (text: string) => void;
   onSend: (text: string) => void;
   onStop?: () => void;
-  onUnavailable?: () => void;
   running?: boolean;
   compacting?: boolean;
   disabled?: boolean;
@@ -39,6 +38,7 @@ export interface ChatComposerProps {
     value: string | null;
     onSelect: (value: string) => void;
     onConfigure: () => void;
+    actionLabel?: string;
     loading?: boolean;
     failed?: boolean;
   };
@@ -48,7 +48,7 @@ export interface ChatComposerProps {
 }
 
 export function ChatComposer({
-  value, onValueChange, onSend, onStop, onUnavailable, running, compacting, disabled, placeholder, inputRef,
+  value, onValueChange, onSend, onStop, running, compacting, disabled, placeholder, inputRef,
   quote, attachments, model, thinking, suggestions, centered,
 }: ChatComposerProps) {
   const add = useRef<HTMLButtonElement>(null);
@@ -61,7 +61,7 @@ export function ChatComposer({
   const hasContent = !!value.trim() || !!attachments?.items.length;
   const canSend = !disabled && !busy && !model.loading && !model.failed && !!selected && hasContent;
   const stopLabel = compacting ? chat.stopCompacting : chat.stop;
-  const label = selected?.label || chat.selectModel;
+  const label = selected?.label || model.actionLabel || chat.selectModel;
   function send() {
     if (canSend) onSend(value);
   }
@@ -86,8 +86,7 @@ export function ChatComposer({
           if (event.defaultPrevented || !isPhysicalEnter(event.nativeEvent)) return;
           event.preventDefault();
           if (event.repeat || busy) return;
-          if (hasContent && !selected) onUnavailable?.();
-          else send();
+          send();
         }} />
       <ComposerToolbar>
         {attachments && <FilePicker label={ui.addAttachment} multiple onFiles={attachments.onFiles}>
@@ -100,7 +99,7 @@ export function ChatComposer({
         <ComposerControls>
           {model.failed || !models.length ? (
             <Button variant="ghost" size="sm" icon={model.failed ? 'refresh' : 'cpu'} loading={model.loading}
-              disabled={busy} onClick={model.onConfigure}>{model.failed ? i18n.recovery.models : chat.configureModel}</Button>
+              disabled={busy} onClick={model.onConfigure}>{model.failed ? i18n.recovery.models : model.actionLabel ?? chat.configureModel}</Button>
           ) : (
             <SearchableMenu side="top" groups={model.groups} value={selected?.value ?? null} onSelect={model.onSelect}
               searchLabel={chat.searchModels} emptyText={i18n.providers.noMatches}

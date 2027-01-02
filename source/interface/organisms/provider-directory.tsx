@@ -35,7 +35,14 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
   const matches = ({ id, name }: { id: string; name: string }) => `${name} ${id}`.toLowerCase().includes(term);
-  const visible = providers.filter(entry => matches(entry) || entry.models?.some(matches));
+  const visible = providers.flatMap(entry => {
+    if (matches(entry)) return [entry];
+    const hits = entry.models?.filter(matches);
+    if (!hits?.length) return [];
+    const { name, id } = hits[0];
+    const model = name && name !== id ? i18n.ui.withMeta(name, id) : id;
+    return [{ ...entry, detail: hits.length === 1 ? model : p.moreMatches(model, hits.length) }];
+  });
   const grouped = providers.some(entry => entry.connected);
   const add = p.custom.toLowerCase().includes(term) || p.apiKey.toLowerCase().includes(term) ? onAdd : undefined;
   return (
@@ -45,8 +52,7 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
       {onRetry && <Button onClick={onRetry}>{custom.reload}</Button>}
       {[true, false].map(connected => {
         const entries = visible.filter(entry => entry.connected === connected);
-        const offerCustom = connected ? undefined : add;
-        if (!entries.length && !offerCustom) return null;
+        if (!entries.length) return null;
         const title = connected ? p.statusOnline : p.statusOffline;
         return <Stack key={title}>
           {grouped && <Heading level={3} variant="group">{p.group(title, entries.length)}</Heading>}
@@ -54,12 +60,14 @@ export function ProviderDirectory({ providers, current, onSelect, onAdd, addDisa
             {entries.map(entry => <DirectoryRow grouped key={entry.id} title={entry.name} current={current === entry.id}
               leading={entry.logo || entry.custom ? <Avatar src={entry.logo} icon="server" size="sm" name={entry.name} decorative /> : <ProviderIcon provider={entry.id} />}
               detail={<Text variant="caption">{entry.detail}</Text>} onClick={() => onSelect(entry.id)} />)}
-            {offerCustom && <DirectoryRow grouped leading={<Avatar icon="server" size="sm" name={p.custom} decorative />} settingKey="custom" title={p.custom}
-              detail={<Text variant="caption">{p.apiKey}</Text>} disabled={addDisabled} onClick={offerCustom} />}
           </Surface>
         </Stack>;
       })}
-      {!visible.length && !add && <EmptyState title={term ? custom.noMatches : custom.none} />}
+      {add && <Surface variant="group">
+        <DirectoryRow grouped leading={<Avatar icon="server" size="sm" name={p.custom} decorative />} settingKey="custom" title={p.custom}
+          detail={<Text variant="caption">{p.apiKey}</Text>} disabled={addDisabled} onClick={add} />
+      </Surface>}
+      {!visible.length && !add && <EmptyState title={term ? p.catalogEmpty : custom.none} />}
     </Stack>
   );
 }

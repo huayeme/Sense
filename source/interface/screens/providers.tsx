@@ -55,8 +55,9 @@ function ProviderPage({ id }: { id: string }) {
   const remaining = provider.supports.filter(method => method !== current);
   const account = id === 'anthropic' ? l.claude : l.signIn(accounts[id] || provider.name);
   const key = methodLabel(provider, 'apikey');
-  const remove = oauth ? p.signOut : p.deleteKey;
   const revoke = p.removal(provider.name, current, key);
+  // Only a stored credential prevents switching methods. External credentials do not.
+  const mustDisconnect = !!current && provider.removable && !catalog.readOnly;
   function login(method: AuthMethod) {
     push(method === 'oauth' ? p.oauthAccount : key, <Login id={id} method={method} />);
   }
@@ -71,21 +72,22 @@ function ProviderPage({ id }: { id: string }) {
           <Row justify="between" wrap><Text>{c.endpoint}</Text><Text variant="secondary">{provider.baseUrl || i18n.ui.missing}</Text></Row>
           <Row justify="between" wrap><Text>{p.expires}</Text><Text variant="secondary">{provider.authorization?.expires
             ? new Date(provider.authorization.expires).toLocaleString(i18n.app.locale) : i18n.ui.missing}</Text></Row>
-        </> : <Row justify="center"><Text>{current === 'local' ? p.localConnection : p.keyConnected}</Text></Row>}
+        </> : <Row justify="center"><Text>{current === 'local' ? p.localConnection : p.credentialConnected(key)}</Text></Row>}
       </Surface>
       <Grid>
         <Button variant="surface" disabled={catalog.readOnly || !provider.supports.includes(oauth ? 'oauth' : 'apikey')}
-          onClick={() => login(oauth ? 'oauth' : 'apikey')}>{oauth ? p.reauthorize : p.changeKey}</Button>
+          onClick={() => login(oauth ? 'oauth' : 'apikey')}>{oauth ? p.reauthorize : key === p.apiKey ? p.changeKey : p.changeCredential(key)}</Button>
         <Button variant="destructive" disabled={catalog.readOnly || !provider.removable} onClick={() => confirm({
-          ...revoke, action: remove, tone: 'danger', failure: p.removeFailed,
+          ...revoke, tone: 'danger', failure: oauth ? p.signOutFailed : p.removeFailed,
           async onConfirm() { await actions.logout(id); syncCatalog(); refresh(); },
-        })}>{remove}</Button>
+        })}>{revoke.action}</Button>
       </Grid>
     </Stack>}
     {!!remaining.length && <Surface variant="group">
       {remaining.map(method => <NavigationRow grouped key={method} icon={method === 'oauth' ? 'user' : 'key'}
         label={method === 'oauth' ? account : key === p.apiKey ? p.keyLogin : key}
-        disabled={catalog.readOnly} onClick={() => login(method)} />)}
+        disabled={catalog.readOnly || mustDisconnect} drillDown={!mustDisconnect} onClick={() => login(method)} />)}
+      {mustDisconnect && <Status>{p.switchMethod(revoke.action)}</Status>}
     </Surface>}
     {catalog.readOnly && <Status>{c.readOnly}</Status>}
     {!current && !remaining.length && <Status>{p.noConnectionMethod}</Status>}
@@ -152,9 +154,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
       const interrupted = pending.current;
       if (!interrupted || oauth || interrupted.secret) setValue('');
       if (interrupted?.choices) setStep(undefined);
-      fail(provider?.connected && provider.authMode !== method
-        ? p.switchMethod(provider.authMode === 'oauth' ? p.signOut : p.deleteKey)
-        : interrupted ? oauth ? l.interruptedAuth : l.interrupted : oauth ? l.failed : l.credentialsFailed);
+      fail(interrupted ? oauth ? l.interruptedAuth : l.interrupted : oauth ? l.failed : l.credentialsFailed);
     });
     return () => controller.abort();
   }, [id, method, attempt, simpleKey]);

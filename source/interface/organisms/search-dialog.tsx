@@ -99,7 +99,7 @@ export function SearchDialog<T extends SearchItem>({
             {group.failure && row({ identity: group.failure, title: group.failure.label,
               icon: 'alertCircle', meta: i18n.chat.retry }, group.failure.retry)}
           </Stack>)}
-        {!count && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}
+        {!!query.trim() && !count && !error && !groups.some(g => g.failure || g.loading) && <EmptyState title={i18n.history.noResults} />}
       </Stack>
     </SurfaceBody>
     {!compact && !!count && <Stack gap="md"><Separator /><Row justify="between"><Text variant="caption">{i18n.ui.results(title, count)}</Text>

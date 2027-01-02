@@ -77,33 +77,34 @@ export function createSettings({
 
   function composerModel(selection?: ModelRef | null) {
     if (catalog.status === 'loading') return { loading: true };
-    if (catalog.status === 'error') return { retry: true, hint: i18n.chat.catalogFailed };
+    if (catalog.status === 'error') return { retry: true };
     const groups = modelGroups(catalog, actions);
     if (!groups.length) {
       const connected = catalog.providers.filter(p => p.connected);
-      const hint = !connected.length ? i18n.errors.noModel
-        : connected.some(p => p.models.some(model => model.selected ?? model.enabled)) ? i18n.errors.enabledModelsUnavailable
-        : connected.some(p => p.models.length) ? i18n.errors.noEnabledModel : i18n.custom.noModels;
-      return { hint };
+      const actionLabel = !connected.length ? i18n.chat.connectProvider
+        : connected.some(p => p.models.some(model => model.selected ?? model.enabled)) ? i18n.chat.checkModels
+        : connected.some(p => p.models.length) ? i18n.chat.enableModel : i18n.chat.configureModel;
+      return { actionLabel };
     }
     const selected = actions.resolveModel(selection);
     const choice = selected && groups.flatMap(group => group.items).find(item =>
       item.ref.provider === selected.provider && item.ref.id === selected.id);
-    return { groups, choice, hint: choice ? '' : selection ? i18n.errors.modelUnavailable : i18n.chat.chooseBeforeSend };
+    return { groups, choice, actionLabel: !choice && selection ? i18n.chat.reselectModel : undefined };
   }
 
   const settingsModal = createNavigationModal({
     title: i18n.chat.systemSettings, compact,
     onLeave() { view?.dispose(); view = undefined; },
     categories: categories.map(category => {
-      const matches = searchableSettings.filter(item => item.catId === category.id);
+      const matches = searchableSettings.filter(item => item.catId === category.id)
+        .flatMap(item => [item.title, ...(item.aliases ?? [])].map(title => ({ item, title })));
       return {
         ...category,
         keywords: matches.map(item => item.title),
         onSearch(query) {
           const hit = matches.find(item => item.title.toLowerCase() === query)
             || matches.find(item => item.title.toLowerCase().includes(query));
-          if (hit) revealSetting(hit);
+          if (hit) revealSetting(hit.item);
         },
       };
     }),

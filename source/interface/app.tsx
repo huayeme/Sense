@@ -76,14 +76,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
   }
 
-  function deleteSessions(items: Conversation[]) {
-    const single = items.length === 1;
-    openConfirmDialog({
-      action: i18n.chat.deleteChat, tone: 'danger',
-      title: single ? i18n.chat.deleteTitle : i18n.chat.deleteManyTitle(items.length),
-      description: single ? i18n.chat.deleteWarning(items[0].title ?? '') : i18n.chat.deleteManyWarning,
-      onConfirm: () => unavailable(i18n.chat.deleteChat),
-    });
+  function deleteSessions() {
+    unavailable(i18n.chat.deleteChat);
   }
 
   const exportOptions = Object.entries(i18n.chat.formats).map(([id, label]) => ({
@@ -100,7 +94,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         onConfirm() { void actions.compact(item, focus.trim() || undefined); },
       });
     }
-    if (value === 'delete') return deleteSessions([item]);
+    if (value === 'delete') return deleteSessions();
     if (value === 'archive') return unavailable(i18n.unsupported.archive);
     if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
   }
@@ -358,7 +352,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         if (state.catalog.status === 'error') return settings.loadCatalog();
         void openSettingsCategory('models');
       },
-      onUnavailable: hint => showToast(hint),
       quote: () => item.quoteDraft ?? '', clearQuote: () => setQuote(''),
     });
     disposeComposer = composer.dispose;
@@ -379,7 +372,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         },
       });
       const missingHistory = item.mode === 'chat' && !item.turns;
-      composer.update({ draft: item.messageDraft ?? '', placeholder: draft ? placeholder : availability.hint || placeholder,
+      composer.update({ draft: item.messageDraft ?? '', placeholder,
         archived: !!item.archived, blocked: missingHistory || !!availability.loading,
         running: item.generation === 'running' || !!item.compaction, compacting: !!item.compaction,
       });
@@ -465,10 +458,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     prepareSend(item, model) {
       closePromptEditor?.();
       if (model) attachmentDrafts.get(item)!.clear();
-      else {
-        const { hint } = composerModel(item.selection ?? item.model);
-        if (hint) showToast(hint);
-      }
+      else syncModel();
     },
     recoverDraft(item, draft) {
       if (draft.receipt || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);

@@ -61,7 +61,7 @@ export function General() {
               }} />
           </SettingRow></div>
           <div data-setting-key="defaultThinking"><SettingRow label={s.defaultThinking} field="wide"
-            description={unsupported && model ? s.unsupportedLevel : undefined}>
+            description={unsupported && model ? (levels.length ? s.unsupportedLevel : s.noThinking) : undefined}>
             <Select<Thinking> aria-label={s.defaultThinking} value={current} options={options}
               loading={saving === 'thinking'} disabled={!!saving || (!levels.length && current === 'auto')}
               onValueChange={next => { if (next && next !== current) void save('thinking', () => preferences.saveThinking(next), s.saveFailed); }} />

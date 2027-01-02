@@ -61,7 +61,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
               disabled={disabled || !onEnabledChange} loading={busy} onCheckedChange={toggle} />
           </Row>
         </Grid>
-        <Text variant="caption">{model.id}</Text>
+        {name !== model.id && <Text variant="caption">{model.id}</Text>}
       </Stack>
       {(supported.length > 0 || model.unavailable) && <Row wrap gap="lg">
         {supported.map(({ key, icon, label }) => <Row key={key} gap="xs">

@@ -111,7 +111,7 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
     <Stack data-setting-key="thinkingBudget"><Heading level={3} variant="group">{s.thinkingBudget}</Heading>
       <Surface variant="group">
         <div data-setting-key="customBudgets">{toggle('customBudgets', a.customBudgets, a.budgetHint, overrides, levels.some(key => !!drafts[key]))}</div>
-        {levels.map(key => number(key, overrides ? state.budgets[key] : state.suggested[key], !overrides || saving.includes('customBudgets')))}
+        {levels.map(key => number(key, state.budgets[key], !overrides || saving.includes('customBudgets')))}
       </Surface>
     </Stack>
     <Stack data-setting-key="connection"><Heading level={3} variant="group">{s.connection}</Heading>
@@ -135,7 +135,7 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
         {number('maxRetries', state.maxRetries, !state.retryEnabled || saving.includes('retryEnabled'))}
         {number('baseDelayMs', state.baseDelayMs, !state.retryEnabled || saving.includes('retryEnabled'))}
         <div data-setting-key="httpIdleTimeoutMs"><SettingRow label={s.idleTimeout} field="wide"
-          description={state.providerTimeoutMs === undefined ? a.timeoutHint : a.providerTimeout(duration(state.providerTimeoutMs))}>
+          description={state.providerTimeoutMs === undefined ? undefined : a.providerTimeout(duration(state.providerTimeoutMs))}>
           <Select aria-label={s.idleTimeout} value={customTimeout ? 'custom' : String(state.httpIdleTimeoutMs)}
             options={timeouts} disabled={busy} loading={saving.includes('httpIdleTimeoutMs') && !drafts.httpIdleTimeoutMs} onValueChange={next => {
               if (next === 'custom') setCustom(true);
@@ -147,7 +147,8 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
       </Surface>
     </Stack>
     <Button large variant="destructive" disabled={busy} onClick={() => confirm({ title: a.resetTitle, action: a.reset,
-      description: a.resetHint, tone: 'danger', onConfirm: () => save({ key: 'reset', value: true }),
+      description: a.resetHint(overrides), content: <Status>{a.resetCost}</Status>, failure: a.resetFailed,
+      tone: 'danger', onConfirm: () => save({ key: 'reset', value: true }),
     })}>{a.reset}</Button>
   </>;
 }

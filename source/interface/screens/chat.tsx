@@ -43,7 +43,6 @@ interface ComposerOptions extends TemplateActions {
   onSend(text: string, files: DraftFile[]): void;
   onStop(): void;
   onConfigureModel(): void | Promise<void>;
-  onUnavailable(message: string): void;
 }
 
 export function createComposer<M extends Choice, T extends Choice>(options: ComposerOptions) {
@@ -52,7 +51,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   const input = createRef<HTMLTextAreaElement>();
   const previews = new Map<string, string>();
   let model: {
-    groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; loading?: boolean; hint?: string; onChange(choice: M): void;
+    groups?: { label: string; items: M[] }[]; choice?: M; retry?: boolean; loading?: boolean; actionLabel?: string; onChange(choice: M): void;
   };
   let thinking: { current?: T; items: T[]; onChange(choice: T): void };
   let state: {
@@ -106,7 +105,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
             onRemove(id) { attachments.entries.delete(id); flushSync(render); },
           }}
           model={{ groups, value: model.choice?.value ?? null, loading: !!model.loading, failed: model.retry,
-            onConfigure: options.onConfigureModel,
+            onConfigure: options.onConfigureModel, actionLabel: model.actionLabel,
             onSelect(value) {
               const next = groups.flatMap(group => group.items).find(item => item.value === value);
               if (next) model.onChange(next);
@@ -116,7 +115,6 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
             const next = thinking.items.find(item => item.value === value);
             if (next) thinking.onChange(next);
           } } : undefined}
-          onUnavailable={() => { if (model.hint) options.onUnavailable(model.hint); }}
           onSend={text => options.onSend(text, attachments.files)} onStop={state.running ? options.onStop : undefined} />
       </Stack></SiteTheme>,
     );

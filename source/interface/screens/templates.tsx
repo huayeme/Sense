@@ -16,27 +16,33 @@ function NewTemplate({ existing, createTemplate, done }: Pick<TemplateActions, '
   const [body, setBody] = useState('');
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
+  const [nameError, setNameError] = useState('');
   const [empty, invalid] = useState(false);
   function cancel() { if (!busy) done(false); }
   async function save() {
     if (busy) return;
-    if (!/^[^\s/\\]+$/.test(name)) return fail(text.invalid);
+    fail('');
+    if (!name.trim()) return setNameError(text.nameRequired);
+    if (!/^[^\s/\\]+$/.test(name)) return setNameError(text.invalidName);
     if (!body.trim()) return invalid(true);
     wait(true);
     try { await createTemplate(name, body); done(true); }
     catch (cause) {
       const code = cause instanceof Error ? cause.message : '';
-      fail(code === 'TEMPLATE_EXISTS' ? text.exists : code === 'INVALID_INPUT' ? text.invalid : text.failed);
+      if (code === 'TEMPLATE_EXISTS') setNameError(text.exists);
+      else fail(code === 'INVALID_INPUT' ? text.invalid : text.failed);
       wait(false);
     }
   }
   return <Panel open title={text.create} closeLabel={i18n.ui.closeTitle(text.create)} onClose={cancel}>
     <form onSubmit={event => { event.preventDefault(); void save(); }}><Stack gap="lg">
-      <Input label={text.name} value={name} onValueChange={value => { setName(value); fail(''); }} placeholder="review"
-        autoComplete="off" readOnly={busy} error={error} />
-      <Textarea label={text.body} value={body} onValueChange={value => { setBody(value); invalid(false); }}
-        placeholder={text.example} error={empty ? text.invalid : undefined} readOnly={busy} />
+      <Input label={text.name} value={name} onValueChange={value => { setName(value); setNameError(''); fail(''); }} placeholder="review"
+        autoComplete="off" readOnly={busy} error={nameError} />
+      <Textarea label={text.body} value={body} onValueChange={value => { setBody(value); invalid(false); fail(''); }}
+        placeholder={text.example} error={empty ? text.bodyRequired : undefined} readOnly={busy} />
       <Text variant="secondary">{text.hint}</Text>
+      {existing && <Text variant="secondary">{text.reloadHint}</Text>}
+      {error && <Status tone="error">{error}</Status>}
       <FormActions submit={{ label: existing ? text.saveReload : i18n.prompts.save, loading: busy }}
         cancel={{ label: i18n.chat.cancel, onClick: cancel }} />
     </Stack></form>

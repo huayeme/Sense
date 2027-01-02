@@ -8,15 +8,21 @@ import { Button, Code, EmptyState, FormActions, FormSection, Input, Link, Row, S
 
 const { mcp: text, chat } = i18n;
 const modes = Object.entries(text.modes).map(([value, label]) => ({ value, label }));
+const transports = [{ value: 'stdio', label: 'Stdio' }, { value: 'http', label: 'HTTP' }] as const;
 
-function ServerForm({ save, cancel, busy, guard }: {
-  save(change: McpChange): void; cancel(): void; busy: boolean; guard: FormGuard;
+function ServerForm({ save, cancel, busy, guard, configured }: {
+  save(change: McpChange): Promise<void>; cancel(): void; busy: boolean; guard: FormGuard;
+  configured: ReadonlyMap<string, McpList['servers'][number]>;
 }) {
   const [name, setName] = useState('');
   const [mode, setMode] = useState<'stdio' | 'http'>('stdio');
   const [address, setAddress] = useState('');
   const [options, setOptions] = useState('');
-  const [invalid, fail] = useState(false);
+  const [error, fail] = useState<{ field: 'name' | 'address' | 'options' | 'form'; message: string }>();
+  function edited(field: 'name' | 'address' | 'options', required?: string) {
+    if (required) fail({ field, message: required });
+    else if (error?.field === field || error?.field === 'form') fail(undefined);
+  }
   const stdio = mode === 'stdio';
   const disabled = !name.trim() || !address.trim();
   const dirty = !!(name || address || options || !stdio);
@@ -26,24 +32,38 @@ function ServerForm({ save, cancel, busy, guard }: {
   }, [guard, dirty]);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
-  function submit() {
+  async function submit() {
     if (busy || disabled) return;
+    fail(undefined);
     let config: unknown;
     try { config = JSON.parse(options.trim() || '{}'); }
-    catch { return fail(true); }
-    if (!config || typeof config !== 'object' || Array.isArray(config) || 'url' in config || 'command' in config || 'type' in config) return fail(true);
-    save({ action: 'add', name: name.trim(), value: { ...config, [stdio ? 'command' : 'url']: address.trim() } });
+    catch { return fail({ field: 'options', message: text.invalidJson }); }
+    if (!config || typeof config !== 'object' || Array.isArray(config)) return fail({ field: 'options', message: text.objectRequired });
+    if ('url' in config || 'command' in config || 'type' in config) return fail({ field: 'options', message: text.reserved });
+    try { await save({ action: 'add', name: name.trim(), value: { ...config, [stdio ? 'command' : 'url']: address.trim() } }); }
+    catch (cause) {
+      if (!(cause instanceof Error && cause.message === 'INVALID_INPUT')) return fail({ field: 'form', message: text.saveFailed });
+      if (configured.has(name.trim())) return fail({ field: 'name', message: text.duplicate });
+      if (!stdio && !URL.canParse(address.trim())) return fail({ field: 'address', message: text.invalidUrl });
+      fail({ field: 'form', message: text.invalid });
+    }
   }
-  return <Stack measure="form"><Surface variant="group"><form onSubmit={event => { event.preventDefault(); submit(); }}>
+  return <Stack measure="form"><Surface variant="group"><form onSubmit={event => { event.preventDefault(); void submit(); }}>
     <Stack gap="lg">
-      <Status>{text.trust}</Status>
-      <Input ref={first} label={text.name} value={name} onValueChange={setName} autoComplete="off" readOnly={busy} />
-      <SegmentedControl label={text.transport} value={mode} disabled={busy} options={[{ value: 'stdio', label: 'Stdio' }, { value: 'http', label: 'HTTP' }]}
-        onValueChange={next => { setMode(next); setAddress(''); setOptions(''); fail(false); }} />
-      <Input label={stdio ? text.command : text.url} value={address} readOnly={busy} onValueChange={setAddress}
-        placeholder={stdio ? 'npx' : 'https://example.com/mcp'} autoComplete="off" />
-      <Textarea label={text.options} value={options} readOnly={busy} onValueChange={next => { setOptions(next); fail(false); }}
-        placeholder={stdio ? '{"args":["-y","example-mcp"]}' : '{"headers":{"Authorization":"Bearer ${TOKEN}"}}'} error={invalid ? text.invalid : undefined} />
+      <Status>{text.scope}</Status>
+      <Input ref={first} label={text.name} required value={name}
+        onValueChange={next => { setName(next); edited('name', next.trim() ? undefined : text.nameRequired); }}
+        error={error?.field === 'name' ? error.message : undefined} autoComplete="off" readOnly={busy} />
+      <SegmentedControl label={text.transport} value={mode} disabled={busy} options={transports}
+        onValueChange={next => { setMode(next); setAddress(''); setOptions(''); if (error?.field !== 'name') fail(undefined); }} />
+      <Status>{stdio ? text.trustStdio : text.trustHttp}</Status>
+      <Input label={stdio ? text.command : text.url} required value={address} readOnly={busy}
+        onValueChange={next => { setAddress(next); edited('address', next.trim() ? undefined : stdio ? text.commandRequired : text.urlRequired); }}
+        error={error?.field === 'address' ? error.message : undefined} placeholder={stdio ? 'npx' : 'https://example.com/mcp'} autoComplete="off" />
+      <Textarea label={text.options} value={options} readOnly={busy} onValueChange={next => { setOptions(next); edited('options'); }}
+        placeholder={stdio ? '{"args":["-y","example-mcp"]}' : '{"headers":{"Authorization":"Bearer ${TOKEN}"}}'}
+        error={error?.field === 'options' ? error.message : undefined} />
+      {error?.field === 'form' && <Status tone="error">{error.message}</Status>}
       <FormActions submit={{ label: i18n.prompts.save, disabled, loading: busy }} cancel={{ label: chat.cancel, onClick: cancel }} />
     </Stack>
   </form></Surface></Stack>;
@@ -93,7 +113,7 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
   }
   function load(reload = false) {
     return run(reload ? 'reload' : 'refresh', async () => update(await actions.mcp(id, reload)))
-      .catch(() => fail(text.refreshFailed));
+      .catch(() => fail(reload ? text.reloadFailed : text.refreshFailed));
   }
   // The confirmation dialog owns removal failures. Only inline changes report
   // here; never turn a rejected write into a resolved confirmation.
@@ -101,12 +121,11 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
     return run({ name: change.name, action: change.action }, async () => {
       const result = await actions.changeMcp(change);
       update({ ...result, connections: data?.connections });
-      add(false); notify(text.saved);
+      add(false); notify(id ? text.savedForChat : text.saved);
     });
   }
   function change(input: McpChange) {
-    void save(input).catch(error => fail(input.action === 'add' && error instanceof Error && error.message === 'INVALID_INPUT'
-      ? text.invalid : text.failed));
+    void save(input).catch(() => fail(text.saveFailed));
   }
   async function cancel() {
     if (!await canDiscard()) return;
@@ -141,15 +160,16 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
   const login = controller.current;
   return <>
     <div aria-busy={busy}>
-      {adding ? <ServerForm busy={busy} guard={guard} save={change} cancel={cancel} /> : <Stack gap="section">
+      {adding ? <ServerForm busy={busy} guard={guard} configured={configured} save={save} cancel={cancel} /> : <Stack gap="section">
         <Surface variant="group"><Stack>
           <Row wrap>
             <Button icon="plus" variant="primary" disabled={busy} onClick={() => { notify(''); fail(''); add(true); }}>{text.add}</Button>
             <Button icon="refresh" aria-label={text.refresh} disabled={busy} loading={operation === 'refresh'} onClick={() => load()} />
             {id && <Button disabled={busy} loading={operation === 'reload'} onClick={() => load(true)}>{text.reload}</Button>}
           </Row>
-          <Status>{id ? text.live : text.preview}</Status>
-          {data?.connections === null && <Status>{text.unavailable}</Status>}
+          {!!configured.size && <Status>{text.scope}</Status>}
+          {!!live.size && <Status>{text.live}</Status>}
+          {!!names.size && data?.connections === null && <Status>{text.unavailable}</Status>}
           {data?.errors.map((message, i) => <Status key={i} tone="error">{message}</Status>)}
           {data && !names.size && <EmptyState icon="server" title={text.empty} />}
         </Stack></Surface>
@@ -158,9 +178,10 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
           const task = typeof operation === 'object' && operation.name === name ? operation : undefined;
           const saving = task && 'action' in task ? task.action : undefined;
           const running = task && 'command' in task ? task.command : undefined;
-          const state = connection?.state ?? (server?.enabled === false ? text.disabled : id ? text.pending : '');
+          const state = connection?.state ?? (server?.enabled === false ? text.disabled : data?.connections && !connection ? text.pending : '');
+          const transport = transports.find(item => item.value === server?.transport)?.label ?? server?.transport;
           return <Surface variant="group" key={name}><FormSection title={name}
-            description={[server?.transport, state, server?.description].filter(Boolean).join(' · ')}
+            description={[transport, state, server?.description].filter(Boolean).join(' · ')}
             actions={server && <Switch aria-label={name} checked={server.enabled} disabled={busy} loading={saving === 'enabled'}
               onCheckedChange={value => change({ name, action: 'enabled', value })} />}>
             {server && <SettingRow compact label={text.exposure}>
@@ -177,7 +198,7 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
               {connection?.oauth && (['login', 'logout'] as const).map(action => <Button key={action} disabled={busy}
                 loading={running === action} onClick={() => command(name, action)}>{text[action]}</Button>)}
               {server && <Button variant="destructive" disabled={busy} onClick={() => confirm({ title: text.remove(name), action: chat.delete,
-                tone: 'danger', failure: text.failed, onConfirm: () => save({ action: 'remove', name }) })}>{chat.delete}</Button>}
+                description: text.removeScope, tone: 'danger', failure: text.removeFailed, onConfirm: () => save({ action: 'remove', name }) })}>{chat.delete}</Button>}
             </Row>
           </FormSection></Surface>;
         })}

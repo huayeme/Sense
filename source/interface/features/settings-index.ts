@@ -22,17 +22,17 @@ export const categories: Category[] = [
 export const archiveEntry = { catId: 'privacy', page: 'archive', title: s.archived, detail: s.privacy };
 export const importEntry = { catId: 'privacy', key: 'import', title: s.importChat, detail: s.privacy };
 export const systemPromptEntry = { catId: 'general', page: 'systemPrompt', title: i18n.prompts.system, detail: s.general };
-export type Setting = {catId: string; title: string; detail: string} &
+export type Setting = {catId: string; title: string; detail?: string; aliases?: string[]} &
   ({key: string; page?: never} | {key?: never; page: string});
 function rows(catId: string, detail: string, fields: Record<string, string>): Setting[] {
   return Object.entries(fields).map(([key, title]) => ({ catId, title, key, detail }));
 }
 export const searchableSettings: Setting[] = [
-  ...categories.map(({ id, label }) => ({ catId: id, key: id, title: label, detail: i18n.chat.systemSettings })),
+  ...categories.map(({ id, label }) => ({ catId: id, key: id, title: label })),
   ...rows('user', s.user, { avatar: s.avatar, displayName: s.displayName }),
   ...rows('appearance', s.appearance, { theme: s.theme, greeting: s.greeting, showThinking: s.showThinking, toolDetails: s.toolDetails }),
-  ...rows('general', s.general, { defaultModel: s.defaultModel, defaultThinking: s.defaultThinking }),
-  { catId: 'general', key: 'defaultModel', title: s.defaultProvider, detail: s.general },
+  { catId: 'general', key: 'defaultModel', title: s.defaultModel, aliases: [s.defaultProvider], detail: s.general },
+  ...rows('general', s.general, { defaultThinking: s.defaultThinking }),
   systemPromptEntry,
   ...rows('models', s.models, { custom: i18n.providers.custom }),
   ...rows('workspace', s.workspace, { name: w.name, directory: w.directory, chats: w.chats, trustPolicy: w.trustPolicy }),

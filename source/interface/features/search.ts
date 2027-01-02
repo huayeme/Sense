@@ -65,7 +65,7 @@ export function mountSearch({
     }
 
     const settingHits = searchableSettings
-      .filter(s => matchText(s.title))
+      .filter(s => matchText(s.title) || s.aliases?.some(matchText))
       .slice(0, 6)
       .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
 

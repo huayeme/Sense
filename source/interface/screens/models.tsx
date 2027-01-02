@@ -11,6 +11,7 @@ import { thinkingLevels } from '../features/model-choices.ts';
 
 const { models: labels, providers: p, custom: c, settings: s } = i18n;
 const levels = Object.fromEntries(thinkingLevels.map(level => [level.value, level.label]));
+const editableCapabilities = capabilityFields.filter(field => field.key !== 'classifier');
 // A temporary logo is only a decoration. Model capabilities must come from the catalog.
 const logos = new Map<string, string>();
 
@@ -127,16 +128,16 @@ function ModelFields({ draft, update, title, remove, errorFor }: {
     {input('id', labels.id)}
     {input('contextWindow', labels.contextWindow, '128000')}
     {input('maxTokens', labels.maxOutput, '8192')}
-    <SettingRow label={labels.capabilities} field="wide" description={i18n.unsupported.action(i18n.unsupported.classify)}>
-      <Grid columns={capabilityFields.length} role="group" aria-label={labels.capabilities}>{capabilityFields.map(({ key, label }) =>
-        key === 'classifier' ? <Toggle key={key} label={label} disabled pressed={false} /> :
-          <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
+    <SettingRow label={labels.capabilities} field="wide">
+      <Grid role="group" aria-label={labels.capabilities}>{editableCapabilities.map(({ key, label }) =>
+        <Toggle key={key} label={label} pressed={draft[key]} onPressedChange={selected => update({ ...draft, [key]: selected })} />)}</Grid>
     </SettingRow>
+    <Row><Text variant="secondary">{labels.pricing}</Text></Row>
     {priceFields.map(({ key, label }) => {
       const title = labels.priceLabel(label);
       const fid = `${draft.key}:cost:${key}`;
       return <SettingRow key={key} label={title} field="unit">
-        <Input id={fid} aria-label={title} suffix={labels.priceUnitShort} align="end" placeholder={c.optionalKey} inputMode="decimal"
+        <Input id={fid} aria-label={title} align="end" placeholder={c.optionalKey} inputMode="decimal"
           error={errorFor(fid)} value={draft.cost[key] ?? ''}
           onValueChange={value => update({ ...draft, cost: { ...draft.cost, [key]: value } })} />
       </SettingRow>;
@@ -219,24 +220,24 @@ function SectionHeader({ title, label, add, disabled }: { title: string; label: 
   return <Row justify="between"><Heading level={3} variant="group">{title}</Heading><Button icon="plus" aria-label={label} disabled={disabled} onClick={add}>{i18n.ui.add}</Button></Row>;
 }
 
-function ConnectionAction({ provider, dirty }: { provider: Provider; dirty: boolean }) {
+function ConnectionAction({ provider, dirty, changedEndpoint }: { provider: Provider; dirty: boolean; changedEndpoint: boolean }) {
   const { actions, catalog, confirm, syncCatalog, refresh } = useScreen();
   const { id, name, hasKey, connection } = provider;
   const local = connection === 'local';
   const enable = !hasKey && !local;
   const action = enable ? 'enableLocal' : local ? 'disableLocal' : 'removeKey';
-  const prompt = enable ? { title: p.enableLocalTitle(name), action: p.enableLocal, description: p.localHint }
+  const prompt = enable ? { title: p.enableLocalTitle(name), action: p.enableLocal, description: p.localHint(!!provider.headerNames?.length) }
     : p.removal(name, local ? 'local' : 'apikey', p.apiKey);
-  const connectionLabel = hasKey ? p.deleteKey : prompt.action;
-  const label = hasKey ? p.keyConnected : local ? p.localConnection : p.statusOffline;
-  return <SettingRow label={label} compact>
+  const label = hasKey ? (changedEndpoint ? p.apiKey : p.keyConnected) : local ? p.localConnection : p.statusOffline;
+  return <SettingRow label={changedEndpoint ? p.previousConnection(label) : label} compact>
     <Button variant={enable ? 'surface' : 'destructive'} disabled={dirty || catalog.readOnly} onClick={() => confirm({
-      ...prompt, action: connectionLabel, tone: enable ? 'primary' : 'danger', failure: enable ? p.saveFailed : p.removeFailed,
+      ...prompt, tone: enable ? 'primary' : 'danger',
+      failure: enable ? p.enableLocalFailed : local ? p.disableLocalFailed : p.removeFailed,
       async onConfirm() {
         await actions.changeProvider({ op: 'connection', provider: id, action });
         syncCatalog(); refresh();
       },
-    })}>{connectionLabel}</Button>
+    })}>{prompt.action}</Button>
   </SettingRow>;
 }
 
@@ -278,7 +279,8 @@ export function CustomProvider({ id }: { id?: string }) {
   const [replace, setReplace] = useState(false);
   const endpointId = useRef(fieldId()).current;
   const replaceId = useRef(fieldId()).current;
-  const changedEndpoint = current && (protocol !== current.protocol || url !== current.baseUrl);
+  const endpoint = URL.canParse(url.trim()) ? new URL(url.trim()).href : url.trim();
+  const changedEndpoint = !!current && (protocol !== current.protocol || endpoint !== current.baseUrl);
   const original = useRef({ name, url, protocol, models, logo });
   const dirty = !!logoFile || !!secret || !!headers.length || replace || original.current.name !== name || original.current.url !== url ||
     original.current.protocol !== protocol || original.current.logo !== logo || JSON.stringify(models) !== JSON.stringify(original.current.models);
@@ -287,13 +289,15 @@ export function CustomProvider({ id }: { id?: string }) {
   for (let i = 2; names.has(fallback); i++) fallback = `${p.custom} ${i}`;
   const providerName = name.trim() || fallback;
   const headerNames = current?.headerNames ?? [];
+  const credentialsHint = changedEndpoint && (current?.hasKey || headerNames.length)
+    ? p.credentialsScope(!!current?.hasKey, !!headerNames.length) : undefined;
   function prepare(): ProviderChange {
     const baseUrl = url.trim();
     if (!baseUrl) throw new FieldValidationError(endpointId, c.endpointRequired);
     if (!URL.canParse(baseUrl) || !['http:', 'https:'].includes(new URL(baseUrl).protocol)) {
       throw new FieldValidationError(endpointId, c.invalidEndpoint);
     }
-    if (headers.length && headerNames.length && !replace) throw new FieldValidationError(replaceId, p.replaceHeaders);
+    if (headers.length && headerNames.length && !replace) throw new FieldValidationError(replaceId, p.replaceRequired);
     const keys = new Set<string>();
     for (const entry of headers) {
       const key = entry.key.trim().toLowerCase();
@@ -337,11 +341,11 @@ export function CustomProvider({ id }: { id?: string }) {
           <Input id={endpointId} type="url" aria-label={c.endpoint} value={url} error={errorFor(endpointId)}
             onValueChange={setUrl} placeholder="https://api.example.com/v1" />
         </SettingRow>
-        <SettingRow label={p.apiKey} field="wide" description={changedEndpoint ? p.credentialsScope : undefined}>
+        <SettingRow label={p.apiKey} field="wide" description={credentialsHint}>
           <PasswordField aria-label={p.apiKey} autoComplete="off" value={secret} onValueChange={setSecret} toggleLabel={i18n.ui.showPassword}
             placeholder={current?.hasKey && !changedEndpoint ? p.configuredKey : c.optionalKey} />
         </SettingRow>
-        {current?.custom && <ConnectionAction provider={current} dirty={dirty} />}
+        {current?.custom && <ConnectionAction provider={current} dirty={dirty} changedEndpoint={changedEndpoint} />}
       </Surface>
     </Stack>
     <Stack gap="md">
@@ -350,8 +354,10 @@ export function CustomProvider({ id }: { id?: string }) {
         setHeaders([...headers, { id: key, key: '', value: '' }]); focusField(key, false);
       }} />
       {(!!headerNames.length || !!headers.length) && <Surface variant="group">
-        {!!headerNames.length && <Stack id={replaceId}><Text variant="secondary">{p.keptHeaders(headerNames.join(i18n.ui.listSeparator))}</Text>
+        {!!headerNames.length && <Stack id={replaceId}>
+          <Text variant="secondary">{(changedEndpoint ? p.previousHeaders : p.keptHeaders)(headerNames.join(i18n.ui.listSeparator))}</Text>
           <Switch label={p.replaceHeaders} checked={replace} onCheckedChange={setReplace} />
+          {replace && <Status>{headers.length ? p.replaceWarning : p.clearWarning}</Status>}
           {errorFor(replaceId) && <Status tone="error">{errorFor(replaceId)!}</Status>}
         </Stack>}
         {headers.map(entry => {
