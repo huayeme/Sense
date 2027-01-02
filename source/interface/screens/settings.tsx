@@ -1,39 +1,34 @@
 import { useState } from 'react';
 import { i18n } from '../i18n/index.ts';
 import { Avatar, Button, CopyInput, FilePicker, Heading, Input, NavigationRow, Row, SegmentedControl,
-  SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
+  SettingRow, Spinner, Stack, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { General, PromptEntry } from './general.tsx';
 import { Resources } from './resources.tsx';
 import { Mcp } from './mcp.tsx';
+import { Advanced } from './advanced.tsx';
 
-const { settings: s, workspace: w, security, advanced } = i18n;
+const { settings: s, workspace: w, security } = i18n;
 
-function CommitInput({ label, value, limit, required, min, commit, disabled }: {
-  label: string; value: string; limit?: number; required?: string; min?: number; disabled?: boolean;
+function CommitInput({ label, value, limit, required, commit }: {
+  label: string; value: string; limit?: number; required?: string;
   commit(value: string): void | Promise<boolean>;
 }) {
   const [text, setText] = useState(value);
   const [error, setError] = useState('');
-  const numeric = min !== undefined;
   function save() {
-    const next = text.trim();
-    if (!next && required) return setError(required);
-    if (numeric && (!/^\d+$/.test(next) || !Number.isSafeInteger(+next) || +next < min)) {
-      return setError(min ? i18n.models.positiveInteger : advanced.nonNegativeInteger);
-    }
-    const result = numeric ? String(+next) : next;
+    const result = text.trim();
+    if (!result && required) return setError(required);
     setText(result);
     if (result !== value) void commit(result);
   }
-  return <SettingRow label={label} field={numeric ? 'number' : 'text'}>
-    <Input aria-label={label} value={text} maxLength={limit} error={error} disabled={disabled} align={numeric ? 'end' : 'start'}
-      inputMode={numeric ? 'numeric' : 'text'} onValueChange={next => { setText(next); setError(''); }}
+  return <SettingRow label={label} field="text">
+    <Input aria-label={label} value={text} maxLength={limit} error={error} onValueChange={next => { setText(next); setError(''); }}
       onBlur={save} onKeyDown={event => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') event.currentTarget.blur();
-        if (event.key === 'Escape' && text !== value) { event.preventDefault(); setText(value); setError(''); }
+        if (event.key === 'Escape' && text !== value) { event.preventDefault(); event.stopPropagation(); setText(value); setError(''); }
       }} />
   </SettingRow>;
 }
@@ -158,42 +153,6 @@ function Security() {
       </Surface>
     </Stack>
   </>;
-}
-
-function Advanced() {
-  const { advancedState: state, advancedDefaults, refresh } = useScreen();
-  const [generation, reset] = useState(0);
-  const budgets = { minimal: s.minimal, low: i18n.chat.low, medium: i18n.chat.medium, high: i18n.chat.high };
-  const retries = { maxRetries: s.retries, baseDelayMs: s.retryDelay, httpIdleTimeoutMs: s.idleTimeout };
-  return <Stack key={generation} gap="section">
-    <Status>{i18n.unsupported.advanced}</Status>
-    <Stack data-setting-key="thinkingBudget"><Heading level={3} variant="group">{s.thinkingBudget}</Heading>
-      <Surface variant="group">{(Object.keys(budgets) as (keyof typeof budgets)[]).map(key =>
-        <div data-setting-key={key} key={key}><CommitInput label={budgets[key]} value={String(state.budgets[key])} min={1}
-          commit={v => { state.budgets[key] = +v; refresh(); }} /></div>)}</Surface>
-    </Stack>
-    <Stack data-setting-key="connection"><Heading level={3} variant="group">{s.connection}</Heading>
-      <Surface variant="group">
-        <div data-setting-key="transport"><SegmentedControl label={s.transport} value={state.transport}
-          options={[{ value: 'auto', label: i18n.chat.auto }, { value: 'sse', label: advanced.sse }, { value: 'websocket', label: advanced.webSocket }]}
-          onValueChange={value => { state.transport = value; refresh(); }} /></div>
-        <div data-setting-key="warmup"><SegmentedControl label={s.warmup} value={state.cacheWarming}
-          options={[{ value: 'off', label: s.off }, { value: 'streaming', label: advanced.stream }, { value: 'idle', label: advanced.idle }]}
-          onValueChange={value => { state.cacheWarming = value; refresh(); }} /></div>
-      </Surface>
-    </Stack>
-    <Stack data-setting-key="retryTimeout"><Heading level={3} variant="group">{s.retryTimeout}</Heading>
-      <Surface variant="group">
-        <div data-setting-key="autoRetry"><SettingRow compact label={s.autoRetry}>
-          <Switch aria-label={s.autoRetry} checked={state.retryEnabled} onCheckedChange={v => { state.retryEnabled = v; refresh(); }} />
-        </SettingRow></div>
-        {(Object.keys(retries) as (keyof typeof retries)[]).map(key =>
-          <div data-setting-key={key} key={key}><CommitInput label={retries[key]} value={String(state[key])} min={0}
-            disabled={!state.retryEnabled && key !== 'httpIdleTimeoutMs'} commit={v => { state[key] = +v; refresh(); }} /></div>)}
-      </Surface>
-    </Stack>
-    <Button large variant="destructive" onClick={() => { Object.assign(state, advancedDefaults()); reset(generation + 1); }}>{advanced.reset}</Button>
-  </Stack>;
 }
 
 function Privacy() {

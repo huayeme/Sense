@@ -13,6 +13,8 @@ const catalog = { providers: [
 ], defaultModel: null, readOnly: false };
 const chats = { workspace: '/workspace', projectTrusted: false, name: 'Office', chats: [{ title: 'Plan', id: 'one', updatedAt: 0 }] };
 const data = {
+  advanced: { budgets: {}, suggested: { minimal: 1024, low: 2048, medium: 8192, high: 16384 }, transport: 'auto',
+    cacheWarming: 'idle', retryEnabled: true, maxRetries: 3, baseDelayMs: 2000, httpIdleTimeoutMs: 300000 },
   me: { authenticated: true, expiresInMs: 600000, csrfToken: 'test' },
   settings: { profile: { displayName: 'User' }, appearance: { theme: 'light', greeting: true, thinking: 'expanded', tools: 'expanded' } },
   models: catalog, chats, search: [], prompt: { enabled: true, body: 'original' },
@@ -996,7 +998,7 @@ test('desktop settings: navigating from a nested page respects drafts and keeps 
   assert.ok(await button(modal, i18n.ui.back).isHidden());
 });
 
-test('settings search lands on read-only workspace status and advanced previews never persist', {
+test('settings search lands on read-only status and waits for advanced settings before focusing', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
   const { browser, base } = await lightSite(t);
@@ -1017,13 +1019,12 @@ test('settings search lands on read-only workspace status and advanced previews 
   await row.getByText(i18n.unsupported.notSupported).waitFor();
   assert.ok(await row.evaluate(node => node === document.activeElement));
   assert.equal(await row.getByRole('button').count(), 0);
-  await category(page, i18n.settings.advanced);
-  const retries = modal.getByRole('textbox', { name: i18n.settings.retries });
-  await retries.fill('11');
-  await retries.blur();
   await page.reload();
-  await settings(page, i18n.settings.advanced);
-  assert.equal(await retries.inputValue(), '3');
+  await button(page, i18n.search.global).click();
+  await modal.getByRole('searchbox').fill(i18n.settings.retries);
+  await modal.getByText(i18n.settings.retries, { exact: true }).click();
+  await modal.locator('[data-setting-key=maxRetries] input:focus').waitFor();
+  assert.equal(await modal.getByRole('textbox', { name: i18n.settings.retries }).inputValue(), '3');
   assert.deepEqual(writes, []);
 });
 
@@ -1036,6 +1037,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   page.setDefaultTimeout(6000);
   page.on('pageerror', error => errors.push(error.message));
   const { settings: s, providers: p, custom: c, security, workspace: w } = i18n;
+  const advanced = { ...data.advanced };
   const model = { id: 'sample-v1', name: 'Sample', manual: true, enabled: false, image: true, thinking: true,
     levels: ['off', 'low', 'high'], contextWindow: 128000, maxTokens: 8192, cost: { input: 0, output: 1 } };
   const provider = { id: 'anthropic', name: 'Anthropic', supports: ['oauth', 'apikey'], models: [model], connected: false };
@@ -1043,6 +1045,14 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   await page.route('**/api/**', route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice(5);
+    if (path === 'advanced') {
+      if (request.method() === 'POST') {
+        const { key, value } = request.postDataJSON();
+        if (key === 'reset') Object.assign(advanced, data.advanced);
+        else advanced[key] = value;
+      }
+      return route.fulfill({ json: advanced });
+    }
     if (path === 'settings' && request.method() === 'POST') preferences.push(request.postDataJSON());
     if (path === 'provider-catalog') {
       const change = request.postDataJSON();
@@ -1062,8 +1072,8 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   };
   await open();
   const home = directory(page);
-  assert.deepEqual(await home.getByRole('button').allTextContents(), [s.user, s.appearance, s.general, s.voice,
-    s.models, w.extensions, i18n.mcp.title, s.workspace, s.privacy, security.title, s.advanced, s.about]);
+  assert.deepEqual(await home.getByRole('button').allTextContents(), [s.user, s.appearance, s.general,
+    s.models, s.voice, w.extensions, i18n.mcp.title, s.workspace, s.privacy, security.title, s.advanced, s.about]);
   const search = home.getByRole('searchbox');
   await button(s.user).click();
   const username = modal.getByRole('textbox', { name: s.displayName, exact: true });
@@ -1132,14 +1142,15 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.ok(await logout.isEnabled());
   await back();
   await button(s.advanced).click();
-  await modal.getByText(i18n.unsupported.advanced).waitFor();
+  await modal.getByText(i18n.advanced.warmHint).waitFor();
   const amount = modal.getByRole('textbox', { name: s.retries });
   await amount.fill('-1');
   await amount.blur();
   await modal.getByRole('alert').waitFor();
   assert.equal(await amount.inputValue(), '-1');
   await amount.fill('11');
-  await amount.blur();
+  await Promise.all([page.waitForResponse('**/api/advanced'), amount.blur()]);
+  await modal.locator('[data-setting-key=maxRetries] input:enabled').waitFor();
   await back();
   await button(s.advanced).click();
   assert.equal(await amount.inputValue(), '11');
@@ -1148,6 +1159,9 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.equal(resetBox.width, (await modal.locator('[data-setting-key=retryTimeout]').boundingBox()).width);
   assert.ok(resetBox.height >= 48);
   await reset.click();
+  const resetDialog = page.getByRole('alertdialog');
+  await resetDialog.getByRole('button', { name: i18n.advanced.reset }).click();
+  await resetDialog.waitFor({ state: 'hidden' });
   assert.equal(preferences.length, 3);
   assert.equal(await amount.inputValue(), '3');
   assert.equal(await button(i18n.prompts.save).count(), 0);

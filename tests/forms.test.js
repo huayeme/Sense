@@ -14,7 +14,7 @@ test('design references point to existing source files and tests', () => {
 });
 
 test('settings forms do not introduce collapsible fields', () => {
-  const files = globSync('source/interface/screens/{settings,models,providers,workspace,resources,mcp,prompts,templates}.tsx');
+  const files = globSync('source/interface/screens/{settings,advanced,models,providers,workspace,resources,mcp,prompts,templates}.tsx');
   assert.ok(files.includes('source/interface/screens/settings.tsx'));
   for (const file of files) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /createElement\(\s*['"]details['"]|<(?:details|Collapsible|Disclosure\w*|Accordion)\b/, file);

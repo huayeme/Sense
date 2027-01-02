@@ -9,6 +9,7 @@ import type { LoadedSkills, SkillCatalog, SkillDetail } from './resource-config.
 import * as resources from './resource-config.ts';
 
 export { projectTrusted } from './pi.ts';
+export { readAdvanced, writeAdvanced, type AdvancedSettings } from './advanced.ts';
 export type { LoadedSkills, SkillCatalog, SkillDetail, SkillInfo } from './resource-config.ts';
 
 export interface ChatSummary {

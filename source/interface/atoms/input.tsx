@@ -3,6 +3,7 @@ import type { ComponentProps, MouseEventHandler, Ref } from 'react';
 import { FieldAction, FieldBox, FieldControl, FieldIcon } from './field-control.tsx';
 import { FormField, type FieldProps, type FieldValue } from './form-field.tsx';
 import type { IconName } from './icon.tsx';
+import { Spinner } from './spinner.tsx';
 import { syncOverflowTitle } from './overflow-title.ts';
 
 export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'input'>,
@@ -11,6 +12,7 @@ export type InputProps = FieldProps & FieldValue<string> & Pick<ComponentProps<'
   align?: 'start' | 'end';
   size?: 'md';
   suffix?: string;
+  loading?: boolean;
   type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url';
   icon?: IconName;
   startIcon?: IconName;
@@ -25,9 +27,9 @@ export function Input(props: InputProps) {
   const {
     id, size, suffix, startIcon = props.icon, endIcon, endLabel, endBusy, onEndClick, type = 'text', value, defaultValue,
     onValueChange, placeholder, autoComplete, inputMode, required, disabled, readOnly, maxLength,
-    onFocus, onBlur, onKeyDown, ref,
+    onFocus, onBlur, onKeyDown, ref, loading,
   } = props;
-  const endSlot = endIcon && (onEndClick
+  const endSlot = loading ? <Spinner size="sm" decorative /> : endIcon && (onEndClick
     ? <FieldAction icon={endIcon} aria-label={endLabel} aria-busy={endBusy || undefined} aria-disabled={endBusy || undefined}
         disabled={disabled} onClick={endBusy ? undefined : onEndClick} />
     : <FieldIcon icon={endIcon} />);
@@ -40,6 +42,7 @@ export function Input(props: InputProps) {
           id={id}
           ref={ref}
           aria-label={props['aria-label']}
+          aria-busy={loading || undefined}
           type={type}
           value={value}
           defaultValue={defaultValue}

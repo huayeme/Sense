@@ -20,8 +20,9 @@ export async function setupModel(t, root, { usage, cost, thinkingLevelMap, contr
     requests.push(request);
     const prompt = JSON.stringify(request.messages.at(-1));
     const unauthorized = prompt.includes('simulate-unauthorized');
-    if (unauthorized || prompt.includes('simulate-failure')) {
-      res.writeHead(unauthorized ? 401 : 400, {'Content-Type':'application/json'});
+    const unavailable = prompt.includes('simulate-unavailable');
+    if (unauthorized || unavailable || prompt.includes('simulate-failure')) {
+      res.writeHead(unauthorized ? 401 : unavailable ? 503 : 400, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:{message:fixture.privateDetail}}));
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });

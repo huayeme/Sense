@@ -8,15 +8,9 @@ import type { createWorkspaceView } from './workspace.tsx';
 import { Stack, Surface } from '../ui.ts';
 import { SiteTheme, siteOverlays } from '../site-theme.tsx';
 
-interface Advanced {
-  budgets: { minimal: number; low: number; medium: number; high: number };
-  transport: string; cacheWarming: string; retryEnabled: boolean;
-  maxRetries: number; baseDelayMs: number; httpIdleTimeoutMs: number;
-}
 export interface SettingsOptions {
   modal: Modal; actions: Actions; preferences: Preferences; catalog: ViewState['catalog'];
   workspaces: ReturnType<typeof createWorkspaceView>;
-  advancedState: Advanced; advancedDefaults(): Advanced;
   confirm: typeof openConfirmDialog;
   openPrompt(scope: 'system' | 'project', prompt: Prompt): void;
   confirmLogout(): void; showHistory(): void; syncCatalog(): void;

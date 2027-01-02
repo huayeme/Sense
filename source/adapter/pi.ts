@@ -8,6 +8,7 @@ import { constants } from 'node:fs';
 import { open as openFile, stat, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { agentRuntime } from './runtime.ts';
+import { runtimeSettings } from './advanced.ts';
 import { describeManagedProvider, describeModel, enabledModels, modelDefaults, modelSelected,
   readProviderConfig, updateProviderConfig, writeProviderConfig } from './provider-config.ts';
 
@@ -184,6 +185,7 @@ export class ModelUnavailable extends Error {}
 
 async function connect(cwd: string, manager: Manager, previousSessionFile?: string) {
   const settingsManager = settingsFor(cwd);
+  const bindSettings = runtimeSettings(settingsManager);
   let instructions: ChatInstructions | undefined;
   let attachmentPaths: string | undefined;
   let mcpLogin: LoginInteraction | undefined;
@@ -228,6 +230,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
     sessionStartEvent: previousSessionFile ? { type: 'session_start', reason: 'fork', previousSessionFile } : undefined,
   });
   await session.bindExtensions({});
+  const advanced = bindSettings(session);
   const saved = manager.getBranch().findLast(entry => entry.type === 'custom' && entry.customType === thinkingEntry);
   let thinking: Thinking = saved?.type === 'custom' ? (saved.data as Thinking) ?? 'auto' : 'auto';
   let run: 'sending' | 'stopping' | 'compacting' | 'mcp' | 'reloading' | null = null;
@@ -304,6 +307,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
       run = 'sending';
       let reason: string | undefined, rejected: boolean | undefined, unsubscribe: (() => void) | undefined, earlyAbort: Promise<boolean> | undefined;
       try {
+        await advanced.sync();
         const refresh = revision !== catalogRevision;
         if (refresh) {
           const next = catalogRevision;
@@ -389,6 +393,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
         if (event.type === 'compaction_end') aborted = event.aborted;
       });
       try {
+        await advanced.sync();
         await session.compact(focus);
         return 'done' as const;
       } catch (error) {
@@ -407,6 +412,7 @@ async function connect(cwd: string, manager: Manager, previousSessionFile?: stri
     async close() {
       try { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); }
       finally {
+        advanced.dispose();
         session.dispose();
         await session.modelRuntime.dispose();
       }

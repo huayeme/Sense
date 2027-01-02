@@ -15,6 +15,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   let blank: Conversation | undefined = state.active;
   const sessions = state.workspace.sessions;
   const models = modelActions(state.catalog);
+  // Each advanced patch returns the complete snapshot. Apply responses in edit order.
+  let advancedWrite = Promise.resolve();
   const view = await mount(state, {
     ...conversationActions(), ...models,
     resolveThinking: item => thinkingFor(item).effective,
@@ -49,6 +51,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
     selectSession, loadHistory, loadPage, warmRecent, scope, compact, stopReply, sendMessage, forkTurn, logoutSite, sessionExpiresAt,
     login: chats.login, answer: chats.answer,
+    readAdvanced: signal => requestJson('advanced', undefined, AbortSignal.any([signal, AbortSignal.timeout(15000)])),
+    changeAdvanced(change) {
+      const task = advancedWrite.then(() => requestJson('advanced', change, AbortSignal.timeout(15000)));
+      advancedWrite = task.then(() => {}, () => {});
+      return task;
+    },
     commandMcp: chats.commandMcp,
     changeMcp: change => requestJson('mcp', change, AbortSignal.timeout(30000)),
     mcp(id, reload) {

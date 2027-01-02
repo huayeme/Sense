@@ -8,8 +8,8 @@ export const categories: Category[] = [
   { id: 'user', label: s.user, icon: 'user' },
   { id: 'appearance', label: s.appearance, icon: 'palette' },
   { id: 'general', label: s.general, icon: 'sliders' },
-  { id: 'voice', label: s.voice, icon: 'microphone' },
   { id: 'models', label: s.models, icon: 'cpu', startsGroup: true },
+  { id: 'voice', label: s.voice, icon: 'microphone' },
   { id: 'resources', label: w.extensions, icon: 'plug' },
   { id: 'mcp', label: i18n.mcp.title, icon: 'server' },
   { id: 'workspace', label: s.workspace, icon: 'folder', startsGroup: true },
@@ -42,7 +42,7 @@ export const searchableSettings: Setting[] = [
   ...rows('security', i18n.security.sessions, { duration: i18n.security.duration, logout: i18n.security.logout }),
   ...rows('security', i18n.security.title, { change: i18n.security.change }),
   ...rows('advanced', s.advanced, { thinkingBudget: s.thinkingBudget, connection: s.connection, retryTimeout: s.retryTimeout }),
-  ...rows('advanced', s.thinkingBudget, { minimal: s.minimal, low: i18n.chat.low, medium: i18n.chat.medium, high: i18n.chat.high }),
+  ...rows('advanced', s.thinkingBudget, { customBudgets: i18n.advanced.customBudgets, minimal: s.minimal, low: i18n.chat.low, medium: i18n.chat.medium, high: i18n.chat.high }),
   ...rows('advanced', s.connection, { transport: s.transport, warmup: s.warmup }),
   ...rows('advanced', s.retryTimeout, { autoRetry: s.autoRetry, maxRetries: s.retries, baseDelayMs: s.retryDelay, httpIdleTimeoutMs: s.idleTimeout }),
 ];

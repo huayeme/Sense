@@ -40,6 +40,7 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   // The category stays mounted under its subpages and across layout changes.
   let categoryGuard: FormGuard = { dirty: false };
   let homeTrigger: HTMLElement | undefined;
+  let pendingReveal: string | undefined;
   function render() {
     const top = stack.at(-1);
     const current = categories.find(item => item.id === active);
@@ -65,6 +66,7 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   function clear() {
     while (stack.length) stack.pop()!.onBack?.();
     onLeave();
+    pendingReveal = undefined;
     categoryGuard = { dirty: false };
     navigation++;
   }
@@ -77,9 +79,11 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   }
   async function canLeave(topOnly = false) {
     const modal = popup.current;
-    if (leaving || categoryGuard.submitting || stack.some(page => page.guard?.submitting)) return false;
+    const submitting = () => categoryGuard.submitting || stack.some(page => page.guard?.submitting);
+    if (leaving || submitting()) return false;
     const top = stack.at(-1);
     if (document.activeElement instanceof HTMLInputElement && modal?.contains(document.activeElement)) document.activeElement.blur();
+    if (submitting()) return false;
     leaving = true;
     try {
       if (top?.beforeLeave && (!await top.beforeLeave() || stack.at(-1) !== top)) return false;
@@ -103,6 +107,7 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
   function reveal(key: string) {
     const page = stack.at(-1)?.ref.current ?? content.current;
     const target = page?.querySelector<HTMLElement>(`[data-setting-key="${CSS.escape(key)}"]`);
+    pendingReveal = target ? undefined : key;
     if (!target) return;
     const controls = 'input:enabled:not([type=hidden]), textarea:enabled, button:enabled, [role=button], [role=radio][tabindex="0"], [role=switch]';
     const focus = target.matches(controls) ? target : target.querySelector<HTMLElement>(controls) ?? target;
@@ -153,6 +158,7 @@ export function createNavigationModal({ title, categories, compact, onLeave, ren
       const visit = navigation;
       return () => !!view && visit === navigation;
     },
+    revealPending() { if (pendingReveal) reveal(pendingReveal); },
     requestClose, reveal, select, pushSubpage, refresh, isOpen: () => !!view, getActive: () => active,
   };
 }

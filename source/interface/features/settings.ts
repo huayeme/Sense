@@ -92,17 +92,6 @@ export function createSettings({
     return { groups, choice, hint: choice ? '' : selection ? i18n.errors.modelUnavailable : i18n.chat.chooseBeforeSend };
   }
 
-  const advancedDefaults = () => ({
-    budgets: { minimal: 1024, low: 2048, medium: 8192, high: 16384 },
-    transport: 'auto',
-    cacheWarming: 'off',
-    retryEnabled: true,
-    maxRetries: 3,
-    baseDelayMs: 1000,
-    httpIdleTimeoutMs: 120000,
-  });
-  const advancedState = advancedDefaults();
-
   const settingsModal = createNavigationModal({
     title: i18n.chat.systemSettings, compact,
     onLeave() { view?.dispose(); view = undefined; },
@@ -129,7 +118,7 @@ export function createSettings({
         modal: settingsModal, preferences, actions, catalog, workspaces,
         syncCatalog: syncModel, syncProfile, loadCatalog, changeAppearance, changeAvatar,
         avatarOperation: () => avatarOperation,
-        confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
+        confirm: openConfirmDialog, confirmLogout, showHistory,
         openPrompt: (scope, prompt) => openPromptPage(settingsModal, scope, actions, prompt, showToast),
         notify: message => showToast(message, 'error'),
       });

@@ -15,6 +15,7 @@ type Check<T extends true> = T;
 type Matches<A, B> = [A, B] extends [B, A] ? true : false;
 type Reject<T, Contract> = T extends Contract ? false : true;
 
+type AdvancedShape = Check<Matches<Adapter.AdvancedSettings, Routes['advanced'][1]>>;
 type CatalogShape = Check<Matches<Adapter.Catalog, Catalog>>;
 type HistoryShape = Check<Matches<Adapter.HistoryPage, Pick<History, 'messages' | 'paging'>>>;
 type ActivityShape = Check<Matches<Adapter.Activity, Exclude<Activity, {type: 'delta'}>>>;

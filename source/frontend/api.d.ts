@@ -1,4 +1,4 @@
-import type { McpList, McpChange, McpCommand, ExtensionList, Skill, ResourceInfo, SkillList, PromptTemplate, SessionUsage, SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
+import type { AdvancedSettings, AdvancedChange, McpList, McpChange, McpCommand, ExtensionList, Skill, ResourceInfo, SkillList, PromptTemplate, SessionUsage, SearchMatch, Catalog, Preferences, SessionState, Prompt, ModelRef, Thinking, Part, Tool, AuthMethod, ProviderChange } from '../interface/index.ts';
 
 export interface Attachment { token: string; name: string; type: string; size: number }
 export type Message = { timestamp: number; attachments?: Attachment[] } & (Part | { role: 'user'; text: string });
@@ -27,6 +27,7 @@ export interface Routes {
   login: [{password: string}, {ok: true}];
   logout: [Record<string, never>, {ok: true}];
   settings: [undefined | {profile?: {displayName: string}; appearance?: Partial<Preferences['appearance']>}, Pick<Preferences, 'appearance' | 'profile'> & {avatar?: string | null; defaultThinking?: Thinking}];
+  advanced: [undefined | AdvancedChange, AdvancedSettings];
   'default-thinking': [{level: Thinking}, {level: Thinking}];
   avatar: [{avatar: string | null}, {avatar: string | null}];
   models: [undefined, Catalog];

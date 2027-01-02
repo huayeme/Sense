@@ -49,7 +49,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
     ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats, projectTrusted,
-    mcpSettings, getSkillCatalog, setSkillEnabled, previewSkills, getExtensionCatalog, setExtensionEnabled,
+    readAdvanced, writeAdvanced, mcpSettings, getSkillCatalog, setSkillEnabled, previewSkills, getExtensionCatalog, setExtensionEnabled,
     listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
   const { createLogins } = await import('./login.ts');
@@ -150,6 +150,12 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       finally { releaseLater(chat); }
     }
     if (pathname === '/api/prompt') return prompts.handle(req, res, searchParams);
+    if (pathname === '/api/advanced') {
+      if (req.method === 'GET') return json(res, 200, readAdvanced());
+      if (req.method !== 'POST') return json(res, 405, { code: 'INVALID_INPUT' });
+      const next = writeAdvanced(await body(req, 4096));
+      return next ? json(res, 200, next) : json(res, 400, { code: 'INVALID_INPUT' });
+    }
     if (pathname === '/api/settings' || pathname === '/api/avatar' || pathname === '/api/default-thinking') {
       return preferences(req, res, pathname, searchParams);
     }

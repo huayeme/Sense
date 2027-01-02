@@ -29,6 +29,21 @@ export interface Catalog { providers: Provider[]; defaultModel: ModelRef | null;
 export type LoginEvent = { type: 'waiting' } | { type: 'notice'; text?: string; url?: string; code?: string }
   | { type: 'prompt'; id: string; label: string; hint?: string; secret: boolean;
       choices?: { id: string; label: string; description?: string }[] };
+export type BudgetLevel = 'minimal' | 'low' | 'medium' | 'high';
+export interface AdvancedSettings {
+  budgets: Partial<Record<BudgetLevel, number>>;
+  suggested: Record<BudgetLevel, number>;
+  transport: 'auto' | 'sse' | 'websocket' | 'websocket-cached';
+  cacheWarming: 'off' | 'streaming' | 'idle';
+  httpIdleTimeoutMs: number; providerTimeoutMs?: number;
+  retryEnabled: boolean; maxRetries: number; baseDelayMs: number;
+}
+export type AdvancedChange =
+  | { key: BudgetLevel | 'maxRetries' | 'baseDelayMs' | 'httpIdleTimeoutMs'; value: number }
+  | { key: 'customBudgets' | 'retryEnabled'; value: boolean }
+  | { key: 'transport'; value: AdvancedSettings['transport'] }
+  | { key: 'cacheWarming'; value: AdvancedSettings['cacheWarming'] }
+  | { key: 'reset'; value: true };
 export type ReadingMode = 'off' | 'collapsed' | 'expanded';
 export interface Appearance {
   theme: 'system' | 'light' | 'dark'; greeting: boolean; thinking: ReadingMode; tools: ReadingMode;
@@ -133,6 +148,8 @@ export interface Actions extends ConversationActions {
   login(provider: string, method: AuthMethod, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   answer(id: string, value: string, signal: AbortSignal): Promise<{ accepted: boolean }>;
   saveDefault(model: ModelRef): Promise<void>;
+  readAdvanced(signal: AbortSignal): Promise<AdvancedSettings>;
+  changeAdvanced(change: AdvancedChange): Promise<AdvancedSettings>;
   mcp(id?: string, reload?: boolean): Promise<McpList>;
   changeMcp(change: McpChange): Promise<McpList>;
   commandMcp(id: string, action: McpCommand, name: string, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
