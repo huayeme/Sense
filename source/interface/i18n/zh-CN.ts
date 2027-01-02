@@ -2,7 +2,6 @@ const priceUnit = '美元 / 1M Tokens';
 const apiKey = 'API 密钥';
 const deleteKey = '移除密钥';
 const signOut = '退出登录';
-const thinking = '思考过程';
 const credential = (label: string) => /^[A-Za-z]/.test(label) ? ` ${label}` : label;
 
 export default {
@@ -174,7 +173,8 @@ export default {
     checkModels: '模型不可用，检查配置', reselectModel: '模型不可用，重新选择',
     searchModels: '搜索模型',
     auto: '自动',
-    thinking: '思考等级', thinkingBadge: thinking,
+    thinking: '思考等级',
+    thinkingBadge: 'thinking',
     toolStatus: { running: '执行中', done: '已完成', failed: '执行失败', stopped: '已中断' },
     toolInput: '参数',
     toolOutput: '结果',
@@ -369,7 +369,7 @@ export default {
     reading: '界面与阅读',
     theme: '主题样式',
     greeting: '显示问候语',
-    showThinking: thinking,
+    showThinking: '思考过程',
     toolDetails: '工具详情',
     off: '关闭',
     defaultModel: '默认模型',
