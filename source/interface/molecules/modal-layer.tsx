@@ -5,7 +5,7 @@ import { usePortalContainer } from '../atoms/theme.tsx';
 
 export interface ModalLayerProps {
   title: string;
-  variant: 'workspace' | 'panel';
+  variant: 'workspace' | 'panel' | 'search';
   popupRef?: RefObject<HTMLDivElement | null>;
   initialFocus?: RefObject<HTMLElement | null>;
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>;

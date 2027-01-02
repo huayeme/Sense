@@ -108,7 +108,6 @@ export default {
     deleteManyTitle: (count: number) => `删除 ${count} 条对话？`,
     deleteWarning: (title: string) => `将永久删除「${title}」的消息记录，无法恢复。`,
     formats: { markdown: 'Markdown', json: 'JSON', html: 'HTML', jsonl: 'JSONL', pdf: 'PDF' },
-    exportFormat: (format: string) => `导出 ${format}`,
     user: '用户',
     collapseSidebar: '收起侧栏',
     discard: '放弃更改',

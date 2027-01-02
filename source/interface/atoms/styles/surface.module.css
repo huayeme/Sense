@@ -177,6 +177,35 @@
   max-inline-size: min(max(calc(var(--anchor-width) * var(--sense-popup-expand-max)), var(--sense-width-sm)), var(--available-width));
 }
 
+.picker[data-searchable] {
+  display: grid;
+  grid-template: auto var(--sense-grid-single) / var(--sense-grid-single);
+  overflow: clip;
+}
+
+.picker[data-searchable] > :not(:first-child) { grid-area: 2 / 1; min-inline-size: var(--sense-zero); }
+.picker[data-searchable] > [inert] { visibility: hidden; }
+.picker[data-searchable] > [inert] ~ * { contain: size; }
+
+/* Choose a side for the full list. Only the visible surface intercepts input. */
+.position:has(> .suggestions) {
+  display: flex;
+  flex-direction: column;
+  block-size: min(var(--available-height), calc(var(--sense-height-bounded) + 2 * var(--sense-space-sm)));
+  pointer-events: none;
+}
+.position[data-side="top"]:has(> .suggestions) { justify-content: flex-end; }
+.suggestions {
+  composes: floating;
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--sense-zero);
+  inline-size: min(var(--anchor-width), var(--available-width));
+  padding: var(--sense-space-sm);
+  pointer-events: auto;
+}
+.suggestions:empty { display: none; }
+
 .popover {
   composes: anchored;
   display: grid;
@@ -319,11 +348,14 @@
   composes: dialog;
   background: var(--sense-surface-default);
   inline-size: min(var(--sense-width-xxl), calc(var(--sense-viewport-width) - var(--sense-inset-left) - var(--sense-inset-right)));
-  block-size: min(80dvh, var(--sense-height-workspace));
   overflow: hidden;
   padding: var(--sense-zero);
   gap: var(--sense-zero);
 }
+
+/* Search uses panel width but, like a workspace, doesn't resize with results. */
+.search { composes: panel; }
+.workspace, .search { block-size: min(80dvh, var(--sense-height-workspace)); }
 [data-platform='mobile'] .workspace {
   background: var(--sense-surface-canvas);
   inset: var(--visible-top, 0px) 0 auto;

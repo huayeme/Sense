@@ -97,7 +97,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     const quote = options.quote();
     view.render(
       <SiteTheme><Stack measure="content" gap="none">
-        <ChatComposer inputRef={input} value={state.draft} onValueChange={change}
+        <ChatComposer centered={empty} inputRef={input} value={state.draft} onValueChange={change}
           suggestions={/^\/\S*$/.test(state.draft) && <Templates actions={options} existing={!empty} query={state.draft.slice(1)}
             select={text => { change(text); focus(); }} />}
           placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}

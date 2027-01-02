@@ -9,6 +9,7 @@ import { isPhysicalEnter } from '../keyboard.ts';
 import { AttachmentBar, type AttachmentItem } from '../molecules/attachment-bar.tsx';
 import { FilePicker } from '../molecules/file-picker.tsx';
 import { Menu } from '../molecules/menu.tsx';
+import { Suggestions } from '../molecules/popover.tsx';
 import { QuoteBar } from '../molecules/quote-bar.tsx';
 import { SearchableMenu, type SearchableMenuGroup } from '../molecules/searchable-menu.tsx';
 import { useFileDrop } from '../molecules/use-file-drop.ts';
@@ -43,15 +44,16 @@ export interface ChatComposerProps {
   };
   thinking?: { options: readonly SelectOption[]; value: string; onSelect: (value: string) => void };
   suggestions?: ReactNode;
+  centered?: boolean;
 }
 
 export function ChatComposer({
   value, onValueChange, onSend, onStop, onUnavailable, running, compacting, disabled, placeholder, inputRef,
-  quote, attachments, model, thinking, suggestions,
+  quote, attachments, model, thinking, suggestions, centered,
 }: ChatComposerProps) {
   const add = useRef<HTMLButtonElement>(null);
   const onFiles = disabled ? undefined : attachments?.onFiles;
-  const drop = useFileDrop(onFiles, attachments?.dropTarget);
+  const frame = useFileDrop(onFiles, attachments?.dropTarget);
   const busy = !!(running || compacting);
   const models = model.groups.flatMap(group => group.items);
   const selected = models.find(option => option.value === model.value && !option.disabled);
@@ -65,12 +67,12 @@ export function ChatComposer({
   }
 
   return (
-    <ComposerFrame ref={drop} role="group" aria-label={chat.message} inert={disabled}>
+    <ComposerFrame ref={frame} role="group" aria-label={chat.message} inert={disabled}>
       {quote && <QuoteBar label={chat.quote} text={quote.text} clearLabel={chat.clearQuote} onClear={quote.onClear} />}
       {attachments && <AttachmentBar label={ui.attachment} items={attachments.items} addButtonRef={add}
         removeLabel={ui.remove} onRemove={attachments.onRemove} />}
       {compacting && <Status>{chat.compacting}</Status>}
-      {!busy && suggestions}
+      {!busy && !disabled && suggestions && (centered ? <Suggestions anchor={frame}>{suggestions}</Suggestions> : suggestions)}
       <Textarea variant="message" ref={inputRef} aria-label={chat.message} placeholder={placeholder ?? chat.placeholder}
         value={value} onValueChange={onValueChange} disabled={disabled}
         onPaste={event => {

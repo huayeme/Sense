@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { Conversation, ViewState } from '../index.ts';
 import type { Modal } from './navigation.tsx';
 import { i18n } from '../i18n/index.ts';
-import { BatchActionBar, Button, DirectoryRow, EmptyState, KeywordHighlight, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
+import { BatchActionBar, Button, DirectoryRow, EmptyState, KeywordHighlight, type MenuItem, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
 import { mountView } from './screen.tsx';
 
 interface HistoryOptions {
   title: string; state: ViewState; meta(item: Conversation): string;
   onOpen(item: Conversation): void; onLeave(): void;
-  onRestore(): void; onDelete(items: Conversation[]): void; onExport(): void;
+  onRestore(): void; onDelete(items: Conversation[]): void;
+  exportOptions: readonly MenuItem[];
 }
 const { history: h, chat } = i18n;
 
@@ -48,9 +49,7 @@ function History({ options, open, escape }: {
       visibleSelectedCount={visible.filter(item => checked.has(item)).length} selectAllLabel={h.selectAll}
       selectionLabel={(count, hidden) => hidden ? h.selectedHidden(count, hidden) : h.selected(count)}
       onSelectAll={value => toggle(visible, value)} actions={[
-        { id: 'export', label: h.export, items: Object.entries(chat.formats).map(([id, format]) => ({
-          id, icon: 'download', label: chat.exportFormat(format), onSelect: options.onExport,
-        })) },
+        { id: 'export', label: h.export, items: options.exportOptions },
         { id: 'restore', label: h.unarchive, onClick() { options.onRestore(); select(undefined); } },
         { id: 'delete', label: chat.delete, destructive: true, onClick: () => options.onDelete(selected) },
       ]} />}

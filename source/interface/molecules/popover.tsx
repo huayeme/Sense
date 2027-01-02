@@ -1,7 +1,20 @@
 import { Popover as BasePopover } from '@base-ui/react/popover';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Surface, useAnchoredPopup, SurfaceDescription, SurfaceTitle } from '../atoms/surface.tsx';
 import { triggerElement, type ButtonTrigger } from '../atoms/button.tsx';
+
+// Suggestions belong to the editor, not a dialog. Borrow only the positioning
+// primitive: no trigger, focus transfer or modal keyboard handling.
+export function Suggestions({ anchor, children }: { anchor: RefObject<HTMLElement | null>; children: ReactNode }) {
+  const { container, positioner } = useAnchoredPopup();
+  return <BasePopover.Root open modal={false}>
+    <BasePopover.Portal container={container}>
+      <BasePopover.Positioner {...positioner} anchor={anchor} side="bottom" align="center">
+        <Surface variant="suggestions">{children}</Surface>
+      </BasePopover.Positioner>
+    </BasePopover.Portal>
+  </BasePopover.Root>;
+}
 
 export type PopoverProps = {
   trigger: ButtonTrigger;

@@ -312,6 +312,7 @@
   --sense-height-xl: 48px;
   --sense-height-xxl: 64px;
   --sense-height-workspace: 664px;
+  --sense-height-bounded: min(30dvh, var(--sense-width-sm));
   --sense-grid-columns: 12;
   --sense-grid-gutter: var(--sense-space-xxl);
   --sense-grid-margin: var(--sense-space-xxl);

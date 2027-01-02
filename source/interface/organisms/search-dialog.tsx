@@ -80,7 +80,7 @@ export function SearchDialog<T extends SearchItem>({
       {busy && (busy.identity ?? busy) === key && <Spinner aria-label={i18n.chat.loading} />}
     </div>;
   }
-  return <ModalLayer title={title} variant={compact ? 'workspace' : 'panel'} initialFocus={input}
+  return <ModalLayer title={title} variant={compact ? 'workspace' : 'search'} initialFocus={input}
     onKeyDown={navigate} onClose={onClose}>
     <SurfaceBody variant="compact">
       <Row><Stack grow><SearchField ref={input} aria-label={title} placeholder={i18n.search.globalPlaceholder}

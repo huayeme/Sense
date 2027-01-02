@@ -438,14 +438,19 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     const history = hold('search');
     await page.keyboard.press('Control+k');
     const themeLabel = i18n.settings.theme;
+    await search.waitFor();
+    const searchFrame = async () => [await results.boundingBox(), await search.boundingBox()];
+    const initialFrame = await searchFrame();
     await search.fill(themeLabel);
     const setting = results.getByText(themeLabel, { exact: true });
     await history.request;
     await setting.waitFor();
     await loading(results).waitFor();
+    assert.deepEqual(await searchFrame(), initialFrame);
     await search.press('ArrowDown');
     history.release(failed);
     await results.getByText(i18n.search.historyFailed).waitFor();
+    assert.deepEqual(await searchFrame(), initialFrame);
     assert.ok(await setting.isVisible());
     assert.equal(await results.getByText(i18n.history.noResults).count(), 0);
     const retry = hold('search');
@@ -470,6 +475,7 @@ test('independent drafts, search sources and toolbar geometry (light)', { skip: 
     complete.release({ json: [] });
     await loading(results).waitFor({ state: 'detached' });
     assert.equal(await results.locator('[data-result]').count(), 1);
+    assert.deepEqual(await searchFrame(), initialFrame);
     assert.equal(await results.locator('[data-highlighted]').getByText(themeLabel, { exact: true }).textContent(), themeLabel);
     await search.press('Enter');
     await page.locator('[data-setting-key=theme]').waitFor();
@@ -1254,10 +1260,19 @@ test('chat menus preserve danger and keyboard selection on either side of the se
   provider.models.push({ ...provider.models[0], id: 'Zeta', name: 'Zeta' });
   await page.reload();
   await picker('Alpha').press('Enter');
+  await search.waitFor();
+  const frame = async () => [await search.boundingBox(), await page.getByRole('listbox').boundingBox()];
+  const before = await frame();
   await search.fill('missing');
   await page.getByText(i18n.providers.noMatches).waitFor();
-  await search.fill('Zet');
+  assert.deepEqual(await frame(), before);
+  await search.fill('');
+  await page.getByRole('option', { name: 'Alpha' }).waitFor();
+  await search.pressSequentially('Zet');
   await page.getByRole('option', { name: 'Alpha' }).waitFor({ state: 'hidden' });
+  assert.deepEqual(await frame(), before);
+  assert.equal(await page.getByRole('option').count(), 1);
+  assert.ok(await search.evaluate(node => node === document.activeElement));
   await search.press('Enter');
   await picker('Zeta').waitFor();
   await button(composer(page), ui.withMeta(chat.thinking, chat.high)).click();
@@ -1275,6 +1290,7 @@ test('conversation export changes pages without moving the menu or losing the re
   const page = await browser.newPage({ viewport: { width: 393, height: 706 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(15000);
   const list = { ...chats, chats: Array.from({ length: 10 }, (_, i) => ({ title: `Plan ${i}`, id: `s${i}`, updatedAt: 10 - i })) };
+  list.chats.push({ title: 'Archive', id: 'archived', updatedAt: 0, archived: true });
   await page.route('**/api/**', route => {
     const key = new URL(route.request().url()).pathname.slice(5);
     return route.fulfill({ json: key === 'chats' ? list : data[key] ?? {} });
@@ -1348,6 +1364,19 @@ test('conversation export changes pages without moving the menu or losing the re
   await more(3).tap();
   await enter.waitFor();
   assert.equal(await back.count(), 0);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 393, height: 706 });
+  await settings(page, i18n.settings.privacy);
+  const modal = dialog(page);
+  await modal.locator('[data-setting-key=archive]').tap();
+  await button(modal, i18n.history.select).tap();
+  await modal.getByText('Archive', { exact: true }).tap();
+  await button(modal, i18n.history.export).tap();
+  await option(chat.formats.markdown).waitFor();
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), Object.values(chat.formats));
+  assert.equal(await menu.locator('svg').count(), 0);
+  await option(chat.formats.pdf).tap();
+  await menu.waitFor({ state: 'detached' });
 });
 
 test('provider errors follow changes in sibling rows and header replacement requirements', {
@@ -1446,6 +1475,50 @@ async function edgeSwipe(target, from = 16, to = 140) {
     }
   }, [from, to]);
 }
+
+test('template suggestions keep the centered editor in place through loading, failure and filtering', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const page = await layerPage(t, true);
+  const editor = message(page);
+  const create = button(page, i18n.templates.create);
+  const pending = Promise.withResolvers();
+  await page.route('**/api/templates*', route => pending.promise.then(() => route.fulfill(failed)), { times: 1 });
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await editor.boundingBox();
+  await editor.fill('/');
+  await create.waitFor();
+  assert.deepEqual(await editor.boundingBox(), initial);
+  pending.resolve();
+  await page.getByText(i18n.templates.loadFailed).waitFor();
+  assert.deepEqual(await editor.boundingBox(), initial);
+  await editor.fill('');
+  await page.route('**/api/templates*', route => route.fulfill({ json: Array.from({ length: 8 }, (_, i) => ({ name: `tpl${i}` })) }));
+  const last = page.getByRole('button').filter({ hasText: '/tpl7' });
+  const side = () => create.evaluate(el => el.closest('[data-side]')?.dataset.side);
+  for (const [width, height] of [[390, 440], [393, 706], [1280, 706]]) {
+    await page.setViewportSize({ width, height });
+    await editor.fill('');
+    const before = await editor.boundingBox();
+    await editor.fill('/');
+    await last.waitFor();
+    await create.tap({ trial: true });
+    const placement = await side();
+    assert.ok(placement === 'top' || placement === 'bottom');
+    assert.deepEqual(await editor.boundingBox(), before);
+    await editor.fill('/none');
+    await create.waitFor({ state: 'hidden' });
+    assert.deepEqual(await editor.boundingBox(), before);
+    await editor.fill('/tpl7');
+    await last.tap({ trial: true });
+    assert.equal(await side(), placement);
+    assert.deepEqual(await editor.boundingBox(), before);
+    await last.tap();
+    assert.equal(await editor.inputValue(), '/tpl7 ');
+    assert.ok(await editor.evaluate(el => document.activeElement === el));
+    assert.deepEqual(await editor.boundingBox(), before);
+  }
+});
 
 test('chat overlays escape the message mask and prevent background drop and focus', { skip: !process.env.CHROMIUM_PATH }, async t => {
   const page = await layerPage(t);

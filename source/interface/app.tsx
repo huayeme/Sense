@@ -72,7 +72,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       },
       onRestore: () => unavailable(i18n.unsupported.restore),
       onDelete: deleteSessions,
-      onExport: () => unavailable(i18n.chat.exportChat),
+      exportOptions,
     });
   }
 
