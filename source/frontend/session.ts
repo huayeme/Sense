@@ -87,6 +87,9 @@ export async function readSession(signal = AbortSignal.timeout(15000)) {
   });
 }
 
+// Background reconciliation only. Never replay a mutation on a transport error.
+export function nextReadDelay(previous = 1000) { return Math.min(previous * 2, 30000); }
+
 export function requestJson<K extends JsonPath>(path: K, data: Routes[K][0], signal?: AbortSignal,
   apply?: (result: Routes[K][1], headers: Headers) => void): Promise<Routes[K][1]> {
   return perform(path, data, signal, async (response, stage) => {

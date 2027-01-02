@@ -1,18 +1,28 @@
 import type { Catalog, ViewState, Provider, ProviderChange, ModelRef } from '../interface/index.ts';
 import { cache } from './cache.ts';
-import { requestJson } from './session.ts';
+import { nextReadDelay, requestJson } from './session.ts';
 
-export function modelActions(catalog: ViewState['catalog']) {
+export function modelActions(catalog: ViewState['catalog'], retry: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined, delay: number | undefined;
   function apply(data: Catalog) {
+    clearTimeout(timer);
+    delay = undefined;
     Object.assign(catalog, data, { status: 'ready', refreshFailed: false });
   }
-  async function loadCatalog(force: boolean) {
+  async function loadCatalog(force: boolean, background = false) {
     try {
       apply(await cache.read(['models'], () => requestJson('models', undefined, AbortSignal.timeout(15000)), { force }));
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return false;
-      if (catalog.status === 'ready') catalog.refreshFailed = true;
-      else catalog.status = 'error';
+      if (catalog.status !== 'ready') catalog.status = 'error';
+      else {
+        clearTimeout(timer);
+        delay = nextReadDelay(delay);
+        timer = setTimeout(retry, delay);
+        // Only a foreground request (e.g. verifying a provider login) needs a visible result.
+        if (background) return false;
+        catalog.refreshFailed = true;
+      }
     }
     return true;
   }

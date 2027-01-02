@@ -23,7 +23,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   const { selectSession, loadHistory, loadPage, warmRecent, scope, stopReply, sendMessage, logoutSite } = actions;
   let sidebar: ReturnType<typeof mountSidebar>;
   const { profile: profileState, appearance } = preferences;
-  let syncModel: () => void, syncComposer: () => void, focusInput: () => void;
+  let syncComposer: () => void, focusInput: () => void;
 
   const frame = mountFrame(app, {
     title: i18n.chat.newTitle, empty: true, waiting: true, archived: false, greeting: appearance.greeting,
@@ -189,10 +189,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     loadHistory(state.active);
     renderAppFrame(true);
   }
-  function refreshAction(item: Conversation) {
-    if (item.mode === 'empty' || !item.refreshFailed) return;
-    return { retry: retryHistory, loading: !!item.loading, disabled: !!(item.sending || item.paging) };
-  }
   const messages = mountMessages(frame.timeline, appearance, setQuote, timeline.load, retryHistory, buildTurn);
   let closePromptEditor: (() => void) | null;
 
@@ -341,35 +337,32 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
     disposeComposer = composer.dispose;
     focusInput = composer.focus;
-    syncModel = () => {
+    syncComposer = () => {
       syncHome();
       const availability = composerModel(item.selection ?? item.model);
       composer.setModel({ ...availability, onChange(choice) {
         item.draftError = undefined;
         actions.selectModel(item, choice.ref);
-        syncModel();
+        syncComposer();
       } });
       const items = availability.choice?.levels ?? [];
       const current = actions.resolveThinking(item);
       composer.setThinking({ items, current: items.find(option => option.value === current),
         onChange({ value }) {
           actions.setThinking(item, value);
-          syncModel();
+          syncComposer();
         },
       });
       const missingHistory = item.mode === 'chat' && !item.turns;
       const compacting = !!item.compaction;
+      const running = item.generation === 'running' || compacting;
+      if (running) closePromptEditor?.();
       frame.setCompacting(compacting);
+      messages.setTask(running, compacting);
       composer.update({ draft: item.messageDraft ?? '', placeholder,
         archived: !!item.archived, blocked: missingHistory || !!availability.loading,
-        running: item.generation === 'running' || compacting, compacting,
+        running, compacting,
       });
-    };
-    syncComposer = () => {
-      const running = item.generation === 'running' || !!item.compaction;
-      if (running) closePromptEditor?.();
-      messages.setRunning(running);
-      syncModel();
     };
     syncComposer();
   }
@@ -391,7 +384,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       mountedMode = mode;
     }
     const empty = mode === 'empty';
-    frame.update({ empty, title: empty ? i18n.chat.newTitle : item.title || i18n.chat.conversation, refresh: refreshAction(item) });
+    frame.update({ empty, title: empty ? i18n.chat.newTitle : item.title || i18n.chat.conversation });
     syncSavedDraft(item);
     messages.update(empty ? undefined : item, timeline.start(item, position));
     timeline.bind(empty ? null : item);
@@ -407,7 +400,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   }
 
   const settings = createSettings({
-    compact, workspaces, actions, catalog: state.catalog, syncModel: () => syncModel?.(), preferences,
+    compact, workspaces, actions, catalog: state.catalog, syncModel: () => syncComposer?.(), preferences,
     syncProfile: renderSidebar, syncAppearance, confirmDiscardChanges, showHistory, confirmLogout,
   });
   const { settingsModal, openSettingsCategory, composerModel } = settings;
@@ -426,16 +419,13 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       renderSessions();
       if (settingsModal.getActive() === 'workspace') settingsModal.refresh();
     },
-    renderSessions, renderAppFrame, syncModel: () => syncModel(),
-    reloadModels: settings.loadCatalog,
+    renderSessions, renderAppFrame, syncModel: () => syncComposer(),
+    reloadModels: force => settings.loadCatalog(force, true),
     syncSession: renderSessions, syncSavedDraft,
     sidebarOpen: () => sidebar.open,
     canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
     editing: () => Boolean(closePromptEditor),
-    pageLoading(item, direction, loading) {
-      messages.loading(item, direction, loading);
-      if (item === state.active && item.refreshFailed) frame.update({ refresh: refreshAction(item) });
-    },
+    pageLoading: messages.loading,
     savedAnchor: item => timeline.saved(item)?.anchor?.split(':')[0],
     beforeSelection() {
       CSS.highlights?.delete('sense-match');
@@ -451,7 +441,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     prepareSend(item, model) {
       closePromptEditor?.();
       if (model) attachmentDrafts.get(item)!.clear();
-      else syncModel();
+      else syncComposer();
     },
     recoverDraft(item, draft) {
       if (draft.receipt || currentDraft(item)) (item.savedDrafts ??= []).unshift(draft);

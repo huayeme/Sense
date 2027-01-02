@@ -75,11 +75,11 @@ export function createSettings({
   }
 
   let loadingCatalog: Promise<void> | undefined;
-  function loadCatalog(force = true) {
-    return loadingCatalog ??= refreshCatalog(force).finally(() => { loadingCatalog = undefined; });
+  function loadCatalog(force = true, background = false) {
+    return loadingCatalog ??= refreshCatalog(force, background).finally(() => { loadingCatalog = undefined; });
   }
-  async function refreshCatalog(force: boolean) {
-    if (!await actions.loadCatalog(force)) return;
+  async function refreshCatalog(force: boolean, background: boolean) {
+    if (!await actions.loadCatalog(force, background)) return;
     syncModel();
     view?.refresh();
   }

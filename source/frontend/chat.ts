@@ -23,11 +23,15 @@ export async function list() {
 }
 export const stop = (id: string) => requestJson('stop', { id });
 
-export function historyOf(scope: (string | undefined)[], direction: Direction | 'around' | 'since' | null, cursor?: string, force = false) {
+export function historyOf(scope: (string | undefined)[], direction: Direction | 'around' | 'since' | null, cursor?: string,
+  force = false, signal?: AbortSignal) {
   const params = new URLSearchParams({ id: scope[2]! });
   if (direction && cursor) params.set(direction, cursor);
   const key = direction ? [...scope, direction, cursor] : scope;
-  return cache.read(key, () => requestJson(`chat?${params}`, undefined, AbortSignal.timeout(15000)), { force });
+  return cache.read(key, () => {
+    const timeout = AbortSignal.timeout(15000);
+    return requestJson(`chat?${params}`, undefined, signal ? AbortSignal.any([signal, timeout]) : timeout);
+  }, { force });
 }
 
 const uploaded = new WeakMap<File, Routes[`upload?${string}`][1]>();

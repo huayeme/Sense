@@ -260,7 +260,8 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
         const page = chat.history(cursor ? { limit, [cursor]: searchParams.get(cursor) } : { limit });
         if (!page) return json(res, 404, { code: 'NOT_FOUND' });
         const live = cursor === 'before' ? undefined : events.snapshot(chat.id, page);
-        return json(res, 200, { busy: chat.busy, compaction: chat.compaction, model: chat.model, thinking: chat.thinking, usage: chat.usage, live, ...page });
+        // Match the task list: an MCP command or resource reload can occupy the engine without a chat task.
+        return json(res, 200, { busy: events.active.has(chat.id), compaction: chat.compaction, model: chat.model, thinking: chat.thinking, usage: chat.usage, live, ...page });
       } finally { releaseLater(chat); }
     }
     if (req.method === 'POST' && pathname === '/api/compact') {

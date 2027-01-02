@@ -37,18 +37,24 @@ function SkillDetails({ skill, actions, id }: Props & { skill: Skill }) {
 export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) {
   const [kind, setKind] = useState<Kind>('extensions');
   const [data, update] = useState<SkillList | ExtensionList>();
-  const [pending, setPending] = useState<'load' | 'preview' | { path: string }>();
+  const [pending, setPending] = useState<'load' | { path: string }>();
+  const [previewStale, setPreviewStale] = useState(false);
   const busy = !!pending;
   const [error, fail] = useState('');
   const errors = useFieldErrors();
   const labels = i18n[kind];
   async function load(reload = false) {
     setPending('load'); fail('');
-    try { update(await actions[kind](id, reload)); errors.clear(); }
+    try { update(await actions[kind](id, reload)); setPreviewStale(false); errors.clear(); }
     catch { fail(reload ? skills.reloadFailed : labels.failed); }
     finally { setPending(undefined); }
   }
   useEffect(() => { void load(); }, [kind]);
+  // A newer edit or navigation supersedes the preview, never the saved switch values.
+  useEffect(() => {
+    if (!previewStale || busy || kind !== 'skills') return;
+    return actions.previewSkills(next => { update(next); setPreviewStale(false); });
+  }, [previewStale, busy, kind, actions]);
   async function change(path: string, enabled: boolean) {
     if (!data || busy || guard.submitting) return;
     guard.submitting = true;
@@ -61,13 +67,7 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
       setPending(undefined);
       return;
     } finally { guard.submitting = false; }
-    // The write returned the authoritative switch values. Refreshing the
-    // preview is a separate read and must not roll those values back.
-    if (!id && kind === 'skills') {
-      setPending('preview');
-      try { update(await actions.skills()); fail(''); }
-      catch { fail(skills.previewFailed); }
-    }
+    if (!id && kind === 'skills') setPreviewStale(true);
     setPending(undefined);
   }
   const entries = data ? 'skills' in data ? data.skills : data.extensions : [];
@@ -85,8 +85,7 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
       </Row>
       {error && <Status tone="error">{error}</Status>}
       {editable && kind === 'extensions' && <Status>{extensions.trust}</Status>}
-      {pending === 'preview' ? <Status>{skills.updatingPreview}</Status> :
-        editable && <Status>{id ? skills.active : skills.preview}</Status>}
+      {editable && <Text variant="secondary">{id ? skills.active : skills.preview}</Text>}
       {data && !paths.size && <EmptyState icon="plug" title={labels.empty} />}
     </Stack></Surface>
     {[...paths].map(path => {

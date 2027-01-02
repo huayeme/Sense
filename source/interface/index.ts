@@ -104,8 +104,9 @@ export interface Conversation {
   editingTurn?: string;
   initialPrompt?: Prompt; messageDraft?: string; quoteDraft?: string; archived?: boolean;
   unread?: 'completed' | 'failed'; loading?: boolean; sending?: boolean; compaction?: boolean;
-  before?: string | null; after?: string | null; paging?: Direction | null;
-  refreshFailed?: boolean; failedPages?: Partial<Record<Direction, string>>;
+  before?: string | null; after?: string | null;
+  paging?: { direction: Direction; automatic: boolean } | null;
+  failedPages?: Partial<Record<Direction, { cursor: string; automatic: boolean }>>;
   thinking?: Thinking; model?: ModelRef | null; selection?: ModelRef | null;
   poll?: ReturnType<typeof setTimeout> | null; upload?: AbortController; stopRequested?: boolean; accepted?: boolean;
 }
@@ -135,7 +136,7 @@ export interface Actions extends ConversationActions {
   retryWorkspace(): void;
   selectSession(item: Conversation | null): void;
   loadHistory(item: Conversation): void;
-  loadPage(direction: Direction): Promise<void>;
+  loadPage(direction: Direction, automatic?: boolean): Promise<void>;
   warmRecent(): void;
   scope(item: Conversation): (string | undefined)[];
   compact(item: Conversation, focus?: string): Promise<void>;
@@ -144,7 +145,7 @@ export interface Actions extends ConversationActions {
   sendMessage(item: Conversation, text: string, files: DraftFile[]): Promise<void>;
   logoutSite(): Promise<void>;
   sessionExpiresAt(): number | undefined;
-  loadCatalog(force: boolean): Promise<boolean>;
+  loadCatalog(force: boolean, background?: boolean): Promise<boolean>;
   enabledModels(provider: Provider): Model[];
   changeProvider(change: ProviderChange): Promise<void>;
   resolveThinking(item: Conversation): Exclude<Thinking, 'auto'> | undefined;
@@ -160,6 +161,7 @@ export interface Actions extends ConversationActions {
   commandMcp(id: string, action: McpCommand, name: string, signal: AbortSignal, onEvent: (event: LoginEvent) => void): Promise<void>;
   extensions(id?: string, reload?: boolean): Promise<ExtensionList>;
   skills(id?: string, reload?: boolean): Promise<SkillList>;
+  previewSkills(apply: (page: SkillList) => void): () => void;
   skill(path: string, id?: string): Promise<Skill & {body: string}>;
   setResource(kind: 'skills' | 'extensions', path: string, enabled: boolean): Promise<ResourceInfo[]>;
   templates(id?: string, reload?: boolean): Promise<PromptTemplate[]>;
@@ -178,7 +180,7 @@ export interface View {
   sidebarOpen(): boolean;
   canRestore(): boolean;
   editing(): boolean;
-  pageLoading(item: Conversation, direction: Direction, busy: boolean): void;
+  pageLoading(item: Conversation): void;
   savedAnchor(item: Conversation): string | undefined;
   beforeSelection(): void;
   afterSelection(previous: Conversation): void;

@@ -187,7 +187,7 @@ function messageViews(host: HTMLElement, render: Parameters<typeof mountView>[1]
 
 export function mountMessages(host: HTMLElement, appearance: Appearance, quote: (text: string) => void,
   load: (direction: Direction) => void, retry: () => void, rowFor: (turn: Turn) => MessageRow) {
-  let item: Conversation | undefined, running = false, paging: Direction | null | undefined;
+  let item: Conversation | undefined, running = false, compacting = false;
   let first = 0;
   let editor: EditorProps | undefined;
   let revealed: string | undefined;
@@ -202,10 +202,12 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
   }
   function page(direction: Direction) {
     const cursor = item?.[direction];
-    const failed = cursor && item?.failedPages?.[direction] === cursor && !(direction === 'before' && first);
+    const failure = item?.failedPages?.[direction];
+    const failed = failure && !failure.automatic && failure.cursor === cursor && !(direction === 'before' && first);
+    const loading = item?.paging?.direction === direction && !item.paging.automatic;
     return <Row justify="center" wrap>
       {failed && <Status tone="error">{i18n.history.pageFailed(i18n.history[direction])}</Status>}
-      <Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
+      <Button variant="ghost" loading={loading} onClick={() => load(direction)}>
         {failed ? chat.retry : i18n.history[direction]}</Button>
     </Row>;
   }
@@ -219,7 +221,8 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
       const userKey = `${tid}:user`, replyKey = `${tid}:reply`;
       const props = { row: rowFor(turn), running, archived: !!item!.archived, quote };
       const latest = index === list.length - 1;
-      const active = !!turn.pending || (latest && !item!.after && item!.generation === 'running' && !item!.compaction);
+      // A pending snapshot can outlive the task until history catches up.
+      const active = latest && !item!.after && running && !compacting;
       return <TurnGroup key={tid}>
         {(turn.question || !!turn.attachments?.length) && <div data-message="user" data-anchor={turn.id && turn.id + ':user'}>
           <OutgoingMessage hidden={editor?.turn === turn}><MessageGroup align="end" revealed={revealed === userKey}
@@ -248,15 +251,19 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
     update(next: Conversation | undefined, start: number) {
       if (next !== item) revealed = undefined;
       first = start;
-      item = next; paging = item?.paging; running = item?.generation === 'running' || !!item?.compaction;
+      item = next;
+      compacting = !!item?.compaction;
+      running = item?.generation === 'running' || compacting;
       views.select(next);
     },
     refresh,
     stream(turn: Turn) { const update = streams.get(turn); if (update) flushSync(update); },
     edit(next?: EditorProps) { editor = next; refresh(); },
-    loading(target: Conversation, direction: Direction, value: boolean) {
-      if (target === item) { paging = value ? direction : null; refresh(); }
+    loading(target: Conversation) { if (target === item) refresh(); },
+    setTask(busy: boolean, compact: boolean) {
+      if (busy === running && compact === compacting) return;
+      running = busy; compacting = compact;
+      refresh();
     },
-    setRunning(busy: boolean) { if (busy !== running) { running = busy; refresh(); } },
   };
 }

@@ -2,7 +2,7 @@ import type { Preferences, PromptScope, Conversation, Direction, Turn, DraftFile
 import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
-import { logoutSite, sessionExpiresAt, requestJson, request, requestId, RequestRejected } from './session.ts';
+import { logoutSite, nextReadDelay, sessionExpiresAt, requestJson, request, requestId, RequestRejected } from './session.ts';
 import { compactionHint, createState, conversationActions, recordOutcome } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
@@ -14,7 +14,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   // session list before any upload, independently of the server-assigned id.
   let blank: Conversation | undefined = state.active;
   const sessions = state.workspace.sessions;
-  const models = modelActions(state.catalog);
+  const models = modelActions(state.catalog, () => { void view.reloadModels(); });
   // Each advanced patch returns the complete snapshot. Apply responses in edit order.
   let advancedWrite = Promise.resolve();
   const view = await mount(state, {
@@ -74,6 +74,20 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (reload && id) return requestJson(`skills/reload?${params}`, {});
       return requestJson(`skills?${params}`, undefined, AbortSignal.timeout(15000));
     },
+    previewSkills(apply) {
+      const controller = new AbortController();
+      const { signal } = controller;
+      let timer: ReturnType<typeof setTimeout> | undefined, delay: number | undefined;
+      async function read() {
+        const page = await requestJson('skills?', undefined, AbortSignal.any([signal, AbortSignal.timeout(15000)])).catch(() => null);
+        if (signal.aborted) return;
+        if (page) return apply(page);
+        delay = nextReadDelay(delay);
+        timer = setTimeout(read, delay);
+      }
+      void read();
+      return () => { controller.abort(); clearTimeout(timer); };
+    },
     skill(path, id) {
       const params = new URLSearchParams({ path });
       if (id) params.set('id', id);
@@ -97,7 +111,9 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     },
   }, ready);
 
-  const live = followSessions(state, view, refresh, scope, checkDrafts);
+  const reads = new WeakMap<Conversation, AbortController>();
+  const retryDelay = new WeakMap<Conversation, number>();
+  const live = followSessions(state, view, refresh, scope, checkDrafts, resumeHistory);
 
   function thinkingFor(item: Conversation) {
     const level = item.thinking ?? (item.id ? 'auto' : preferences.defaultThinking);
@@ -192,19 +208,45 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         live.syncSession(item);
         if (recoveredId) void refresh(item);
         else if (result.status === 'running' && item.generation !== 'running' && !item.poll) {
-          item.poll = setTimeout(() => refresh(item), 1500);
+          schedulePoll(item);
         }
       }).finally(() => checking.delete(key));
     }
   }
-  addEventListener('online', () => sessions.forEach(checkDrafts));
+  addEventListener('online', () => { sessions.forEach(checkDrafts); resumeHistory(); });
+
+  function schedulePoll(item: Conversation) {
+    clearTimeout(item.poll ?? undefined);
+    item.poll = setTimeout(() => { item.poll = null; void refresh(item); }, 1500);
+  }
+
+  // An unavailable snapshot says nothing about the outcome of a send or compaction.
+  // Only retry an already displayed conversation; an empty view owns its explicit retry.
+  function resumeHistory() {
+    const item = state.active;
+    if (retryDelay.has(item) && !item.loading && !item.paging) void refresh(item);
+  }
+  function retryHistory(item: Conversation) {
+    const delay = nextReadDelay(retryDelay.get(item));
+    retryDelay.set(item, delay);
+    clearTimeout(item.poll ?? undefined);
+    item.poll = null;
+    if (item !== state.active) return;
+    item.poll = setTimeout(() => {
+      item.poll = null;
+      if (item === state.active) resumeHistory();
+    }, delay);
+  }
 
   function loadHistory(item: Conversation) {
     checkDrafts(item);
-    if (!item.id || item.sending || item.loading || item.paging) return;
-    if (!item.refreshFailed && item.after && (live.enabled || item.generation !== 'running')) return;
-    if (!item.refreshFailed && item.turns && item.generation !== 'running' && item.generation !== 'error' &&
-      cache.fresh(scope(item))) return;
+    if (!item.id || item.loading || item.paging) return;
+    if (retryDelay.has(item)) {
+      if (item === state.active) resumeHistory();
+      return;
+    }
+    if (item.sending || (item.after && (live.enabled || item.generation !== 'running'))) return;
+    if (item.turns && item.generation !== 'running' && item.generation !== 'error' && cache.fresh(scope(item))) return;
     refresh(item);
   }
 
@@ -220,18 +262,29 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const incoming = chats.toTurns(page);
     const last = incoming.at(-1);
     if (page.live && last) last.pending = true;
-    const changed = chats.mergeTurns(item, incoming, page.paging, direction);
-    if (!direction) item.refreshFailed = false;
-    return changed;
+    if ((!direction || (direction === 'after' && !page.paging.after)) && retryDelay.delete(item)) {
+      clearTimeout(item.poll ?? undefined);
+      item.poll = null;
+    }
+    return chats.mergeTurns(item, incoming, page.paging, direction);
   }
 
-  async function loadPage(direction: Direction) {
+  async function loadPage(direction: Direction, automatic = false) {
     const item = state.active;
     const cursor = item[direction];
-    if (!cursor || item.loading || item.sending || item.paging || view.editing()) return;
-    item.paging = direction;
+    if (!cursor || item.loading || item.sending || view.editing()) return;
+    if (automatic && item.failedPages?.[direction]?.cursor === cursor) return;
+    if (item.paging) {
+      // A click can take over an in-flight prefetch without starting another request.
+      if (!automatic && item.paging.direction === direction && item.paging.automatic) {
+        item.paging.automatic = false;
+        view.pageLoading(item);
+      }
+      return;
+    }
+    const request = item.paging = { direction, automatic };
     if (item.failedPages) delete item.failedPages[direction];
-    view.pageLoading(item, direction, true);
+    if (!automatic) view.pageLoading(item);
     let tail: History | undefined;
     try {
       const page = await chats.historyOf(scope(item), direction, cursor);
@@ -247,33 +300,35 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (item === state.active) view.renderAppFrame(true);
     } catch (error) {
       if (item[direction] === cursor && !(error instanceof Error && error.name === 'AbortError')) {
-        (item.failedPages ??= {})[direction] = cursor;
+        (item.failedPages ??= {})[direction] = { cursor, automatic: request.automatic };
       }
     } finally {
       item.paging = null;
-      view.pageLoading(item, direction, false);
+      if (!request.automatic) view.pageLoading(item);
       live.loaded(item, tail);
-      if (!live.enabled && !item.sending && item.generation === 'running' && !item.poll) {
-        item.poll = setTimeout(() => refresh(item), 1500);
-      }
+      if (item === state.active && retryDelay.has(item) && !item.poll) resumeHistory();
+      if (!live.enabled && !item.sending && item.generation === 'running' && !item.poll && !item.loading) schedulePoll(item);
     }
   }
 
   async function refresh(item: Conversation, completed?: End['status']) {
+    if (item.loading || (item.sending && (!live.enabled || !item.accepted)) || item.paging) return;
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
-    if (item.loading || (item.sending && (!live.enabled || !item.accepted)) || item.paging) return;
     const previous = item.generation;
-    const retrying = item.refreshFailed;
+    const retrying = retryDelay.has(item);
     const anchor = !item.turns || (retrying && item.after) ? view.savedAnchor(item) ?? item.turns?.[0]?.id : undefined;
     let changed = false;
     let snapshot: History | undefined;
     const last = item.turns?.at(-1);
     const tail = last?.pending && (!last.id || last.id.startsWith('pending-')) ? item.turns?.at(-2) : last;
     const since = live.enabled && !item.after ? tail?.id : undefined;
+    const controller = new AbortController();
+    reads.set(item, controller);
     item.loading = true;
     try {
-      const page = await chats.historyOf(scope(item), anchor ? 'around' : since ? 'since' : null, anchor ?? since, true);
+      const page = await chats.historyOf(scope(item), anchor ? 'around' : since ? 'since' : null, anchor ?? since, true, controller.signal);
+      if (controller.signal.aborted) return;
       snapshot = page;
       if ((anchor || since) && !page.paging.after) cache.put(scope(item), page);
       item.model = page.model;
@@ -284,24 +339,17 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       item.generation = page.busy ? 'running' : completed ?? (previous === 'stopped' || previous === 'truncated' ? previous : 'done');
       const finishing = !page.busy && (previous === 'running' || item.savedDrafts?.some(d => d.receipt?.status === 'running'));
       if (previous === 'error' || finishing) checkDrafts(item);
-      if (!live.enabled && page.busy && (state.active === item || previous === 'running')) {
-        item.poll = setTimeout(() => refresh(item), 1500);
-      }
+      if (!live.enabled && page.busy && (state.active === item || previous === 'running')) schedulePoll(item);
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
-      if (live.enabled && item === state.active && (previous === 'running' || item.turns?.at(-1)?.pending)) {
-        item.poll = setTimeout(() => { if (item === state.active) void refresh(item); }, 2500);
-        return;
-      }
-      item.compaction = false;
-      item.generation = 'error';
-      if (item.turns) item.refreshFailed = true;
+      if (item.turns) retryHistory(item);
     } finally {
+      reads.delete(item);
       item.loading = false;
-      live.syncSession(item);
+      if (snapshot) live.syncSession(item);
       if (state.active === item) {
-        if (changed || !item.turns || retrying || item.refreshFailed || previous !== item.generation) view.renderAppFrame(true);
-        else view.syncModel();
+        if (!item.turns || (snapshot && (changed || previous !== item.generation))) view.renderAppFrame(true);
+        else if (snapshot) view.syncModel();
       }
       live.loaded(item, snapshot);
     }
@@ -384,12 +432,15 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   }
 
   async function sendMessage(item: Conversation, text: string, files: DraftFile[]) {
-    if (item.compaction || item.sending || item.generation === 'running' || item.loading || (!text && !files.length)) return;
+    if (item.compaction || item.sending || item.generation === 'running' || (item.loading && !item.turns) || (!text && !files.length)) return;
     const model = models.resolveModel(item.selection ?? item.model);
     if (state.active === item) view.prepareSend(item, model);
     if (!model) return;
     clearTimeout(item.poll ?? undefined);
     item.poll = null;
+    retryDelay.delete(item);
+    // Supersede any background read before appending the optimistic turn.
+    reads.get(item)?.abort();
     if (item.id) cache.invalidate(...scope(item));
     const thinking = thinkingFor(item).requested;
     if (item === blank) blank = undefined;

@@ -42,7 +42,7 @@ export function createTimeline(body: HTMLElement, active: () => Conversation, sc
     if (direction === 'before' && first && item?.turns) {
       first = pageStart(item.turns, first);
       redraw();
-    } else if (!automatic || item?.failedPages?.[direction] !== item?.[direction]) void loadPage(direction);
+    } else void loadPage(direction, automatic);
   }
   // A page of dense tools may be just one turn, and reading preferences
   // can hide all those tools. Fill only until the user can scroll.

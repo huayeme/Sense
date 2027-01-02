@@ -6,7 +6,7 @@ import { eventFeed, progressBuffer } from './events.ts';
 import { compactionHint, recordOutcome } from './state.ts';
 
 export function followSessions(state: ViewState, view: View, refresh: (item: Conversation) => Promise<void>,
-  scope: (item: Conversation) => (string | undefined)[], checkDrafts: (item: Conversation) => void) {
+  scope: (item: Conversation) => (string | undefined)[], checkDrafts: (item: Conversation) => void, resumeHistory: () => void) {
   const { sessions } = state.workspace;
   const local = new Map<string, { item: Conversation; accept(id: string): void; finish(summary: Summary): void }>();
   const dirty = new WeakSet<Conversation>();
@@ -28,14 +28,27 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     }
   });
 
-  // One feed carries task changes for all sessions, even while another chat is selected.
+  // A failed stream isn't a visible interruption while short requests still keep
+  // the selected task current. Allow a full fallback interval before notifying.
   let disconnected = false, notified = false;
   let grace: ReturnType<typeof setTimeout> | undefined;
-  function syncReconnect() {
-    const needed = disconnected && !grace && sessions.some(item => item.generation === 'running' || item.compaction);
-    if (needed === notified) return;
-    notified = needed;
-    view.showLiveReconnect(needed);
+  function syncReconnect(current = false) {
+    const item = state.active;
+    const waiting = disconnected && item.id && item.turns && !item.after && (!item.sending || item.accepted) &&
+      (item.generation === 'running' || item.compaction);
+    if (!waiting || current) {
+      clearTimeout(grace);
+      grace = undefined;
+      if (notified) view.showLiveReconnect(false);
+      notified = false;
+    }
+    if (waiting && !grace && !notified) {
+      grace = setTimeout(() => {
+        grace = undefined;
+        notified = true;
+        view.showLiveReconnect(true);
+      }, 15000);
+    }
   }
 
   function syncSession(item: Conversation) {
@@ -43,7 +56,10 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     view.syncSession(item);
   }
 
-  function update(item: Conversation) {
+  function update(item: Conversation, finished = false) {
+    // Don't let every missing delta defeat history backoff. A final result
+    // deserves an immediate catch-up, even if the prior snapshot failed.
+    if (item.poll && !finished) return;
     cache.invalidate(...scope(item));
     if (item !== state.active || item.after) return;
     if (item.loading || item.paging) dirty.add(item);
@@ -89,7 +105,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
       if (expected && item.loading) return;
       buffer.reset();
     }
-    update(item);
+    update(item, !running);
   }
 
   // Only needed after a server restart or more changes than the replay window.
@@ -146,24 +162,23 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
       } else latest.set(row.id, row);
     }
     for (const row of latest.values()) change(row, row.id === item.id && row.status === 'running' ? event.seq : undefined);
+    // A summary alone doesn't recover missed text. The selected sequence must
+    // match, or a fresh history snapshot must fill the gap first.
+    const active = event.active.find(row => row.id === item.id);
+    if (active && ((active.compact && event.seq === 0) || buffer.matches(active.key, event.seq))) syncReconnect(true);
   }
 
   const feed = eventFeed(receive, offline => {
     if (disconnected === offline) return;
     disconnected = offline;
-    if (offline) {
-      grace = setTimeout(() => { grace = undefined; syncReconnect(); }, 1000);
-    } else {
-      clearTimeout(grace);
-      grace = undefined;
-      syncReconnect();
-    }
+    syncReconnect();
+    if (!offline) resumeHistory();
   });
   return {
     get enabled() { return feed.enabled; },
     syncSession,
     watch(initial?: string) {
-      syncReconnect();
+      syncReconnect(true);
       expected = undefined;
       buffer.reset();
       feed.watch(state.active.id, initial);
@@ -177,7 +192,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     forget(key: string) { local.delete(key); },
     completed(item: Conversation) {
       if (item === state.active) { expected = undefined; buffer.reset(); }
-      update(item);
+      update(item, true);
     },
     loaded(item: Conversation, page?: History) {
       if (item !== state.active || !feed.enabled) return;
@@ -186,6 +201,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
       expected = undefined;
       if (item.poll) { buffer.reset(); return; }
       if (again || missed || !buffer.snapshot(page)) update(item);
+      else if (page) syncReconnect(true);
     },
   };
 }
