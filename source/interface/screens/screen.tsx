@@ -22,6 +22,7 @@ export interface SettingsOptions {
   confirmLogout(): void; showHistory(): void; syncCatalog(): void;
   syncAppearance(): void; syncProfile(): void; loadCatalog(): Promise<void>;
   changeAppearance(key: 'theme', value: Appearance['theme']): Promise<void>;
+  avatarOperation(): 'upload' | 'remove' | undefined;
   changeAvatar(file: File | null): Promise<void>; notify(message: string): void;
 }
 interface Screen extends SettingsOptions {

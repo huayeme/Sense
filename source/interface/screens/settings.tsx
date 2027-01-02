@@ -37,7 +37,8 @@ function CommitInput({ label, value, limit, required, min, commit, disabled }: {
 }
 
 function User() {
-  const { preferences, changeAvatar, syncProfile, confirm, notify, refresh } = useScreen();
+  const { preferences, changeAvatar, avatarOperation, syncProfile, confirm, notify, refresh } = useScreen();
+  const changing = avatarOperation();
   const { profile } = preferences;
   return <Surface variant="group">
     <div data-setting-key="avatar">
@@ -45,9 +46,9 @@ function User() {
         <Row wrap justify="end">
           <Avatar name={profile.displayName} src={profile.avatar ?? undefined} />
           <FilePicker label={s.changeAvatar} onFiles={([file]) => changeAvatar(file)}>
-            {open => <Button onClick={() => open('image/*')}>{s.changeAvatar}</Button>}
+            {open => <Button loading={changing === 'upload'} disabled={!!changing} onClick={() => open('image/*')}>{s.changeAvatar}</Button>}
           </FilePicker>
-          {profile.avatar && <Button icon="trash" aria-label={s.removeAvatar} variant="destructive" onClick={() => confirm({
+          {profile.avatar && <Button icon="trash" aria-label={s.removeAvatar} variant="destructive" disabled={!!changing} onClick={() => confirm({
             title: s.avatarTitle, action: s.removeAvatar, tone: 'danger', failure: s.avatarFailed, onConfirm: () => changeAvatar(null),
           })} />}
         </Row>

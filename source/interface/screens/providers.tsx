@@ -106,12 +106,20 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
   const [value, setValue] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [error, setError] = useState('');
-  const [attempt, restart] = useState(0);
+  // A key form is editable whenever no attempt owns it, independently of
+  // whether a validation message is still visible.
+  const [attempt, restart] = useState(() => simpleKey ? undefined : Symbol());
   const active = useRef<AbortController | null>(null);
   const pending = useRef<Prompt | null>(null);
   const remembered = useRef(new Map<string, string>());
+  function fail(message: string) {
+    key.current = '';
+    setNotices([]);
+    if (simpleKey) { restart(undefined); setValue(''); }
+    setError(message);
+  }
   useEffect(() => {
-    if (simpleKey && !attempt) return;
+    if (!attempt) return;
     const controller = new AbortController();
     const { signal } = controller;
     active.current = controller;
@@ -125,7 +133,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
           key.current = '';
           void actions.answer(event.id, value, signal).catch(() => {
             if (!signal.aborted && !pending.current) {
-              controller.abort(); setError(l.submitFailed);
+              controller.abort(); fail(l.submitFailed);
             }
           });
           return;
@@ -141,12 +149,10 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
       if (!signal.aborted) await back();
     }).catch(() => {
       if (signal.aborted) return;
-      setNotices([]);
-      key.current = '';
       const interrupted = pending.current;
       if (!interrupted || oauth || interrupted.secret) setValue('');
       if (interrupted?.choices) setStep(undefined);
-      setError(provider?.connected && provider.authMode !== method
+      fail(provider?.connected && provider.authMode !== method
         ? p.switchMethod(provider.authMode === 'oauth' ? p.signOut : p.deleteKey)
         : interrupted ? oauth ? l.interruptedAuth : l.interrupted : oauth ? l.failed : l.credentialsFailed);
     });
@@ -161,15 +167,15 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
     try { await actions.answer(step.id, answer, controller.signal); }
     catch {
       if (controller.signal.aborted || pending.current) return;
-      controller.abort(); setNotices([]); setError(l.submitFailed);
+      controller.abort(); fail(l.submitFailed);
     }
   }
   if (!provider) return <EmptyState title={c.noMatches} />;
-  if (simpleKey && (!attempt || error)) {
+  if (simpleKey && !attempt) {
     const label = methodLabel(provider, method);
     function connect() {
       if (!value.trim()) return;
-      key.current = value.trim(); setValue(''); setError(''); restart(attempt + 1);
+      key.current = value.trim(); setValue(''); setError(''); restart(Symbol());
     }
     return <Stack measure="form" gap="section">
       <Identity provider={provider} />
@@ -216,7 +222,7 @@ function Login({ id, method }: { id: string; method: AuthMethod }) {
             <Status tone="error">{error}</Status>
             <Button variant="surface" size="md" onClick={() => {
               if (step && !step.secret && !oauth) remembered.current.set(step.label, value);
-              restart(attempt + 1);
+              restart(Symbol());
             }}>{oauth ? i18n.recovery.authorize : l.reconnect}</Button>
           </> : step ? <Button size="md" variant="primary" disabled={!field?.confirmOnly && !!step.secret && !value.trim()}
             onClick={() => submit(value)}>{oauth ? l.done : step.secret ? p.connect : l.continue}</Button>

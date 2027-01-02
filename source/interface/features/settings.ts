@@ -23,7 +23,7 @@ export function createSettings({
 }: SettingsOptions) {
   const { enabledModels: availableModels } = actions;
   const { appearance } = preferences;
-  let avatarBusy = false;
+  let avatarOperation: 'upload' | 'remove' | undefined;
   let view: ReturnType<typeof mountSettings> | undefined;
 
   async function changeAppearance(key: 'theme', value: Appearance['theme']) {
@@ -38,8 +38,12 @@ export function createSettings({
   }
 
   async function changeAvatar(file: File | null) {
-    if (avatarBusy) return;
-    avatarBusy = true;
+    if (avatarOperation) {
+      if (!file) throw new Error('BUSY');
+      return showToast(i18n.settings.avatarFailed, 'error');
+    }
+    avatarOperation = file ? 'upload' : 'remove';
+    view?.refresh();
     try {
       const image = file && await encodeAvatar(file).catch(() => null);
       if (file && !image) return showToast(i18n.settings.invalidAvatar, 'error');
@@ -49,7 +53,7 @@ export function createSettings({
       if (!file) throw error;
       showToast(i18n.settings.avatarFailed, 'error');
     } finally {
-      avatarBusy = false;
+      avatarOperation = undefined;
       view?.refresh();
     }
   }
@@ -139,6 +143,7 @@ export function createSettings({
       view = mountSettings(content, id, {
         modal: settingsModal, preferences, actions, catalog, workspaces,
         syncCatalog: syncModel, syncAppearance, syncProfile, loadCatalog, changeAppearance, changeAvatar,
+        avatarOperation: () => avatarOperation,
         confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
         openProjectPrompt: prompt => openPromptPage(settingsModal, 'project', actions, prompt, showToast),
         notify: message => showToast(message, 'error'),

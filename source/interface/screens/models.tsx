@@ -227,6 +227,18 @@ export function CustomProvider({ id }: { id?: string }) {
   const [protocol, setProtocol] = useState(current?.protocol ?? protocols[0].value);
   const [secret, setSecret] = useState('');
   const [logo, setLogo] = useState(id ? logos.get(id) : undefined);
+  const [logoFile, pickLogo] = useState<File>();
+  useLayoutEffect(() => {
+    if (!logoFile) return;
+    let current = true;
+    void encodeAvatar(logoFile).catch(() => null).then(data => {
+      if (!current) return;
+      pickLogo(undefined);
+      if (data) setLogo(`data:image/webp;base64,${data}`);
+      else notify(s.invalidAvatar);
+    });
+    return () => { current = false; };
+  }, [logoFile, notify]);
   const [headers, setHeaders] = useState<{ id: string; key: string; value: string }[]>([]);
   const [models, setModels] = useState<Draft[]>(() => current ? [] : [newModel()]);
   const [replace, setReplace] = useState(false);
@@ -262,7 +274,7 @@ export function CustomProvider({ id }: { id?: string }) {
       headers: replace || headers.length ? headers.map(({ key, value }) => ({ key, value })) : undefined,
       models: additions.length ? [...(current?.models ?? []), ...additions] : undefined };
   }
-  return <SaveForm dirty={dirty} disabled={!!id && !current} prepare={prepare} onSaved={() => {
+  return <SaveForm dirty={dirty || !!logoFile} disabled={!!logoFile || (!!id && !current)} prepare={prepare} onSaved={() => {
     const savedId = id ?? catalog.providers.find(item => item.custom && item.name === providerName)?.id;
     if (savedId) {
       if (logo) logos.set(savedId, logo); else logos.delete(savedId);
@@ -274,13 +286,11 @@ export function CustomProvider({ id }: { id?: string }) {
         <SettingRow label={p.logo} compact description={p.temporaryLogo}>
           <Row wrap justify="end">
             <Avatar name={p.logo} src={logo} icon="server" />
-            <FilePicker label={p.pickLogo} onFiles={async ([file]) => {
-              const data = await encodeAvatar(file).catch(() => null);
-              if (data) setLogo(`data:image/webp;base64,${data}`); else notify(s.invalidAvatar);
-            }}>
-              {open => <Button onClick={() => open('image/*')}>{p.pickLogo}</Button>}
+            <FilePicker label={p.pickLogo} onFiles={([file]) => pickLogo(file)}>
+              {open => <Button loading={!!logoFile} onClick={() => open('image/*')}>{p.pickLogo}</Button>}
             </FilePicker>
-            {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)} onClick={() => setLogo(undefined)} />}
+            {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)}
+              onClick={() => { pickLogo(undefined); setLogo(undefined); }} />}
           </Row>
         </SettingRow>
         <SettingRow label={c.providerName} field="wide">

@@ -112,9 +112,14 @@ test('async entry, page recovery and startup (light)', { skip: !process.env.CHRO
   assert.equal(await query.inputValue(), 'Plan');
   await query.fill(i18n.prompts.project);
   const late = hold('prompt');
-  await modal.getByText(i18n.prompts.project, { exact: true }).click();
+  const match = modal.getByText(i18n.prompts.project, { exact: true });
+  await match.click();
   await loading(modal.locator('[data-result]')).waitFor();
+  await query.focus();
+  await query.press('Enter');
+  await match.click();
   await page.keyboard.press('Escape');
+  assert.equal(late.count(), 1);
   late.release({ json: data.prompt });
   await greeting.waitFor();
   await settings(page, i18n.settings.workspace);
@@ -1469,6 +1474,96 @@ test('page recovery shields independently mounted overlays and restores focus', 
   assert.equal(await dialog(page).count(), 0);
   await page.keyboard.press('Control+k');
   await field.waitFor();
+});
+
+test('a rejected provider key returns to editing; late image work cannot undo removal or accept conflicting writes', {
+  skip: !process.env.CHROMIUM_PATH, timeout: 35000,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  const { settings: s, providers: p, login: l, ui } = i18n;
+  const modal = dialog(page);
+  const action = label => button(modal, label);
+  const image = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32"/></svg>');
+  const pick = () => modal.locator('input[type=file]').setInputFiles({ name: 'test.svg', mimeType: 'image/svg+xml', buffer: image });
+  const upload = Promise.withResolvers();
+  const avatarWrites = [];
+  let attempts = 0;
+  const models = { ...catalog, providers: [{ ...catalog.providers[0], supports: ['apikey'] }] };
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const key = new URL(request.url()).pathname.slice(5);
+    if (key === 'avatar') {
+      if (request.method() === 'GET') return route.fulfill({ contentType: 'image/svg+xml', body: image });
+      const remove = request.postDataJSON().avatar === null;
+      avatarWrites.push(remove ? 'remove' : 'upload');
+      if (!remove) await upload.promise;
+      return route.fulfill({ json: { avatar: remove ? null : 'next' } });
+    }
+    if (key === 'provider-login') {
+      attempts++;
+      return route.fulfill({ body: attempts < 3 ? '{"type":"error","code":"LOGIN_FAILED"}\n' : '{"type":"end"}\n' });
+    }
+    if (key === 'settings') return route.fulfill({ json: { ...data.settings, avatar: 'original' } });
+    return route.fulfill({ json: key === 'models' ? models : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await settings(page);
+  const remove = action(s.removeAvatar);
+  await Promise.all([page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/avatar')), pick()]);
+  try {
+    assert.equal(await action(s.changeAvatar).getAttribute('aria-busy'), 'true');
+    assert.ok(await remove.isDisabled());
+    await category(page, s.models);
+    await category(page, s.user);
+    assert.ok(await remove.isDisabled());
+  } finally { upload.resolve(); }
+  await remove.click();
+  await button(page.getByRole('alertdialog'), s.removeAvatar).click();
+  await remove.waitFor({ state: 'detached' });
+  assert.deepEqual(avatarWrites, ['upload', 'remove']);
+  await category(page, s.models);
+  await modal.getByText('Anthropic', { exact: true }).click();
+  await action(p.keyLogin).click();
+  const key = modal.getByPlaceholder(p.apiKey, { exact: true });
+  await key.fill('fixture');
+  for (const retry of ['typing', 'paste']) {
+    await action(p.connect).click();
+    await modal.getByText(l.credentialsFailed).waitFor();
+    assert.equal(await key.inputValue(), '');
+    if (retry === 'typing') await key.pressSequentially('test');
+    else await key.fill('test');
+    assert.equal(await key.inputValue(), 'test');
+    assert.ok(await action(p.connect).isEnabled());
+    assert.equal(attempts, retry === 'typing' ? 1 : 2);
+  }
+  await action(p.connect).click();
+  await action(p.keyLogin).waitFor();
+  assert.equal(attempts, 3);
+  await action(ui.back).click();
+  await modal.locator('[data-setting-key=custom]').click();
+  await pick();
+  const clear = action(ui.remove(p.logo));
+  await clear.waitFor();
+  await page.evaluate(() => {
+    const decode = Image.prototype.decode;
+    const gate = Promise.withResolvers();
+    window.releaseDecode = gate.resolve;
+    Image.prototype.decode = async function () { await decode.call(this); await gate.promise; };
+  });
+  await pick();
+  assert.ok(await action(i18n.prompts.save).isDisabled());
+  await clear.click();
+  await page.evaluate(async () => {
+    window.releaseDecode();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await clear.count(), 0);
+  assert.ok(await action(i18n.prompts.save).isEnabled());
+  await action(ui.back).click();
+  await modal.locator('[data-setting-key=custom]').waitFor();
+  assert.equal(await page.getByRole('alertdialog').count(), 0);
 });
 
 // Observe actual frames of the outgoing document while Chromium is waiting for

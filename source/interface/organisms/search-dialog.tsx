@@ -58,7 +58,7 @@ export function SearchDialog<T extends SearchItem>({
     const index = active ? targets.indexOf(active) : -1;
     if (isPhysicalEnter(event.nativeEvent)) {
       event.preventDefault();
-      if (!event.repeat && !busy) rows.current.get(targets[Math.max(0, index)])?.click();
+      if (!event.repeat) rows.current.get(targets[Math.max(0, index)])?.click();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const next = event.key === 'ArrowDown' ? (index + 1) % targets.length : (index <= 0 ? targets.length : index) - 1;

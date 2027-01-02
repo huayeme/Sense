@@ -26,6 +26,9 @@ export function openGlobalSearchDialog<T extends SearchItem>(options: SearchOpti
     refresh();
   }
   async function select(item: T) {
+    // Results can be rebuilt while preparing a target. Match the same identity
+    // used by the list, not the transient row object or its display text.
+    if (pending && (pending.item.identity ?? pending.item) === (item.identity ?? item)) return;
     pending?.controller.abort();
     const controller = new AbortController();
     pending = { item, controller };
