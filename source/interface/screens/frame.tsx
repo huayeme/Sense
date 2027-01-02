@@ -2,7 +2,7 @@ import { createRef } from 'react';
 import { flushSync } from 'react-dom';
 import { i18n } from '../i18n/index.ts';
 import { deskDrawing } from '../icons/desk.ts';
-import { Button, Heading, IllustratedHeader, Image, Region, Row, SkeletonGroup, Stack, Status, Text } from '../ui.ts';
+import { Button, ConversationIndicator, Heading, IllustratedHeader, Image, Region, Row, SkeletonGroup, Stack, Status, Text } from '../ui.ts';
 import { mountView } from './screen.tsx';
 
 interface FrameState {
@@ -15,6 +15,7 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
   const body = createRef<HTMLDivElement>(), expand = createRef<HTMLButtonElement>();
   const timeline = createRef<HTMLDivElement>(), home = createRef<HTMLDivElement>(), foot = createRef<HTMLDivElement>();
   const { chat } = i18n;
+  let compacting = false;
   const view = mountView(app, () => {
     const { title, empty, greeting, waiting, draft, refresh } = state;
     const base = title.replace(chat.branchSuffix, '');
@@ -24,8 +25,13 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
       <Region kind="column" ref={pane}>
         <Region kind="bar"><Row>
           <Button ref={expand} variant="ghost" icon="sidebar" title={chat.expandSidebar} aria-label={chat.expandSidebar} />
-          <Stack grow>{!waiting && !empty && <Row gap="none"><Heading level={2} variant="subtitle" truncate>{base}</Heading>
-            {base !== title && <Text variant="secondary">{title.slice(base.length)}</Text>}</Row>}</Stack>
+          <Stack grow>{!waiting && !empty && <Row gap="xs">
+            <Row gap="none">
+              <Heading level={2} variant="subtitle" truncate>{base}</Heading>
+              {base !== title && <Text variant="secondary">{title.slice(base.length)}</Text>}
+            </Row>
+            {compacting && <ConversationIndicator status="compacting" />}
+          </Row>}</Stack>
           {refresh && <Button variant="ghost" icon="refresh" loading={refresh.loading} disabled={refresh.disabled}
             onClick={refresh.retry}>{i18n.history.refreshFailed}</Button>}
           <Button variant="ghost" icon="search" title={i18n.search.global} aria-label={i18n.search.global}
@@ -56,5 +62,10 @@ export function mountFrame(app: HTMLElement, state: FrameState, search: () => vo
   }, true);
   return { side: side.current!, pane: pane.current!, shade: shade.current!, body: body.current!, expand: expand.current!,
     timeline: timeline.current!, home: home.current!, foot: foot.current!,
+    setCompacting(value: boolean) {
+      if (compacting === value) return;
+      compacting = value;
+      flushSync(view.refresh);
+    },
     update(next: Partial<FrameState>) { Object.assign(state, next); flushSync(view.refresh); } };
 }

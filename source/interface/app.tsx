@@ -358,9 +358,11 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         },
       });
       const missingHistory = item.mode === 'chat' && !item.turns;
+      const compacting = !!item.compaction;
+      frame.setCompacting(compacting);
       composer.update({ draft: item.messageDraft ?? '', placeholder,
         archived: !!item.archived, blocked: missingHistory || !!availability.loading,
-        running: item.generation === 'running' || !!item.compaction, compacting: !!item.compaction,
+        running: item.generation === 'running' || compacting, compacting,
       });
     };
     syncComposer = () => {

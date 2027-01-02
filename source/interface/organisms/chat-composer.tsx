@@ -2,7 +2,6 @@ import { useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, type Reac
 import { Button } from '../atoms/button.tsx';
 import { ComposerControls, ComposerDivider, ComposerFrame, ComposerToolbar } from '../atoms/chat.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
-import { Status } from '../atoms/status.tsx';
 import { Textarea } from '../atoms/textarea.tsx';
 import { i18n } from '../i18n/index.ts';
 import { bindSendOnEnter } from '../keyboard.ts';
@@ -78,7 +77,6 @@ export function ChatComposer({
       {quote && <QuoteBar label={chat.quote} text={quote.text} clearLabel={chat.clearQuote} onClear={quote.onClear} />}
       {attachments && <AttachmentBar label={ui.attachment} items={attachments.items} addButtonRef={add}
         removeLabel={ui.remove} onRemove={attachments.onRemove} />}
-      {compacting && <Status>{chat.compacting}</Status>}
       {!busy && !disabled && suggestions && (centered ? <Suggestions anchor={frame}>{suggestions}</Suggestions> : suggestions)}
       <Textarea variant="message" ref={input} enterKeyHint={sendOnEnter ? 'send' : 'enter'}
         aria-label={chat.message} placeholder={placeholder ?? chat.placeholder}

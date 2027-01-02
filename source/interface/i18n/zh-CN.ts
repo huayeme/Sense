@@ -118,7 +118,7 @@ export default {
     newTitle: '新对话',
     justNow: '刚刚',
     lengthLimit: '回复已达到长度限制',
-    compacting: '压缩中',
+    compacting: '正在压缩对话上下文',
     generating: '生成中',
     reconnecting: '正在恢复实时连接…',
     favorite: '收藏',
