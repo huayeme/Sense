@@ -3,7 +3,7 @@ import type { End, History } from './api.d.ts';
 import { mount, titles } from '../interface/index.ts';
 import { cache } from './cache.ts';
 import { logoutSite, sessionExpiresAt, requestJson, request, requestId, RequestRejected } from './session.ts';
-import { createState, conversationActions, taskNotice } from './state.ts';
+import { compactionHint, createState, conversationActions, recordOutcome } from './state.ts';
 import { modelActions } from './models.ts';
 import * as chats from './chat.ts';
 import { followSessions } from './live.ts';
@@ -179,7 +179,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         else if (result.status === 'failed') delete draft.receipt;
         else if (['done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
         else return;
-        if (!item.sending && result.status !== 'running') item.unread = taskNotice(result.status, item === state.active);
+        if (!item.sending) recordOutcome(item, state.active, result.status);
         const recoveredId = !item.id;
         if (recoveredId) {
           item.id = result.id;
@@ -307,17 +307,18 @@ export async function startApp(preferences: Preferences, ready: () => void) {
 
   async function compact(item: Conversation, focus?: string) {
     if (!item.id || item.sending || item.compaction || item.generation === 'running') return showError(new Error('BUSY'));
-    item.unread = undefined;
     setCompaction(item, true);
     try {
       const result = await requestJson('compact', { id: item.id, focus });
-      if (!live.enabled) item.unread = taskNotice(result.status, item === state.active);
+      if (!live.enabled) recordOutcome(item, state.active, result.status);
       cache.invalidate(...scope(item));
       item.usage = result.usage;
       view.showCompaction(result.status);
     } catch (error) {
-      if (!live.enabled && error instanceof RequestRejected && error.message === 'COMPACT_FAILED') {
-        item.unread = taskNotice('failed', item === state.active);
+      if (error instanceof RequestRejected) {
+        const hint = compactionHint(error.message);
+        if (hint) return view.showCompaction(hint);
+        if (!live.enabled && error.message === 'COMPACT_FAILED') recordOutcome(item, state.active, 'failed');
       }
       showError(error);
     } finally {
@@ -389,7 +390,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     item.after = null;
     if (!item.id) item.title = (text.trim() || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
-      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '', unread: undefined });
+      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
     const index = sessions.indexOf(item);
     if (index >= 0) sessions.splice(index, 1);
     sessions.unshift(item);
@@ -455,7 +456,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         if (item.turns.at(-1) === turn) item.turns.splice(-1, 1, { ...turn, pending: false });
       } else {
         item.generation = 'error';
-        if (outcome === 'failed' && !item.upload?.signal.aborted) item.unread = taskNotice('failed', item === state.active);
+        if (outcome === 'failed' && !item.upload?.signal.aborted) recordOutcome(item, state.active, 'failed');
         if (item.turns.at(-1)?.pending) item.turns.pop();
         view.recoverDraft(item, { text, quote, files, receipt: outcome === 'unknown' ? { key, status: outcome } : undefined });
         if (outcome === 'unknown' && !item.id) setTimeout(() => checkDrafts(item), 1500);
@@ -480,7 +481,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         item.selection = null;
         cache.invalidate('chats');
         item.generation = completed;
-        item.unread = taskNotice(completed, item === state.active);
+        recordOutcome(item, state.active, completed);
         if (completed === 'truncated' && item === state.active) view.showLengthLimit();
       }
       view.syncSession(item);

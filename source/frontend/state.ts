@@ -12,10 +12,17 @@ export function createState(preferences: Preferences): ViewState {
   return { workspace, catalog, preferences, active: { mode: initial.mode } };
 }
 
-// A history read can fail independently of the task. Only task outcomes create notices.
-export function taskNotice(status: Summary['status'], current: boolean): Conversation['unread'] {
-  if (current || status === 'running' || status === 'stopped') return undefined;
-  return status === 'failed' ? 'failed' : 'completed';
+export function compactionHint(code?: string) {
+  if (code === 'NOTHING_TO_COMPACT') return 'tooShort';
+  if (code === 'ALREADY_COMPACTED') return 'alreadyCompacted';
+}
+
+// Only opening the conversation acknowledges a notice. Background work can
+// temporarily cover it, but a later success must not conceal an unread failure.
+export function recordOutcome(item: Conversation, active: Conversation, status: Summary['status']) {
+  if (item === active || status === 'running' || status === 'stopped') return;
+  if (status === 'failed') item.unread = 'failed';
+  else item.unread ??= 'completed';
 }
 
 export function conversationActions(): ConversationActions {

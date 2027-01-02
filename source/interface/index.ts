@@ -182,7 +182,7 @@ export interface View {
   focusComposer(): void;
   updateAnswer(turn: Turn, part: Part): void;
   showError(error: Error): void;
-  showCompaction(status: 'done' | 'stopped'): void;
+  showCompaction(status: 'done' | 'stopped' | 'tooShort' | 'alreadyCompacted'): void;
   showLengthLimit(): void;
   resume(): void;
 }

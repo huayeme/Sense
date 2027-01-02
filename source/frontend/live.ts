@@ -3,7 +3,7 @@ import type { History, Notification, Summary } from './api.d.ts';
 import { cache } from './cache.ts';
 import { applyEvent, list, readReceipt } from './chat.ts';
 import { eventFeed, progressBuffer } from './events.ts';
-import { taskNotice } from './state.ts';
+import { compactionHint, recordOutcome } from './state.ts';
 
 export function followSessions(state: ViewState, view: View, refresh: (item: Conversation) => Promise<void>,
   scope: (item: Conversation) => (string | undefined)[], checkDrafts: (item: Conversation) => void) {
@@ -54,8 +54,9 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     const running = status === 'running';
     const wasCompacting = !!item.compaction;
     item.compaction = !!compact && running;
-    item.generation = status === 'failed' ? 'error' : status;
-    item.unread = taskNotice(status, item === state.active);
+    const skipped = status === 'failed' && compactionHint(summary.code);
+    item.generation = skipped ? 'done' : status === 'failed' ? 'error' : status;
+    if (!skipped) recordOutcome(item, state.active, status);
     const phaseChanged = wasCompacting !== item.compaction;
     if (previous !== item.generation || !running) {
       view.syncSession(item);
@@ -88,7 +89,10 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
       if (!existing) sessions.push({ ...row, mode: 'chat', generation: row.busy ? 'running' : 'done' });
       else if (!existing.sending) {
         cache.invalidate(...scope(existing));
-        if (!row.busy && existing.generation === 'running') existing.generation = 'done';
+        if (!row.busy && existing.generation === 'running') {
+          existing.generation = 'done';
+          existing.compaction = false;
+        }
       }
     }
     view.renderSessions();

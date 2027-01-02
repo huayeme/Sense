@@ -73,6 +73,7 @@
 }
 
 [data-platform="mobile"] .convMore { min-inline-size: var(--sense-height-sm); }
+.convMore[data-inline] { min-inline-size: var(--sense-icon-size-md); min-block-size: var(--sense-icon-size-md); }
 .convMore > * { grid-area: 1 / 1; }
 .convMenu, .compacting { display: flex; }
 

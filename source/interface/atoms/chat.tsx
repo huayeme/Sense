@@ -33,16 +33,16 @@ export function ConversationRowFrame(props: BoxProps) {
   return <div {...props} className={styles.convRow} />;
 }
 
-export function ConversationProgress({ label, compacting }: { label: string; compacting: boolean }) {
-  return <div className={styles.convMore} role="status" aria-label={label}>
+export function ConversationProgress({ label, compacting, inline }: { label: string; compacting: boolean; inline: boolean }) {
+  return <div className={styles.convMore} data-inline={inline || undefined} role="status" aria-label={label}>
     {compacting ? <span className={styles.compacting}><Icon name="minimize" tone="inherit" /></span> : <Spinner size="sm" decorative />}
   </div>;
 }
 
-export function ConversationMoreSlot({ notice, children }: {
-  notice?: { label: string; failed: boolean }; children?: ReactNode;
+export function ConversationMoreSlot({ notice, children, inline }: {
+  notice?: { label: string; failed: boolean }; children?: ReactNode; inline: boolean;
 }) {
-  return <div className={styles.convMore}>
+  return <div className={styles.convMore} data-inline={inline || undefined}>
     {notice && <span className={styles.convDot} data-failed={notice.failed || undefined} role="img" aria-label={notice.label} />}
     {children && <div className={styles.convMenu}>{children}</div>}
   </div>;

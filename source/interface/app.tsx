@@ -9,6 +9,7 @@ import { hasOpenModal, openConfirmDialog, showToast } from './screens/feedback.t
 import type { MessageDraft, ViewState, View, Conversation, Actions, Turn, Thinking } from './index.ts';
 import { errorText } from './errors.ts';
 import { createTimeline } from './features/timeline.ts';
+import { conversationStatus } from './features/conversation-status.ts';
 import { i18n } from './i18n/index.ts';
 import { unavailable } from './unavailable.ts';
 import { mountSearch } from './features/search.ts';
@@ -49,22 +50,10 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   }
 
   let historyView: ReturnType<typeof openHistory> | null;
-  function sessionStatus(item: Conversation) {
-    if (!item.id && !item.sending) return item.savedDrafts?.some(d => d.receipt) ? i18n.chat.sendUnknown : i18n.chat.unsent;
-    if (item.compaction) return i18n.chat.compacting;
-    if (item.generation === 'running') return i18n.chat.generating;
-    if (item.generation === 'stopped') return i18n.chat.stopped;
-    return undefined;
-  }
-
-  function sessionMeta(item: Conversation) {
-    return sessionStatus(item) ?? item.time ?? '';
-  }
-
   function showHistory() {
     historyView = openHistory(settingsModal, {
       title: archiveEntry.title,
-      state, meta: item => !item.compaction && item.generation === 'running' ? i18n.chat.justNow : sessionMeta(item),
+      state,
       onLeave() { historyView = null; },
       async onOpen(item) {
         await settingsModal.requestClose();
@@ -101,7 +90,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
 
   async function renameSession(item: Conversation, text: string) {
     const saved = await actions.rename(item, text);
-    renderSidebar();
+    renderSessions();
     if (state.active === item) frame.update({ title: item.title || i18n.chat.conversation });
     return saved;
   }
@@ -162,8 +151,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         rows.set(id, item);
         return {
           id, title: item.title ?? '', starred: item.starred,
-          status: item.compaction ? 'compacting' : item.generation === 'running' ? 'generating'
-            : promptRequest?.item === item ? 'loading' : item.unread,
+          status: conversationStatus(item, promptRequest?.item === item),
           moreRef(button) {
             if (button) moreButtons.set(item, button);
             else moreButtons.delete(item);
@@ -423,20 +411,23 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   });
   const { settingsModal, openSettingsCategory, composerModel } = settings;
   const triggerGlobalSearch = mountSearch({
-    sidebar, chatBody, workspaces, sessionMeta, selectSession, revealTurn: timeline.reveal, settings, actions,
+    sidebar, chatBody, workspaces, selectSession, revealTurn: timeline.reveal, settings, actions,
   });
+  function renderSessions() {
+    if (starting) syncHome();
+    else renderSidebar();
+    historyView?.refresh();
+    triggerGlobalSearch.refresh();
+  }
   renderAppFrame();
   return {
     syncWorkspace() {
-      if (starting) syncHome();
-      else renderSidebar();
-      historyView?.syncCurrent();
-      triggerGlobalSearch.refresh();
+      renderSessions();
       if (settingsModal.getActive() === 'workspace') settingsModal.refresh();
     },
-    renderSessions: renderSidebar, renderAppFrame, syncModel: () => syncModel(),
+    renderSessions, renderAppFrame, syncModel: () => syncModel(),
     reloadModels: settings.loadCatalog,
-    syncSession: renderSidebar, syncSavedDraft,
+    syncSession: renderSessions, syncSavedDraft,
     sidebarOpen: () => sidebar.open,
     canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
     editing: () => Boolean(closePromptEditor),
@@ -450,8 +441,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       timeline.save();
     },
     afterSelection() {
-      renderSidebar();
-      historyView?.syncCurrent();
+      renderSessions();
       renderAppFrame();
     },
     prepareSend(item, model) {
@@ -478,7 +468,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       });
     },
     showError: error => showToast(errorText(error), 'error'),
-    showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone : i18n.chat.compactStopped),
+    showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone
+      : status === 'stopped' ? i18n.chat.compactStopped : i18n.errors[status]),
     showLengthLimit: () => showToast(i18n.chat.lengthLimit),
     resume() {
       if (settingsModal.getActive() === 'security') settingsModal.refresh();

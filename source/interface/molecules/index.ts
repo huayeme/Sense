@@ -31,6 +31,7 @@ export { CopyableText, type CopyableTextProps } from './copyable-text.tsx';
 export { NavigationBar, type NavigationBarProps } from './navigation-bar.tsx';
 export { NavigationRow, type NavigationRowProps } from './navigation-row.tsx';
 export { DirectoryGroup, type DirectoryGroupProps } from './directory-group.tsx';
+export { ConversationIndicator, type ConversationStatus } from './conversation-indicator.tsx';
 export { DirectoryRow, type DirectoryRowProps } from './directory-row.tsx';
 export { SearchResultItem, type SearchResultItemProps } from './search-result-item.tsx';
 export { KeywordHighlight, type KeywordHighlightProps } from './keyword-highlight.tsx';

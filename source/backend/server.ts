@@ -274,7 +274,10 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
           const status = await chat.compact(focus);
           run.finish(status);
           return json(res, 200, { status, usage: chat.usage });
-        } catch (error) { run.finish('failed'); throw error; }
+        } catch (error) {
+          run.finish('failed', error instanceof ChatError ? error.code : 'SERVER_ERROR');
+          throw error;
+        }
       } finally { releaseLater(chat); }
     }
     if (req.method === 'GET' && pathname === '/api/send') {

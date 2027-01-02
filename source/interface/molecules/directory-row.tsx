@@ -15,6 +15,7 @@ export interface DirectoryRowProps {
   contained?: boolean;
   current?: boolean;
   highlighted?: boolean;
+  busy?: boolean;
   disabled?: boolean;
   destructive?: boolean;
   onClick: () => void;
@@ -22,7 +23,7 @@ export interface DirectoryRowProps {
 }
 
 export function DirectoryRow({
-  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, grouped, contained, current, highlighted, disabled, destructive, onClick, ref,
+  title, settingKey, detail, leading, meta, trailing = <SubmenuArrow />, grouped, contained, current, highlighted, busy, disabled, destructive, onClick, ref,
 }: DirectoryRowProps) {
   return (
     <BaseButton
@@ -31,6 +32,7 @@ export function DirectoryRow({
       data-setting-key={settingKey}
       render={<OptionRow action grouped={grouped} contained={contained} destructive={destructive} />}
       aria-current={current ? 'page' : undefined}
+      aria-busy={busy || undefined}
       disabled={disabled}
       onClick={onClick}
       ref={ref}

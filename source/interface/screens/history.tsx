@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { Conversation, ViewState } from '../index.ts';
 import type { Modal } from './navigation.tsx';
 import { i18n } from '../i18n/index.ts';
-import { BatchActionBar, Button, DirectoryRow, EmptyState, KeywordHighlight, type MenuItem, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
+import { BatchActionBar, Button, ConversationIndicator, DirectoryRow, EmptyState, KeywordHighlight, type MenuItem, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
+import { conversationSummary } from '../features/conversation-status.ts';
 import { mountView } from './screen.tsx';
 
 interface HistoryOptions {
-  title: string; state: ViewState; meta(item: Conversation): string;
+  title: string; state: ViewState;
   onOpen(item: Conversation): void; onLeave(): void;
   onRestore(): void; onDelete(items: Conversation[]): void;
   exportOptions: readonly MenuItem[];
@@ -57,9 +58,10 @@ function History({ options, open, escape }: {
       {!visible.length ? <EmptyState title={archived.length ? h.noResults : h.empty} /> : <Surface variant="group">
         {visible.map((item, i) => {
           const label = item.title || chat.newTitle;
-          const meta = options.meta(item);
-          return checked ? <SelectionRow key={item.id ?? i} label={label} meta={meta} checked={checked.has(item)}
-            onCheckedChange={value => toggle([item], value)} /> : <DirectoryRow grouped key={item.id ?? i} meta={meta}
+          const { status, meta } = conversationSummary(item);
+          const trailing = status ? <ConversationIndicator status={status} /> : null;
+          return checked ? <SelectionRow key={item.id ?? i} label={label} meta={meta} trailing={trailing} checked={checked.has(item)}
+            onCheckedChange={value => toggle([item], value)} /> : <DirectoryRow grouped key={item.id ?? i} meta={meta} trailing={trailing}
             title={<KeywordHighlight text={label} query={query.trim()} />} current={options.state.active === item} onClick={() => open(item)} />;
         })}
       </Surface>}
@@ -80,5 +82,5 @@ export function openHistory(modal: Modal, options: HistoryOptions) {
     },
     onBack() { view.dispose(); options.onLeave(); },
   });
-  return { syncCurrent() { view.refresh(); } };
+  return { refresh() { view.refresh(); } };
 }

@@ -1,4 +1,4 @@
-import type { Actions, SearchMatch, Prompt, Conversation } from '../index.ts';
+import type { Actions, SearchMatch, Prompt, Conversation, Turn } from '../index.ts';
 import type { SearchItem } from '../ui.ts';
 import type { Setting } from './settings-index.ts';
 import type { createWorkspaceView } from '../screens/workspace.tsx';
@@ -8,29 +8,38 @@ import type { mountSidebar } from '../sidebar.ts';
 import { openGlobalSearchDialog, type SearchOptions } from '../screens/search.tsx';
 import { hasOpenModal } from '../screens/feedback.tsx';
 import { searchableSettings, categories } from './settings-index.ts';
+import { conversationSummary } from './conversation-status.ts';
 
 type Hit = SearchItem & ({type: 'session'; target: Conversation} | {type: 'setting'; prompt?: Prompt} & Setting |
   {type: 'message'; target: Conversation; role: string; turn?: string; query: string; open?: () => void});
 
 export function mountSearch({
-  sidebar, chatBody, workspaces, sessionMeta, selectSession, revealTurn, settings, actions,
+  sidebar, chatBody, workspaces, selectSession, revealTurn, settings, actions,
 }: {
   sidebar: ReturnType<typeof mountSidebar>; chatBody: HTMLElement;
-  workspaces: ReturnType<typeof createWorkspaceView>; sessionMeta(item: Conversation): string | undefined;
+  workspaces: ReturnType<typeof createWorkspaceView>;
   actions: Pick<Actions, 'searchMessages' | 'locate' | 'retryWorkspace'>;
   selectSession: Actions['selectSession']; revealTurn(id: string): void; settings: ReturnType<typeof createSettings>;
 }) {
+  // A session update rebuilds the rows without changing the query or keyboard target.
+  const remoteSessions = new Map<string, Conversation>();
+  const localMessages = new WeakMap<Turn, { question: object; answer: object }>();
+  const listFailure = { label: i18n.recovery.sessions, retry: actions.retryWorkspace };
+  const historyFailure = { label: i18n.search.historyFailed, retry: retryHistory };
+  const partialHistory = { label: i18n.search.historyPartial, retry: retryHistory };
+
   function runGlobalSearch(rawQuery: string): ReturnType<SearchOptions<Hit>['search']> {
     const q = rawQuery.trim().toLowerCase();
     updateHistory(q);
     const workspace = workspaces.current;
     const listState = {
       loading: workspace.status === 'loading',
-      failure: workspace.status === 'error' ? { label: i18n.recovery.sessions, retry: actions.retryWorkspace } : undefined,
+      failure: workspace.status === 'error' ? listFailure : undefined,
     };
-    if (!q) return [{ ...listState, label: i18n.search.recent, icon: 'chat', items: workspaces.current.sessions
-      .map(item => ({ type: 'session' as const, identity: item, target: item, title: item.title ?? '', meta: sessionMeta(item), archived: item.archived }))
-      .filter(item => !item.archived) }];
+    const sessionHit = (target: Conversation): Hit => ({
+      type: 'session', identity: target, target, title: target.title ?? '', ...conversationSummary(target),
+    });
+    if (!q) return [{ ...listState, label: i18n.search.recent, items: workspace.sessions.filter(item => !item.archived).map(sessionHit) }];
     const words = q.split(/\s+/);
     const matchText = (text: string) => words.every(w => text.toLowerCase().includes(w));
 
@@ -39,7 +48,7 @@ export function mountSearch({
     const byId = new Map(workspace.sessions.filter(s => s.id).map(s => [s.id, s]));
     const titleHits: Hit[] = [];
     const msgHits: Hit[] = [];
-    function addMessage(target: Conversation, turn: string | undefined, role: string, title: string, identity?: SearchMatch) {
+    function addMessage(target: Conversation, turn: string | undefined, role: string, title: string, identity: object) {
       const name = target.title || i18n.chat.newTitle;
       msgHits.push({ type: 'message', identity, target, turn, role, title, query: q,
         detail: role === 'user' ? i18n.search.question(name) : i18n.search.answer(name) });
@@ -47,7 +56,10 @@ export function mountSearch({
     for (const hit of matches) {
       let target = byId.get(hit.id);
       if (!target) {
-        target = { mode: 'chat', id: hit.id, title: hit.title, time: new Date(hit.updatedAt).toLocaleDateString() };
+        target = remoteSessions.get(hit.id) ?? {
+          mode: 'chat', id: hit.id, title: hit.title, time: new Date(hit.updatedAt).toLocaleDateString(),
+        };
+        remoteSessions.set(hit.id, target);
         byId.set(hit.id, target);
         targets.add(target);
       }
@@ -55,12 +67,14 @@ export function mountSearch({
     }
     for (const target of targets) {
       const title = target.title ?? '';
-      if (matchText(title)) titleHits.push({ type: 'session', identity: target, target, title, meta: sessionMeta(target) });
+      if (matchText(title)) titleHits.push(sessionHit(target));
       // Unpersisted messages only exist in the current tab.
       for (const turn of target.turns ?? []) {
         if (turn.id) continue;
-        if (turn.question && turn.question !== title && matchText(turn.question)) addMessage(target, turn.id, 'user', turn.question);
-        if (turn.answer && matchText(turn.answer)) addMessage(target, turn.id, 'assistant', turn.answer);
+        const keys = localMessages.get(turn) ?? { question: {}, answer: {} };
+        localMessages.set(turn, keys);
+        if (turn.question && turn.question !== title && matchText(turn.question)) addMessage(target, turn.id, 'user', turn.question, keys.question);
+        if (turn.answer && matchText(turn.answer)) addMessage(target, turn.id, 'assistant', turn.answer, keys.answer);
       }
     }
 
@@ -70,11 +84,10 @@ export function mountSearch({
       .map(s => ({ type: 'setting' as const, identity: s, ...s, icon: categories.find(category => category.id === s.catId)?.icon }));
 
     return [
-      { label: i18n.chat.conversation, icon: 'chat', items: titleHits, ...listState },
-      { label: i18n.chat.systemSettings, icon: 'settings', items: settingHits },
-      { label: i18n.search.messages, icon: 'fileText', items: msgHits, loading: status === 'loading',
-        failure: status === 'partial' ? { label: i18n.search.historyPartial, retry: retryHistory }
-          : status === 'failed' ? { label: i18n.search.historyFailed, retry: retryHistory } : undefined },
+      { label: i18n.chat.conversation, items: titleHits, ...listState },
+      { label: i18n.chat.systemSettings, items: settingHits },
+      { label: i18n.search.messages, items: msgHits, loading: status === 'loading',
+        failure: status === 'partial' ? partialHistory : status === 'failed' ? historyFailure : undefined },
     ];
   }
 
@@ -121,6 +134,7 @@ export function mountSearch({
     clearTimeout(timer);
     controller?.abort();
     matches = [];
+    remoteSessions.clear();
     last = '';
     status = 'ready';
   }

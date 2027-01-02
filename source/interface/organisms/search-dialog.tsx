@@ -5,22 +5,22 @@ import type { IconName } from '../atoms/icon.tsx';
 import { Kbd } from '../atoms/kbd.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
 import { Separator } from '../atoms/separator.tsx';
-import { Spinner } from '../atoms/spinner.tsx';
 import { Status } from '../atoms/status.tsx';
 import { SurfaceBody } from '../atoms/surface.tsx';
 import { Text } from '../atoms/text.tsx';
 import { usePlatform } from '../atoms/theme.tsx';
 import { i18n } from '../i18n/index.ts';
 import { isPhysicalEnter } from '../keyboard.ts';
+import type { ConversationStatus } from '../molecules/conversation-indicator.tsx';
 import { EmptyState } from '../molecules/empty-state.tsx';
 import { ModalLayer } from '../molecules/modal-layer.tsx';
 import { SearchField } from '../molecules/search-field.tsx';
 import { SearchResultItem } from '../molecules/search-result-item.tsx';
 import { SkeletonGroup } from '../molecules/skeleton-group.tsx';
 
-export interface SearchItem { identity?: object; title: string; detail?: string; meta?: string; icon?: IconName }
+export interface SearchItem { identity?: object; title: string; detail?: string; meta?: string; icon?: IconName; status?: ConversationStatus }
 export interface SearchGroup<T extends SearchItem> {
-  label: string; icon?: IconName; items: readonly T[]; loading?: boolean; failure?: { label: string; retry(): void };
+  label: string; items: readonly T[]; loading?: boolean; failure?: { label: string; retry(): void };
 }
 export interface SearchDialogProps<T extends SearchItem> {
   title: string; query: string; groups: readonly SearchGroup<T>[];
@@ -67,8 +67,9 @@ export function SearchDialog<T extends SearchItem>({
       rows.current.get(targets[next])?.scrollIntoView({ block: 'nearest' });
     }
   }
-  function row(item: SearchItem, select: () => void, index?: number, groupIcon?: IconName) {
+  function row(item: SearchItem, select: () => void, index?: number) {
     const key = item.identity ?? item;
+    const loading = !!busy && (busy.identity ?? busy) === key;
     return <div key={index} data-result="" onPointerMove={event => {
       if (event.pointerType === 'mouse' || (event.pointerType === 'pen' && !event.buttons)) hover(key);
     }} onPointerLeave={() => hover(undefined)}>
@@ -76,8 +77,8 @@ export function SearchDialog<T extends SearchItem>({
         if (node) rows.current.set(key, node);
         else rows.current.delete(key);
       }} title={item.title || i18n.chat.newTitle} detail={item.detail} query={query}
-        meta={item.meta} icon={item.icon ?? groupIcon} highlighted={key === active} onClick={select} />
-      {busy && (busy.identity ?? busy) === key && <Spinner aria-label={i18n.chat.loading} />}
+        meta={item.meta} icon={item.icon} highlighted={key === active} onClick={select}
+        status={item.status} loading={loading} />
     </div>;
   }
   return <ModalLayer title={title} variant={compact ? 'workspace' : 'search'} initialFocus={input}
@@ -94,7 +95,7 @@ export function SearchDialog<T extends SearchItem>({
         {groups.map(group => !group.items.length && !group.loading && !group.failure ? null :
           <Stack key={group.label} role="group" aria-label={group.label}>
             <Heading level={3} variant="group">{group.label}</Heading>
-            {group.items.map((item, index) => row(item, () => onSelect(item), index, group.icon))}
+            {group.items.map((item, index) => row(item, () => onSelect(item), index))}
             {group.loading && <SkeletonGroup label={i18n.chat.loading} rows={['directory']} />}
             {group.failure && row({ identity: group.failure, title: group.failure.label,
               icon: 'alertCircle', meta: i18n.chat.retry }, group.failure.retry)}

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Button } from '../atoms/button.tsx';
-import { ConversationGroupHeading, ConversationMoreSlot, ConversationProgress, ConversationRowFrame } from '../atoms/chat.tsx';
+import { ConversationGroupHeading, ConversationRowFrame } from '../atoms/chat.tsx';
 import { Heading } from '../atoms/heading.tsx';
 import { Input } from '../atoms/input.tsx';
 import { Stack } from '../atoms/layout.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
+import { ConversationIndicator, type ConversationStatus } from '../molecules/conversation-indicator.tsx';
 import { DirectoryRow } from '../molecules/directory-row.tsx';
 import { Menu, type MenuItem } from '../molecules/menu.tsx';
 
@@ -15,7 +16,7 @@ export interface ConversationEntry {
   id: string;
   title: string;
   starred?: boolean;
-  status?: 'loading' | 'generating' | 'compacting' | 'completed' | 'failed';
+  status?: ConversationStatus;
   moreRef?: Ref<HTMLButtonElement>;
   actions?: readonly MenuItem[];
   onRename?: (title: string) => void | Promise<void>;
@@ -83,21 +84,16 @@ function ConversationRow({ item, current, onSelect }: Pick<ConversationListProps
   });
   if (item.actions) actions.push(...item.actions);
   const title = item.title || chat.newTitle;
-  const { status } = item;
   return (
     <ConversationRowFrame>
       <Stack grow>
         <DirectoryRow contained ref={opener} current={current === item.id} onClick={() => onSelect(item.id)}
           title={<Text truncate>{title}</Text>} trailing={null} />
       </Stack>
-      {status === 'generating' || status === 'compacting' || status === 'loading' ? (
-        <ConversationProgress label={chat[status]} compacting={status === 'compacting'} />
-      ) : (
-        <ConversationMoreSlot notice={status && { failed: status === 'failed', label: status === 'failed' ? chat.taskFailed : chat.unread }}>
-          {actions.length > 0 && <Menu items={actions} trigger={<Button ref={item.moreRef} variant="ghost" size="sm" icon="moreHorizontal"
-            aria-label={ui.withMeta(chat.more, title)} />} />}
-        </ConversationMoreSlot>
-      )}
+      <ConversationIndicator status={item.status} menu={actions.length > 0 && (
+        <Menu items={actions} trigger={<Button ref={item.moreRef} variant="ghost" size="sm" icon="moreHorizontal"
+          aria-label={ui.withMeta(chat.more, title)} />} />
+      )} />
     </ConversationRowFrame>
   );
 }
