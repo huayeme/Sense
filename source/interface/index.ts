@@ -81,12 +81,12 @@ export type Direction = 'before' | 'after';
 export type Tool = { id: string; name: string; args: Record<string, unknown>; status: 'running' | 'done' | 'failed' | 'stopped' };
 export type Part = { text: string } & ({ role: 'assistant' } | { role: 'thinking' } | ({ role: 'tool' } & Tool));
 export interface Turn {
-  summary?: string; quote?: string; id?: string; question?: string; answer: string; parts: Part[]; pending?: boolean;
+  summary?: string; quote?: string; id?: string; question?: string; answer: string; parts: Part[]; pending?: boolean; truncated?: boolean;
   attachments?: (File | { name: string; type: string; size: number; token: string; previewUrl: string })[];
 }
 export type DraftFile = NonNullable<Turn['attachments']>[number];
 export interface MessageDraft {
-  text: string; quote?: string; files: DraftFile[];
+  text: string; quote?: string; files: DraftFile[]; error?: Error;
   receipt?: { key: string; status: 'unknown' | 'running' };
 }
 export interface SessionUsage {
@@ -96,15 +96,16 @@ export interface SessionUsage {
 }
 export interface Conversation {
   usage?: SessionUsage;
-  savedDrafts?: MessageDraft[];
+  savedDrafts?: MessageDraft[]; draftError?: Error;
   starred?: boolean; detail?: string; role?: string;
   mode: 'empty' | 'chat'; id?: string; title?: string; time?: string; turns?: Turn[];
   generation?: 'running' | 'error' | 'done' | 'truncated' | 'stopped' | null;
-  questionDrafts?: Map<string, { text: string; submitting?: boolean }>;
+  questionDrafts?: Map<string, { text: string; submitting?: boolean; error?: string }>;
   editingTurn?: string;
   initialPrompt?: Prompt; messageDraft?: string; quoteDraft?: string; archived?: boolean;
   unread?: 'completed' | 'failed'; loading?: boolean; sending?: boolean; compaction?: boolean;
   before?: string | null; after?: string | null; paging?: Direction | null;
+  refreshFailed?: boolean; failedPages?: Partial<Record<Direction, string>>;
   thinking?: Thinking; model?: ModelRef | null; selection?: ModelRef | null;
   poll?: ReturnType<typeof setTimeout> | null; upload?: AbortController; stopRequested?: boolean; accepted?: boolean;
 }
@@ -185,10 +186,9 @@ export interface View {
   recoverDraft(item: Conversation, draft: MessageDraft): void;
   focusComposer(): void;
   updateAnswer(turn: Turn, part: Part): void;
-  showError(error: Error): void;
+  showError(error: Error, item?: Conversation): void;
   showLiveReconnect(visible: boolean): void;
-  showCompaction(status: 'done' | 'stopped' | 'tooShort' | 'alreadyCompacted'): void;
-  showLengthLimit(): void;
+  showCompaction(item: Conversation, status: 'done' | 'stopped' | 'tooShort' | 'alreadyCompacted'): void;
   resume(): void;
 }
 

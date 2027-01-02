@@ -17,7 +17,7 @@ type Reject<T, Contract> = T extends Contract ? false : true;
 
 type AdvancedShape = Check<Matches<Adapter.AdvancedSettings, Routes['advanced'][1]>>;
 type CatalogShape = Check<Matches<Adapter.Catalog, Catalog>>;
-type HistoryShape = Check<Matches<Adapter.HistoryPage, Pick<History, 'messages' | 'paging'>>>;
+type HistoryShape = Check<Matches<Adapter.HistoryPage, Pick<History, 'messages' | 'paging' | 'truncated'>>>;
 type ActivityShape = Check<Matches<Adapter.Activity, Exclude<Activity, {type: 'delta'}>>>;
 type Status = Check<Matches<Awaited<ReturnType<Adapter.Chat['send']>>, End['status']>>;
 type Thinking = Check<Matches<Adapter.Thinking, NonNullable<Conversation['thinking']>>>;

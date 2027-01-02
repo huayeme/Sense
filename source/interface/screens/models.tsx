@@ -20,16 +20,14 @@ export function providerLogo(id: string) {
 }
 
 export function ProviderModels({ id }: { id: string }) {
-  const { catalog, push, actions, confirm, syncCatalog, refresh, notify } = useScreen();
+  const { catalog, push, actions, confirm, syncCatalog, refresh } = useScreen();
   const provider = catalog.providers.find(entry => entry.id === id);
   const readOnly = catalog.readOnly || !provider?.connected;
   const models = provider?.models ?? [];
   async function toggle(modelId: string, enabled: boolean) {
     if (readOnly) return;
-    try {
-      await actions.changeProvider({ op: 'enable', provider: id, modelId, enabled });
-      syncCatalog(); refresh();
-    } catch { notify(enabled ? labels.enableFailed : labels.disableFailed); }
+    await actions.changeProvider({ op: 'enable', provider: id, modelId, enabled });
+    syncCatalog(); refresh();
   }
   const editable = (model: Model) => !!(provider?.custom || model.manual);
   function editableModel(modelId: string) {
@@ -255,7 +253,7 @@ function RemoveProvider({ provider, dirty }: { provider: Provider; dirty: boolea
 }
 
 export function CustomProvider({ id }: { id?: string }) {
-  const { catalog, push, notify } = useScreen();
+  const { catalog, push } = useScreen();
   const current = catalog.providers.find(item => item.id === id);
   const [name, setName] = useState(current?.name ?? '');
   const [url, setUrl] = useState(current?.baseUrl ?? '');
@@ -263,6 +261,7 @@ export function CustomProvider({ id }: { id?: string }) {
   const [secret, setSecret] = useState('');
   const [logo, setLogo] = useState(id ? logos.get(id) : undefined);
   const [logoFile, pickLogo] = useState<File>();
+  const [logoError, failLogo] = useState(false);
   useLayoutEffect(() => {
     if (!logoFile) return;
     let current = true;
@@ -270,10 +269,10 @@ export function CustomProvider({ id }: { id?: string }) {
       if (!current) return;
       pickLogo(undefined);
       if (data) setLogo(`data:image/webp;base64,${data}`);
-      else notify(s.invalidAvatar);
+      else failLogo(true);
     });
     return () => { current = false; };
-  }, [logoFile, notify]);
+  }, [logoFile]);
   const [headers, setHeaders] = useState<{ id: string; key: string; value: string }[]>([]);
   const [models, setModels] = useState<Draft[]>(() => current ? [] : [newModel()]);
   const [replace, setReplace] = useState(false);
@@ -321,14 +320,14 @@ export function CustomProvider({ id }: { id?: string }) {
     <Stack>
       <Heading level={3} variant="group">{p.connection}</Heading>
       <Surface variant="group">
-        <SettingRow label={p.logo} compact description={p.temporaryLogo}>
+        <SettingRow label={p.logo} compact description={p.temporaryLogo} error={logoError ? s.invalidAvatar : undefined}>
           <Row wrap justify="end">
             <Avatar name={p.logo} src={logo} icon="server" />
-            <FilePicker label={p.pickLogo} onFiles={([file]) => pickLogo(file)}>
+            <FilePicker label={p.pickLogo} onFiles={([file]) => { failLogo(false); pickLogo(file); }}>
               {open => <Button loading={!!logoFile} onClick={() => open('image/*')}>{p.pickLogo}</Button>}
             </FilePicker>
             {logo && <Button variant="destructive" icon="trash" aria-label={i18n.ui.remove(p.logo)}
-              onClick={() => { pickLogo(undefined); setLogo(undefined); }} />}
+              onClick={() => { failLogo(false); pickLogo(undefined); setLogo(undefined); }} />}
           </Row>
         </SettingRow>
         <SettingRow label={c.providerName} field="wide">

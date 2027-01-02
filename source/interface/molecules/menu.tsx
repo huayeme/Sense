@@ -17,6 +17,7 @@ export type MenuItem = {
 } & (
   | { items: readonly MenuItem[]; onSelect?: never; shortcut?: never; destructive?: never }
   | { items?: never; onSelect: () => void; shortcut?: string; destructive?: boolean }
+  | { disabled: true; items?: never; onSelect?: never; shortcut?: never; destructive?: boolean }
 );
 
 export interface MenuProps {

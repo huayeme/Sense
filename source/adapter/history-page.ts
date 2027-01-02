@@ -42,7 +42,7 @@ function fitPage(branch: SessionEntry[], starts: { index: number }[], start: num
 export function historyPage(branch: SessionEntry[], query: HistoryQuery,
   convert: (entries: SessionEntry[]) => ChatMessage[]): HistoryPage | null {
   const { limit = 20, before, after, around, since } = query;
-  const starts: { id: string; index: number }[] = [];
+  const starts: { id: string; index: number; truncated?: boolean }[] = [];
   for (let index = 0; index < branch.length; index++) {
     const entry = branch[index];
     if (entry.type !== 'message') continue;
@@ -52,6 +52,9 @@ export function historyPage(branch: SessionEntry[], query: HistoryQuery,
       (part.type === 'thinking' && !part.redacted && part.thinking)))) {
       starts.push({ id: entry.id, index });
     }
+    // A turn can span multiple model calls. Only the last assistant result counts.
+    const turn = starts.at(-1);
+    if (turn && role === 'assistant') turn.truncated = entry.message.stopReason === 'length';
   }
   const cursor = before || after || around || since;
   const at = cursor ? starts.findIndex(turn => turn.id === cursor) : -1;
@@ -67,13 +70,16 @@ export function historyPage(branch: SessionEntry[], query: HistoryQuery,
     const pivot = after ? start : around && at >= 0 ? at : end - 1;
     [start, end] = fitPage(branch, starts, start, end, pivot);
   }
-  const ids = starts.slice(start, end).map(turn => turn.id);
+  const page = starts.slice(start, end);
+  const ids = page.map(turn => turn.id);
+  const truncated = page.filter(turn => turn.truncated).map(turn => turn.id);
   let first = starts[start]?.index ?? branch.length;
   if (branch[first - 1]?.type === 'custom') first--;
   let last = starts[end]?.index ?? branch.length;
   if (end < starts.length && branch[last - 1]?.type === 'custom') last--;
   return {
     messages: ids.length ? convert(branch.slice(first, last)) : [],
+    ...(truncated.length && { truncated }),
     paging: {
       ids,
       before: start > 0 ? ids[0] ?? null : null,

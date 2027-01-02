@@ -107,8 +107,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     return { requested, effective: requested === 'auto' ? model?.defaultThinking : requested } as const;
   }
 
-  function showError(error: unknown) {
-    view.showError(error instanceof Error ? error : new Error(String(error)));
+  function showError(error: unknown, item?: Conversation) {
+    view.showError(error instanceof Error ? error : new Error(String(error)), item);
   }
 
   function promptParams(scope: PromptScope, id?: string) {
@@ -176,8 +176,10 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         // The server registers a running receipt before model validation. Keep a fallback
         // until history stops being busy and the final receipt confirms success.
         if (result.status === 'running') receipt.status = 'running';
-        else if (result.status === 'failed') delete draft.receipt;
-        else if (['done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
+        else if (result.status === 'failed') {
+          delete draft.receipt;
+          draft.error = new Error('SEND_FAILED');
+        } else if (['done', 'stopped', 'truncated'].includes(result.status)) drafts.splice(index, 1);
         else return;
         if (!item.sending) recordOutcome(item, state.active, result.status);
         const recoveredId = !item.id;
@@ -200,8 +202,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   function loadHistory(item: Conversation) {
     checkDrafts(item);
     if (!item.id || item.sending || item.loading || item.paging) return;
-    if (item.after && (live.enabled || item.generation !== 'running')) return;
-    if (item.turns && item.generation !== 'running' && item.generation !== 'error' &&
+    if (!item.refreshFailed && item.after && (live.enabled || item.generation !== 'running')) return;
+    if (!item.refreshFailed && item.turns && item.generation !== 'running' && item.generation !== 'error' &&
       cache.fresh(scope(item))) return;
     refresh(item);
   }
@@ -215,10 +217,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
 
   function mergeHistory(item: Conversation, page: History, direction?: Direction) {
     if (!direction) item.usage = page.usage;
-    const incoming = chats.toTurns(page.messages, page.paging.ids);
+    const incoming = chats.toTurns(page);
     const last = incoming.at(-1);
     if (page.live && last) last.pending = true;
-    return chats.mergeTurns(item, incoming, page.paging, direction);
+    const changed = chats.mergeTurns(item, incoming, page.paging, direction);
+    if (!direction) item.refreshFailed = false;
+    return changed;
   }
 
   async function loadPage(direction: Direction) {
@@ -226,6 +230,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const cursor = item[direction];
     if (!cursor || item.loading || item.sending || item.paging || view.editing()) return;
     item.paging = direction;
+    if (item.failedPages) delete item.failedPages[direction];
     view.pageLoading(item, direction, true);
     let tail: History | undefined;
     try {
@@ -241,7 +246,9 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       }
       if (item === state.active) view.renderAppFrame(true);
     } catch (error) {
-      if (item === state.active && !(error instanceof Error && error.name === 'AbortError')) showError(error);
+      if (item[direction] === cursor && !(error instanceof Error && error.name === 'AbortError')) {
+        (item.failedPages ??= {})[direction] = cursor;
+      }
     } finally {
       item.paging = null;
       view.pageLoading(item, direction, false);
@@ -257,7 +264,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     item.poll = null;
     if (item.loading || (item.sending && (!live.enabled || !item.accepted)) || item.paging) return;
     const previous = item.generation;
-    const anchor = item.turns ? undefined : view.savedAnchor(item);
+    const retrying = item.refreshFailed;
+    const anchor = !item.turns || (retrying && item.after) ? view.savedAnchor(item) ?? item.turns?.[0]?.id : undefined;
     let changed = false;
     let snapshot: History | undefined;
     const last = item.turns?.at(-1);
@@ -270,7 +278,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if ((anchor || since) && !page.paging.after) cache.put(scope(item), page);
       item.model = page.model;
       if (item.thinking === undefined || page.live || item.turns?.at(-1)?.pending) item.thinking = page.thinking;
-      if (completed || !item.after || previous === 'error') changed = mergeHistory(item, page);
+      if (completed || !item.after || previous === 'error' || retrying) changed = mergeHistory(item, page);
       else item.usage = page.usage;
       item.compaction = page.compaction;
       item.generation = page.busy ? 'running' : completed ?? (previous === 'stopped' || previous === 'truncated' ? previous : 'done');
@@ -287,12 +295,12 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       }
       item.compaction = false;
       item.generation = 'error';
-      if (item === state.active && item.turns) showError(error);
+      if (item.turns) item.refreshFailed = true;
     } finally {
       item.loading = false;
       live.syncSession(item);
       if (state.active === item) {
-        if (changed || !item.turns || previous !== item.generation) view.renderAppFrame(true);
+        if (changed || !item.turns || retrying || item.refreshFailed || previous !== item.generation) view.renderAppFrame(true);
         else view.syncModel();
       }
       live.loaded(item, snapshot);
@@ -306,21 +314,24 @@ export async function startApp(preferences: Preferences, ready: () => void) {
   }
 
   async function compact(item: Conversation, focus?: string) {
-    if (!item.id || item.sending || item.compaction || item.generation === 'running') return showError(new Error('BUSY'));
+    if (!item.id || item.sending || item.compaction || item.generation === 'running') return showError(new Error('BUSY'), item);
     setCompaction(item, true);
     try {
       const result = await requestJson('compact', { id: item.id, focus });
       if (!live.enabled) recordOutcome(item, state.active, result.status);
       cache.invalidate(...scope(item));
       item.usage = result.usage;
-      view.showCompaction(result.status);
+      if (item === state.active) view.showCompaction(item, result.status);
     } catch (error) {
       if (error instanceof RequestRejected) {
         const hint = compactionHint(error.message);
-        if (hint) return view.showCompaction(hint);
-        if (!live.enabled && error.message === 'COMPACT_FAILED') recordOutcome(item, state.active, 'failed');
+        if (hint) return view.showCompaction(item, hint);
+        if (error.message === 'COMPACT_FAILED') {
+          if (!live.enabled) recordOutcome(item, state.active, 'failed');
+          if (item !== state.active) return;
+        }
       }
-      showError(error);
+      showError(error, item);
     } finally {
       setCompaction(item, false);
       // Opening a background chat during compaction can start history polling.
@@ -335,7 +346,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       return;
     }
     try { await chats.stop(item.id); }
-    catch (error) { showError(error); }
+    catch (error) { showError(error, item); }
   }
 
   const forks = new WeakMap<Turn, { kind: string; key: string }>();
@@ -357,7 +368,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     forks.delete(turn);
     cache.invalidate('chats');
     const item: Conversation = { id: page.id, usage: page.usage, title, mode: 'chat', model, thinking,
-      turns: chats.toTurns(page.messages, page.paging.ids), before: page.paging.before };
+      turns: chats.toTurns(page), before: page.paging.before };
     if (action === 'question') view.recoverDraft(item, { text, files });
     if (active() && state.active === source) {
       view.beforeSelection();
@@ -390,7 +401,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     item.after = null;
     if (!item.id) item.title = (text.trim() || files[0].name).slice(0, 64);
     Object.assign(item, { mode: 'chat', generation: 'running', time: titles.justNow, sending: true,
-      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '' });
+      accepted: false, stopRequested: false, messageDraft: '', quoteDraft: '', draftError: undefined });
     const index = sessions.indexOf(item);
     if (index >= 0) sessions.splice(index, 1);
     sessions.unshift(item);
@@ -453,15 +464,16 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (outcome !== 'failed' && outcome !== 'unknown') completed = outcome;
       if (completed) {
         // Preserve streamed content even if the subsequent history read fails.
-        if (item.turns.at(-1) === turn) item.turns.splice(-1, 1, { ...turn, pending: false });
+        if (item.turns.at(-1) === turn) item.turns.splice(-1, 1, { ...turn, pending: false, truncated: completed === 'truncated' });
       } else {
         item.generation = 'error';
-        if (outcome === 'failed' && !item.upload?.signal.aborted) recordOutcome(item, state.active, 'failed');
+        const failed = outcome === 'failed' && !item.upload?.signal.aborted;
+        if (failed) recordOutcome(item, state.active, 'failed');
         if (item.turns.at(-1)?.pending) item.turns.pop();
-        view.recoverDraft(item, { text, quote, files, receipt: outcome === 'unknown' ? { key, status: outcome } : undefined });
+        view.recoverDraft(item, { text, quote, files,
+          error: failed ? (error instanceof Error ? error : new Error('SEND_FAILED')) : undefined,
+          receipt: outcome === 'unknown' ? { key, status: outcome } : undefined });
         if (outcome === 'unknown' && !item.id) setTimeout(() => checkDrafts(item), 1500);
-        // Unknown sends already have a recovery banner. A failed history refresh reports its own error.
-        if (outcome === 'failed' && !item.upload?.signal.aborted && (item.id || item === state.active)) showError(error);
         if (error instanceof Error && (error.message === 'NO_MODEL' || error.message === 'MODEL_UNAVAILABLE')) view.reloadModels();
         // Return to the welcome composer only when it can hold all the work.
         if (!item.id && !blank && !item.savedDrafts?.length && item === state.active) {
@@ -482,7 +494,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         cache.invalidate('chats');
         item.generation = completed;
         recordOutcome(item, state.active, completed);
-        if (completed === 'truncated' && item === state.active) view.showLengthLimit();
+        const last = item.turns.at(-1);
+        if (completed === 'truncated' && last?.pending) last.truncated = true;
       }
       live.syncSession(item);
       if (item === state.active) view.renderAppFrame(true);

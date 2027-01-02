@@ -11,7 +11,6 @@ import { errorText } from './errors.ts';
 import { createTimeline } from './features/timeline.ts';
 import { conversationStatus } from './features/conversation-status.ts';
 import { i18n } from './i18n/index.ts';
-import { unavailable } from './unavailable.ts';
 import { mountSearch } from './features/search.ts';
 import { createSettings } from './features/settings.ts';
 import { archiveEntry } from './features/settings-index.ts';
@@ -41,7 +40,10 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
   }
 
-  const workspaces = createWorkspaceView(state.workspace, () => state.active.id, { confirm: openConfirmDialog, unavailable });
+  const workspaces = createWorkspaceView(state.workspace, () => state.active.id);
+  function scopedMessage(message: string, item?: Conversation) {
+    return item && item !== state.active ? i18n.ui.withMeta(item.title || i18n.chat.newTitle, message) : message;
+  }
   function startBlankChat() {
     cancelPrompt();
     if (state.active.mode === 'empty') sidebar.close();
@@ -59,33 +61,17 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         await settingsModal.requestClose();
         if (!settingsModal.isOpen()) selectSession(item);
       },
-      onRestore: () => unavailable(i18n.unsupported.restore),
-      onDelete: deleteSessions,
-      exportOptions,
     });
   }
 
-  function deleteSessions() {
-    unavailable(i18n.chat.deleteChat);
-  }
-
-  const exportOptions = Object.entries(i18n.chat.formats).map(([id, label]) => ({
-    id, label, onSelect: () => unavailable(i18n.chat.exportChat),
-  }));
-
-  function runSessionAction(item: Conversation, value: 'compact' | 'delete' | 'archive' | 'star') {
-    if (value === 'compact') {
-      let focus = '';
-      return openConfirmDialog({
-        title: i18n.chat.compact, description: i18n.chat.compactDescription(item.title ?? ''),
-        content: <Textarea aria-label={i18n.chat.compactFocus} placeholder={i18n.chat.compactFocus} onValueChange={value => { focus = value; }} />,
-        action: i18n.chat.compact, tone: 'primary',
-        onConfirm() { void actions.compact(item, focus.trim() || undefined); },
-      });
-    }
-    if (value === 'delete') return deleteSessions();
-    if (value === 'archive') return unavailable(i18n.unsupported.archive);
-    if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
+  function confirmCompaction(item: Conversation) {
+    let focus = '';
+    openConfirmDialog({
+      title: i18n.chat.compact, description: i18n.chat.compactDescription(item.title ?? ''),
+      content: <Textarea aria-label={i18n.chat.compactFocus} placeholder={i18n.chat.compactFocus} onValueChange={value => { focus = value; }} />,
+      action: i18n.chat.compact, tone: 'primary',
+      onConfirm() { void actions.compact(item, focus.trim() || undefined); },
+    });
   }
 
   async function renameSession(item: Conversation, text: string) {
@@ -129,7 +115,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
           ? moreButtons.get(item) ?? sidebarView.collapseTarget() : frame.expand);
       }
     } catch {
-      if (!controller.signal.aborted && sidebar.visible) showToast(i18n.prompts.loadFailed, 'error');
+      if (!controller.signal.aborted && sidebar.visible) showToast(scopedMessage(i18n.prompts.loadFailed, item), 'error');
     } finally {
       if (promptRequest?.controller === controller) {
         promptRequest = undefined;
@@ -141,6 +127,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const ws = workspaces.current;
     const rows = new Map<string, Conversation>();
     const { chat } = i18n;
+    const unavailable = (label: string) => ({ disabled: true, label: i18n.ui.withMeta(label, i18n.unsupported.notSupported) } as const);
     sidebarView.update({
       workspace: ws.name, profile: profileState, loading: starting || ws.status === 'loading',
       error: ws.status === 'error' ? { onRetry: actions.retryWorkspace } : undefined,
@@ -158,12 +145,12 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
           },
           onRename: item.id ? async text => { await renameSession(item, text); } : undefined,
           actions: item.id ? [
-            { id: 'star', icon: 'star', label: item.starred ? chat.unfavorite : chat.favorite, onSelect: () => runSessionAction(item, 'star') },
+            { id: 'star', icon: 'star', ...unavailable(item.starred ? chat.unfavorite : chat.favorite) },
             { id: 'settings', group: 'conversation', icon: 'settings', label: chat.settings, onSelect: () => void openSessionPrompt(item) },
-            { id: 'compact', group: 'conversation', icon: 'minimize', label: chat.compact, onSelect: () => runSessionAction(item, 'compact') },
-            { id: 'export', group: 'conversation', icon: 'download', label: chat.exportChat, items: exportOptions },
-            { id: 'archive', group: 'storage', icon: 'archive', label: chat.archive, onSelect: () => runSessionAction(item, 'archive') },
-            { id: 'delete', group: 'storage', icon: 'trash', label: chat.deleteChat, destructive: true, onSelect: () => runSessionAction(item, 'delete') },
+            { id: 'compact', group: 'conversation', icon: 'minimize', label: chat.compact, onSelect: () => confirmCompaction(item) },
+            { id: 'export', group: 'conversation', icon: 'download', ...unavailable(chat.exportChat) },
+            { id: 'archive', group: 'storage', icon: 'archive', ...unavailable(chat.archive) },
+            { id: 'delete', group: 'storage', icon: 'trash', destructive: true, ...unavailable(chat.deleteChat) },
           ] : undefined,
         };
       }),
@@ -192,14 +179,21 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
 
   function setQuote(text: string) {
     if (state.active.archived) return;
+    state.active.draftError = undefined;
     actions.quote(state.active, text);
     syncComposer();
     if (state.active.mode === 'chat') focusInput();
   }
   const timeline = createTimeline(chatBody, () => state.active, scope, loadPage, () => renderAppFrame(true));
-  const messages = mountMessages(frame.timeline, appearance, setQuote, timeline.load, () => {
-    loadHistory(state.active); renderAppFrame(true);
-  }, buildTurn);
+  function retryHistory() {
+    loadHistory(state.active);
+    renderAppFrame(true);
+  }
+  function refreshAction(item: Conversation) {
+    if (item.mode === 'empty' || !item.refreshFailed) return;
+    return { retry: retryHistory, loading: !!item.loading, disabled: !!(item.sending || item.paging) };
+  }
+  const messages = mountMessages(frame.timeline, appearance, setQuote, timeline.load, retryHistory, buildTurn);
   let closePromptEditor: (() => void) | null;
 
   function openPromptEditor(turn: Turn, trigger?: HTMLElement, restore = false) {
@@ -226,8 +220,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         discard();
       } catch (error) {
         draft.submitting = false;
+        draft.error = errorText(error as Error);
         if (source === state.active && !editorActive() && source.editingTurn === id) renderAppFrame(true);
-        showToast(errorText(error as Error), 'error');
       }
     }, onCancel() { discard(); close(true); } });
     function close(restoreFocus = false) {
@@ -248,8 +242,9 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       turn,
       edit: (button: HTMLButtonElement) => openPromptEditor(turn, button),
       async fork(action: 'question' | 'reply' | 'regenerate', button: HTMLButtonElement) {
-        try { await actions.forkTurn(state.active, turn, action, () => button.isConnected); }
-        catch (error) { showToast(errorText(error as Error), 'error'); }
+        const source = state.active;
+        try { await actions.forkTurn(source, turn, action, () => button.isConnected); }
+        catch (error) { showToast(scopedMessage(errorText(error as Error), source), 'error'); }
       },
     };
   }
@@ -288,11 +283,12 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
   function currentDraft(item: Conversation): MessageDraft | undefined {
     const files = filesFor(item).files;
     if (item.messageDraft || item.quoteDraft || files.length) {
-      return { text: item.messageDraft ?? '', quote: item.quoteDraft, files };
+      return { text: item.messageDraft ?? '', quote: item.quoteDraft, files, error: item.draftError };
     }
   }
 
   function setDraft(item: Conversation, draft: MessageDraft) {
+    item.draftError = draft.error;
     item.messageDraft = draft.text;
     item.quoteDraft = draft.quote;
     const bar = filesFor(item);
@@ -304,9 +300,9 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     const drafts = item.savedDrafts;
     const draft = drafts?.find(d => d.receipt?.status !== 'running' || item.generation === 'error');
     if (!drafts || !draft) return frame.update({ draft: undefined });
-    const label = draft.receipt ? i18n.chat.sendUnknown : i18n.chat.unsent;
+    const label = draft.receipt ? i18n.chat.sendUnknown : draft.error ? i18n.chat.recoveredDraft : i18n.chat.unsent;
     const preview = [draft.text, ...draft.files.map(file => file.name)].filter(Boolean).join(' · ') || draft.quote;
-    frame.update({ draft: { preview: i18n.chat.draftPreview(label, preview ?? ''), swap() {
+    frame.update({ draft: { preview: i18n.chat.draftPreview(label, preview ?? ''), error: draft.error && errorText(draft.error), swap() {
       const index = drafts.indexOf(draft);
       if (index < 0) return;
       const current = currentDraft(item);
@@ -332,6 +328,8 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       attachments, host: draft ? frame.home : frame.foot,
       dropTarget: pane, empty: draft, enter: preferences.enter,
       templates: reload => actions.templates(item.id, reload), createTemplate: actions.createTemplate,
+      draftError: () => item.draftError && errorText(item.draftError),
+      onEdit: () => { item.draftError = undefined; },
       onDraft: text => actions.draft(item, text),
       onSend: (text, files) => { void sendMessage(item, text, files); },
       onStop: () => { void stopReply(item); },
@@ -347,6 +345,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       syncHome();
       const availability = composerModel(item.selection ?? item.model);
       composer.setModel({ ...availability, onChange(choice) {
+        item.draftError = undefined;
         actions.selectModel(item, choice.ref);
         syncModel();
       } });
@@ -390,7 +389,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       mountedMode = mode;
     }
     const empty = mode === 'empty';
-    frame.update({ empty, title: empty ? i18n.chat.newTitle : item.title || i18n.chat.conversation });
+    frame.update({ empty, title: empty ? i18n.chat.newTitle : item.title || i18n.chat.conversation, refresh: refreshAction(item) });
     syncSavedDraft(item);
     messages.update(empty ? undefined : item, timeline.start(item, position));
     timeline.bind(empty ? null : item);
@@ -431,7 +430,10 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     sidebarOpen: () => sidebar.open,
     canRestore: () => !attachmentDrafts.get(state.active)?.files.length && !hasOpenModal(),
     editing: () => Boolean(closePromptEditor),
-    pageLoading: messages.loading,
+    pageLoading(item, direction, loading) {
+      messages.loading(item, direction, loading);
+      if (item === state.active && item.refreshFailed) frame.update({ refresh: refreshAction(item) });
+    },
     savedAnchor: item => timeline.saved(item)?.anchor?.split(':')[0],
     beforeSelection() {
       CSS.highlights?.delete('sense-match');
@@ -467,15 +469,14 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
         if (atBottom) chatBody.scrollTop = chatBody.scrollHeight;
       });
     },
-    showError: error => showToast(errorText(error), 'error'),
+    showError: (error, item) => showToast(scopedMessage(errorText(error), item), 'error'),
     showLiveReconnect(visible) {
       const id = 'chat-reconnecting';
       if (visible) toast.show({ id, title: i18n.chat.reconnecting, type: 'loading', persistent: true });
       else toast.dismiss(id);
     },
-    showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone
-      : status === 'stopped' ? i18n.chat.compactStopped : i18n.errors[status]),
-    showLengthLimit: () => showToast(i18n.chat.lengthLimit),
+    showCompaction: (item, status) => showToast(scopedMessage(status === 'done' ? i18n.chat.compactDone
+      : status === 'stopped' ? i18n.chat.compactStopped : i18n.errors[status], item), status === 'done' ? 'success' : 'info'),
     resume() {
       if (settingsModal.getActive() === 'security') settingsModal.refresh();
       if (closePromptEditor || hasOpenModal()) return;

@@ -6,6 +6,7 @@ export interface History {
   live?: { key: string; seq: number };
   usage: SessionUsage;
   messages: Message[];
+  truncated?: string[];
   paging: { ids: string[]; before: string | null; after: string | null };
   model: ModelRef | null; thinking: Thinking;
 }
@@ -52,7 +53,7 @@ export interface Routes {
   [path: `templates?${string}`]: [undefined, PromptTemplate[]];
   [path: `templates/reload?${string}`]: [Record<string, never>, PromptTemplate[]];
   search: [{query: string}, SearchMatch[]];
-  branch: [{id: string; turn: string; title: string; key: string; position: 'before' | 'at'}, Pick<History, 'messages' | 'paging' | 'usage'> & {id: string}];
+  branch: [{id: string; turn: string; title: string; key: string; position: 'before' | 'at'}, Pick<History, 'messages' | 'paging' | 'truncated' | 'usage'> & {id: string}];
   rename: [{id: string; title: string}, {title: string}];
   chats: [undefined, ChatList];
   [path: `chat?${string}`]: [undefined, History & {busy: boolean; compaction: boolean}];

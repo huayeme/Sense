@@ -10,7 +10,8 @@ export type BatchAction = {
   destructive?: boolean;
   disabled?: boolean;
   loading?: boolean;
-} & ({ items: readonly MenuItem[]; onClick?: never } | { items?: never; onClick: () => void });
+} & ({ items: readonly MenuItem[]; onClick?: never } | { items?: never; onClick: () => void }
+  | { disabled: true; items?: never; onClick?: never });
 
 export interface BatchActionBarProps {
   visibleCount: number;

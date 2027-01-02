@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import type { AdvancedChange, AdvancedSettings } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { Button, Heading, Input, Select, SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
-import { useScreen } from './screen.tsx';
+import { useFieldErrors, useScreen } from './screen.tsx';
 
 const { chat, settings: s, advanced: a } = i18n;
 const levels = ['minimal', 'low', 'medium', 'high'] as const;
@@ -37,7 +37,8 @@ export function Advanced() {
 }
 
 function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: AdvancedSettings): void }) {
-  const { actions, guard, confirm, notify } = useScreen();
+  const { actions, guard, confirm } = useScreen();
+  const errors = useFieldErrors();
   const [saving, setSaving] = useState<AdvancedChange['key'][]>([]);
   const [drafts, setDrafts] = useState<Drafts>({});
   const [custom, setCustom] = useState(false);
@@ -61,16 +62,17 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
     if (saving.includes(key) || (guard.submitting && !(key in labels))) return;
     guard.submitting = true;
     setSaving(keys => [...keys, key]);
+    errors.report(key);
     try {
       const data = await actions.changeAdvanced(change);
       saved(data);
-      if (key === 'reset') setDrafts({});
+      if (key === 'reset') { setDrafts({}); errors.clear(); }
       else if (key in labels) edit(key as Field);
       if (key === 'reset' || key === 'httpIdleTimeoutMs') setCustom(false);
     } catch (error) {
       if (key === 'reset') throw error;
       if (key in labels && drafts[key as Field]) edit(key as Field, drafts[key as Field]!.text, s.saveFailed);
-      else notify(s.saveFailed);
+      else errors.report(key, s.saveFailed);
     } finally { setSaving(keys => keys.filter(name => name !== key)); }
   }
   function number(key: Field, value: number | undefined, disabled = false) {
@@ -101,7 +103,7 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
     </div>;
   }
   function toggle(key: 'customBudgets' | 'retryEnabled', label: string, description: string, checked: boolean, dirty: boolean) {
-    return <SettingRow compact label={label} description={description}>
+    return <SettingRow compact label={label} description={description} error={errors.get(key)}>
       <Switch aria-label={label} checked={checked} loading={saving.includes(key)} disabled={busy || dirty}
         onCheckedChange={value => void save({ key, value })} />
     </SettingRow>;
@@ -116,13 +118,13 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
     </Stack>
     <Stack data-setting-key="connection"><Heading level={3} variant="group">{s.connection}</Heading>
       <Surface variant="group">
-        <div data-setting-key="transport"><SettingRow label={s.transport} field="wide" description={a.transportHint}>
+        <div data-setting-key="transport"><SettingRow label={s.transport} field="wide" description={a.transportHint} error={errors.get('transport')}>
           <Select aria-label={s.transport} value={state.transport} loading={saving.includes('transport')} disabled={busy} options={[
             { value: 'auto', label: chat.auto }, { value: 'sse', label: a.sse }, { value: 'websocket', label: a.webSocket },
             { value: 'websocket-cached', label: a.cached },
           ] as const} onValueChange={value => { if (value && value !== state.transport) void save({ key: 'transport', value }); }} />
         </SettingRow></div>
-        <div data-setting-key="warmup"><SettingRow label={s.warmup} field="wide" description={a.warmHint}>
+        <div data-setting-key="warmup"><SettingRow label={s.warmup} field="wide" description={a.warmHint} error={errors.get('cacheWarming')}>
           <Select aria-label={s.warmup} value={state.cacheWarming} disabled={busy} loading={saving.includes('cacheWarming')} options={[
             { value: 'off', label: s.off }, { value: 'streaming', label: a.stream }, { value: 'idle', label: a.idle },
           ] as const} onValueChange={value => { if (value && value !== state.cacheWarming) void save({ key: 'cacheWarming', value }); }} />
@@ -134,10 +136,11 @@ function AdvancedForm({ state, saved }: { state: AdvancedSettings; saved(data: A
         <div data-setting-key="autoRetry">{toggle('retryEnabled', s.autoRetry, a.retryHint, state.retryEnabled, !!(drafts.maxRetries || drafts.baseDelayMs))}</div>
         {number('maxRetries', state.maxRetries, !state.retryEnabled || saving.includes('retryEnabled'))}
         {number('baseDelayMs', state.baseDelayMs, !state.retryEnabled || saving.includes('retryEnabled'))}
-        <div data-setting-key="httpIdleTimeoutMs"><SettingRow label={s.idleTimeout} field="wide"
+        <div data-setting-key="httpIdleTimeoutMs"><SettingRow label={s.idleTimeout} field="wide" error={errors.get('httpIdleTimeoutMs')}
           description={state.providerTimeoutMs === undefined ? undefined : a.providerTimeout(duration(state.providerTimeoutMs))}>
           <Select aria-label={s.idleTimeout} value={customTimeout ? 'custom' : String(state.httpIdleTimeoutMs)}
             options={timeouts} disabled={busy} loading={saving.includes('httpIdleTimeoutMs') && !drafts.httpIdleTimeoutMs} onValueChange={next => {
+              errors.report('httpIdleTimeoutMs');
               if (next === 'custom') setCustom(true);
               else if (next !== null && +next !== state.httpIdleTimeoutMs) void save({ key: 'httpIdleTimeoutMs', value: +next });
               else if (next !== null) { setCustom(false); edit('httpIdleTimeoutMs'); }

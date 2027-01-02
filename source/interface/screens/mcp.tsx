@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormGuard } from './navigation.tsx';
 import type { Actions, LoginEvent, McpChange, McpCommand, McpList } from '../index.ts';
-import type { openConfirmDialog } from './feedback.tsx';
+import { showToast, type openConfirmDialog } from './feedback.tsx';
+import { useFieldErrors } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 import { Button, Code, EmptyState, FormActions, FormSection, Input, Link, Row, SegmentedControl, Select,
   SettingRow, Stack, Status, Surface, Switch, Textarea } from '../ui.ts';
@@ -96,6 +97,9 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
   const busy = !!operation;
   const [adding, add] = useState(false);
   const [notice, notify] = useState('');
+  const [changed, setChanged] = useState(new Set<string>());
+  const failures = useFieldErrors();
+  const commandErrors = useFieldErrors();
   const [error, fail] = useState('');
   const [url, link] = useState('');
   const [prompt, ask] = useState<Challenge>();
@@ -107,13 +111,21 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
   async function run(task: Operation, work: () => Promise<void>) {
     if (busy || guard.submitting) throw new Error('BUSY');
     guard.submitting = typeof task === 'object' && 'action' in task;
-    setOperation(task); notify(''); fail('');
+    setOperation(task);
+    if (typeof task === 'string') fail('');
+    else if ('action' in task) failures.report(task.name);
+    else commandErrors.report(task.name);
     try { await work(); }
     finally { guard.submitting = false; setOperation(undefined); }
   }
   function load(reload = false) {
-    return run(reload ? 'reload' : 'refresh', async () => update(await actions.mcp(id, reload)))
-      .catch(() => fail(reload ? text.reloadFailed : text.refreshFailed));
+    return run(reload ? 'reload' : 'refresh', async () => {
+      const next = await actions.mcp(id, reload);
+      update(next);
+      failures.clear();
+      commandErrors.clear();
+      if (reload && next.connections && !next.errors.length) setChanged(new Set());
+    }).catch(() => fail(reload ? text.reloadFailed : text.refreshFailed));
   }
   // The confirmation dialog owns removal failures. Only inline changes report
   // here; never turn a rejected write into a resolved confirmation.
@@ -121,15 +133,18 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
     return run({ name: change.name, action: change.action }, async () => {
       const result = await actions.changeMcp(change);
       update({ ...result, connections: data?.connections });
-      add(false); notify(id ? text.savedForChat : text.saved);
+      add(false);
+      if (change.action === 'remove') commandErrors.report(change.name);
+      if (id) setChanged(previous => new Set(previous).add(change.name));
+      if (change.action === 'add') showToast(i18n.ui.withMeta(change.name, text.saved), 'success');
     });
   }
   function change(input: McpChange) {
-    void save(input).catch(() => fail(text.saveFailed));
+    void save(input).catch(() => failures.report(input.name, text.saveFailed));
   }
   async function cancel() {
     if (!await canDiscard()) return;
-    fail(''); add(false);
+    add(false);
   }
   function command(name: string, action: McpCommand) {
     if (!id) return;
@@ -147,26 +162,28 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
       finally {
         if (controller.current === login) {
           controller.current = null;
-          ask(undefined); link('');
+          ask(undefined); link(''); notify('');
           try { update(await actions.mcp(id)); }
-          catch { fail(text.refreshFailed); }
+          catch { commandErrors.report(name, text.refreshFailed); }
         }
       }
-    }).catch(() => fail(text.failed));
+    }).catch(() => commandErrors.report(name, text.failed));
   }
   const configured = new Map(data?.servers.map(server => [server.name, server]));
   const live = new Map(data?.connections?.map(server => [server.name, server]));
   const names = new Set([...configured.keys(), ...live.keys()]);
   const login = controller.current;
-  return <>
-    <div aria-busy={busy}>
+  return (
+    <div aria-busy={busy && !login}>
       {adding ? <ServerForm busy={busy} guard={guard} configured={configured} save={save} cancel={cancel} /> : <Stack gap="section">
         <Surface variant="group"><Stack>
           <Row wrap>
-            <Button icon="plus" variant="primary" disabled={busy} onClick={() => { notify(''); fail(''); add(true); }}>{text.add}</Button>
+            <Button icon="plus" variant="primary" disabled={busy} onClick={() => add(true)}>{text.add}</Button>
             <Button icon="refresh" aria-label={text.refresh} disabled={busy} loading={operation === 'refresh'} onClick={() => load()} />
             {id && <Button disabled={busy} loading={operation === 'reload'} onClick={() => load(true)}>{text.reload}</Button>}
           </Row>
+          {error && <Status tone="error">{error}</Status>}
+          {[...changed].some(name => !names.has(name)) && <Status>{text.reloadHint}</Status>}
           {!!configured.size && <Status>{text.scope}</Status>}
           {!!live.size && <Status>{text.live}</Status>}
           {!!names.size && data?.connections === null && <Status>{text.unavailable}</Status>}
@@ -179,11 +196,15 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
           const saving = task && 'action' in task ? task.action : undefined;
           const running = task && 'command' in task ? task.command : undefined;
           const state = connection?.state ?? (server?.enabled === false ? text.disabled : data?.connections && !connection ? text.pending : '');
+          const failure = failures.get(name);
+          const commandError = commandErrors.get(name);
           const transport = transports.find(item => item.value === server?.transport)?.label ?? server?.transport;
           return <Surface variant="group" key={name}><FormSection title={name}
             description={[transport, state, server?.description].filter(Boolean).join(' · ')}
             actions={server && <Switch aria-label={name} checked={server.enabled} disabled={busy} loading={saving === 'enabled'}
               onCheckedChange={value => change({ name, action: 'enabled', value })} />}>
+            {failure && <Status tone="error">{failure}</Status>}
+            {changed.has(name) && <Status>{text.reloadHint}</Status>}
             {server && <SettingRow compact label={text.exposure}>
               <Select aria-label={text.exposure} options={modes} value={server.exposure} disabled={busy} loading={saving === 'exposure'}
                 onValueChange={value => { if (value) change({ name, action: 'exposure', value }); }} />
@@ -200,16 +221,16 @@ export function Mcp({ actions, id, confirm, guard, canDiscard }: {
               {server && <Button variant="destructive" disabled={busy} onClick={() => confirm({ title: text.remove(name), action: chat.delete,
                 description: text.removeScope, tone: 'danger', failure: text.removeFailed, onConfirm: () => save({ action: 'remove', name }) })}>{chat.delete}</Button>}
             </Row>
+            {commandError && <Status tone="error">{commandError}</Status>}
+            {running && login && <div ref={auth}><Stack>
+              {notice && <Status>{notice}</Status>}
+              {url && <Link href={url} target="_blank">{text.authorize}</Link>}
+              {prompt && <Reply key={prompt.id} actions={actions} signal={login.signal} prompt={prompt} done={() => ask(current => current === prompt ? undefined : current)} />}
+              <Button onClick={() => login.abort()}>{chat.cancel}</Button>
+            </Stack></div>}
           </FormSection></Surface>;
         })}
       </Stack>}
     </div>
-    {notice && <Status>{notice}</Status>}
-    {error && <Status tone="error">{error}</Status>}
-    {login && <Surface variant="group" ref={auth}><Stack>
-      {url && <Link href={url} target="_blank">{text.authorize}</Link>}
-      {prompt && <Reply key={prompt.id} actions={actions} signal={login.signal} prompt={prompt} done={() => ask(current => current === prompt ? undefined : current)} />}
-      <Button onClick={() => login.abort()}>{chat.cancel}</Button>
-    </Stack></Surface>}
-  </>;
+  );
 }

@@ -6,7 +6,7 @@ import { attachmentSize } from './messages.tsx';
 import type { DraftFile, Preferences } from '../index.ts';
 import { messageDevice } from '../keyboard.ts';
 import { i18n } from '../i18n/index.ts';
-import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
+import { ChatComposer, ChatSidebar, Stack, Status, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
 import { SiteTheme } from '../site-theme.tsx';
 
 export function mountChatSidebar(host: HTMLElement) {
@@ -41,6 +41,8 @@ interface ComposerOptions extends TemplateActions {
   attachments: ReturnType<typeof createDraftFiles>;
   quote(): string;
   clearQuote(): void;
+  draftError(): string | undefined;
+  onEdit(): void;
   onDraft(text: string): void;
   onSend(text: string, files: DraftFile[]): void;
   onStop(): void;
@@ -66,11 +68,13 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
   function change(text: string) {
     if (disposed) return;
     state.draft = text;
+    options.onEdit();
     options.onDraft(text);
     flushSync(render);
   }
   function add(files: File[]) {
     if (disposed || state.blocked || state.archived || !files.length) return;
+    options.onEdit();
     attachments.addFiles(files);
     flushSync(render);
     focus();
@@ -97,8 +101,10 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     if (disposed) return;
     const groups = (model.groups ?? []).map((group, index) => ({ ...group, id: String(index) }));
     const quote = options.quote();
+    const error = options.draftError();
     view.render(
-      <SiteTheme><Stack measure="content" gap="none">
+      <SiteTheme><Stack measure="content" gap={error ? 'sm' : 'none'}>
+        {error && <Status tone="error">{error}</Status>}
         <ChatComposer centered={empty} inputRef={input} value={state.draft} onValueChange={change}
           sendOnEnter={options.enter[device] === 'send'}
           suggestions={/^\/\S*$/.test(state.draft) && <Templates actions={options} existing={!empty} query={state.draft.slice(1)}
@@ -106,7 +112,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
           placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
           quote={quote ? { text: quote, onClear: options.clearQuote } : undefined}
           attachments={{ items: items(), onFiles: add, dropTarget,
-            onRemove(id) { attachments.entries.delete(id); flushSync(render); },
+            onRemove(id) { options.onEdit(); attachments.entries.delete(id); flushSync(render); },
           }}
           model={{ groups, value: model.choice?.value ?? null, loading: !!model.loading, failed: model.retry,
             onConfigure: options.onConfigureModel, actionLabel: model.actionLabel,

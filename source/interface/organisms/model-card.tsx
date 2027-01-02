@@ -6,6 +6,7 @@ import { Icon } from '../atoms/icon.tsx';
 import { Grid, Row, Stack } from '../atoms/layout.tsx';
 import { Separator } from '../atoms/separator.tsx';
 import { Surface } from '../atoms/surface.tsx';
+import { Status } from '../atoms/status.tsx';
 import { Switch } from '../atoms/switch.tsx';
 import { Text } from '../atoms/text.tsx';
 import { i18n } from '../i18n/index.ts';
@@ -36,15 +37,16 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit, onDelete }: ModelCardProps) {
   const [busy, setBusy] = useState(false);
+  const [error, fail] = useState('');
   const disabled = busy || readOnly;
   const name = model.name || model.id;
   const supported = capabilityFields.filter(({ key }) => model[key]);
   async function toggle(enabled: boolean) {
     if (disabled || !onEnabledChange) return;
-    const pending = onEnabledChange(enabled);
-    if (!pending) return;
+    fail('');
     setBusy(true);
-    try { await pending; }
+    try { await onEnabledChange(enabled); }
+    catch { fail(enabled ? labels.enableFailed : labels.disableFailed); }
     finally { setBusy(false); }
   }
   return <Surface variant="card" role="article" aria-label={name}>
@@ -62,6 +64,7 @@ export function ModelCard({ model, switchRef, readOnly, onEnabledChange, onEdit,
           </Row>
         </Grid>
         {name !== model.id && <Text variant="caption">{model.id}</Text>}
+        {error && <Status tone="error">{error}</Status>}
       </Stack>
       {(supported.length > 0 || model.unavailable) && <Row wrap gap="lg">
         {supported.map(({ key, icon, label }) => <Row key={key} gap="xs">

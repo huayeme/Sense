@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import type { Conversation, ViewState } from '../index.ts';
 import type { Modal } from './navigation.tsx';
 import { i18n } from '../i18n/index.ts';
-import { BatchActionBar, Button, ConversationIndicator, DirectoryRow, EmptyState, KeywordHighlight, type MenuItem, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
+import { BatchActionBar, Button, ConversationIndicator, DirectoryRow, EmptyState, KeywordHighlight, Region, Row, SearchField, SelectionRow, Stack, Surface } from '../ui.ts';
 import { conversationSummary } from '../features/conversation-status.ts';
 import { mountView } from './screen.tsx';
 
 interface HistoryOptions {
   title: string; state: ViewState;
   onOpen(item: Conversation): void; onLeave(): void;
-  onRestore(): void; onDelete(items: Conversation[]): void;
-  exportOptions: readonly MenuItem[];
 }
 const { history: h, chat } = i18n;
+const batchActions = [
+  { id: 'export', label: h.export, disabled: true },
+  { id: 'restore', label: h.unarchive, disabled: true },
+  { id: 'delete', label: chat.delete, destructive: true, disabled: true },
+] as const;
+const canBatch = batchActions.some(action => !action.disabled);
 
 function History({ options, open, escape }: {
   options: HistoryOptions; open(item: Conversation): void; escape: { current?: () => void };
@@ -42,18 +46,14 @@ function History({ options, open, escape }: {
     <Row>
       <Stack grow><SearchField ref={input} aria-label={h.searchArchived} placeholder={h.search} clearLabel={i18n.ui.clear}
         value={query} onValueChange={value => { search(value); if (list.current) list.current.scrollTop = 0; }} /></Stack>
-      {!!archived.length && <Button disabled={!checked && !visible.length} onClick={() => select(checked ? undefined : new Set())}>
-        {checked ? h.deselect : h.select}
+      {!!archived.length && <Button disabled={!canBatch || (!checked && !visible.length)} onClick={() => select(checked ? undefined : new Set())}>
+        {!canBatch ? h.batchUnavailable : checked ? h.deselect : h.select}
       </Button>}
     </Row>
     {checked && <BatchActionBar visibleCount={visible.length} selectedCount={selected.length}
       visibleSelectedCount={visible.filter(item => checked.has(item)).length} selectAllLabel={h.selectAll}
       selectionLabel={(count, hidden) => hidden ? h.selectedHidden(count, hidden) : h.selected(count)}
-      onSelectAll={value => toggle(visible, value)} actions={[
-        { id: 'export', label: h.export, items: options.exportOptions },
-        { id: 'restore', label: h.unarchive, onClick() { options.onRestore(); select(undefined); } },
-        { id: 'delete', label: chat.delete, destructive: true, onClick: () => options.onDelete(selected) },
-      ]} />}
+      onSelectAll={value => toggle(visible, value)} actions={batchActions} />}
     <Region ref={list} kind="scroll">
       {!visible.length ? <EmptyState title={archived.length ? h.noResults : h.empty} /> : <Surface variant="group">
         {visible.map((item, i) => {

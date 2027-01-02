@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Actions, Extension, ExtensionList, Skill, SkillList } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import type { FormGuard } from './navigation.tsx';
+import { useFieldErrors } from './screen.tsx';
 import { Button, CopyButton, EmptyState, FormSection, ReadOnlyText, Row, SegmentedControl,
   Stack, Status, Surface, Switch, Text } from '../ui.ts';
 
@@ -39,10 +40,11 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
   const [pending, setPending] = useState<'load' | 'preview' | { path: string }>();
   const busy = !!pending;
   const [error, fail] = useState('');
+  const errors = useFieldErrors();
   const labels = i18n[kind];
   async function load(reload = false) {
     setPending('load'); fail('');
-    try { update(await actions[kind](id, reload)); }
+    try { update(await actions[kind](id, reload)); errors.clear(); }
     catch { fail(reload ? skills.reloadFailed : labels.failed); }
     finally { setPending(undefined); }
   }
@@ -50,12 +52,12 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
   async function change(path: string, enabled: boolean) {
     if (!data || busy || guard.submitting) return;
     guard.submitting = true;
-    setPending({ path }); fail('');
+    setPending({ path }); errors.report(path);
     try {
       const catalog = await actions.setResource(kind, path, enabled);
       update({ ...data, catalog });
     } catch {
-      fail(labels.saveFailed);
+      errors.report(path, labels.saveFailed);
       setPending(undefined);
       return;
     } finally { guard.submitting = false; }
@@ -63,7 +65,7 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
     // preview is a separate read and must not roll those values back.
     if (!id && kind === 'skills') {
       setPending('preview');
-      try { update(await actions.skills()); }
+      try { update(await actions.skills()); fail(''); }
       catch { fail(skills.previewFailed); }
     }
     setPending(undefined);
@@ -78,7 +80,7 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
       <Row justify="between" wrap>
         <SegmentedControl<Kind> aria-label={workspace.extensions} value={kind} disabled={busy}
           options={[{ label: extensions.title, value: 'extensions' }, { label: skills.title, value: 'skills' }]}
-          onValueChange={next => { if (next !== kind) { update(undefined); setKind(next); } }} />
+          onValueChange={next => { if (next !== kind) { update(undefined); errors.clear(); setKind(next); } }} />
         <Button icon="refresh" loading={pending === 'load'} disabled={busy} onClick={() => load(!!id)}>{id ? skills.reload : workspace.reload}</Button>
       </Row>
       {error && <Status tone="error">{error}</Status>}
@@ -91,11 +93,13 @@ export function Resources({ actions, id, guard }: Props & { guard: FormGuard }) 
       const item = loaded.get(path);
       const skill = item && 'name' in item ? item : undefined;
       const resource = resources.get(path);
+      const failure = errors.get(path);
       const name = skill?.name ?? path.split(/[\\/]/).slice(kind === 'extensions' && !/[\\/]index\.[jt]s$/.test(path) ? -1 : -2).join('/');
       const state = id ? (item ? workspace.loaded : workspace.unloaded) : '';
       return <Surface key={path} variant="group"><FormSection title={name} description={path}
         actions={resource?.scope === 'user' && <Switch aria-label={name} checked={resource.enabled} disabled={busy}
           loading={typeof pending === 'object' && pending.path === path} onCheckedChange={enabled => change(path, enabled)} />}>
+        {failure && <Status tone="error">{failure}</Status>}
         {(state || skill?.manualOnly) && <Status>{[state, skill?.manualOnly && skills.manual].filter(Boolean).join(' · ')}</Status>}
         {skill && <SkillDetails skill={skill} actions={actions} id={id} />}
         {item && 'commands' in item && <>

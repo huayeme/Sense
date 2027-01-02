@@ -1,5 +1,5 @@
 import type { DraftFile, Actions, LoginEvent, Conversation, Direction, Turn, Part, ModelRef, Prompt, Thinking } from '../interface/index.ts';
-import type { Accepted, Activity, End, History, Message, Routes } from './api.d.ts';
+import type { Accepted, Activity, End, History, Routes } from './api.d.ts';
 import { cache, SupersededRead } from './cache.ts';
 import { request, requestJson, RequestRejected } from './session.ts';
 
@@ -126,7 +126,7 @@ export function applyEvent(turn: Turn, event: Exclude<Activity, {type: 'compacti
   return part;
 }
 
-export function toTurns(messages: Message[], ids: string[]) {
+export function toTurns({ messages, paging, truncated }: Pick<History, 'messages' | 'paging' | 'truncated'>) {
   const turns: Turn[] = [];
   function newTurn(question?: string, attachments?: Turn['attachments']): Turn {
     const parts: Part[] = [];
@@ -144,7 +144,10 @@ export function toTurns(messages: Message[], ids: string[]) {
       if (role === 'assistant') turn.answer += (turn.answer ? '\n\n' : '') + text;
     }
   }
-  for (const [index, turn] of turns.entries()) turn.id = ids[index];
+  for (const [index, turn] of turns.entries()) {
+    turn.id = paging.ids[index];
+    if (truncated?.includes(turn.id)) turn.truncated = true;
+  }
   return turns;
 }
 
@@ -159,7 +162,7 @@ export function mergeTurns(item: Conversation, turns: Turn[], paging: History['p
       ((!last.id || last.id.startsWith('pending-')) && last.question === turn.question))) {
       // Keep the React key (including expanded tools) when an optimistic turn
       // gains a durable id, receives a snapshot or becomes final.
-      Object.assign(last, turn, { pending: turn.pending });
+      Object.assign(last, turn, { pending: turn.pending, truncated: turn.truncated });
       updated = true;
       return last;
     }

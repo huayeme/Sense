@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { DraftFile, Turn, Direction, Appearance, Conversation, Part, ReadingMode } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
 import { AttachmentBar, Button, Collapsible, CopyButton, InlineEditor, MessageActions, MessageBubble, MessageGroup, OutgoingMessage, Pre,
-  GenerationIndicator, QuoteBar, RetryState, Row, SkeletonGroup, Stack, Text, TurnGroup } from '../ui.ts';
+  GenerationIndicator, QuoteBar, RetryState, Row, SkeletonGroup, Stack, Status, Text, TurnGroup } from '../ui.ts';
 import { Markdown } from './markdown.tsx';
 import { mountView } from './screen.tsx';
 
@@ -119,12 +119,13 @@ function Answer({ turn, active, appearance, streams }: {
       const slot = `${index}:${think ? 'thinking' : part.id}:${mode}`;
       return <ActivityCard key={slot} {...part} turn={turn} slot={slot} mode={mode} current={reasoning && part === last} />;
     })}
-    {active && !executing && !reasoning && !writing && <GenerationIndicator label={chat.generating} />}
+    {turn.truncated ? <Status tone="warning">{chat.lengthLimit}</Status>
+      : active && !executing && !reasoning && !writing && <GenerationIndicator label={chat.generating} />}
   </Stack>;
 }
 
 interface EditorProps {
-  turn: Turn; draft: { text: string }; restore: boolean;
+  turn: Turn; draft: { text: string; error?: string }; restore: boolean;
   onSave(value: string): Promise<void>; onCancel(): void;
 }
 function Editor({ turn, draft, restore, onSave, onCancel }: EditorProps) {
@@ -133,8 +134,10 @@ function Editor({ turn, draft, restore, onSave, onCancel }: EditorProps) {
   return <Stack>
     {!!turn.attachments?.length && <Files files={turn.attachments} />}
     <InlineEditor label={chat.editQuestion} originalValue={turn.question!} value={text} loading={busy} autoFocus={!restore}
-      onValueChange={value => { draft.text = value; change(value); }} saveLabel={ui.confirm} cancelLabel={chat.cancel}
+      error={draft.error} onValueChange={value => { draft.error = undefined; draft.text = value; change(value); }}
+      saveLabel={ui.confirm} cancelLabel={chat.cancel}
       onCancel={onCancel} onSave={async value => {
+        draft.error = undefined;
         wait(true);
         try { await onSave(value); } finally { wait(false); }
       }} />
@@ -198,8 +201,13 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
     refresh();
   }
   function page(direction: Direction) {
-    return <Row justify="center"><Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
-      {i18n.history[direction]}</Button></Row>;
+    const cursor = item?.[direction];
+    const failed = cursor && item?.failedPages?.[direction] === cursor && !(direction === 'before' && first);
+    return <Row justify="center" wrap>
+      {failed && <Status tone="error">{i18n.history.pageFailed(i18n.history[direction])}</Status>}
+      <Button variant="ghost" loading={paging === direction} onClick={() => load(direction)}>
+        {failed ? chat.retry : i18n.history[direction]}</Button>
+    </Row>;
   }
   const render = () => !item ? null : <Stack measure="content" gap="xl">
     {(first > 0 || item.before) && page('before')}

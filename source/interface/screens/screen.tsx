@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Actions, AppearanceChange, Preferences, Prompt, ViewState } from '../index.ts';
@@ -17,7 +17,8 @@ export interface SettingsOptions {
   syncProfile(): void; loadCatalog(): Promise<void>;
   changeAppearance(...change: AppearanceChange): Promise<void>;
   avatarOperation(): 'upload' | 'remove' | undefined;
-  changeAvatar(file: File | null): Promise<void>; notify(message: string): void;
+  changeAvatar(file: File | null): Promise<void>;
+  preferenceError(key: AppearanceChange[0] | 'avatar'): string | undefined;
 }
 interface Screen extends SettingsOptions {
   push(title: string, content: ReactNode): void;
@@ -27,6 +28,21 @@ interface Screen extends SettingsOptions {
 }
 const Context = createContext<Screen | null>(null);
 export function useScreen() { return useContext(Context)!; }
+
+// Independent edits must not clear another field's failure.
+export function useFieldErrors() {
+  const [errors, set] = useState(new Map<string, string>());
+  function report(key: string, message?: string) {
+    set(previous => {
+      if (previous.get(key) === message) return previous;
+      const next = new Map(previous);
+      if (message) next.set(key, message);
+      else next.delete(key);
+      return next;
+    });
+  }
+  return { get: (key: string) => errors.get(key), report, clear: () => set(new Map()) };
+}
 
 // Keep each visited screen mounted while a child is visible. The site modal owns
 // navigation, scroll position, focus restoration and discard confirmation.

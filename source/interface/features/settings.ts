@@ -24,6 +24,8 @@ export function createSettings({
 }: SettingsOptions) {
   const { appearance } = preferences;
   let avatarOperation: 'upload' | 'remove' | undefined;
+  const errors = new Map<AppearanceChange[0] | 'avatar', string>();
+  const writes = new Map<AppearanceChange[0], Promise<boolean>>();
   let view: ReturnType<typeof mountSettings> | undefined;
 
   async function changeAppearance(...change: AppearanceChange) {
@@ -32,29 +34,36 @@ export function createSettings({
       else syncAppearance();
       if (settingsModal.getActive() === 'appearance') settingsModal.refresh();
     }
+    const key = change[0];
     const saving = preferences.update('appearance', ...change);
+    writes.set(key, saving);
+    errors.delete(key);
     sync();
-    if (!await saving) {
+    const saved = await saving;
+    if (writes.get(key) !== saving) return;
+    writes.delete(key);
+    if (!saved) {
+      errors.set(key, i18n.settings.saveFailed);
       sync();
-      showToast(i18n.settings.saveFailed, 'error');
     }
   }
 
   async function changeAvatar(file: File | null) {
     if (avatarOperation) {
       if (!file) throw new Error('BUSY');
-      return showToast(i18n.settings.avatarFailed, 'error');
+      return;
     }
+    errors.delete('avatar');
     avatarOperation = file ? 'upload' : 'remove';
     view?.refresh();
     try {
       const image = file && await encodeAvatar(file).catch(() => null);
-      if (file && !image) return showToast(i18n.settings.invalidAvatar, 'error');
+      if (file && !image) { errors.set('avatar', i18n.settings.invalidAvatar); return; }
       await preferences.setAvatar(image);
       syncProfile();
     } catch (error) {
       if (!file) throw error;
-      showToast(i18n.settings.avatarFailed, 'error');
+      errors.set('avatar', i18n.settings.avatarFailed);
     } finally {
       avatarOperation = undefined;
       view?.refresh();
@@ -121,7 +130,7 @@ export function createSettings({
         avatarOperation: () => avatarOperation,
         confirm: openConfirmDialog, confirmLogout, showHistory,
         openPrompt: (scope, prompt) => openPromptPage(settingsModal, scope, actions, prompt, showToast),
-        notify: message => showToast(message, 'error'),
+        preferenceError: key => errors.get(key),
       });
     },
   });

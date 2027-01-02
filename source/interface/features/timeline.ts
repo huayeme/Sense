@@ -38,11 +38,11 @@ export function createTimeline(body: HTMLElement, active: () => Conversation, sc
       redraw();
     }
   }
-  function load(direction: Direction) {
+  function load(direction: Direction, automatic = false) {
     if (direction === 'before' && first && item?.turns) {
       first = pageStart(item.turns, first);
       redraw();
-    } else void loadPage(direction);
+    } else if (!automatic || item?.failedPages?.[direction] !== item?.[direction]) void loadPage(direction);
   }
   // A page of dense tools may be just one turn, and reading preferences
   // can hide all those tools. Fill only until the user can scroll.
@@ -52,8 +52,8 @@ export function createTimeline(body: HTMLElement, active: () => Conversation, sc
     fillFrame = requestAnimationFrame(() => {
       fillFrame = undefined;
       if (!item || item !== active() || !body.clientHeight || body.scrollHeight > body.clientHeight + 1) return;
-      if (first || item.before) load('before');
-      else if (item.after) load('after');
+      if (first || item.before) load('before', true);
+      else if (item.after) load('after', true);
     });
   }
   new ResizeObserver(scheduleFill).observe(body);
@@ -103,8 +103,8 @@ export function createTimeline(body: HTMLElement, active: () => Conversation, sc
     previousTop = top;
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(save, 120);
-    if (delta < 0 && top < 140 && (first || item.before)) load('before');
-    if (delta > 0 && body.scrollHeight - top - body.clientHeight < 140 && item.after) load('after');
+    if (delta < 0 && top < 140 && (first || item.before)) load('before', true);
+    if (delta > 0 && body.scrollHeight - top - body.clientHeight < 140 && item.after) load('after', true);
   }, { passive: true });
   window.addEventListener('pagehide', save);
   return { start, load, reveal, bind, capture, restore, saved, save, scheduleFill };

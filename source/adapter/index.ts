@@ -35,6 +35,7 @@ export type ChatInstructions = { system?: string; project?: string; session?: st
 
 export interface HistoryPage {
   messages: ChatMessage[];
+  truncated?: string[];
   paging: { ids: string[]; before: string | null; after: string | null };
 }
 export type HistoryQuery = { limit?: number; before?: string; after?: string; around?: string; since?: string };

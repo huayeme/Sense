@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { i18n } from '../i18n/index.ts';
 import { Avatar, Button, CopyInput, FilePicker, Heading, Input, NavigationRow, Row, SegmentedControl,
-  SettingRow, Spinner, Stack, Surface, Switch, Text } from '../ui.ts';
+  SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
 import { General, PromptEntry } from './general.tsx';
@@ -13,33 +13,44 @@ const { settings: s, workspace: w, security } = i18n;
 
 function CommitInput({ label, value, limit, required, commit }: {
   label: string; value: string; limit?: number; required?: string;
-  commit(value: string): void | Promise<boolean>;
+  commit(value: string): Promise<boolean>;
 }) {
   const [text, setText] = useState(value);
   const [error, setError] = useState('');
-  function save() {
+  const { guard } = useScreen();
+  const [saving, wait] = useState(false);
+  async function save() {
+    if (guard.submitting) return;
     const result = text.trim();
-    if (!result && required) return setError(required);
+    if (!result && required) { guard.dirty = true; return setError(required); }
     setText(result);
-    if (result !== value) void commit(result);
+    if (result === value) { guard.dirty = false; return; }
+    guard.submitting = true;
+    wait(true); setError('');
+    try {
+      const saved = await commit(result);
+      guard.dirty = !saved;
+      if (!saved) setError(s.saveFailed);
+    } finally { guard.submitting = false; wait(false); }
   }
   return <SettingRow label={label} field="text">
-    <Input aria-label={label} value={text} maxLength={limit} error={error} onValueChange={next => { setText(next); setError(''); }}
+    <Input aria-label={label} value={text} maxLength={limit} error={error} loading={saving} readOnly={saving}
+      onValueChange={next => { guard.dirty = next !== value; setText(next); setError(''); }}
       onBlur={save} onKeyDown={event => {
-        if (event.nativeEvent.isComposing) return;
+        if (saving || event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') event.currentTarget.blur();
-        if (event.key === 'Escape' && text !== value) { event.preventDefault(); event.stopPropagation(); setText(value); setError(''); }
+        if (event.key === 'Escape' && text !== value) { event.preventDefault(); event.stopPropagation(); guard.dirty = false; setText(value); setError(''); }
       }} />
   </SettingRow>;
 }
 
 function User() {
-  const { preferences, changeAvatar, avatarOperation, syncProfile, confirm, notify, refresh } = useScreen();
+  const { preferences, changeAvatar, avatarOperation, syncProfile, confirm, preferenceError, refresh } = useScreen();
   const changing = avatarOperation();
   const { profile } = preferences;
   return <Surface variant="group">
     <div data-setting-key="avatar">
-      <SettingRow label={s.avatar} compact>
+      <SettingRow label={s.avatar} compact error={preferenceError('avatar')}>
         <Row wrap justify="end">
           <Avatar name={profile.displayName} src={profile.avatar ?? undefined} />
           <FilePicker label={s.changeAvatar} onFiles={([file]) => changeAvatar(file)}>
@@ -56,7 +67,7 @@ function User() {
         const saving = preferences.update('profile', 'displayName', next);
         syncProfile();
         const ok = await saving;
-        if (!ok) { syncProfile(); notify(s.saveFailed); }
+        if (!ok) syncProfile();
         refresh();
         return ok;
       }} />
@@ -65,22 +76,24 @@ function User() {
 }
 
 function Appearance() {
-  const { preferences: { appearance }, changeAppearance } = useScreen();
+  const { preferences: { appearance }, changeAppearance, preferenceError } = useScreen();
   const options = [{ value: 'off', label: s.off }, { value: 'collapsed', label: s.collapsed },
     { value: 'expanded', label: s.expanded }] as const;
   return <Surface variant="group">
-    <div data-setting-key="theme">
+    <Stack gap="sm" data-setting-key="theme">
       <SegmentedControl label={s.theme} value={appearance.theme} options={[
         { value: 'system', label: s.system }, { value: 'light', label: s.light }, { value: 'dark', label: s.dark },
       ]} onValueChange={next => changeAppearance('theme', next)} />
-    </div>
-    <div data-setting-key="greeting"><SettingRow label={s.greeting} compact>
+      {preferenceError('theme') && <Status tone="error">{preferenceError('theme')!}</Status>}
+    </Stack>
+    <div data-setting-key="greeting"><SettingRow label={s.greeting} compact error={preferenceError('greeting')}>
       <Switch aria-label={s.greeting} checked={appearance.greeting} onCheckedChange={next => changeAppearance('greeting', next)} />
     </SettingRow></div>
-    {([['thinking', 'showThinking'], ['tools', 'toolDetails']] as const).map(([key, field]) => <div key={key} data-setting-key={field}>
+    {([['thinking', 'showThinking'], ['tools', 'toolDetails']] as const).map(([key, field]) => <Stack gap="sm" key={key} data-setting-key={field}>
       <SegmentedControl label={s[field]} options={options} value={appearance[key]}
         onValueChange={next => changeAppearance(key, next)} />
-    </div>)}
+      {preferenceError(key) && <Status tone="error">{preferenceError(key)!}</Status>}
+    </Stack>)}
   </Surface>;
 }
 
@@ -156,10 +169,12 @@ function Security() {
 }
 
 function Privacy() {
-  const { showHistory, notify } = useScreen();
+  const { showHistory } = useScreen();
   return <Surface variant="group">
     <NavigationRow grouped settingKey="archive" label={s.archived} onClick={showHistory} />
-    <NavigationRow grouped settingKey="import" label={s.importChat} onClick={() => notify(i18n.unsupported.action(s.importChat))} />
+    <div data-setting-key="import"><SettingRow compact label={s.importChat}>
+      <Text variant="secondary">{i18n.unsupported.notSupported}</Text>
+    </SettingRow></div>
   </Surface>;
 }
 

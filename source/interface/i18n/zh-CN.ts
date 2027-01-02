@@ -110,7 +110,6 @@ export default {
   chat: {
     copyCode: '复制代码',
     branchSuffix: / · 分支\d+$/,
-    formats: { markdown: 'Markdown', json: 'JSON', html: 'HTML', jsonl: 'JSONL', pdf: 'PDF' },
     user: '用户',
     collapseSidebar: '收起侧栏',
     discard: '放弃更改',
@@ -129,6 +128,7 @@ export default {
     manage: '管理',
     delete: '删除',
     unsent: '未发送',
+    recoveredDraft: '已恢复的草稿',
     sendUnknown: '发送结果未知',
     draftPreview: (label: string, preview: string) => `${label}：${preview}`,
     switchDraft: '切换草稿',
@@ -193,14 +193,7 @@ export default {
   },
   unsupported: {
     action: (action: string) => `当前版本不支持${action}`,
-    archive: '归档对话',
-    restore: '取消归档',
-    favorite: '收藏对话',
-    unfavorite: '取消收藏对话',
-    branch: '创建对话分支',
     notSupported: '暂不支持',
-    uninstall: '卸载资源包',
-    compression: '保存上下文压缩设置',
   },
   errors: {
     busy: '对话正忙，请稍后重试',
@@ -221,6 +214,9 @@ export default {
   history: {
     before: '加载更早的消息',
     after: '加载后续消息',
+    pageFailed: (action: string) => `${action}失败`,
+    refreshFailed: '刷新失败，重试',
+    batchUnavailable: '暂不支持批量操作',
     selectTitle: (title: string) => `选择 ${title}`,
     select: '选择',
     search: '搜索对话标题',
@@ -303,7 +299,8 @@ export default {
     tools: (count: number) => `已注册工具（${count}）`, reconnect: '重新连接', login: 'OAuth 登录', logout: '退出登录',
     authorize: '打开授权页面', callback: '授权后若浏览器无法访问回调页面，请粘贴跳转后的完整网址。',
     submit: '提交回调网址', failed: '操作失败，请重试', saved: '配置已保存',
-    savedForChat: '配置已保存，重载当前对话后生效。', saveFailed: '服务器配置保存失败，请重试',
+    saveFailed: '服务器配置保存失败，请重试',
+    reloadHint: '配置已更改，请重载当前对话。',
     reloadFailed: '未能确认重载结果，请刷新状态', refreshFailed: '无法获取最新状态，请刷新重试',
   },
   extensions: {
@@ -558,7 +555,6 @@ export default {
     webSocket: 'WebSocket',
   },
   workspace: {
-    confirmAction: (action: string, name: string) => `${action}「${name}」？`,
     unfavorite: (name: string) => `取消收藏 ${name}`,
     current: '当前工作区',
     details: '工作区详情',
@@ -576,8 +572,6 @@ export default {
     package: '资源包',
     uninstall: '卸载',
     removeSource: '移除来源',
-    uninstallWarning: '仅从当前工作区卸载。',
-    removeWarning: '移除来源后仍保留本地文件。',
     copyDirectory: '复制路径',
     project: '项目配置',
     trusted: '信任',
