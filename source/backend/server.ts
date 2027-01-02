@@ -48,7 +48,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
   const workspace = await realpath(defaultWorkspace);
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
-    ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats,
+    ChatError, searchSources, checkModel, validModel, validThinking, createChat, openChat, listChats, projectTrusted,
     mcpSettings, getSkillCatalog, setSkillEnabled, previewSkills, getExtensionCatalog, setExtensionEnabled,
     listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
@@ -240,7 +240,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
       for (const [id, { summary }] of events.active) chats.set(id, {
         id, updatedAt: summary.updatedAt, title: chats.get(id)?.title || summary.title || '', busy: true,
       });
-      return json(res, 200, { cursor, workspace, name: basename(workspace) || workspace,
+      return json(res, 200, { cursor, workspace, projectTrusted, name: basename(workspace) || workspace,
         chats: [...chats.values()].sort((a, b) => b.updatedAt - a.updatedAt) });
     }
     if (req.method === 'GET' && pathname === '/api/chat') {

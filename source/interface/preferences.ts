@@ -1,4 +1,4 @@
-import type { Appearance, ReadingMode } from './index.ts';
+import type { Appearance } from './index.ts';
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
@@ -7,20 +7,7 @@ export function applyTheme(theme: Appearance['theme']) {
   dataset.senseTheme = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
 }
 
-export function setReadingMode(appearance: Appearance, key: 'thinking' | 'tools', mode: ReadingMode) {
-  appearance.reading ??= { thinking: 'expanded', tools: 'expanded' };
-  appearance.reading[key] = mode;
-  try { localStorage.setItem(`sense.reading.${key}`, mode); } catch { /* Storage is optional. */ }
-}
-
 export function watchTheme(appearance: Appearance) {
-  const reading = appearance.reading = { thinking: 'expanded', tools: 'expanded' } as NonNullable<Appearance['reading']>;
-  for (const key of ['thinking', 'tools'] as const) {
-    try {
-      const mode = localStorage.getItem(`sense.reading.${key}`);
-      if (mode === 'collapsed' || mode === 'off') reading[key] = mode;
-    } catch { /* Use defaults. */ }
-  }
   applyTheme(appearance.theme);
   systemDark.addEventListener('change', () => applyTheme(appearance.theme));
 }

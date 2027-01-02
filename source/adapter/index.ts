@@ -8,6 +8,7 @@ import { InvalidProviderConfig, type ModelPrices } from './provider-config.ts';
 import type { LoadedSkills, SkillCatalog, SkillDetail } from './resource-config.ts';
 import * as resources from './resource-config.ts';
 
+export { projectTrusted } from './pi.ts';
 export type { LoadedSkills, SkillCatalog, SkillDetail, SkillInfo } from './resource-config.ts';
 
 export interface ChatSummary {

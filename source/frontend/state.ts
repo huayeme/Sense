@@ -3,10 +3,10 @@ import { cache } from './cache.ts';
 import { requestJson } from './session.ts';
 import { titles } from '../interface/index.ts';
 
-const initial = Object.freeze({ policy: 'block', status: 'loading', mode: 'empty' });
+const initial = Object.freeze({ status: 'loading', mode: 'empty' });
 
 export function createState(preferences: Preferences): ViewState {
-  const workspace = { status: initial.status, name: titles.app, dir: '', sessions: [], policy: initial.policy, packages: [] };
+  const workspace = { status: initial.status, name: titles.app, dir: '', sessions: [], packages: [] };
   const catalog = { status: initial.status, providers: [], readOnly: true, defaultModel: null };
   return { workspace, catalog, preferences, active: { mode: initial.mode } };
 }

@@ -75,8 +75,7 @@ function Answer({ turn, active, appearance, streams }: {
     streams.set(turn, update);
     return () => { streams.delete(turn); };
   }, [turn, turn.pending, streams]);
-  const thinking = appearance.reading?.thinking ?? (appearance.thinking ? 'expanded' : 'off');
-  const tools = appearance.reading?.tools ?? appearance.tools;
+  const { thinking, tools } = appearance;
   const last = turn.parts.at(-1);
   const executing = active && tools !== 'off' && turn.parts.some(part => part.role === 'tool' && part.status === 'running');
   const reasoning = active && !executing && thinking !== 'off' && last?.role === 'thinking';

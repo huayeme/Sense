@@ -117,8 +117,8 @@ export async function startApp(preferences: Preferences, ready: () => void) {
 
   async function loadWorkspace() {
     try {
-      const { workspace, name, cursor, chats: rows } = await chats.list();
-      Object.assign(state.workspace, { dir: workspace, name, status: 'ready' });
+      const { workspace, name, projectTrusted, cursor, chats: rows } = await chats.list();
+      Object.assign(state.workspace, { dir: workspace, name, projectTrusted, status: 'ready' });
       selectionKey = 'sense:chat:' + workspace;
       const known = new Set(sessions.map(item => item.id));
       for (const row of rows) if (!known.has(row.id)) sessions.push({

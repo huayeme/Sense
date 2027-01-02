@@ -13,7 +13,8 @@ before(isolateAgent);
 
 async function setup(t, existing) {
   const { root } = await project(t);
-  if (existing) await writeFile(join(root, 'settings.json'), JSON.stringify(existing));
+  if (typeof existing === 'function') await existing(root);
+  else if (existing) await writeFile(join(root, 'settings.json'), JSON.stringify(existing));
   const config = { defaultWorkspace: root, dataDir: root };
   const { base, code, close } = await launch(t, config);
   const client = browser(base);
@@ -44,23 +45,41 @@ test(fixture.preferences, async t => {
   const { root, request, restart } = await setup(t);
   const path = join(root, 'settings.json');
   const initial = { profile: { displayName: 'User' },
-    appearance: { theme: 'system', greeting: true, thinking: true, tools: 'collapsed' } };
+    appearance: { theme: 'system', greeting: true, thinking: 'expanded', tools: 'expanded' } };
   await assert.rejects(readFile(path), { code: 'ENOENT' });
   assert.deepEqual(await (await request('/api/settings')).json(), { ...initial, avatar: null });
   const expected = { profile: { displayName: fixture.greeting },
-    appearance: { theme: 'dark', greeting: false, thinking: false, tools: 'expanded' } };
+    appearance: { theme: 'dark', greeting: false, thinking: 'collapsed', tools: 'off' } };
   await Promise.all(Object.entries(expected).flatMap(([section, props]) => Object.entries(props).map(async ([key, value]) => {
     const response = await request('/api/settings', { [section]: { [key]: value } });
     assert.equal(response.status, 200);
   })));
   for (const patch of [{}, {host: 'localhost'}, {profile: {displayName: ' '}}, {profile: {avatar: true}},
-    {appearance: {theme: 'blue'}}, {appearance: {thinking: 1}}, {appearance: {tools: false}}, {appearance: {greeting: null}}]) {
+    {appearance: {theme: 'blue'}}, {appearance: {thinking: 1}}, {appearance: {thinking: 'auto'}}, {appearance: {tools: false}}, {appearance: {greeting: null}}]) {
     assert.equal((await request('/api/settings', patch)).status, 400);
   }
   assert.deepEqual(await (await request('/api/settings')).json(), { ...expected, avatar: null });
   const next = await restart();
   await assert.rejects(readFile(path), { code: 'ENOENT' });
   assert.deepEqual(await (await next('/api/settings')).json(), { ...expected, avatar: null });
+});
+
+test('legacy SQLite reading modes survive migration, partial writes and restart', async t => {
+  const { request, restart } = await setup(t, async root => {
+    const db = await openDatabase(root);
+    try {
+      db.exec(`CREATE TABLE system_settings (id INTEGER PRIMARY KEY, display_name TEXT, theme TEXT, greeting INTEGER,
+        thinking INTEGER CHECK(thinking IN (0, 1)), tools TEXT CHECK(tools IN ('collapsed', 'expanded'))) STRICT;
+        INSERT INTO system_settings VALUES (1, 'Reader', 'dark', 0, 0, 'collapsed')`);
+    } finally { db.close(); }
+  });
+  const expected = { profile: { displayName: 'Reader' }, avatar: null,
+    appearance: { theme: 'dark', greeting: false, thinking: 'off', tools: 'collapsed' } };
+  assert.deepEqual(await (await request('/api/settings')).json(), expected);
+  assert.equal((await request('/api/settings', { appearance: { thinking: true } })).status, 200);
+  expected.appearance.thinking = 'expanded';
+  const next = await restart();
+  assert.deepEqual(await (await next('/api/settings')).json(), expected);
 });
 
 test(fixture.avatars, async t => {
@@ -111,12 +130,13 @@ test(fixture.importPreferences, async t => {
     appearance: { theme: 'light', greeting: false, thinking: true, tools: 'expanded' } };
   const { root, request, restart } = await setup(t, settings);
   const path = join(root, 'settings.json');
+  settings.appearance.thinking = 'expanded';
   await assert.rejects(readFile(path), { code: 'ENOENT' });
   assert.deepEqual(await (await request('/api/settings')).json(), { ...settings, avatar: null });
   const database = await openDatabase(root);
   try {
     const row = database.prepare('SELECT * FROM system_settings').get();
-    assert.deepEqual({ ...row }, { id: 1, display_name: fixture.greeting, theme: 'light', greeting: 0, thinking: 1, tools: 'expanded' });
+    assert.deepEqual({ ...row }, { id: 1, display_name: fixture.greeting, theme: 'light', greeting: 0, thinking: 'expanded', tools: 'expanded' });
   } finally { database.close(); }
   await writeFile(path, '{}');
   const next = await restart();

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { Model, Provider, ProviderChange, Thinking } from '../index.ts';
+import type { Model, Provider, ProviderChange } from '../index.ts';
 import { capabilityFields, priceFields, type ModelPrices, type ModelSpec } from '../model-fields.ts';
 import { i18n } from '../i18n/index.ts';
 import { Avatar, Button, FilePicker, Grid, Heading, Input, ModelList, NavigationRow, PasswordField, Row,
@@ -7,11 +7,10 @@ import { Avatar, Button, FilePicker, Grid, Heading, Input, ModelList, Navigation
 import { useScreen } from './screen.tsx';
 import { encodeAvatar } from '../preferences.ts';
 import { protocols } from '../features/protocols.ts';
+import { thinkingLevels } from '../features/model-choices.ts';
 
-const { models: labels, providers: p, custom: c, settings: s, chat } = i18n;
-const levels: Record<Exclude<Thinking, 'auto'>, string> = {
-  off: s.off, minimal: s.minimal, low: chat.low, medium: chat.medium, high: chat.high, xhigh: chat.extraHigh, max: s.maximum,
-};
+const { models: labels, providers: p, custom: c, settings: s } = i18n;
+const levels = Object.fromEntries(thinkingLevels.map(level => [level.value, level.label]));
 // A temporary logo is only a decoration. Model capabilities must come from the catalog.
 const logos = new Map<string, string>();
 
@@ -52,6 +51,7 @@ export function ProviderModels({ id }: { id: string }) {
     });
   }
   return <ModelList filterable={false} readOnly={readOnly} onEnabledChange={toggle} onEdit={edit} onDelete={remove}
+    onAdd={provider?.canAddModels && !provider.custom ? () => push(p.addModel, <ModelEditor provider={provider} />) : undefined}
     models={models.map(model => ({
       ...model, enabled: model.selected ?? model.enabled, editable: editable(model),
       levels: model.thinking ? model.levels?.map(level => levels[level]) : undefined,
@@ -201,15 +201,15 @@ function SaveForm({ children, dirty, prepare, onSaved, disabled }: {
     </Row>
   </Stack>;
 }
-function ModelEditor({ provider, model }: { provider: Provider; model: Model }) {
+function ModelEditor({ provider, model }: { provider: Provider; model?: Model }) {
   const { catalog } = useScreen();
   const [original] = useState(() => newModel(model));
   const [draft, update] = useState(original);
   const current = catalog.providers.find(item => item.id === provider.id);
-  return <SaveForm disabled={!current?.connected} dirty={JSON.stringify(draft) !== JSON.stringify(original)}
+  return <SaveForm disabled={!current?.connected || (!model && !current.canAddModels)} dirty={JSON.stringify(draft) !== JSON.stringify(original)}
     prepare={() => {
-      const ids = new Set(current?.models.filter(item => item.id !== model.id).map(item => item.id));
-      return { op: 'models', provider: provider.id, previousId: model.id, models: [parseDraft(draft, ids)] };
+      const ids = new Set(current?.models.filter(item => item.id !== model?.id).map(item => item.id));
+      return { op: 'models', provider: provider.id, previousId: model?.id, models: [parseDraft(draft, ids)] };
     }}>
     {errorFor => <Surface variant="group"><ModelFields draft={draft} update={update} errorFor={errorFor} /></Surface>}
   </SaveForm>;
@@ -217,6 +217,40 @@ function ModelEditor({ provider, model }: { provider: Provider; model: Model }) 
 
 function SectionHeader({ title, label, add, disabled }: { title: string; label: string; add(): void; disabled?: boolean }) {
   return <Row justify="between"><Heading level={3} variant="group">{title}</Heading><Button icon="plus" aria-label={label} disabled={disabled} onClick={add}>{i18n.ui.add}</Button></Row>;
+}
+
+function ConnectionAction({ provider, dirty }: { provider: Provider; dirty: boolean }) {
+  const { actions, catalog, confirm, syncCatalog, refresh } = useScreen();
+  const { id, name, hasKey, connection } = provider;
+  const local = connection === 'local';
+  const enable = !hasKey && !local;
+  const action = enable ? 'enableLocal' : local ? 'disableLocal' : 'removeKey';
+  const prompt = enable ? { title: p.enableLocalTitle(name), action: p.enableLocal, description: p.localHint }
+    : p.removal(name, local ? 'local' : 'apikey', p.apiKey);
+  const connectionLabel = hasKey ? p.deleteKey : prompt.action;
+  const label = hasKey ? p.keyConnected : local ? p.localConnection : p.statusOffline;
+  return <SettingRow label={label} compact>
+    <Button variant={enable ? 'surface' : 'destructive'} disabled={dirty || catalog.readOnly} onClick={() => confirm({
+      ...prompt, action: connectionLabel, tone: enable ? 'primary' : 'danger', failure: enable ? p.saveFailed : p.removeFailed,
+      async onConfirm() {
+        await actions.changeProvider({ op: 'connection', provider: id, action });
+        syncCatalog(); refresh();
+      },
+    })}>{connectionLabel}</Button>
+  </SettingRow>;
+}
+
+function RemoveProvider({ provider, dirty }: { provider: Provider; dirty: boolean }) {
+  const { actions, catalog, confirm, syncCatalog, refresh, back } = useScreen();
+  const { id, name } = provider;
+  return <Button variant="destructive" disabled={dirty || catalog.readOnly} onClick={() => confirm({
+    title: c.deleteTitle(name), action: c.deleteProvider, tone: 'danger', failure: c.deleteFailed,
+    description: c.deleteWarning + (catalog.defaultModel?.provider === id ? c.defaultWarning : ''),
+    async onConfirm() {
+      await actions.changeProvider({ op: 'remove', provider: id });
+      logos.delete(id); syncCatalog(); refresh(); await back();
+    },
+  })}>{c.deleteProvider}</Button>;
 }
 
 export function CustomProvider({ id }: { id?: string }) {
@@ -262,7 +296,7 @@ export function CustomProvider({ id }: { id?: string }) {
       headers: replace || headers.length ? headers.map(({ key, value }) => ({ key, value })) : undefined,
       models: additions.length ? [...(current?.models ?? []), ...additions] : undefined };
   }
-  return <SaveForm dirty={dirty} disabled={!!id && !current} prepare={prepare} onSaved={() => {
+  return <><SaveForm dirty={dirty} disabled={!!id && (!current || !dirty)} prepare={prepare} onSaved={() => {
     const savedId = id ?? catalog.providers.find(item => item.custom && item.name === providerName)?.id;
     if (savedId) {
       if (logo) logos.set(savedId, logo); else logos.delete(savedId);
@@ -297,6 +331,7 @@ export function CustomProvider({ id }: { id?: string }) {
           <PasswordField aria-label={p.apiKey} autoComplete="off" value={secret} onValueChange={setSecret} toggleLabel={i18n.ui.showPassword}
             placeholder={current?.hasKey && !changedEndpoint ? p.configuredKey : c.optionalKey} />
         </SettingRow>
+        {current?.custom && <ConnectionAction provider={current} dirty={dirty} />}
       </Surface>
     </Stack>
     <Stack gap="md">
@@ -337,5 +372,7 @@ export function CustomProvider({ id }: { id?: string }) {
         update={next => setModels(models.map(item => item === draft ? next : item))}
         remove={current || models.length > 1 ? () => setModels(models.filter(item => item !== draft)) : undefined} /></Surface>)}
     </Stack>
-  </>}</SaveForm>;
+  </>}</SaveForm>
+    {current?.custom && <RemoveProvider provider={current} dirty={dirty} />}
+  </>;
 }

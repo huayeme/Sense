@@ -20,7 +20,7 @@ export type Notification =
   | { type: 'sync'; cursor: string; changes: Summary[]; active: Summary[]; seq: number; reset: boolean }
   | { type: 'change'; cursor: string; summary: Summary }
   | { type: 'progress'; key: string; seq: number; event: Activity };
-export interface ChatList { cursor?: string; workspace: string; name: string; chats: { id: string; title: string; updatedAt: number; busy?: boolean }[] }
+export interface ChatList { cursor?: string; workspace: string; projectTrusted: boolean; name: string; chats: { id: string; title: string; updatedAt: number; busy?: boolean }[] }
 export interface Routes {
   me: [undefined, SessionState];
   setup: [{password: string; code: string}, {ok: true}];

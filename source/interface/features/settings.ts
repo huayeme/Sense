@@ -1,4 +1,5 @@
-import type { Actions, Prompt, Appearance, ModelRef, Preferences, Thinking, ViewState } from '../index.ts';
+import type { Actions, Prompt, AppearanceChange, ModelRef, Preferences, ViewState } from '../index.ts';
+import { modelGroups } from './model-choices.ts';
 import { mountSettings } from '../screens/settings.tsx';
 import { openPromptPage } from '../screens/prompts.tsx';
 import type { createWorkspaceView } from '../screens/workspace.tsx';
@@ -21,18 +22,20 @@ export function createSettings({
   compact, workspaces, syncModel, preferences, actions, catalog,
   syncProfile, syncAppearance, confirmDiscardChanges, showHistory, confirmLogout,
 }: SettingsOptions) {
-  const { enabledModels: availableModels } = actions;
   const { appearance } = preferences;
   let avatarBusy = false;
   let view: ReturnType<typeof mountSettings> | undefined;
 
-  async function changeAppearance(key: 'theme', value: Appearance['theme']) {
-    const saving = preferences.update('appearance', key, value);
-    applyTheme(value);
-    if (!await saving) {
-      applyTheme(appearance.theme);
-      syncAppearance();
+  async function changeAppearance(...change: AppearanceChange) {
+    function sync() {
+      if (change[0] === 'theme') applyTheme(appearance.theme);
+      else syncAppearance();
       if (settingsModal.getActive() === 'appearance') settingsModal.refresh();
+    }
+    const saving = preferences.update('appearance', ...change);
+    sync();
+    if (!await saving) {
+      sync();
       showToast(i18n.settings.saveFailed, 'error');
     }
   }
@@ -68,28 +71,10 @@ export function createSettings({
     view?.refresh();
   }
 
-  const THINKING_LEVEL_OPTIONS: {value: Exclude<Thinking, 'auto'>; label: string}[] = [
-    { value: 'off', label: i18n.chat.close },
-    { value: 'minimal', label: i18n.settings.minimal },
-    { value: 'low', label: i18n.chat.low },
-    { value: 'medium', label: i18n.chat.medium },
-    { value: 'high', label: i18n.chat.high },
-    { value: 'xhigh', label: i18n.chat.extraHigh },
-    { value: 'max', label: i18n.settings.maximum },
-  ];
-
-  const modelGroups = () => catalog.providers.filter(p => p.connected).map(p => ({
-    label: p.name,
-    items: availableModels(p).map(m => ({
-      value: p.id + '/' + m.id,
-      levels: m.thinking ? THINKING_LEVEL_OPTIONS.filter(option => m.levels.includes(option.value)) : [],
-      label: m.name || m.id, ref: { provider: p.id, id: m.id },
-    })),
-  })).filter(group => group.items.length);
   function composerModel(selection?: ModelRef | null) {
     if (catalog.status === 'loading') return { loading: true };
     if (catalog.status === 'error') return { retry: true, hint: i18n.chat.catalogFailed };
-    const groups = modelGroups();
+    const groups = modelGroups(catalog, actions);
     if (!groups.length) {
       const connected = catalog.providers.filter(p => p.connected);
       const hint = !connected.length ? i18n.errors.noModel
@@ -135,12 +120,12 @@ export function createSettings({
         view.refresh();
         return;
       }
-      if (['general', 'voice', 'about'].includes(id)) return;
+      if (['voice', 'about'].includes(id)) return;
       view = mountSettings(content, id, {
         modal: settingsModal, preferences, actions, catalog, workspaces,
-        syncCatalog: syncModel, syncAppearance, syncProfile, loadCatalog, changeAppearance, changeAvatar,
+        syncCatalog: syncModel, syncProfile, loadCatalog, changeAppearance, changeAvatar,
         confirm: openConfirmDialog, confirmLogout, showHistory, advancedState, advancedDefaults,
-        openProjectPrompt: prompt => openPromptPage(settingsModal, 'project', actions, prompt, showToast),
+        openPrompt: (scope, prompt) => openPromptPage(settingsModal, scope, actions, prompt, showToast),
         notify: message => showToast(message, 'error'),
       });
     },
@@ -151,7 +136,6 @@ export function createSettings({
     settingsModal.open();
     if (page === archiveEntry.page) showHistory();
     else if (prompt) openPromptPage(settingsModal, page === systemPromptEntry.page ? 'system' : 'project', actions, prompt, showToast);
-    else if (page) workspaces.open(page, settingsModal);
     return true;
   };
 

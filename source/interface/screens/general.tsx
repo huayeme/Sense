@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import type { Thinking } from '../index.ts';
+import { modelGroups, thinkingLevels } from '../features/model-choices.ts';
+import { i18n } from '../i18n/index.ts';
+import { Button, DirectoryRow, Heading, Select, SettingRow, Spinner, Stack, Status, Surface } from '../ui.ts';
+import { useScreen } from './screen.tsx';
+
+const { chat, settings: s, prompts } = i18n;
+
+export function PromptEntry({ scope }: { scope: 'project' | 'system' }) {
+  const { modal, actions, openPrompt } = useScreen();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function open() {
+    if (pending) return;
+    setPending(true); setFailed(false);
+    const current = modal.captureNavigation();
+    try {
+      const prompt = await actions.readPrompt(scope);
+      if (current()) openPrompt(scope, prompt);
+    } catch { if (current()) setFailed(true); }
+    finally { setPending(false); }
+  }
+  return <DirectoryRow grouped settingKey={scope === 'system' ? 'systemPrompt' : 'prompt'} title={prompts[scope]}
+    disabled={pending} onClick={open} detail={failed ? <Status tone="error">{prompts.loadFailed}</Status> : undefined}
+    trailing={pending ? <Spinner aria-label={chat.loading} /> : undefined} />;
+}
+
+export function General() {
+  const { catalog, actions, preferences, loadCatalog, syncCatalog, notify, host } = useScreen();
+  const [saving, setSaving] = useState(false);
+  const groups = modelGroups(catalog, actions);
+  const models = groups.flatMap(group => group.items.map(item => ({ ...item, label: i18n.ui.withMeta(group.label, item.label) })));
+  const model = models.find(item => item.ref.provider === catalog.defaultModel?.provider && item.ref.id === catalog.defaultModel.id);
+  const current = preferences.defaultThinking;
+  const levels = model?.levels ?? [];
+  const unsupported = current !== 'auto' && !levels.some(level => level.value === current);
+  const options = [{ value: 'auto' as const, label: chat.auto }, ...thinkingLevels.filter(option =>
+    option.value === current || levels.some(level => level.value === option.value))];
+  const placeholder = catalog.defaultModel ? i18n.models.defaultUnavailable : models.length ? chat.selectModel
+    : catalog.providers.some(p => p.connected) ? i18n.custom.noModels : i18n.custom.noConnected;
+  async function save(write: () => Promise<void>, failure: string) {
+    if (saving) return;
+    host.setAttribute('data-submitting', '');
+    setSaving(true);
+    try { await write(); syncCatalog(); }
+    catch { notify(failure); }
+    finally { host.removeAttribute('data-submitting'); setSaving(false); }
+  }
+  return <>
+    <Stack><Heading level={3} variant="group">{chat.newTitle}</Heading>
+      <Surface variant="group">
+        {catalog.status === 'loading' && <Spinner aria-label={i18n.custom.loading} />}
+        {(catalog.refreshFailed || catalog.status === 'error') && <Button onClick={loadCatalog}>{i18n.recovery.models}</Button>}
+        {catalog.status === 'ready' && <>
+          <div data-setting-key="defaultModel"><SettingRow label={s.defaultModel} field="wide">
+            <Select aria-label={s.defaultModel} options={models} value={model?.value ?? null} placeholder={placeholder}
+              disabled={saving || catalog.readOnly} onValueChange={value => {
+                const item = models.find(choice => choice.value === value);
+                if (item && item !== model) void save(() => actions.saveDefault(item.ref), i18n.custom.defaultFailed);
+              }} />
+          </SettingRow></div>
+          <div data-setting-key="defaultThinking"><SettingRow label={s.defaultThinking} field="wide"
+            description={unsupported && model ? s.unsupportedLevel : undefined}>
+            <Select<Thinking> aria-label={s.defaultThinking} value={current} options={options}
+              disabled={saving || (!levels.length && current === 'auto')}
+              onValueChange={next => { if (next && next !== current) void save(() => preferences.saveThinking(next), s.saveFailed); }} />
+          </SettingRow></div>
+        </>}
+      </Surface>
+    </Stack>
+    <Surface variant="group"><PromptEntry scope="system" /></Surface>
+  </>;
+}

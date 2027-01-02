@@ -70,6 +70,7 @@ function createEditor(scope: PromptScope, actions: Actions, initial: Prompt, not
     }
     return <form onSubmit={event => { event.preventDefault(); if (!busy && dirty()) void save(); }}>
       <Stack gap="lg">
+        {scope === 'system' && <Text variant="secondary">{text.systemScope}</Text>}
         <Switch label={text.enable(text[scope])} disabled={busy} checked={value.enabled} onCheckedChange={enabled => {
           change({ ...value, enabled }); if (auto) void save();
         }} />

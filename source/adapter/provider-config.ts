@@ -205,6 +205,20 @@ export function updateProviderConfig(config: Config, input: Fields, catalog: rea
       };
       break;
     }
+    case 'connection': {
+      // A credential action must never resubmit a stale endpoint, headers or model list.
+      requireValue(entry);
+      if (input.action === 'enableLocal') {
+        requireValue(!entry.apiKey && !entry.senseLocal);
+        entry.apiKey = 'local';
+        entry.senseLocal = true;
+      } else {
+        requireValue(typeof entry.apiKey === 'string' && input.action === (entry.senseLocal ? 'disableLocal' : 'removeKey'));
+        delete entry.apiKey;
+        entry.senseLocal = false;
+      }
+      break;
+    }
     case 'remove':
       requireValue(entry);
       delete config.providers[provider];

@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describeModel, InvalidProviderConfig, updateProviderConfig } from './provider-config.ts';
 
+test('custom connection actions cannot replace a credential or alter other provider fields', () => {
+  const config = { providers: {} };
+  updateProviderConfig(config, { op: 'save', name: 'test', protocol: 'openai-completions', baseUrl: 'http://localhost:1234',
+    key: 'fixture', headers: [{ key: 'X-Test', value: 'sample' }],
+    models: [{ id: 'one', contextWindow: 8192, maxTokens: 1024, thinking: false, image: true }] }, []);
+  const [provider] = Object.keys(config.providers);
+  const entry = config.providers[provider];
+  const original = structuredClone(entry);
+  const change = action => updateProviderConfig(config, { op: 'connection', provider, action }, []);
+  assert.throws(() => change('enableLocal'), InvalidProviderConfig);
+  assert.throws(() => change('disableLocal'), InvalidProviderConfig);
+  change('removeKey');
+  assert.ok(!('apiKey' in entry));
+  change('enableLocal');
+  assert.equal(entry.senseLocal, true);
+  assert.throws(() => change('removeKey'), InvalidProviderConfig);
+  change('disableLocal');
+  delete original.apiKey;
+  assert.deepEqual(entry, original);
+  assert.throws(() => updateProviderConfig(config, { op: 'connection', provider: 'builtin', action: 'enableLocal' }, []), InvalidProviderConfig);
+});
+
 test('catalog preserves explicit zero, partial and cleared prices across model edits', () => {
   const provider = 'sample';
   const catalog = [{ id: provider, name: 'Sample', models: [

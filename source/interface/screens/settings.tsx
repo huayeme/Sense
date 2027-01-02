@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { i18n } from '../i18n/index.ts';
-import { Avatar, Button, CopyInput, DirectoryRow, FilePicker, Heading, Input, NavigationRow, Row, SegmentedControl,
+import { Avatar, Button, CopyInput, FilePicker, Heading, Input, NavigationRow, Row, SegmentedControl,
   SettingRow, Spinner, Stack, Status, Surface, Switch, Text } from '../ui.ts';
 import { ProvidersPage } from './providers.tsx';
 import { mountScreens, useScreen, type SettingsOptions } from './screen.tsx';
-import { setReadingMode } from '../preferences.ts';
+import { General, PromptEntry } from './general.tsx';
+import { Resources } from './resources.tsx';
+import { Mcp } from './mcp.tsx';
 
 const { settings: s, workspace: w, security, advanced } = i18n;
 
@@ -67,39 +69,42 @@ function User() {
 }
 
 function Appearance() {
-  const { preferences: { appearance }, changeAppearance, refresh, syncAppearance } = useScreen();
+  const { preferences: { appearance }, changeAppearance } = useScreen();
   const options = [{ value: 'off', label: s.off }, { value: 'collapsed', label: s.collapsed },
     { value: 'expanded', label: s.expanded }] as const;
   return <Surface variant="group">
     <div data-setting-key="theme">
       <SegmentedControl label={s.theme} value={appearance.theme} options={[
         { value: 'system', label: s.system }, { value: 'light', label: s.light }, { value: 'dark', label: s.dark },
-      ]} onValueChange={next => { void changeAppearance('theme', next).then(refresh); refresh(); }} />
+      ]} onValueChange={next => changeAppearance('theme', next)} />
     </div>
+    <div data-setting-key="greeting"><SettingRow label={s.greeting} compact>
+      <Switch aria-label={s.greeting} checked={appearance.greeting} onCheckedChange={next => changeAppearance('greeting', next)} />
+    </SettingRow></div>
     {([['thinking', 'showThinking'], ['tools', 'toolDetails']] as const).map(([key, field]) => <div key={key} data-setting-key={field}>
-      <SegmentedControl label={s[field]} options={options} value={appearance.reading?.[key] ?? 'expanded'}
-        onValueChange={next => { setReadingMode(appearance, key, next); syncAppearance(); refresh(); }} />
+      <SegmentedControl label={s[field]} options={options} value={appearance[key]}
+        onValueChange={next => changeAppearance(key, next)} />
     </div>)}
   </Surface>;
 }
 
+function ResourcesPage() {
+  const { workspaces, actions } = useScreen();
+  const [id] = useState(workspaces.activeId);
+  return <Resources actions={actions} id={id} />;
+}
+
+function McpPage() {
+  const { workspaces, actions, confirm } = useScreen();
+  const [id] = useState(workspaces.activeId);
+  return <Mcp actions={actions} id={id} confirm={confirm} />;
+}
+
 function Workspace() {
-  const { workspaces, modal, actions, openProjectPrompt } = useScreen();
+  const { workspaces, actions } = useScreen();
   const ws = workspaces.current;
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
   if (ws.status === 'loading') return <Spinner aria-label={i18n.chat.loading} />;
   if (ws.status === 'error') return <Button onClick={actions.retryWorkspace}>{i18n.recovery.sessions}</Button>;
-  async function projectPrompt() {
-    if (pending) return;
-    setPending(true); setFailed(false);
-    const current = modal.captureNavigation();
-    try {
-      const prompt = await actions.readPrompt('project');
-      if (current()) openProjectPrompt(prompt);
-    } catch { if (current()) setFailed(true); }
-    finally { setPending(false); }
-  }
   return <>
     <Stack><Heading level={3} variant="group">{w.details}</Heading>
       <Surface variant="group">
@@ -114,15 +119,12 @@ function Workspace() {
     <Stack><Heading level={3} variant="group">{w.config}</Heading>
       <Surface variant="group">
         <div data-setting-key="trustPolicy"><SettingRow compact label={w.trustPolicy}>
-          <Text>{ws.policy === 'trust' ? w.trusted : w.blocked}</Text>
+          <Text>{ws.projectTrusted === undefined ? i18n.ui.missing : ws.projectTrusted ? w.trusted : w.blocked}</Text>
         </SettingRow></div>
-        <DirectoryRow grouped settingKey="prompt" title={i18n.prompts.project} disabled={pending} onClick={projectPrompt}
-          detail={failed ? <Status tone="error">{i18n.prompts.loadFailed}</Status> : undefined}
-          trailing={pending ? <Spinner aria-label={i18n.chat.loading} /> : undefined} />
-        <NavigationRow grouped settingKey="resources" label={w.extensions} onClick={() => workspaces.open('resources', modal)} />
-        <NavigationRow grouped settingKey="mcp" label={i18n.mcp.title} onClick={() => workspaces.open('mcp', modal)} />
+        <PromptEntry scope="project" />
       </Surface>
     </Stack>
+    <workspaces.Packages />
     <Stack><Heading level={3} variant="group">{w.manage}</Heading>
       <Surface variant="group"><div data-setting-key="switch">
         <SettingRow compact label={w.switchWorkspace}><Text variant="secondary">{i18n.unsupported.notSupported}</Text></SettingRow>
@@ -202,7 +204,8 @@ function Privacy() {
 }
 
 export function mountSettings(host: HTMLElement, id: string, options: SettingsOptions) {
-  const pages = { user: User, appearance: Appearance, models: ProvidersPage, workspace: Workspace,
+  const pages = { user: User, appearance: Appearance, general: General, models: ProvidersPage,
+    resources: ResourcesPage, mcp: McpPage, workspace: Workspace,
     privacy: Privacy, security: Security, advanced: Advanced };
   const Page = pages[id as keyof typeof pages];
   return mountScreens(host, <Page />, options);

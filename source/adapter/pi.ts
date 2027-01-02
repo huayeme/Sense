@@ -26,8 +26,9 @@ function writeCatalog<T>(action: (runtime: Runtime) => Promise<T>) {
   return update;
 }
 
+export const projectTrusted = false;
 export function settingsFor(cwd: string) {
-  return SettingsManager.create(cwd, agentDir, { projectTrusted: false });
+  return SettingsManager.create(cwd, agentDir, { projectTrusted });
 }
 
 // The catalog previews the same automatic choice as a send. Never persist it as a user selection.

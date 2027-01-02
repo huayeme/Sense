@@ -8,7 +8,7 @@ import { body, json } from './http.ts';
 
 const defaults = {
   profile: { displayName: 'User' },
-  appearance: { theme: 'system', greeting: true, thinking: true, tools: 'collapsed' },
+  appearance: { theme: 'system', greeting: true, thinking: 'expanded', tools: 'expanded' },
 };
 const settingsLimit = 8192;
 const avatarLimit = 512 * 1024;
@@ -29,8 +29,11 @@ function merge(current: typeof defaults, patch: unknown, partial = true) {
   const appearance = { ...current.appearance, ...display };
   const name = profile.displayName;
   if (typeof name !== 'string' || !name.trim() || name.length > 128 || !name.isWellFormed() || /[\x00-\x1f\x7f]/.test(name)) return null;
-  if (!['system', 'light', 'dark'].includes(appearance.theme) || !['expanded', 'collapsed'].includes(appearance.tools)
-    || typeof appearance.greeting !== 'boolean' || typeof appearance.thinking !== 'boolean') return null;
+  // Older clients and settings.json used a visibility flag for thinking.
+  if (typeof display?.thinking === 'boolean') appearance.thinking = display.thinking ? 'expanded' : 'off';
+  const modes = ['off', 'collapsed', 'expanded'];
+  if (!['system', 'light', 'dark'].includes(appearance.theme) || typeof appearance.greeting !== 'boolean'
+    || !modes.includes(appearance.thinking) || !modes.includes(appearance.tools)) return null;
   profile.displayName = name.trim();
   return { profile, appearance };
 }
@@ -81,26 +84,42 @@ function webp(bytes: Buffer) {
 }
 
 async function openSettings(database: DatabaseSync, dataDir: string) {
-  database.exec(`CREATE TABLE IF NOT EXISTS system_settings (
+  const schema = `CREATE TABLE IF NOT EXISTS system_settings (
     id INTEGER PRIMARY KEY CHECK(id = 1),
     display_name TEXT NOT NULL CHECK(length(display_name) BETWEEN 1 AND 128),
     theme TEXT NOT NULL CHECK(theme IN ('system', 'light', 'dark')),
     greeting INTEGER NOT NULL CHECK(greeting IN (0, 1)),
-    thinking INTEGER NOT NULL CHECK(thinking IN (0, 1)),
-    tools TEXT NOT NULL CHECK(tools IN ('collapsed', 'expanded'))
-  ) STRICT`);
+    thinking TEXT NOT NULL CHECK(thinking IN ('off', 'collapsed', 'expanded')),
+    tools TEXT NOT NULL CHECK(tools IN ('off', 'collapsed', 'expanded'))
+  ) STRICT`;
+  // Rebuild both CHECK constraints atomically. Existing collapsed tools stay collapsed.
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const legacy = database.prepare(`SELECT 1 FROM pragma_table_info('system_settings')
+      WHERE name = 'thinking' AND type = 'INTEGER'`).get();
+    if (legacy) database.exec('ALTER TABLE system_settings RENAME TO system_settings_legacy');
+    database.exec(schema);
+    if (legacy) database.exec(`INSERT INTO system_settings (id, display_name, theme, greeting, thinking, tools)
+      SELECT id, display_name, theme, greeting, CASE thinking WHEN 0 THEN 'off' WHEN 1 THEN 'expanded' END, tools
+      FROM system_settings_legacy;
+      DROP TABLE system_settings_legacy`);
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
   const select = database.prepare('SELECT display_name, theme, greeting, thinking, tools FROM system_settings WHERE id = 1');
   const update = database.prepare(`UPDATE system_settings
     SET display_name = ?, theme = ?, greeting = ?, thinking = ?, tools = ? WHERE id = 1`);
   function values({ profile, appearance }: typeof defaults) {
-    return [profile.displayName, appearance.theme, Number(appearance.greeting), Number(appearance.thinking), appearance.tools];
+    return [profile.displayName, appearance.theme, Number(appearance.greeting), appearance.thinking, appearance.tools];
   }
   function read() {
-    const row = select.get() as {display_name: string; theme: string; greeting: number; thinking: number; tools: string} | undefined;
+    const row = select.get() as {display_name: string; theme: string; greeting: number; thinking: string; tools: string} | undefined;
     if (!row) throw new Error(i18n.settings.invalidData);
     return {
       profile: { displayName: row.display_name },
-      appearance: { theme: row.theme, greeting: !!row.greeting, thinking: !!row.thinking, tools: row.tools },
+      appearance: { theme: row.theme, greeting: !!row.greeting, thinking: row.thinking, tools: row.tools },
     };
   }
   if (!select.get()) {

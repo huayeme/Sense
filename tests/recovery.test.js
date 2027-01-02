@@ -11,10 +11,10 @@ const catalog = { providers: [
   { id: 'anthropic', name: 'Anthropic', supports: ['oauth'], connected: false, models: [] },
   { id: 'amazon-bedrock', name: 'Amazon Bedrock', supports: ['apikey'], connected: false, models: [] },
 ], defaultModel: null, readOnly: false };
-const chats = { workspace: '/workspace', name: 'Office', chats: [{ title: 'Plan', id: 'one', updatedAt: 0 }] };
+const chats = { workspace: '/workspace', projectTrusted: false, name: 'Office', chats: [{ title: 'Plan', id: 'one', updatedAt: 0 }] };
 const data = {
   me: { authenticated: true, expiresInMs: 600000, csrfToken: 'test' },
-  settings: { profile: { displayName: 'User' }, appearance: { theme: 'light', greeting: true, tools: 'collapsed' } },
+  settings: { profile: { displayName: 'User' }, appearance: { theme: 'light', greeting: true, thinking: 'expanded', tools: 'expanded' } },
   models: catalog, chats, search: [], prompt: { enabled: true, body: 'original' },
 };
 
@@ -641,8 +641,7 @@ test('editing and catalog filters survive navigation and layout changes (light)'
     await button(modal, i18n.ui.closeTitle(i18n.chat.systemSettings)).click();
     if (width === 390) await page.keyboard.press('Escape');
     assert.ok(await button(composer(page), i18n.chat.send).isEnabled());
-    // Default selection is no longer a directory control. Exercise the site's actual
-    // model action against the same mock service without inventing a settings row.
+    // Exercise adjacent write coalescing independently of the settings picker's busy state.
     const started = page.waitForRequest('**/api/default-model');
     const saved = page.evaluate(async snapshot => {
       const { modelActions } = await import('/frontend/models.js');
@@ -891,7 +890,7 @@ test('streaming shows one visible progress cue and keeps activity labels accessi
   await button(reply, chat.copyReply).waitFor();
 });
 
-test('native chat controls retain Pi usage, templates and workspace resources', { skip: !process.env.CHROMIUM_PATH }, async t => {
+test('native chat controls retain Pi usage, templates and global resources', { skip: !process.env.CHROMIUM_PATH }, async t => {
   const { browser, base } = await lightSite(t);
   const chat = {
     messages: [{ role: 'user', text: 'Question' }, { role: 'assistant', text: 'Reply' }],
@@ -941,13 +940,12 @@ test('native chat controls retain Pi usage, templates and workspace resources', 
     await input.fill('/re');
     await composer(page).getByText('/review', { exact: true }).click();
     assert.equal(await input.inputValue(), '/review ');
-    await settings(page, i18n.settings.workspace);
-    await page.locator('[data-setting-key=resources]').click();
+    await settings(page, i18n.workspace.extensions);
     await page.getByRole('radio', { name: i18n.skills.title }).click();
     await button(i18n.skills.details).click();
     await page.getByText(skill.body).waitFor();
-    await page.keyboard.press('Escape');
-    await page.locator('[data-setting-key=mcp]').click();
+    if (width === 390) await page.keyboard.press('Escape');
+    await category(page, i18n.mcp.title);
     await button(i18n.mcp.add).click();
     await page.getByLabel(i18n.mcp.name, { exact: true }).fill('sample');
     await page.getByRole('radio', { name: 'HTTP' }).click();
@@ -1053,8 +1051,8 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   };
   await open();
   const home = directory(page);
-  assert.deepEqual(await home.getByRole('button').allTextContents(), [s.user, s.appearance, s.general, s.models,
-    s.voice, s.workspace, s.privacy, security.title, s.advanced, s.about]);
+  assert.deepEqual(await home.getByRole('button').allTextContents(), [s.user, s.appearance, s.general, s.voice,
+    s.models, w.extensions, i18n.mcp.title, s.workspace, s.privacy, security.title, s.advanced, s.about]);
   const search = home.getByRole('searchbox');
   await button(s.user).click();
   const username = modal.getByRole('textbox', { name: s.displayName, exact: true });
@@ -1087,7 +1085,9 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.deepEqual(preferences.at(-1), { appearance: { theme: 'dark' } });
   await page.locator('html[data-sense-theme=dark] [role=dialog] [data-sense-theme=dark]:visible').waitFor();
   assert.deepEqual(await radio.boundingBox(), before);
-  await modal.getByRole('radiogroup', { name: s.toolDetails }).getByText(s.off).click();
+  await Promise.all([page.waitForResponse('**/api/settings'),
+    modal.getByRole('radiogroup', { name: s.toolDetails }).getByText(s.off).click()]);
+  assert.deepEqual(preferences.at(-1), { appearance: { tools: 'off' } });
   await back();
   assert.ok(await button(s.appearance).evaluate(node => node === document.activeElement));
   await home.getByRole('button', { name: i18n.ui.clear }).click();
@@ -1137,7 +1137,7 @@ test('mobile settings: grouped home, inline changes, provider permissions and mo
   assert.equal(resetBox.width, (await modal.locator('[data-setting-key=retryTimeout]').boundingBox()).width);
   assert.ok(resetBox.height >= 48);
   await reset.click();
-  assert.equal(preferences.length, 2);
+  assert.equal(preferences.length, 3);
   assert.equal(await amount.inputValue(), '3');
   assert.equal(await button(i18n.prompts.save).count(), 0);
   await back();

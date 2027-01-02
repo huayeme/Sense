@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import type { Actions, Appearance, Preferences, Prompt, ViewState } from '../index.ts';
+import type { Actions, AppearanceChange, Preferences, Prompt, ViewState } from '../index.ts';
 import type { Modal } from './navigation.tsx';
 import type { openConfirmDialog } from './feedback.tsx';
 import type { createWorkspaceView } from './workspace.tsx';
@@ -18,10 +18,10 @@ export interface SettingsOptions {
   workspaces: ReturnType<typeof createWorkspaceView>;
   advancedState: Advanced; advancedDefaults(): Advanced;
   confirm: typeof openConfirmDialog;
-  openProjectPrompt(prompt: Prompt): void;
+  openPrompt(scope: 'system' | 'project', prompt: Prompt): void;
   confirmLogout(): void; showHistory(): void; syncCatalog(): void;
-  syncAppearance(): void; syncProfile(): void; loadCatalog(): Promise<void>;
-  changeAppearance(key: 'theme', value: Appearance['theme']): Promise<void>;
+  syncProfile(): void; loadCatalog(): Promise<void>;
+  changeAppearance(...change: AppearanceChange): Promise<void>;
   changeAvatar(file: File | null): Promise<void>; notify(message: string): void;
 }
 interface Screen extends SettingsOptions {

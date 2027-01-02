@@ -21,6 +21,7 @@ export type ProviderChange =
   | {op: 'save'; provider?: string; name: string; protocol: string; baseUrl: string; key?: string; local?: true;
       headers?: {key: string; value: string}[]; models?: ModelSpec[]}
   | {op: 'remove'; provider: string}
+  | {op: 'connection'; provider: string; action: 'removeKey' | 'disableLocal' | 'enableLocal'}
   | {op: 'enable'; provider: string; modelId: string; enabled: boolean}
   | {op: 'models'; provider: string; models: ModelSpec[]; previousId?: string}
   | {op: 'removeModel'; provider: string; modelId: string};
@@ -30,15 +31,15 @@ export type LoginEvent = { type: 'waiting' } | { type: 'notice'; text?: string; 
       choices?: { id: string; label: string; description?: string }[] };
 export type ReadingMode = 'off' | 'collapsed' | 'expanded';
 export interface Appearance {
-  reading?: Record<'thinking' | 'tools', ReadingMode>;
-  theme: 'system' | 'light' | 'dark'; greeting: boolean; thinking: boolean; tools: 'collapsed' | 'expanded';
+  theme: 'system' | 'light' | 'dark'; greeting: boolean; thinking: ReadingMode; tools: ReadingMode;
 }
+export type AppearanceChange = ['theme', Appearance['theme']] | ['greeting', boolean] | ['thinking' | 'tools', ReadingMode];
 export interface Preferences {
   defaultThinking: Thinking;
   saveThinking(level: Thinking): Promise<void>;
   profile: { displayName: string; avatar?: string | null };
   appearance: Appearance;
-  update(...args: ['profile', 'displayName', string] | { [K in Exclude<keyof Appearance, 'reading'>]: ['appearance', K, Appearance[K]] }[Exclude<keyof Appearance, 'reading'>]): Promise<boolean>;
+  update(...args: ['profile', 'displayName', string] | ['appearance', ...AppearanceChange]): Promise<boolean>;
   setAvatar(image: string | null): Promise<void>;
 }
 export type McpCommand = 'login' | 'logout' | 'reconnect';
@@ -94,7 +95,7 @@ export interface ViewState {
   active: Conversation;
   workspace: {
     status: 'loading' | 'ready' | 'error';
-    name: string; dir: string; policy: 'block' | 'trust'; sessions: Conversation[];
+    name: string; dir: string; projectTrusted?: boolean; sessions: Conversation[];
     packages: {name: string; managed: boolean}[];
   };
 }

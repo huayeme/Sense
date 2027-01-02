@@ -1,11 +1,7 @@
-import type { Actions, ViewState } from '../index.ts';
-import type { Modal } from './navigation.tsx';
+import type { ViewState } from '../index.ts';
 import type { openConfirmDialog } from './feedback.tsx';
 import { i18n } from '../i18n/index.ts';
-import { Button, FormSection, SettingRow, Stack, Surface } from '../ui.ts';
-import { mountView } from './screen.tsx';
-import { Resources } from './resources.tsx';
-import { Mcp } from './mcp.tsx';
+import { Button, FormSection, SettingRow, Surface } from '../ui.ts';
 
 const { workspace: w, unsupported } = i18n;
 type Workspace = ViewState['workspace'];
@@ -17,7 +13,7 @@ function Packages({ ws, confirm, unavailable }: Controls & { ws: Workspace }) {
     {ws.packages.map(pkg => {
       const action = pkg.managed ? w.uninstall : w.removeSource;
       return <SettingRow key={pkg.name} label={pkg.name} compact>
-        <Button variant="destructive" disabled={ws.policy !== 'trust'} onClick={() => confirm({
+        <Button variant="destructive" disabled={!ws.projectTrusted} onClick={() => confirm({
           tone: pkg.managed ? 'danger' : 'destructive', action, title: w.confirmAction(action, pkg.name),
           description: pkg.managed ? w.uninstallWarning : w.removeWarning,
           onConfirm: () => unavailable(pkg.managed ? unsupported.uninstall : action),
@@ -27,21 +23,6 @@ function Packages({ ws, confirm, unavailable }: Controls & { ws: Workspace }) {
   </FormSection></Surface>;
 }
 
-export function createWorkspaceView(current: Workspace, actions: Actions, activeId: () => string | undefined, controls: Controls) {
-  function open(page: string, modal: Modal) {
-    if (page !== 'resources' && page !== 'mcp') return;
-    const id = activeId();
-    let view: ReturnType<typeof mountView>;
-    modal.pushSubpage({
-      title: page === 'mcp' ? i18n.mcp.title : w.extensions,
-      render(body) {
-        view = mountView(body, () => <Stack gap="section">
-          {page === 'mcp' ? <Mcp actions={actions} id={id} confirm={controls.confirm} />
-            : <><Resources actions={actions} id={id} /><Packages ws={current} {...controls} /></>}
-        </Stack>);
-      },
-      onBack() { view.dispose(); },
-    });
-  }
-  return { current, open };
+export function createWorkspaceView(current: Workspace, activeId: () => string | undefined, controls: Controls) {
+  return { current, activeId, Packages: () => <Packages ws={current} {...controls} /> };
 }

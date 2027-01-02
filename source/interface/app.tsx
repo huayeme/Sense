@@ -40,7 +40,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
   }
 
-  const workspaces = createWorkspaceView(state.workspace, actions, () => state.active.id, { confirm: openConfirmDialog, unavailable });
+  const workspaces = createWorkspaceView(state.workspace, () => state.active.id, { confirm: openConfirmDialog, unavailable });
   function startBlankChat() {
     cancelPrompt();
     if (state.active.mode === 'empty') sidebar.close();
