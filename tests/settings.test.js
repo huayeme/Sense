@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { siteBrowser, snapshot } from './site.js';
 import test from 'node:test';
 import { browser, launch } from './access.js';
 import { setupModel } from './model.js';
@@ -30,11 +30,9 @@ async function write(page, path, click) {
 test('system preferences, prompt and model defaults persist across isolated browsers; provider actions preserve configuration', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
-  const { chromium } = createRequire(import.meta.url)('playwright-core');
-  const engine = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  t.after(() => engine.close());
+  const engine = await siteBrowser(t);
   const { root, cwd, requests } = await setupModel(t);
-  const { base, code } = await launch(t, { defaultWorkspace: cwd, dataDir: root });
+  const { base, code } = await launch(t, { defaultWorkspace: cwd, dataDir: root }, snapshot);
   const password = randomUUID(), errors = [];
   async function open(width, setup) {
     const client = browser(base);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { siteBrowser, snapshot } from './site.js';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { browser, launch } from './access.js';
@@ -65,9 +65,7 @@ function intercept() {
 }
 
 export async function verifyLiveSession(t) {
-  const { chromium } = createRequire(import.meta.url)('playwright-core');
-  const engine = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  t.after(() => engine.close());
+  const engine = await siteBrowser(t);
   const outputs = [];
   const { root, cwd, requests } = await setupModel(t, undefined, { control(request, emit, end) {
     outputs.push({ emit, end });
@@ -75,7 +73,7 @@ export async function verifyLiveSession(t) {
     return true;
   } });
   await writeFile(join(cwd, 'sample.txt'), 'private-tool-result');
-  const { base, code } = await launch(t, { defaultWorkspace: cwd, dataDir: root });
+  const { base, code } = await launch(t, { defaultWorkspace: cwd, dataDir: root }, snapshot);
   const password = randomBytes(24).toString('hex');
   const errors = [];
   async function open(width, setup) {

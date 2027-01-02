@@ -4,7 +4,7 @@ import { createEvents } from './events.ts';
 import type { Chat, Activity, HistoryPage } from '../adapter/index.ts';
 import { i18n } from './i18n.ts';
 import { createServer } from 'node:http';
-import { contentPolicy, createAssets } from './assets.ts';
+import { contentPolicy, createAssets, type UiSnapshot } from './assets.ts';
 import { catalogCache } from './catalog.ts';
 import { realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
@@ -44,7 +44,7 @@ function allowedRequest(req: IncomingMessage) {
   return validHost && (!origin || origin === `http://${host}`) && req.headers['sec-fetch-site'] !== 'cross-site';
 }
 
-export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'defaultWorkspace' | 'dataDir'>) {
+export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'defaultWorkspace' | 'dataDir'>, snapshot?: UiSnapshot) {
   const workspace = await realpath(defaultWorkspace);
   if (!(await stat(workspace)).isDirectory()) throw new Error(i18n.server.invalidDirectory);
   const {
@@ -53,7 +53,7 @@ export async function createSite({ defaultWorkspace, dataDir }: Pick<Config, 'de
     listTemplates, createTemplate, getCatalog, markdownScripts, setProviderKey, setDefaultModel, logoutProvider, updateProviderCatalog,
   } = await import('../adapter/index.ts');
   const { createLogins } = await import('./login.ts');
-  const assets = createAssets(markdownScripts);
+  const assets = createAssets(markdownScripts, snapshot);
   const catalog = catalogCache(() => getCatalog(workspace));
   const logins = createLogins(catalog.invalidate, workspace);
   const branches = new Map<string, Promise<string>>();

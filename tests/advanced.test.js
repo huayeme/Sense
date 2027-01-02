@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { siteBrowser, snapshot } from './site.js';
 import test from 'node:test';
 import { browser, launch } from './access.js';
 import { setupModel } from './model.js';
@@ -12,11 +12,9 @@ const button = (root, name) => root.getByRole('button', { name, exact: true });
 test('advanced settings: recovery, drafts, live writes and scoped reset across browser sizes', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
-  const { chromium } = createRequire(import.meta.url)('playwright-core');
-  const engine = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  t.after(() => engine.close());
+  const engine = await siteBrowser(t);
   const { root, cwd } = await setupModel(t);
-  const { base, code } = await launch(t, { defaultWorkspace: cwd, dataDir: root });
+  const { base, code } = await launch(t, { defaultWorkspace: cwd, dataDir: root }, snapshot);
   const client = browser(base);
   await client.state();
   assert.ok((await client.request('/api/setup', { password: randomUUID(), code })).ok);

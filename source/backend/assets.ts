@@ -1,5 +1,4 @@
 import type { ServerResponse } from 'node:http';
-import ts from 'typescript';
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import { relative } from 'node:path';
@@ -63,27 +62,41 @@ async function buildEntry(entry: Entry) {
 }
 const building = new Map<Entry, ReturnType<typeof buildEntry>>();
 
-async function readAsset(path: string) {
+// A snapshot belongs to one immutable source tree. Live servers keep only in-flight builds.
+export function createUiSnapshot() {
+  return { entries: new Map<Entry, ReturnType<typeof buildEntry>>(), scripts: new Map<string, string>() };
+}
+export type UiSnapshot = ReturnType<typeof createUiSnapshot>;
+
+export async function readAsset(path: string, snapshot?: UiSnapshot) {
   const match = /^\/interface\/(access|app)\.(js|css)$/.exec(path);
   if (match) {
     const entry = match[1] as Entry;
-    let pending = building.get(entry);
+    const entries = snapshot?.entries ?? building;
+    let pending = entries.get(entry);
     if (!pending) {
-      pending = buildEntry(entry).finally(() => { building.delete(entry); });
-      building.set(entry, pending);
+      pending = buildEntry(entry);
+      entries.set(entry, pending);
+      const discard = () => entries.delete(entry);
+      pending.then(snapshot ? undefined : discard, discard);
     }
     return (await pending)[match[2] === 'js' ? 'js' : 'css'];
   }
   if (path === diagramScript || (!uiPath.test(path) && !providerIcon.test(path))) return null;
+  const cached = snapshot?.scripts.get(path);
+  if (cached !== undefined) return cached;
   const file = await readUiAsset(path);
   if (file || !path.endsWith('.js')) return file;
   const source = path.slice(0, -3) + '.ts';
   const bytes = await readUiAsset(source);
   if (!bytes) return null;
-  return ts.transpileModule(bytes.toString(), {
+  const { default: ts } = await import('typescript');
+  const script = ts.transpileModule(bytes.toString(), {
     fileName: source,
     compilerOptions: { target: ts.ScriptTarget.ES2024, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, rewriteRelativeImportExtensions: true },
   }).outputText;
+  snapshot?.scripts.set(path, script);
+  return script;
 }
 
 async function serveDiagram(res: ServerResponse) {
@@ -99,7 +112,7 @@ async function serveDiagram(res: ServerResponse) {
   res.end('<!doctype html><meta charset="utf-8"><title>Mermaid</title><script>' + diagram + '</script>');
 }
 
-export function createAssets({ marked, cjk, highlight }: typeof import('../adapter/index.ts').markdownScripts) {
+export function createAssets({ marked, cjk, highlight }: typeof import('../adapter/index.ts').markdownScripts, snapshot?: UiSnapshot) {
   const scripts = new Map([
     ['/frontend/marked.js', marked],
     ['/frontend/marked-cjk.js', cjk],
@@ -140,7 +153,7 @@ export function createAssets({ marked, cjk, highlight }: typeof import('../adapt
     const file = vendor ? await readFile(vendor).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
       return null;
-    }) : await readAsset(path);
+    }) : await readAsset(path, snapshot);
     if (file === null && navigation) {
       const html = await readFile(new URL('../interface/index.html', import.meta.url), 'utf8');
       res.writeHead(404, { 'Content-Type': types.html });
