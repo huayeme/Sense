@@ -1,5 +1,6 @@
 import { agentRuntime } from '../source/adapter/runtime.ts';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,11 +28,19 @@ export function trackServer(t, server) {
   return close;
 }
 
+// Capture the system temp directory before Pi replaces TMPDIR with its private home.
+const scratch = tmpdir();
+
+export async function scratchData(t, directory = scratch) {
+  const root = await mkdtemp(join(directory, 'sense-'));
+  cleanup(t).defer(() => rm(root, { recursive: true, force: true }));
+  return root;
+}
+
 export async function project(t) {
   const temp = fileURLToPath(new URL('../temp/', import.meta.url));
   await mkdir(temp, { recursive: true });
-  const root = await mkdtemp(join(temp, 'site-'));
-  cleanup(t).defer(() => rm(root, { recursive: true, force: true }));
+  const root = await scratchData(t, temp);
   return { root, file: join(root, 'config.json') };
 }
 

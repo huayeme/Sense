@@ -1,7 +1,7 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { browser, launch } from '../../tests/access.js';
+import { browser, launch, signedIn } from '../../tests/access.js';
 import { fixture } from '../../tests/i18n/index.js';
 import { isolateAgent, project } from '../../tests/project.js';
 import { openDatabase } from './database.ts';
@@ -88,6 +88,27 @@ test(fixture.access, { timeout: 30000 }, async t => {
   } finally { db.close(); }
   assert.equal((await fresh.state()).authenticated, false);
   assert.equal((await fresh.request('/api/models')).status, 401);
+});
+
+test('reject invalid avatars without damaging the original and revoke removed content', async t => {
+  const { root } = await project(t);
+  const { request } = await signedIn(t, root);
+  const avatar = 'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoEAAQAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=';
+  const saved = await (await request('/api/avatar', { avatar })).json();
+  assert.ok(saved.avatar);
+  const path = `/api/avatar?v=${saved.avatar}`;
+  assert.equal((await request('/api/avatar', { avatar: avatar.slice(0, 40) })).status, 400);
+  const image = await request(path);
+  assert.equal(image.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), Buffer.from(avatar, 'base64'));
+  const updated = await request('/api/settings', { profile: { displayName: 'Author' } });
+  assert.equal(updated.status, 200);
+  const profile = await (await request('/api/settings')).json();
+  assert.equal(profile.profile.displayName, 'Author');
+  assert.equal(profile.avatar, saved.avatar);
+  assert.equal((await request('/api/avatar', { avatar: null })).status, 200);
+  assert.equal((await request(path)).status, 404);
+  assert.equal((await request('/api/avatar')).status, 404);
 });
 
 test(fixture.logout, { timeout: 30000 }, async t => {

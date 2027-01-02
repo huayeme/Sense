@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { setupModel } from '../../tests/model.js';
 
 test(fixture.login, {timeout: 30000}, async t => {
-  const { root, cwd } = await setupModel(t);
-  const get = await signedIn(t, { defaultWorkspace: cwd, dataDir: root });
+  const { cwd } = await setupModel(t);
+  const { request: get } = await signedIn(t, cwd);
   const post = (path, data) => get('/api/' + path, data);
   const answer = (event,value) => post('provider-answer', {id:event.id,value});
   const state = async provider => {

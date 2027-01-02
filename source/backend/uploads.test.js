@@ -14,8 +14,8 @@ let model;
 before(async t => { model = await setupModel(t); });
 
 test(fixture.uploads, { timeout: 30000 }, async t => {
-  const { root, cwd, requests } = model;
-  const request = await signedIn(t, { dataDir: root, defaultWorkspace: cwd });
+  const { cwd, requests } = model;
+  const { request, dataDir: root } = await signedIn(t, cwd);
   async function upload(name, bytes, id) {
     const params = new URLSearchParams({ name });
     if (id) params.set('id', id);
@@ -76,8 +76,8 @@ test(fixture.uploads, { timeout: 30000 }, async t => {
 });
 
 test(fixture.uploadSafety, async t => {
-  const { root } = await project(t);
-  const request = await signedIn(t, { dataDir: root, defaultWorkspace: root });
+  const { root: workspace } = await project(t);
+  const { request, dataDir: root } = await signedIn(t, workspace);
   for (const name of ['', '..', '../a', '/b', 'a\\b', 'a\nb']) {
     assert.equal((await request('/api/upload?name=' + encodeURIComponent(name), png, binary)).status, 400);
   }

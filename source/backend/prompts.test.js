@@ -12,7 +12,7 @@ const prompt = (body, enabled = true) => ({ enabled, body });
 
 test(fixture.prompts, { timeout: 30000 }, async t => {
   const { root, cwd, requests } = await setupModel(t);
-  const request = await signedIn(t, { defaultWorkspace: cwd, dataDir: root });
+  const { request } = await signedIn(t, cwd);
   const endpoint = scope => '/api/prompt?scope=' + scope;
   const save = async (scope, value) => {
     const response = await request(endpoint(scope), value);

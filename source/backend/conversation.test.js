@@ -4,8 +4,8 @@ import { signedIn } from '../../tests/access.js';
 import { setupModel } from '../../tests/model.js';
 
 test('branching is idempotent, preserves the source and inherits only the selected history', async t => {
-  const { root, cwd, requests } = await setupModel(t);
-  const request = await signedIn(t, { defaultWorkspace: cwd, dataDir: root });
+  const { cwd, requests } = await setupModel(t);
+  const { request } = await signedIn(t, cwd);
   async function send(id, text, attachments = []) {
     const response = await request('/api/send', { id, text, attachments });
     const events = (await response.text()).trim().split('\n').map(JSON.parse);

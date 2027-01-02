@@ -12,7 +12,7 @@ test('stopping or completing compaction never rewrites visible history', { timeo
   const settings = JSON.parse(await readFile(path, 'utf8'));
   settings.compaction = { keepRecentTokens: 24 };
   await writeFile(path, JSON.stringify(settings));
-  const request = await signedIn(t, { dataDir: root, defaultWorkspace: cwd });
+  const { request } = await signedIn(t, cwd);
   let id = null;
   async function send(text) {
     const res = await request('/api/send', { id, text, model: {provider: 'fixture', id: 'local'} });

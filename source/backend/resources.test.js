@@ -21,7 +21,7 @@ test('project resources cannot be trusted implicitly and templates cannot overwr
   const dir = join(root, 'agent', 'prompts');
   const original = join(dir, 'review.md');
   await writeFile(original, 'original');
-  const request = await signedIn(t, { dataDir: root, defaultWorkspace: cwd });
+  const { request } = await signedIn(t, cwd);
   for (const [kind, path] of [['skills', skill], ['extensions', extension]]) {
     assert.equal((await request(`/api/${kind}`, { path, enabled: true })).status, 404);
   }

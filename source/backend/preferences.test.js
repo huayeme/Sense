@@ -1,29 +1,40 @@
-import test, { before } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, symlink, rm } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { join } from 'node:path';
-import { browser, launch } from '../../tests/access.js';
-import { isolateAgent, project } from '../../tests/project.js';
+import { browser } from '../../tests/access.js';
+import { project, trackServer } from '../../tests/project.js';
 import { fixture } from '../../tests/i18n/index.js';
 import { openDatabase } from './database.ts';
 import { i18n } from './i18n.ts';
+import { openPreferences } from './preferences.ts';
 
-before(isolateAgent);
-
+// Exercise concurrent HTTP patches against the real preference handler and file.
+// Only this handler participates; the authenticated routes are covered in access.
 async function setup(t, root) {
-  const config = { defaultWorkspace: root, dataDir: root };
-  const { base, code, close } = await launch(t, config);
-  const client = browser(base);
-  await client.state();
-  assert.equal((await client.request('/api/setup', { code, password: randomUUID() })).status, 201);
-  await client.state();
-  async function restart() {
-    await close();
-    const next = await launch(t, config);
-    return browser(next.base, client.cookie).request;
+  const db = await openDatabase(root);
+  try {
+    const handle = await openPreferences(root, db, () => assert.fail('unexpected model validation'));
+    const site = createServer((req, res) => {
+      const url = new URL(req.url, 'http://localhost');
+      handle(req, res, url.pathname, url.searchParams).catch(error => res.destroy(error));
+    });
+    site.once('close', () => db.close());
+    site.listen(0, '127.0.0.1');
+    await once(site, 'listening');
+    const close = trackServer(t, site);
+    const { request } = browser(`http://127.0.0.1:${site.address().port}`);
+    async function restart() {
+      await close();
+      return (await setup(t, root)).request;
+    }
+    return { request, restart };
+  } catch (error) {
+    db.close();
+    throw error;
   }
-  return { request: client.request, restart };
 }
 
 test('legacy SQLite reading modes survive migration, partial writes and restart', async t => {
@@ -64,26 +75,10 @@ test('independent settings writes survive restart without reimporting a stale pr
   assert.equal(await readFile(path, 'utf8'), JSON.stringify(original));
 });
 
-test('reject invalid avatars without damaging the original and revoke removed content', async t => {
-  const { root } = await project(t);
-  const { request } = await setup(t, root);
-  const avatar = 'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoEAAQAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=';
-  const saved = await (await request('/api/avatar', { avatar })).json();
-  assert.ok(saved.avatar);
-  const path = `/api/avatar?v=${saved.avatar}`;
-  assert.equal((await request('/api/avatar', { avatar: avatar.slice(0, 40) })).status, 400);
-  const image = await request(path);
-  assert.equal(image.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(Buffer.from(await image.arrayBuffer()), Buffer.from(avatar, 'base64'));
-  assert.equal((await request('/api/avatar', { avatar: null })).status, 200);
-  assert.equal((await request(path)).status, 404);
-  assert.equal((await request('/api/avatar')).status, 404);
-});
-
 test(fixture.invalidPreferences, async t => {
   const { root } = await project(t);
   const path = join(root, 'settings.json');
-  const start = () => launch(t, { defaultWorkspace: root, dataDir: root });
+  const start = () => setup(t, root);
   for (const content of ['{', '{}', 'null']) {
     await writeFile(path, content);
     await assert.rejects(start(), { message: i18n.settings.invalidFile(path) });

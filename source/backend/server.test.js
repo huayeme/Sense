@@ -5,8 +5,8 @@ import { setupModel } from '../../tests/model.js';
 import { fixture } from '../../tests/i18n/index.js';
 
 test('authenticated requests still isolate server files, diagrams and provider secrets', async t => {
-  const { root, cwd, requests } = await setupModel(t);
-  const request = await signedIn(t, { defaultWorkspace: cwd, dataDir: root });
+  const { cwd, requests } = await setupModel(t);
+  const { request } = await signedIn(t, cwd);
   for (const path of ['/adapter/index.js', '/backend/server.js', '/package.json', '/data/workspace/file.txt']) {
     assert.equal((await request(path)).status, 404);
   }

@@ -11,7 +11,7 @@ import { fixture } from '../../tests/i18n/index.js';
 test(fixture.diagnostics, { timeout: 30000 }, async t => {
   await isolateAgent(t);
   const { root } = await project(t);
-  const request = await signedIn(t, { defaultWorkspace: root, dataDir: root });
+  const { request, dataDir } = await signedIn(t, root);
   const id = 'a'.repeat(32);
   const result = await request('/api/settings?secret=private-value', undefined, { 'X-Request-ID': id });
   assert.equal(result.headers.get('x-request-id'), id);
@@ -26,7 +26,7 @@ test(fixture.diagnostics, { timeout: 30000 }, async t => {
   });
   const response = await request('/api/provider-login', { provider: 'openai', method: 'oauth' });
   assert.match(await response.text(), /ENGINE_FAILED/);
-  const path = join(root, 'logs', 'requests.jsonl');
+  const path = join(dataDir, 'logs', 'requests.jsonl');
   let text;
   for (let i = 0; i < 100; i++) {
     await sleep(10);

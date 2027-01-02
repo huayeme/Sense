@@ -6,9 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node source/backend/server.ts",
-    "test": "node --import ./tests/compile-cache.js --test source/adapter/*.test.js source/backend/*.test.js tests/*.test.js",
-    "test:fast": "node --import ./tests/compile-cache.js --test source/adapter/history-page.test.js source/adapter/mcp-config.test.js source/adapter/provider-config.test.js source/backend/catalog.test.js source/backend/database.test.js source/backend/search.test.js tests/cache.test.js tests/forms.test.js tests/language.test.js tests/layers.test.js tests/markdown.test.js tests/token-boundary.test.js",
-    "check": "tsc -p tsconfig.json --incremental --tsBuildInfoFile temp/check.tsbuildinfo && npm test"
+    "test": "node --import ./tests/compile-cache.js tests/run.js",
+    "test:fast": "node --import ./tests/compile-cache.js --test source/adapter/history-page.test.js source/adapter/mcp-config.test.js source/adapter/provider-config.test.js source/backend/catalog.test.js source/backend/config.test.js source/backend/database.test.js source/backend/instance.test.js source/backend/preferences.test.js source/backend/search.test.js tests/cache.test.js tests/forms.test.js tests/language.test.js tests/layers.test.js tests/markdown.test.js tests/token-boundary.test.js",
+    "typecheck": "tsc -p tsconfig.json --incremental --tsBuildInfoFile temp/check.tsbuildinfo",
+    "typecheck:watch": "tsc -p tsconfig.json --watch",
+    "check": "npm run typecheck && npm test"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
