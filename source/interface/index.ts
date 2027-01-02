@@ -49,7 +49,11 @@ export interface Appearance {
   theme: 'system' | 'light' | 'dark'; greeting: boolean; thinking: ReadingMode; tools: ReadingMode;
 }
 export type AppearanceChange = ['theme', Appearance['theme']] | ['greeting', boolean] | ['thinking' | 'tools', ReadingMode];
+export type EnterBehavior = 'send' | 'newline';
+export type EnterDevice = 'computer' | 'handheld';
 export interface Preferences {
+  enter: Record<EnterDevice, EnterBehavior>;
+  saveEnter(device: EnterDevice, behavior: EnterBehavior): Promise<void>;
   defaultThinking: Thinking;
   saveThinking(level: Thinking): Promise<void>;
   profile: { displayName: string; avatar?: string | null };

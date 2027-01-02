@@ -1,11 +1,11 @@
-import { useRef, type ReactNode, type Ref } from 'react';
+import { useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { Button } from '../atoms/button.tsx';
 import { ComposerControls, ComposerDivider, ComposerFrame, ComposerToolbar } from '../atoms/chat.tsx';
 import type { SelectOption } from '../atoms/select.tsx';
 import { Status } from '../atoms/status.tsx';
 import { Textarea } from '../atoms/textarea.tsx';
 import { i18n } from '../i18n/index.ts';
-import { isPhysicalEnter } from '../keyboard.ts';
+import { bindSendOnEnter } from '../keyboard.ts';
 import { AttachmentBar, type AttachmentItem } from '../molecules/attachment-bar.tsx';
 import { FilePicker } from '../molecules/file-picker.tsx';
 import { Menu } from '../molecules/menu.tsx';
@@ -20,6 +20,7 @@ export interface ChatComposerProps {
   value: string;
   onValueChange: (text: string) => void;
   onSend: (text: string) => void;
+  sendOnEnter: boolean;
   onStop?: () => void;
   running?: boolean;
   compacting?: boolean;
@@ -48,7 +49,7 @@ export interface ChatComposerProps {
 }
 
 export function ChatComposer({
-  value, onValueChange, onSend, onStop, running, compacting, disabled, placeholder, inputRef,
+  value, onValueChange, onSend, sendOnEnter, onStop, running, compacting, disabled, placeholder, inputRef,
   quote, attachments, model, thinking, suggestions, centered,
 }: ChatComposerProps) {
   const add = useRef<HTMLButtonElement>(null);
@@ -65,6 +66,12 @@ export function ChatComposer({
   function send() {
     if (canSend) onSend(value);
   }
+  const input = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(inputRef, () => input.current!, []);
+  const submit = useEffectEvent(send);
+  useLayoutEffect(() => {
+    if (sendOnEnter) return bindSendOnEnter(input.current!, submit);
+  }, [sendOnEnter]);
 
   return (
     <ComposerFrame ref={frame} role="group" aria-label={chat.message} inert={disabled}>
@@ -73,7 +80,8 @@ export function ChatComposer({
         removeLabel={ui.remove} onRemove={attachments.onRemove} />}
       {compacting && <Status>{chat.compacting}</Status>}
       {!busy && !disabled && suggestions && (centered ? <Suggestions anchor={frame}>{suggestions}</Suggestions> : suggestions)}
-      <Textarea variant="message" ref={inputRef} aria-label={chat.message} placeholder={placeholder ?? chat.placeholder}
+      <Textarea variant="message" ref={input} enterKeyHint={sendOnEnter ? 'send' : 'enter'}
+        aria-label={chat.message} placeholder={placeholder ?? chat.placeholder}
         value={value} onValueChange={onValueChange} disabled={disabled}
         onPaste={event => {
           if (!onFiles) return;
@@ -81,12 +89,6 @@ export function ChatComposer({
           if (!images.length) return;
           event.preventDefault();
           onFiles(images);
-        }}
-        onKeyDown={event => {
-          if (event.defaultPrevented || !isPhysicalEnter(event.nativeEvent)) return;
-          event.preventDefault();
-          if (event.repeat || busy) return;
-          send();
         }} />
       <ComposerToolbar>
         {attachments && <FilePicker label={ui.addAttachment} multiple onFiles={attachments.onFiles}>

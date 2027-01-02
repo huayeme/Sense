@@ -160,6 +160,19 @@ export async function openPreferences(dataDir: string, database: DatabaseSync, v
   database.exec(`CREATE TABLE IF NOT EXISTS chat_defaults (
     id INTEGER PRIMARY KEY CHECK(id = 1), thinking TEXT NOT NULL
   ) STRICT`);
+  // Only explicit choices are stored. Each device class can be changed without
+  // replacing the other class's choice from a stale client.
+  database.exec(`CREATE TABLE IF NOT EXISTS chat_enter (
+    device TEXT PRIMARY KEY CHECK(device IN ('computer', 'handheld')),
+    behavior TEXT NOT NULL CHECK(behavior IN ('send', 'newline'))
+  ) STRICT`);
+  const readEnter = database.prepare('SELECT device, behavior FROM chat_enter');
+  const writeEnter = database.prepare(`INSERT INTO chat_enter (device, behavior) VALUES (?, ?)
+    ON CONFLICT(device) DO UPDATE SET behavior = excluded.behavior`);
+  function enterPreferences() {
+    const rows = readEnter.all();
+    return rows.length ? Object.fromEntries(rows.map(row => [row.device, row.behavior])) : undefined;
+  }
   const readThinking = database.prepare('SELECT thinking FROM chat_defaults WHERE id=1');
   const writeThinking = database.prepare('INSERT OR REPLACE INTO chat_defaults VALUES (1, ?)');
   const revision = (image: Buffer | null) => image && createHash('sha256').update(image).digest('hex');
@@ -191,7 +204,7 @@ export async function openPreferences(dataDir: string, database: DatabaseSync, v
       const avatar = await readAvatar();
       const version = revision(avatar);
       if (path === '/api/settings') {
-        return json(res, 200, { ...settings.read(), avatar: version, defaultThinking: readThinking.get()?.thinking });
+        return json(res, 200, { ...settings.read(), enter: enterPreferences(), avatar: version, defaultThinking: readThinking.get()?.thinking });
       }
       const requested = searchParams.get('v');
       if (!avatar || (requested !== null && requested !== version)) return json(res, 404, { code: 'NOT_FOUND' });
@@ -200,8 +213,17 @@ export async function openPreferences(dataDir: string, database: DatabaseSync, v
     }
     if (req.method !== 'POST') return json(res, 405, { code: 'INVALID_INPUT' });
     if (path === '/api/settings') {
-      const next = settings.patch(await body(req, settingsLimit));
-      return next ? json(res, 200, next) : invalid();
+      const patch = await body(req, settingsLimit);
+      if (fields(patch, { enter: null }, false)) {
+        const { enter } = patch;
+        if (!fields(enter, { computer: null, handheld: null }, true) || Object.keys(enter).length !== 1) return invalid();
+        const [device, behavior] = Object.entries(enter)[0];
+        if (behavior !== 'send' && behavior !== 'newline') return invalid();
+        writeEnter.run(device, behavior);
+        return json(res, 200, { ...settings.read(), enter: enterPreferences() });
+      }
+      const next = settings.patch(patch);
+      return next ? json(res, 200, { ...next, enter: enterPreferences() }) : invalid();
     }
     const payload = await body(req);
     if (!fields(payload, { avatar: null }, false)) return invalid();

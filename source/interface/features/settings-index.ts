@@ -33,6 +33,8 @@ export const searchableSettings: Setting[] = [
   ...rows('appearance', s.appearance, { theme: s.theme, greeting: s.greeting, showThinking: s.showThinking, toolDetails: s.toolDetails }),
   { catId: 'general', key: 'defaultModel', title: s.defaultModel, aliases: [s.defaultProvider], detail: s.general },
   ...rows('general', s.general, { defaultThinking: s.defaultThinking }),
+  { catId: 'general', key: 'enterBehavior', title: s.enterBehavior, aliases: [i18n.ui.enter, s.newline, i18n.chat.send], detail: s.general },
+  ...rows('general', s.enterBehavior, { computer: s.computer, handheld: s.handheld }),
   systemPromptEntry,
   ...rows('models', s.models, { custom: i18n.providers.custom }),
   ...rows('workspace', s.workspace, { name: w.name, directory: w.directory, chats: w.chats, trustPolicy: w.trustPolicy }),

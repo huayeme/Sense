@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { Thinking } from '../index.ts';
+import type { EnterBehavior, EnterDevice, Thinking } from '../index.ts';
 import { modelGroups, thinkingLevels } from '../features/model-choices.ts';
 import { i18n } from '../i18n/index.ts';
-import { Button, DirectoryRow, Heading, Select, SettingRow, Spinner, Stack, Status, Surface } from '../ui.ts';
+import { Button, DirectoryRow, Heading, SegmentedControl, Select, SettingRow, Spinner, Stack, Status, Surface } from '../ui.ts';
 import { useScreen } from './screen.tsx';
 
 const { chat, settings: s, prompts } = i18n;
@@ -28,7 +28,8 @@ export function PromptEntry({ scope }: { scope: 'project' | 'system' }) {
 
 export function General() {
   const { catalog, actions, preferences, loadCatalog, syncCatalog, notify, guard } = useScreen();
-  const [saving, setSaving] = useState<'model' | 'thinking'>();
+  const [saving, setSaving] = useState<'model' | 'thinking' | EnterDevice>();
+  const [pendingEnter, setPendingEnter] = useState<EnterBehavior>();
   const groups = modelGroups(catalog, actions);
   const models = groups.flatMap(group => group.items.map(item => ({ ...item, label: i18n.ui.withMeta(group.label, item.label) })));
   const model = models.find(item => item.ref.provider === catalog.defaultModel?.provider && item.ref.id === catalog.defaultModel.id);
@@ -39,13 +40,13 @@ export function General() {
     option.value === current || levels.some(level => level.value === option.value))];
   const placeholder = catalog.defaultModel ? i18n.models.defaultUnavailable : models.length ? chat.selectModel
     : catalog.providers.some(p => p.connected) ? i18n.custom.noModels : i18n.custom.noConnected;
-  async function save(field: 'model' | 'thinking', write: () => Promise<void>, failure: string) {
+  async function save(field: 'model' | 'thinking' | EnterDevice, write: () => Promise<void>, failure: string) {
     if (guard.submitting) return;
     guard.submitting = true;
     setSaving(field);
     try { await write(); syncCatalog(); }
     catch { notify(failure); }
-    finally { guard.submitting = false; setSaving(undefined); }
+    finally { guard.submitting = false; setSaving(undefined); setPendingEnter(undefined); }
   }
   return <>
     <Stack><Heading level={3} variant="group">{chat.newTitle}</Heading>
@@ -67,6 +68,20 @@ export function General() {
               onValueChange={next => { if (next && next !== current) void save('thinking', () => preferences.saveThinking(next), s.saveFailed); }} />
           </SettingRow></div>
         </>}
+      </Surface>
+    </Stack>
+    <Stack data-setting-key="enterBehavior"><Heading level={3} variant="group">{s.enterBehavior}</Heading>
+      <Surface variant="group">
+        {(['computer', 'handheld'] as const).map(device => <div key={device} data-setting-key={device} aria-busy={saving === device || undefined}>
+          <SegmentedControl<EnterBehavior> label={s[device]} disabled={!!saving}
+            value={saving === device && pendingEnter ? pendingEnter : preferences.enter[device]}
+            options={[{ value: 'send', label: chat.send }, { value: 'newline', label: s.newline }]}
+            onValueChange={next => {
+              if (guard.submitting || next === preferences.enter[device]) return;
+              setPendingEnter(next);
+              void save(device, () => preferences.saveEnter(device, next), s.saveFailed);
+            }} />
+        </div>)}
       </Surface>
     </Stack>
     <Surface variant="group"><PromptEntry scope="system" /></Surface>

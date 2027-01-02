@@ -330,7 +330,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     type Level = { value: Thinking; label: string };
     const composer = createComposer<ModelChoice, Level>({
       attachments, host: draft ? frame.home : frame.foot,
-      dropTarget: pane, empty: draft,
+      dropTarget: pane, empty: draft, enter: preferences.enter,
       templates: reload => actions.templates(item.id, reload), createTemplate: actions.createTemplate,
       onDraft: text => actions.draft(item, text),
       onSend: (text, files) => { void sendMessage(item, text, files); },

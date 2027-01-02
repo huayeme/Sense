@@ -26,7 +26,8 @@ export interface Routes {
   setup: [{password: string; code: string}, {ok: true}];
   login: [{password: string}, {ok: true}];
   logout: [Record<string, never>, {ok: true}];
-  settings: [undefined | {profile?: {displayName: string}; appearance?: Partial<Preferences['appearance']>}, Pick<Preferences, 'appearance' | 'profile'> & {avatar?: string | null; defaultThinking?: Thinking}];
+  settings: [undefined | {profile?: {displayName: string}; appearance?: Partial<Preferences['appearance']>} | {enter: Partial<Preferences['enter']>},
+    Pick<Preferences, 'appearance' | 'profile'> & {enter?: Partial<Preferences['enter']>; avatar?: string | null; defaultThinking?: Thinking}];
   advanced: [undefined | AdvancedChange, AdvancedSettings];
   'default-thinking': [{level: Thinking}, {level: Thinking}];
   avatar: [{avatar: string | null}, {avatar: string | null}];

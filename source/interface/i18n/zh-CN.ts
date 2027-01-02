@@ -374,6 +374,7 @@ export default {
     defaultModel: '默认模型',
     defaultProvider: '默认服务商',
     defaultThinking: '新对话思考等级',
+    enterBehavior: '回车行为', computer: '电脑', handheld: '手机和平板', newline: '换行',
     unsupportedLevel: '默认模型不支持此等级，将使用模型的默认思考等级。',
     noThinking: '默认模型不支持思考等级设置。',
     compression: '上下文压缩',

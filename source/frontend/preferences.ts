@@ -3,7 +3,7 @@ import { titles, watchTheme, preloadAvatar } from '../interface/index.ts';
 import { request, requestJson } from './session.ts';
 
 export async function loadPreferences(): Promise<Preferences> {
-  const { profile, appearance, avatar, defaultThinking = 'auto' } = await requestJson('settings', undefined, AbortSignal.timeout(15000));
+  const { profile, appearance, avatar, enter, defaultThinking = 'auto' } = await requestJson('settings', undefined, AbortSignal.timeout(15000));
   // Localize the original default for every view without rewriting persisted names on startup.
   if (profile.displayName === 'User') profile.displayName = titles.user;
   const saved = structuredClone({ profile, appearance });
@@ -44,6 +44,12 @@ export async function loadPreferences(): Promise<Preferences> {
   applyAvatar(avatar);
   return {
     profile, appearance, update, setAvatar, defaultThinking,
+    enter: { computer: 'send', handheld: 'newline', ...enter },
+    async saveEnter(this: Preferences, device, behavior) {
+      const saved = await requestJson('settings', { enter: { [device]: behavior } }, AbortSignal.timeout(15000));
+      if (saved.enter?.[device] !== behavior) throw new Error('INVALID_SETTINGS');
+      Object.assign(this.enter, saved.enter);
+    },
     async saveThinking(this: Preferences, level) {
       const saved = await requestJson('default-thinking', { level }, AbortSignal.timeout(15000));
       this.defaultThinking = saved.level;

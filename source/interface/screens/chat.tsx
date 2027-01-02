@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Templates, type TemplateActions } from './templates.tsx';
 import { attachmentSize } from './messages.tsx';
-import type { DraftFile } from '../index.ts';
+import type { DraftFile, Preferences } from '../index.ts';
+import { messageDevice } from '../keyboard.ts';
 import { i18n } from '../i18n/index.ts';
 import { ChatComposer, ChatSidebar, Stack, type ChatSidebarProps, type AttachmentItem } from '../ui.ts';
 import { SiteTheme } from '../site-theme.tsx';
@@ -36,6 +37,7 @@ interface ComposerOptions extends TemplateActions {
   host: HTMLElement;
   dropTarget: HTMLElement;
   empty: boolean;
+  enter: Preferences['enter'];
   attachments: ReturnType<typeof createDraftFiles>;
   quote(): string;
   clearQuote(): void;
@@ -47,6 +49,7 @@ interface ComposerOptions extends TemplateActions {
 
 export function createComposer<M extends Choice, T extends Choice>(options: ComposerOptions) {
   const { attachments, dropTarget, empty } = options;
+  const device = messageDevice();
   const view = createRoot(options.host);
   const input = createRef<HTMLTextAreaElement>();
   const previews = new Map<string, string>();
@@ -97,6 +100,7 @@ export function createComposer<M extends Choice, T extends Choice>(options: Comp
     view.render(
       <SiteTheme><Stack measure="content" gap="none">
         <ChatComposer centered={empty} inputRef={input} value={state.draft} onValueChange={change}
+          sendOnEnter={options.enter[device] === 'send'}
           suggestions={/^\/\S*$/.test(state.draft) && <Templates actions={options} existing={!empty} query={state.draft.slice(1)}
             select={text => { change(text); focus(); }} />}
           placeholder={state.placeholder} disabled={state.archived || state.blocked} running={state.running} compacting={state.compacting}
