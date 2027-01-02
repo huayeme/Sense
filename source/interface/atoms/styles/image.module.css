@@ -11,6 +11,32 @@
   inline-size: calc(var(--sense-size-xl) + var(--sense-space-sm));
   block-size: calc(var(--sense-size-xl) + var(--sense-space-sm));
 }
+.thumbnail {
+  display: inline-grid;
+  grid-template-columns: var(--sense-grid-single);
+  grid-template-rows: var(--sense-grid-single);
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--sense-size-md);
+  block-size: var(--sense-size-md);
+  padding: var(--sense-zero);
+  overflow: hidden;
+  border: var(--sense-border-width-thin) solid var(--sense-border-color-subtle);
+  border-radius: var(--sense-radius-sm);
+  background: var(--sense-surface-muted);
+}
+.thumbnail > img {
+  inline-size: var(--sense-size-full);
+  block-size: var(--sense-size-full);
+  object-fit: contain;
+}
+.thumbnail[data-state="loading"] > img { display: none; }
+.thumbnail[data-state="failed"] { color: var(--sense-danger); }
+button.thumbnail { cursor: zoom-in; }
+button.thumbnail[data-state="loading"] { cursor: progress; }
+button.thumbnail[data-state="failed"] { cursor: pointer; }
+.thumbnail:focus-visible { outline: var(--sense-focus-ring); outline-offset: var(--sense-focus-offset); }
 .picture {
   background: none;
   display: block;

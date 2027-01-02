@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react';
 import { ImagePreview } from './image-preview.tsx';
-import { Avatar } from '../atoms/avatar.tsx';
+import { i18n } from '../i18n/index.ts';
 import { Button } from '../atoms/button.tsx';
 import { Icon } from '../atoms/icon.tsx';
 import { Row, Stack } from '../atoms/layout.tsx';
@@ -29,10 +29,10 @@ export type AttachmentBarProps = {
 function Thumbnail({ item }: { item: AttachmentItem }) {
   const [open, setOpen] = useState(false);
   if (!item.previewUrl) return <Icon name="fileText" tone="muted" />;
-  if (!item.previewLabel || !item.closeLabel) return <Avatar name={item.name} src={item.previewUrl} decorative />;
   return <>
-    <Picture thumbnail src={item.previewUrl} alt={item.name} label={item.previewLabel} onClick={() => setOpen(true)} />
-    {open && <ImagePreview open={open} onOpenChange={setOpen} src={item.previewUrl} alt={item.name}
+    <Picture thumbnail src={item.previewUrl} alt={item.name} label={item.previewLabel}
+      retryLabel={i18n.ui.withMeta(i18n.markdown.retry, item.name)} onClick={item.closeLabel ? () => setOpen(true) : undefined} />
+    {open && item.closeLabel && <ImagePreview open={open} onOpenChange={setOpen} src={item.previewUrl} alt={item.name}
       title={item.name} closeLabel={item.closeLabel} />}
   </>;
 }

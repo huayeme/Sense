@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useReducer, useState, type MouseEvent } from 'react';
+import { memo, useLayoutEffect, useReducer, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { DraftFile, Turn, Direction, Appearance, Conversation, Part, ReadingMode } from '../index.ts';
 import { i18n } from '../i18n/index.ts';
@@ -16,7 +16,7 @@ export function attachmentSize(bytes: number) {
 
 function Files({ files }: { files: DraftFile[] }) {
   const [previews, update] = useState(new Map<File, string>());
-  useEffect(() => {
+  useLayoutEffect(() => {
     const urls = new Map<File, string>();
     for (const file of files) {
       if (file instanceof File && file.type.startsWith('image/') && !urls.has(file)) urls.set(file, URL.createObjectURL(file));
