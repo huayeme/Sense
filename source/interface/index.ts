@@ -99,7 +99,7 @@ export interface Conversation {
   questionDrafts?: Map<string, { text: string; submitting?: boolean }>;
   editingTurn?: string;
   initialPrompt?: Prompt; messageDraft?: string; quoteDraft?: string; archived?: boolean;
-  unread?: 'completed' | 'failed'; loading?: boolean; sending?: boolean; compaction?: boolean; reconnecting?: boolean;
+  unread?: 'completed' | 'failed'; loading?: boolean; sending?: boolean; compaction?: boolean;
   before?: string | null; after?: string | null; paging?: Direction | null;
   thinking?: Thinking; model?: ModelRef | null; selection?: ModelRef | null;
   poll?: ReturnType<typeof setTimeout> | null; upload?: AbortController; stopRequested?: boolean; accepted?: boolean;
@@ -182,6 +182,7 @@ export interface View {
   focusComposer(): void;
   updateAnswer(turn: Turn, part: Part): void;
   showError(error: Error): void;
+  showLiveReconnect(visible: boolean): void;
   showCompaction(status: 'done' | 'stopped' | 'tooShort' | 'alreadyCompacted'): void;
   showLengthLimit(): void;
   resume(): void;

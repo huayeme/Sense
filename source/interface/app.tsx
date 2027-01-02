@@ -5,7 +5,7 @@ import { mountMessages } from './screens/messages.tsx';
 import { mountChatSidebar, createComposer, createDraftFiles } from './screens/chat.tsx';
 import { Textarea } from './ui.ts';
 import { mountFrame } from './screens/frame.tsx';
-import { hasOpenModal, openConfirmDialog, showToast } from './screens/feedback.tsx';
+import { hasOpenModal, openConfirmDialog, showToast, toast } from './screens/feedback.tsx';
 import type { MessageDraft, ViewState, View, Conversation, Actions, Turn, Thinking } from './index.ts';
 import { errorText } from './errors.ts';
 import { createTimeline } from './features/timeline.ts';
@@ -468,6 +468,11 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       });
     },
     showError: error => showToast(errorText(error), 'error'),
+    showLiveReconnect(visible) {
+      const id = 'chat-reconnecting';
+      if (visible) toast.show({ id, title: i18n.chat.reconnecting, type: 'loading', persistent: true });
+      else toast.dismiss(id);
+    },
     showCompaction: status => showToast(status === 'done' ? i18n.chat.compactDone
       : status === 'stopped' ? i18n.chat.compactStopped : i18n.errors[status]),
     showLengthLimit: () => showToast(i18n.chat.lengthLimit),

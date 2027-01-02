@@ -1,21 +1,26 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { Dialog, Status, Toast, useToast, type ToastMessage } from '../ui.ts';
+import { useState, type ReactNode } from 'react';
+import { createToastManager, Dialog, Status, Toast, type ToastMessage } from '../ui.ts';
 import { mountOverlay } from './screen.tsx';
 import { i18n } from '../i18n/index.ts';
 
 export { hasOpenModal, hasOpenLayer } from '../atoms/layers.ts';
 
-let notify: ReturnType<typeof useToast>;
-function Receiver() {
-  const send = useToast();
-  useLayoutEffect(() => { notify = send; }, [send]);
-  return null;
-}
+const manager = createToastManager();
+let mounted = false;
+export const toast = {
+  show(message: ToastMessage) {
+    if (!mounted) {
+      mountOverlay(() => <Toast label={i18n.app.name} manager={manager} />);
+      mounted = true;
+    }
+    return manager.show(message);
+  },
+  update: manager.update,
+  dismiss: manager.dismiss,
+};
+
 export function showToast(title: string, type: ToastMessage['type'] = 'info') {
-  if (!notify) {
-    mountOverlay(() => <Toast label={i18n.app.name} closeLabel={i18n.chat.close}><Receiver /></Toast>);
-  }
-  notify({ title, type });
+  toast.show({ title, type });
 }
 
 interface ConfirmOptions {

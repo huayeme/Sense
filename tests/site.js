@@ -84,5 +84,8 @@ export async function lightSite(t, onSend) {
 
 export async function dismissNotice(page) {
   const region = page.getByRole('region', { name: i18n.app.name });
-  await region.getByLabel(i18n.chat.close, { exact: true }).click();
+  const notice = region.getByRole('heading', { includeHidden: true }).first();
+  await notice.waitFor();
+  await page.mouse.click(1, 1);
+  await notice.waitFor({ state: 'detached' });
 }

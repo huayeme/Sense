@@ -6,7 +6,7 @@ export { Menu, type MenuProps, type MenuItem } from './menu.tsx';
 export { Tooltip, type TooltipProps } from './tooltip.tsx';
 export { Tabs, type TabsProps, type TabItem } from './tabs.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './radio-group.tsx';
-export { Toast, useToast, type ToastProps, type ToastMessage } from './toast.tsx';
+export { Toast, createToastManager, type ToastProps, type ToastMessage } from './toast.tsx';
 export { NumberField, type NumberFieldProps } from './number-field.tsx';
 export { Combobox, type ComboboxProps, type ComboboxOption } from './combobox.tsx';
 export { Popover, type PopoverProps } from './popover.tsx';

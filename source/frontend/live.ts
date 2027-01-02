@@ -10,7 +10,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
   const { sessions } = state.workspace;
   const local = new Map<string, { item: Conversation; accept(id: string): void; finish(summary: Summary): void }>();
   const dirty = new WeakSet<Conversation>();
-  let disconnected = false, resetPending = false;
+  let resetPending = false;
   let epoch = 0;
   let expected: History['live'];
   const buffer = progressBuffer(({ event }) => {
@@ -18,7 +18,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     if (event.type === 'compaction') {
       if (item.compaction === event.active) return;
       item.compaction = event.active;
-      view.syncSession(item);
+      syncSession(item);
       view.syncModel();
     } else {
       const turn = item.turns?.at(-1);
@@ -27,6 +27,21 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
       if (part) view.updateAnswer(turn, part);
     }
   });
+
+  // One feed carries task changes for all sessions, even while another chat is selected.
+  let disconnected = false, notified = false;
+  let grace: ReturnType<typeof setTimeout> | undefined;
+  function syncReconnect() {
+    const needed = disconnected && !grace && sessions.some(item => item.generation === 'running' || item.compaction);
+    if (needed === notified) return;
+    notified = needed;
+    view.showLiveReconnect(needed);
+  }
+
+  function syncSession(item: Conversation) {
+    syncReconnect();
+    view.syncSession(item);
+  }
 
   function update(item: Conversation) {
     cache.invalidate(...scope(item));
@@ -59,10 +74,10 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
     if (!skipped) recordOutcome(item, state.active, status);
     const phaseChanged = wasCompacting !== item.compaction;
     if (previous !== item.generation || !running) {
-      view.syncSession(item);
+      syncSession(item);
       if (item === state.active) view.renderAppFrame(true);
     } else if (phaseChanged) {
-      view.syncSession(item);
+      syncSession(item);
       if (item === state.active) view.syncModel();
       // A phase change within a running turn does not invalidate its progress buffer.
       if (seq === undefined) return;
@@ -95,6 +110,7 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
         }
       }
     }
+    syncReconnect();
     view.renderSessions();
     if (state.active.id) update(state.active);
   }
@@ -133,16 +149,21 @@ export function followSessions(state: ViewState, view: View, refresh: (item: Con
   }
 
   const feed = eventFeed(receive, offline => {
+    if (disconnected === offline) return;
     disconnected = offline;
-    const item = state.active;
-    if (!!item.reconnecting === disconnected) return;
-    item.reconnecting = disconnected;
-    if (item.generation === 'running') view.renderAppFrame(true);
+    if (offline) {
+      grace = setTimeout(() => { grace = undefined; syncReconnect(); }, 1000);
+    } else {
+      clearTimeout(grace);
+      grace = undefined;
+      syncReconnect();
+    }
   });
   return {
     get enabled() { return feed.enabled; },
+    syncSession,
     watch(initial?: string) {
-      state.active.reconnecting = disconnected;
+      syncReconnect();
       expected = undefined;
       buffer.reset();
       feed.watch(state.active.id, initial);

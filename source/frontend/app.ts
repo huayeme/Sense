@@ -187,7 +187,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
           if (state.active === item) { remember(); live.watch(); }
         }
         if (state.active === item) view.syncSavedDraft(item);
-        view.syncSession(item);
+        live.syncSession(item);
         if (recoveredId) void refresh(item);
         else if (result.status === 'running' && item.generation !== 'running' && !item.poll) {
           item.poll = setTimeout(() => refresh(item), 1500);
@@ -237,7 +237,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         item.model = page.model;
         item.compaction = page.compaction;
         item.generation = page.busy ? 'running' : 'done';
-        view.syncSession(item);
+        live.syncSession(item);
       }
       if (item === state.active) view.renderAppFrame(true);
     } catch (error) {
@@ -290,7 +290,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
       if (item === state.active && item.turns) showError(error);
     } finally {
       item.loading = false;
-      view.syncSession(item);
+      live.syncSession(item);
       if (state.active === item) {
         if (changed || !item.turns || previous !== item.generation) view.renderAppFrame(true);
         else view.syncModel();
@@ -301,7 +301,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
 
   function setCompaction(item: Conversation, active: boolean) {
     item.compaction = active;
-    view.syncSession(item);
+    live.syncSession(item);
     if (state.active === item) view.syncModel();
   }
 
@@ -394,7 +394,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
     const index = sessions.indexOf(item);
     if (index >= 0) sessions.splice(index, 1);
     sessions.unshift(item);
-    view.renderSessions();
+    live.syncSession(item);
     if (item === state.active) {
       view.renderAppFrame(false, true);
       view.focusComposer();
@@ -484,7 +484,7 @@ export async function startApp(preferences: Preferences, ready: () => void) {
         recordOutcome(item, state.active, completed);
         if (completed === 'truncated' && item === state.active) view.showLengthLimit();
       }
-      view.syncSession(item);
+      live.syncSession(item);
       if (item === state.active) view.renderAppFrame(true);
     }
     if (refreshHistory && item.id) {

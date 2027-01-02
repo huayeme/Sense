@@ -232,7 +232,6 @@ export function mountMessages(host: HTMLElement, appearance: Appearance, quote: 
         </div>
       </TurnGroup>;
     })}
-    {item.reconnecting && item.generation === 'running' && <Row role="status"><Text variant="caption">{chat.reconnecting}</Text></Row>}
     {item.after && !item.sending && page('after')}
   </Stack>;
   const views = messageViews(host, render);
