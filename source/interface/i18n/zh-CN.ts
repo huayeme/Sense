@@ -142,6 +142,7 @@ export default {
     compactDescription: (title: string) => `模型会总结「${title}」的早期对话，保留最近的消息。压缩会消耗 Token，不会删除历史记录。`,
     compactDone: '上下文已压缩', compactStopped: '已停止压缩',
     archive: '归档',
+    exportChat: '导出对话',
     deleteChat: '删除对话',
     more: '更多操作',
     running: '生成中',
@@ -193,7 +194,6 @@ export default {
   },
   unsupported: {
     action: (action: string) => `当前版本不支持${action}`,
-    export: '导出对话',
     archive: '归档对话',
     restore: '取消归档',
     favorite: '收藏对话',

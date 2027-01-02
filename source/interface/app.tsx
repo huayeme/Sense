@@ -72,7 +72,7 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
       },
       onRestore: () => unavailable(i18n.unsupported.restore),
       onDelete: deleteSessions,
-      onExport: () => unavailable(i18n.unsupported.export),
+      onExport: () => unavailable(i18n.chat.exportChat),
     });
   }
 
@@ -86,11 +86,11 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     });
   }
 
-  const exportOptions = Object.entries(i18n.chat.formats).map(([value, format]) => ({
-    value, label: i18n.chat.exportFormat(format), icon: 'download',
+  const exportOptions = Object.entries(i18n.chat.formats).map(([id, label]) => ({
+    id, label, onSelect: () => unavailable(i18n.chat.exportChat),
   }));
 
-  function runSessionAction(item: Conversation, value: string) {
+  function runSessionAction(item: Conversation, value: 'compact' | 'delete' | 'archive' | 'star') {
     if (value === 'compact') {
       let focus = '';
       return openConfirmDialog({
@@ -103,7 +103,6 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
     if (value === 'delete') return deleteSessions([item]);
     if (value === 'archive') return unavailable(i18n.unsupported.archive);
     if (value === 'star') return unavailable(item.starred ? i18n.unsupported.unfavorite : i18n.unsupported.favorite);
-    unavailable(i18n.unsupported.export);
   }
 
   async function renameSession(item: Conversation, text: string) {
@@ -179,12 +178,11 @@ export function mountApp(app: HTMLElement, compact: MediaQueryList, state: ViewS
           onRename: item.id ? async text => { await renameSession(item, text); } : undefined,
           actions: item.id ? [
             { id: 'star', icon: 'star', label: item.starred ? chat.unfavorite : chat.favorite, onSelect: () => runSessionAction(item, 'star') },
-            { id: 'settings', icon: 'settings', label: chat.settings, onSelect: () => void openSessionPrompt(item) },
-            { id: 'compact', icon: 'minimize', label: chat.compact, onSelect: () => runSessionAction(item, 'compact') },
-            ...exportOptions.map(option => ({ id: option.value, icon: 'download' as const, label: option.label,
-              onSelect: () => runSessionAction(item, option.value) })),
-            { id: 'archive', icon: 'archive', label: chat.archive, onSelect: () => runSessionAction(item, 'archive') },
-            { id: 'delete', icon: 'trash', label: chat.deleteChat, destructive: true, onSelect: () => runSessionAction(item, 'delete') },
+            { id: 'settings', group: 'conversation', icon: 'settings', label: chat.settings, onSelect: () => void openSessionPrompt(item) },
+            { id: 'compact', group: 'conversation', icon: 'minimize', label: chat.compact, onSelect: () => runSessionAction(item, 'compact') },
+            { id: 'export', group: 'conversation', icon: 'download', label: chat.exportChat, items: exportOptions },
+            { id: 'archive', group: 'storage', icon: 'archive', label: chat.archive, onSelect: () => runSessionAction(item, 'archive') },
+            { id: 'delete', group: 'storage', icon: 'trash', label: chat.deleteChat, destructive: true, onSelect: () => runSessionAction(item, 'delete') },
           ] : undefined,
         };
       }),

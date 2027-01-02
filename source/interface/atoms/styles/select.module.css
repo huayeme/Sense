@@ -226,6 +226,30 @@
   padding: var(--sense-space-md) var(--sense-space-lg);
 }
 
+/* The root alone sizes the popup, even while a shorter page is visible. */
+.menuPage {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-inline-size: var(--sense-zero);
+  min-block-size: var(--sense-zero);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.menuPage[inert] { visibility: hidden; }
+.menuPage[data-nested] { contain: size; }
+.menuPage[data-nested] > .action:not(:first-child) { flex-grow: var(--sense-flex-fluid); }
+.menuPage[data-nested] .action[role="menuitem"] .optionLabel { white-space: normal; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .menuPage[data-motion] { animation: menuEnter var(--sense-duration-quick) var(--sense-ease-enter); }
+  .menuPage[data-motion="back"]:dir(ltr),
+  .menuPage[data-motion="forward"]:dir(rtl) { --menu-offset: calc(-1 * var(--sense-motion-distance)); }
+  @keyframes menuEnter { from { transform: translateX(var(--menu-offset, var(--sense-motion-distance))); } }
+}
+
 .action[role="menuitem"] {
   min-block-size: var(--sense-height-xs);
   padding: var(--sense-space-xs) var(--sense-space-sm);
@@ -268,7 +292,8 @@
   color: var(--sense-accent);
 }
 
-.action:is([data-highlighted], [data-popup-open]):not([data-disabled]) {
+/* Moving focus on page entry doesn't mean the first action was pointed at. */
+.action:is([data-highlighted], [data-popup-open]):not([data-disabled]):where(:not(.menuPage > *), :focus-visible, :hover, :active) {
   background: var(--sense-surface-hover);
 }
 

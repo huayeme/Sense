@@ -9,6 +9,10 @@ export function OptionList({ flush, ...props }: BoxProps & { flush?: boolean }) 
   return <div {...props} data-flush={flush || undefined} className={styles.list} />;
 }
 
+export function MenuPage(props: BoxProps) {
+  return <div {...props} className={styles.menuPage} />;
+}
+
 export function OptionGroupLabel({ title, onMouseEnter, ...props }: BoxProps) {
   return (
     <div
@@ -52,8 +56,8 @@ export function OptionCheck(props: ComponentProps<'span'>) {
   return <span {...props} className={styles.icon}><Icon name="check" size="sm" tone="inherit" /></span>;
 }
 
-export function SubmenuArrow() {
-  return <span className={styles.arrow}><Icon name="chevronRight" size="sm" tone="inherit" /></span>;
+export function SubmenuArrow({ back = false }: { back?: boolean }) {
+  return <span className={styles.arrow}><Icon name={back ? 'chevronLeft' : 'chevronRight'} size="sm" tone="inherit" /></span>;
 }
 
 export function Shortcut({ children }: { children: string }) {

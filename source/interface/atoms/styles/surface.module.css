@@ -165,6 +165,12 @@
   padding: var(--sense-space-sm-nudge);
 }
 
+.menu[data-paged] {
+  display: grid;
+  grid-template: var(--sense-grid-single) / var(--sense-grid-single);
+  overflow: clip;
+}
+
 .picker {
   composes: menu;
   min-inline-size: min(max(var(--anchor-width), var(--sense-width-xs)), var(--available-width));

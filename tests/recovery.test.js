@@ -1267,6 +1267,89 @@ test('chat menus preserve danger and keyboard selection on either side of the se
   assert.equal(explicit.postDataJSON().thinking, 'low');
 });
 
+test('conversation export changes pages without moving the menu or losing the return target', {
+  skip: !process.env.CHROMIUM_PATH,
+}, async t => {
+  const { browser, base } = await lightSite(t);
+  const { chat, ui, unsupported } = i18n;
+  const page = await browser.newPage({ viewport: { width: 393, height: 706 }, isMobile: true, hasTouch: true });
+  page.setDefaultTimeout(15000);
+  const list = { ...chats, chats: Array.from({ length: 10 }, (_, i) => ({ title: `Plan ${i}`, id: `s${i}`, updatedAt: 10 - i })) };
+  await page.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname.slice(5);
+    return route.fulfill({ json: key === 'chats' ? list : data[key] ?? {} });
+  });
+  await page.goto(base);
+  await showSidebar(page);
+  const menu = page.getByRole('menu');
+  const option = name => menu.getByRole('menuitem', { name, exact: true });
+  const more = i => button(sidebar(page), ui.withMeta(chat.more, `Plan ${i}`));
+  const enter = option(chat.exportChat);
+  const back = option(ui.withMeta(ui.back, chat.exportChat));
+  const focused = locator => locator.and(page.locator(':focus')).waitFor();
+  const frame = () => menu.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [node.dataset.side, x, y, width, height];
+  });
+  await more(5).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  // A shorter popup would fit below this trigger, flipping the menu on entry.
+  for (const [index, side] of [[3, 'bottom'], [5, 'top']]) {
+    await more(index).tap();
+    await enter.waitFor();
+    assert.equal(await menu.getByRole('separator').count(), 2);
+    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(),
+      [chat.rename, chat.favorite, chat.settings, chat.compact, chat.exportChat, chat.archive, chat.deleteChat]);
+    const before = await frame();
+    assert.equal(before[0], side);
+    await enter.tap();
+    await focused(option(chat.formats.markdown));
+    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), [chat.exportChat, ...Object.values(chat.formats)]);
+    assert.equal(await menu.getByRole('separator').count(), 1);
+    assert.deepEqual(await frame(), before);
+    await back.tap();
+    await focused(enter);
+    assert.deepEqual(await frame(), before);
+    await page.keyboard.press('ArrowRight');
+    await focused(option(chat.formats.markdown));
+    await page.keyboard.press('ArrowDown');
+    await focused(option(chat.formats.json));
+    await page.keyboard.press('ArrowLeft');
+    await focused(enter);
+    await page.keyboard.press('Enter');
+    await focused(option(chat.formats.markdown));
+    await page.keyboard.press('Escape');
+    await focused(enter);
+    await page.keyboard.press('Escape');
+    await focused(more(index));
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await more(3).tap();
+  await enter.waitFor();
+  const large = await frame();
+  await enter.tap();
+  await back.waitFor();
+  assert.deepEqual(await frame(), large);
+  assert.equal(await menu.count(), 1);
+  await page.setViewportSize({ width: 390, height: 360 });
+  await back.tap();
+  await focused(enter);
+  await enter.tap();
+  await focused(option(chat.formats.markdown));
+  assert.ok(await back.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  }));
+  await option(chat.formats.pdf).tap();
+  await menu.waitFor({ state: 'detached' });
+  await page.getByText(unsupported.action(chat.exportChat), { exact: true }).first().waitFor();
+  await more(3).tap();
+  await enter.waitFor();
+  assert.equal(await back.count(), 0);
+});
+
 test('provider errors follow changes in sibling rows and header replacement requirements', {
   skip: !process.env.CHROMIUM_PATH,
 }, async t => {
@@ -1431,7 +1514,8 @@ test('sidebar gestures, transient menus and session focus follow the active laye
   await sidebar(page).waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 861, height: 720 });
   await conversationMenu(page, 'Plan');
-  await menu.waitFor();
+  await menu.getByRole('menuitem', { name: chat.exportChat }).click();
+  await menu.getByRole('menuitem', { name: chat.formats.pdf }).waitFor();
   await page.setViewportSize({ width: 860, height: 720 });
   await sidebar(page).waitFor({ state: 'hidden' });
   await page.locator('[role=menu]').waitFor({ state: 'detached' });
